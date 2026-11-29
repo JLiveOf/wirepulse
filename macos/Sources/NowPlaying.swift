@@ -15,6 +15,16 @@ final class NowPlaying:ObservableObject {
  @Published var artworkState="Sin portada"
  @Published var note="Selecciona Apple Music o Spotify para mostrar sus metadatos."
  private var updated=ProcessInfo.processInfo.systemUptime,busy=false,artBusy=false
+ private var visualTempo = TempoPulse()
+ func visualPulse(_ audio:SpectrumSnapshot)->(bpm:Double,pulse:Double) {
+  let estimated=audio.age<2 ? audio.bpm : 0
+  let candidate=tempoBpm>0 ? tempoBpm : estimated
+  let bpm=(!title.isEmpty && !playing) || !candidate.isFinite || candidate<20 || candidate>400 ? 0 : candidate
+  let now=ProcessInfo.processInfo.systemUptime
+  let motion=visualTempo.read(bpm:bpm,identity:identity,elapsed:elapsed(),at:now)
+  let audioPulse=audio.age<0.8 && (title.isEmpty || playing) ? audio.beat*exp(-audio.age*7) : 0
+  return (bpm,bpm>0 ? motion : audioPulse)
+ }
  private var activeSource="",identity="",lastArtAttempt=0.0
  private let cache=NSCache<NSString,NSImage>()
  func elapsed()->Double{min(duration,max(0,position+(playing ? ProcessInfo.processInfo.systemUptime-updated:0)))}
@@ -102,5 +112,23 @@ struct MusicCard:View {
      .padding(.bottom,config.topCentered ? 0:h*config.n("cardY")/100)
    }
   }.allowsHitTesting(false)
+ }
+}
+
+struct TempoPulse {
+ private var identity=""
+ private var last=0.0,phase=0.0,tempo=0.0
+
+ mutating func read(bpm:Double,identity:String,elapsed:Double,at time:Double)->Double {
+  if bpm==0 {phase=0}
+  else if tempo==0 || self.identity != identity {
+   phase=max(0,elapsed*bpm/60).truncatingRemainder(dividingBy:1)
+  } else {
+   phase=(phase+max(0,time-last)*bpm/60).truncatingRemainder(dividingBy:1)
+  }
+  self.identity=identity
+  last=time
+  tempo=bpm
+  return bpm>0 ? exp(-phase*7) : 0
  }
 }

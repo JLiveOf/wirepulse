@@ -91,3 +91,41 @@ final class WelcomeController:NSObject,NSWindowDelegate {
  func windowShouldClose(_ sender:NSWindow)->Bool{guard expanded else{return true};if phase=="news" && !finishing{finishNews()}else{finishWithEffect()};return false}
  func windowWillClose(_ notification:Notification){timer?.invalidate();timer=nil;player?.stop();player=nil;music.stop();Self.active=false;onFinish()}
 }
+
+final class DesktopSplashView:NSView {
+ private let logo=NSImageView()
+ private let title=WelcomeName(labelWithString:"WirePulse")
+ private let start:Double
+ private var timer:Timer?
+ var centerArea:CGRect {
+  CGRect(x:bounds.midX-150,y:bounds.midY-110,width:300,height:220)
+ }
+
+ init(frame:CGRect,start:Double,finish:@escaping()->Void){
+  self.start=start
+  super.init(frame:frame)
+  autoresizingMask=[.width,.height]
+  logo.image=NSImage(named:NSImage.applicationIconName)
+  logo.imageScaling = .scaleProportionallyUpOrDown
+  title.alignment = .center
+  title.font = .systemFont(ofSize:30,weight:.bold)
+  title.textColor = .white
+  addSubview(logo);addSubview(title)
+  let timer=Timer(timeInterval:1/60,repeats:true){[weak self] timer in
+   guard let self=self else {timer.invalidate();return}
+   let elapsed=ProcessInfo.processInfo.systemUptime-self.start
+   self.title.reveal=min(1,max(0,elapsed/3.068))
+   self.alphaValue=min(1,max(0,(6.136-elapsed)/0.45))
+   if elapsed>=6.136 {timer.invalidate();finish()}
+  }
+  RunLoop.main.add(timer,forMode:.common)
+  self.timer=timer
+ }
+ required init?(coder:NSCoder){fatalError()}
+ deinit {timer?.invalidate()}
+ override func layout(){
+  super.layout()
+  logo.frame=CGRect(x:bounds.midX-55,y:bounds.midY-14,width:110,height:110)
+  title.frame=CGRect(x:bounds.midX-150,y:bounds.midY-66,width:300,height:48)
+ }
+}
