@@ -7,13 +7,17 @@ struct SettingsView:View {
  @ObservedObject var startup:StartupManager
  var playback:Configuration?=nil
  var edit:(Configuration)->Void = {_ in}
+ @AppStorage("lrclibAppID") private var lrclibAppID=""
  @State var selected="Audio"
  @State var languagePreference=L10n.preference
  @AppStorage("showSplashOnStartup") var showSplashOnStartup=false
- let groups=["Audio","Fondo","Fondo animado","Orbe","Espectro","Tarjeta","Reloj","Rendimiento","Inicio"]
+ var groups:[String] {
+  let common=["Audio","Fondo","Conexiones de terceros","Rendimiento","Inicio"]
+  return config.scene == nil ? Array(common.prefix(2))+["Fondo animado","Orbe","Espectro","Tarjeta","Reloj"]+Array(common.dropFirst(2)) : common
+ }
  var body:some View{
   NavigationSplitView{
-   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power"][group]!).tag(group)}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(170)
+   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power","Conexiones de terceros":"link"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(170)
   } detail: {
    Form{
     Section{Button(L10n.text("Editar escritorio…")){edit(config)};HStack{Button(L10n.text("Importar layout…")){config.transferLayout(importing:true)};Button(L10n.text("Exportar layout…")){config.transferLayout(importing:false)}}.disabled(config.layoutTransferRunning);if config.layoutTransferRunning{ProgressView(L10n.text("Procesando layout…"))};Text(L10n.text("Mueve, redimensiona y añade objetos con el ratón. Las guías se pueden desactivar.")).font(.caption).foregroundStyle(.secondary)}
@@ -22,6 +26,7 @@ struct SettingsView:View {
     if selected=="Reloj" && config.scene==nil{Section(L10n.text("Fuente")){Picker(L10n.text("Fuente del reloj"),selection:$config.clockFont){Text(L10n.text("Sistema")).tag("System");ForEach(EditorChrome.fonts,id:\.self){font in Text(font).tag(font)}}}}
     if selected=="Audio"{
      Section(L10n.text("Audio del sistema")){
+      Toggle(L10n.text("Centrar la escucha en la app de música"),isOn:$audio.focusMusic)
       Toggle(L10n.text("Estimación de BPM"),isOn:$audio.estimateBpm)
       Toggle(L10n.text("Centrar pulsos en bajos"),isOn:$audio.bassPulses)
       Text(L10n.text(audio.status)).textSelection(.enabled)
@@ -32,17 +37,21 @@ struct SettingsView:View {
       TimelineView(.periodic(from:.now,by:0.1)){_ in let s=audio.analyzer.snapshot();HStack(alignment:.bottom,spacing:2){ForEach(0..<64,id:\.self){i in RoundedRectangle(cornerRadius:2).fill(Color.accentColor.opacity(s.age<0.4 ? 0.85:0.2)).frame(height:max(2,CGFloat(s.age<0.4 ? s.bands[i]:0)*52))}}.frame(height:54).accessibilityLabel(L10n.text("Nivel del audio capturado"))}
      }
     }
-    if selected=="Tarjeta"{Section(L10n.text("Canción actual")){
+    if selected=="Conexiones de terceros"{Section(L10n.text("Canción actual")){
      Picker(L10n.text("Leer metadatos de"),selection:Binding(get:{(playback ?? config).mediaSource},set:{(playback ?? config).mediaSource=$0})){Text(L10n.text("Automático")).tag("Automático");Text(L10n.text("Ninguno")).tag("Ninguno");Text(L10n.text("Apple Music")).tag("Apple Music");Text(L10n.text("Spotify")).tag("Spotify");Text(L10n.text("Cider")).tag("Cider")}
      TextField(L10n.text("Dirección local de Cider"),text:Binding(get:{(playback ?? config).ciderURL},set:{(playback ?? config).ciderURL=$0}))
      SecureField("Token de la API de Cider",text:Binding(get:{(playback ?? config).ciderToken},set:{(playback ?? config).ciderToken=$0}))
-     Text(L10n.text("Cider: activa su API local en Connectivity y crea un token de Playback. El token se guarda en el Llavero del Mac.")).font(.caption).foregroundStyle(.secondary)
+     Text(L10n.text(SceneLyricsView.tokenInstructions)).font(.caption).foregroundStyle(.secondary)
+     TextField(L10n.text("ID de aplicación de LRCLIB (opcional)"),text:$lrclibAppID)
+     Text(L10n.text("LRCLIB funciona sin clave. Consulta su documentación para registrar un ID de cliente opcional.")).font(.caption).foregroundStyle(.secondary)
+     Link("LRCLIB",destination:URL(string:"https://lrclib.net/docs")!)
      Text(L10n.text(media.note)).font(.caption).foregroundStyle(.secondary)
      Text(L10n.text(media.artworkState)).font(.caption).foregroundStyle(.secondary)
      Text(L10n.text("Automático prioriza Apple Music o Spotify en reproducción. Para audio de navegador identifica YouTube y otros servicios a partir de la pestaña activa; con varias pestañas o sin permiso, la identificación puede limitarse al navegador.")).font(.caption).foregroundStyle(.secondary)
      Text(L10n.text("Esta opción solicita permiso de Automatización para consultar canción, portada y progreso. El análisis del sonido funciona con todas las aplicaciones, independientemente de esta selección.")).font(.caption).foregroundStyle(.secondary)
     }}
-    Section(selected){ForEach(controls.filter{$0.group==selected && !SceneDocument.layoutKeys.contains($0.id) && (config.scene==nil || ["Audio","Fondo","Rendimiento"].contains(selected))}){spec in row(spec)}}
+    let available=controls.filter{$0.group==selected && !SceneDocument.layoutKeys.contains($0.id) && (config.scene==nil || ["Audio","Fondo","Rendimiento"].contains(selected))}
+    if !available.isEmpty {Section(L10n.text(selected)){ForEach(available){spec in row(spec)}}}
     if selected=="Rendimiento"{Section{
      Picker(L10n.text("Perfil de rendimiento"),selection:$config.renderProfile){Text(L10n.text("Automático")).tag("Automático");Text(L10n.text("Calidad")).tag("Calidad");Text(L10n.text("Ligero")).tag("Ligero")}
      Text(L10n.text("Ligero limita el detalle, elimina el resplandor y utiliza hasta 60 FPS.")).font(.caption).foregroundStyle(.secondary)

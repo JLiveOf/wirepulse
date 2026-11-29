@@ -43,11 +43,52 @@ if let i=CommandLine.arguments.firstIndex(of:"--layout-self-test"),CommandLine.a
  let fm=FileManager.default,temp=fm.temporaryDirectory.appendingPathComponent("wirepulse-layout-test-"+UUID().uuidString);try fm.createDirectory(at:temp,withIntermediateDirectories:true);defer{try? fm.removeItem(at:temp)}
  let package=try LayoutPackage.load(URL(fileURLWithPath:CommandLine.arguments[i+1]),destination:temp);let image=package.scene.items.first{$0.kind=="image"}!;precondition(image.x==0.125 && image.rotation==32 && fm.fileExists(atPath:image.asset));let widget=package.scene.items.first{$0.kind=="widget"}!;precondition(fm.fileExists(atPath:URL(fileURLWithPath:widget.asset).deletingLastPathComponent().appendingPathComponent("script.js").path));let config=Configuration(profile:UUID().uuidString,persistent:false);package.apply(config)
  let outputIndex=CommandLine.arguments.firstIndex(of:"--layout-output"),output=outputIndex.map{CommandLine.arguments[$0+1]} ?? temp.appendingPathComponent("roundtrip.wirepulse").path
- try LayoutPackage.export(to:URL(fileURLWithPath:output),config:config,size:CGSize(width:1920,height:1080));let round=try LayoutPackage.load(URL(fileURLWithPath:output),destination:temp);precondition(round.scene.items.count==package.scene.items.count && round.snap==package.snap);let originalBytes=try Data(contentsOf:URL(fileURLWithPath:image.asset)),roundBytes=try Data(contentsOf:URL(fileURLWithPath:round.scene.items.first{$0.kind=="image"}!.asset));precondition(originalBytes==roundBytes);if let text=round.scene.items.first(where:{$0.id=="animated-text"}){precondition(text.textAnimation=="float" && text.textSize==37 && text.textBold && text.textItalic && text.textAlign=="right" && text.gradients["color"]?.angle==135 && round.background.gradient?.angle==90)};try? fm.removeItem(at:temp);print("PASS native portable layout geometry, styles, image/video/widget resources and roundtrip");exit(0)
+ try LayoutPackage.export(to:URL(fileURLWithPath:output),config:config,size:CGSize(width:1920,height:1080));let round=try LayoutPackage.load(URL(fileURLWithPath:output),destination:temp);precondition(round.scene.items.count==config.scene?.items.count && round.snap==package.snap);if !package.background.asset.isEmpty {
+  let asset = config.scene?.items.first {$0.mediaBackground}
+  let matching = round.scene.items.first {$0.id==asset?.id}
+  if let asset, let matching {
+   precondition(asset.mediaDim==matching.mediaDim)
+   let expected=try Data(contentsOf:URL(fileURLWithPath:asset.asset))
+   let actual=try Data(contentsOf:URL(fileURLWithPath:matching.asset))
+   precondition(expected==actual)
+  }
+ };let originalBytes=try Data(contentsOf:URL(fileURLWithPath:image.asset)),roundBytes=try Data(contentsOf:URL(fileURLWithPath:round.scene.items.first{$0.kind=="image"}!.asset));precondition(originalBytes==roundBytes);if let text=round.scene.items.first(where:{$0.id=="animated-text"}){precondition(text.textAnimation=="float" && text.textSize==37 && text.textBold && text.textItalic && text.textAlign=="right" && text.gradients["color"]?.angle==135 && round.background.gradient?.angle==90)};try? fm.removeItem(at:temp);print("PASS native portable layout geometry, styles, image/video/widget resources and roundtrip");exit(0)
 }
 if let i=CommandLine.arguments.firstIndex(of:"--media-self-test"),CommandLine.arguments.count>i+1{
  for size in [CGSize(width:100,height:100),CGSize(width:1200,height:300),CGSize(width:300,height:1200)]{let viewport=CGRect(x:0,y:0,width:640,height:360),frame=BackgroundMedia.cover(size,in:viewport);precondition(frame.contains(viewport) && abs(frame.width/frame.height-size.width/size.height)<0.0001,"Background must fill without distortion or letterboxing")}
  _=NSApplication.shared;let media=BackgroundMedia(frame:CGRect(x:0,y:0,width:640,height:360));media.load(CommandLine.arguments[i+1]);let deadline=Date().addingTimeInterval(8);while media.playbackSeconds<0.2 && Date()<deadline{RunLoop.current.run(until:Date().addingTimeInterval(0.05))};precondition(media.hasVideo && media.playbackSeconds>=0.2,"Native video did not start");media.suspend(true);let before=media.playbackSeconds;RunLoop.current.run(until:Date().addingTimeInterval(0.25));precondition(abs(media.playbackSeconds-before)<0.1,"Native video did not pause");media.suspend(false);RunLoop.current.run(until:Date().addingTimeInterval(0.15));media.load("");precondition(!media.hasVideo,"Video resources retained after replacement");print("PASS AVFoundation background playback, pause, resume and replacement");exit(0)
+}
+if CommandLine.arguments.contains("--kaito-self-test") {
+ _=NSApplication.shared
+ var tempo=TempoPulse()
+ precondition(tempo.read(bpm:120,identity:"test",elapsed:0,at:0)==1)
+ precondition(tempo.read(bpm:120,identity:"test",elapsed:0,at:0.25)<0.05)
+ precondition(tempo.read(bpm:120,identity:"test",elapsed:0,at:0.5)==1)
+ let lines=SongLyrics.lrc("[00:02.00][00:09.50] First\n[00:04.25] Second")
+ precondition(lines.map(\.start)==[2,4.25,9.5] && lines.map(\.text)==["First","Second","First"])
+ let audio=SystemAudio(),media=NowPlaying()
+ let config=Configuration(profile:"kaito-test-"+UUID().uuidString,persistent:false)
+ var center=SceneItem()
+ center.kind="text";center.x=0.46;center.y=0.46;center.width=0.08;center.height=0.08
+ var side=SceneItem()
+ side.kind="image";side.x=0.01;side.y=0.01;side.width=0.05;side.height=0.05
+ var background=SceneItem()
+ background.kind="background";background.backgroundMode="custom"
+ config.scene=SceneDocument(items:[center,side,background])
+ let size=CGRect(x:0,y:0,width:1200,height:800)
+ let scene=SceneRoot(frame:size,config:config,audio:audio,media:media)
+ precondition(scene.subviews.count==3)
+ scene.splashArea=CGRect(x:450,y:290,width:300,height:220)
+ precondition(scene.subviews.filter(\.isHidden).count==1)
+ scene.splashArea=nil
+ precondition(scene.subviews.allSatisfy{!$0.isHidden})
+ var finished=false
+ let splash=DesktopSplashView(frame:size,start:ProcessInfo.processInfo.systemUptime-6.2){finished=true}
+ splash.layout()
+ RunLoop.current.run(until:Date().addingTimeInterval(0.15))
+ precondition(finished && splash.centerArea.midX==600 && splash.centerArea.midY==400)
+ print("PASS Kaito LRC timing, splash geometry and central occlusion restoration")
+ exit(0)
 }
 if CommandLine.arguments.contains("--display-surface-self-test"){
  _=NSApplication.shared

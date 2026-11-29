@@ -7,7 +7,14 @@ import WebKit
 struct SceneItem: Codable, Identifiable, Equatable {
   var id = UUID().uuidString, kind = "orb", name = "Orbe"
   var rotation = 0.0
-  var spectrumMode = "original", audioChannel = "both"
+  var orbMode = "original", spectrumMode = "original", audioChannel = "both"
+  var hideMissingLyrics = false
+  var backgroundMode = "stars", mediaPulse = false
+  var mediaPulseIntensity = 45.0, mediaDim = 0.0, coverBrightness = 80.0
+  var mediaBackground: Bool {kind == "background" && backgroundMode == "media"}
+  var renderingKind: String {kind == "background" ? backgroundMode : kind}
+  var imageOrb: Bool {kind == "orb" && orbMode == "image"}
+  var carriesAsset: Bool {mediaBackground || imageOrb || ["image","widget"].contains(kind)}
   var flipX = false, flipY = false
   var x = 0.35, y = 0.3, width = 0.3, height = 0.4
   var visible = true, locked = false, keepAspect = true, opacity = 1.0
@@ -32,7 +39,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
 extension SceneItem {
   enum CodingKeys: String, CodingKey {
     case id, kind, name, x, y, width, height, visible, locked, keepAspect, opacity, asset, text,
-      font, color, style, rotation, spectrumMode, audioChannel, flipX, flipY, gradients,textSize,textBold,textItalic,textAlign,textAnimation,textSpeed,textDistance
+      font, color, style, rotation, hideMissingLyrics, backgroundMode, mediaPulse, mediaPulseIntensity, mediaDim, coverBrightness, orbMode, spectrumMode, audioChannel, flipX, flipY, gradients,textSize,textBold,textItalic,textAlign,textAnimation,textSpeed,textDistance
   }
   init(from decoder: Decoder) throws {
     self.init()
@@ -45,6 +52,13 @@ extension SceneItem {
     width = try c.decodeIfPresent(Double.self, forKey: .width) ?? width
     height = try c.decodeIfPresent(Double.self, forKey: .height) ?? height
     rotation = try c.decodeIfPresent(Double.self, forKey: .rotation) ?? 0
+    hideMissingLyrics = try c.decodeIfPresent(Bool.self,forKey:.hideMissingLyrics) ?? false
+    backgroundMode = try c.decodeIfPresent(String.self,forKey:.backgroundMode) ?? "stars"
+    mediaPulse = try c.decodeIfPresent(Bool.self,forKey:.mediaPulse) ?? false
+    mediaPulseIntensity = try c.decodeIfPresent(Double.self,forKey:.mediaPulseIntensity) ?? 45
+    mediaDim = try c.decodeIfPresent(Double.self,forKey:.mediaDim) ?? 0
+    coverBrightness = try c.decodeIfPresent(Double.self,forKey:.coverBrightness) ?? 80
+    orbMode = try c.decodeIfPresent(String.self, forKey:.orbMode) ?? "original"
     spectrumMode = try c.decodeIfPresent(String.self, forKey:.spectrumMode) ?? "original"
     audioChannel = try c.decodeIfPresent(String.self, forKey:.audioChannel) ?? "both"
     flipX = try c.decodeIfPresent(Bool.self, forKey: .flipX) ?? false
@@ -95,8 +109,8 @@ struct SceneDocument: Codable, Equatable {
   var version = 1, items = [SceneItem]()
   static let kinds = [
     ("orb", "Orbe"), ("spectrum", "Espectro"), ("card", "Tarjeta musical"), ("clock", "Reloj"),
-    ("stars", "Estrellas"), ("mesh", "Malla animada"), ("image", "Imagen / GIF"), ("text", "Texto"),
-    ("widget", "Widget HTML"),
+    ("background", "Fondo"), ("stars", "Estrellas"), ("mesh", "Malla animada"), ("image", "Imagen / GIF"), ("text", "Texto"),
+    ("widget", "Widget HTML"), ("lyrics", "Letras"),
   ]
   static let layoutKeys: Set<String> = [
     "sphereX", "sphereY", "radius", "spectrumX", "spectrumY", "spectrumWidth", "spectrumHeight",
@@ -120,7 +134,19 @@ struct SceneDocument: Codable, Equatable {
       kind == "orb" ? h : size.width * (kind == "spectrum" ? 0.15 : kind == "card" ? 0.4 : 0.3)
     item.setRect(
       CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h), size)
+    if kind == "background" { item.setRect(CGRect(origin:.zero,size:size),size) }
     return item
+  }
+  mutating func migrateMedia(path:String,dim:Double) {
+    guard !path.isEmpty, !items.contains(where: { $0.mediaBackground }), items.count < 256 else {return}
+    var layer = SceneItem()
+    layer.kind = "background"
+    layer.name = L10n.text("Foto/Video")
+    layer.backgroundMode = "media"
+    layer.asset = path
+    layer.mediaDim = dim
+    layer.x = 0; layer.y = 0; layer.width = 1; layer.height = 1
+    items.insert(layer,at:0)
   }
   static func migrate(_ c: Configuration, _ size: CGSize) -> SceneDocument {
     var doc = SceneDocument()
@@ -163,6 +189,7 @@ struct SceneDocument: Codable, Equatable {
         x: max(0, w * c.n("clockX") / 100 - cs * 1.8),
         y: max(0, h * c.n("clockY") / 100 - cs * 0.7), width: cs * 3.6, height: cs * 1.4),
       c.on("clockshow"))
+    doc.migrateMedia(path:c.backgroundPath,dim:c.n("dim"))
     return doc
   }
 }
@@ -187,6 +214,7 @@ final class SceneRoot: NSView {
     super.layout()
     refresh()
   }
+  var splashArea: CGRect? {didSet {refresh()}}
   func refresh() {
     guard let doc = config.scene else { return }
     let ids = Set(doc.items.map { $0.id })
@@ -194,9 +222,10 @@ final class SceneRoot: NSView {
       node.removeFromSuperview()
       nodes.removeValue(forKey: id)
     }
-    let orderChanged=orderedIDs != doc.items.map(\.id);orderedIDs=doc.items.map(\.id)
+    let layers = doc.items.filter{$0.kind == "background"} + doc.items.filter{$0.kind != "background"}
+    let orderChanged=orderedIDs != layers.map(\.id);orderedIDs=layers.map(\.id)
     var previous: NSView?
-    for item in doc.items {
+    for item in layers {
       let node: SceneNode
       if let existing = nodes[item.id] {
         node = existing
@@ -204,13 +233,21 @@ final class SceneRoot: NSView {
         node = SceneNode(config: config, audio: audio, media: media)
         nodes[item.id] = node
       }
-      let geometry=item.rect(bounds.size)
+      let geometry=item.kind == "background" ? bounds : item.rect(bounds.size)
       if node.sceneRect != geometry || node.sceneAngle != item.rotation {node.frameCenterRotation=0;node.frame=geometry;node.sceneRect=geometry;node.sceneAngle=item.rotation}
       if node.superview !== self || orderChanged
       {
         addSubview(node, positioned: .above, relativeTo: previous)
       }
-      node.apply(item)
+      var displayed = item
+      if let splashArea, !["background","stars","mesh"].contains(item.kind) {
+        let angle=item.rotation * .pi/180
+        let width=abs(cos(angle))*geometry.width+abs(sin(angle))*geometry.height
+        let height=abs(sin(angle))*geometry.width+abs(cos(angle))*geometry.height
+        let envelope=CGRect(x:geometry.midX-width/2,y:geometry.midY-height/2,width:width,height:height)
+        if envelope.intersects(splashArea) {displayed.visible=false}
+      }
+      node.apply(displayed)
       if node.frameCenterRotation != CGFloat(item.rotation){node.frameCenterRotation=CGFloat(item.rotation)}
       node.suspend(suspended)
       previous = node
@@ -223,7 +260,7 @@ final class SceneRoot: NSView {
 final class SceneNode: NSView {
   override var isFlipped: Bool { true }
   private var suspended=false
-  func suspend(_ value:Bool){suspended=value;let offscreen=superview.map{parent in let area=metal.map{$0.convert($0.bounds,to:parent)} ?? convert(bounds,to:parent);return !area.intersects(parent.bounds)} ?? false;let paused=value || root.paused || isHidden || alphaValue<=0 || offscreen;widget?.suspend(paused);(child as? AnimatedTextView)?.pause(paused);if metal?.isPaused != paused{metal?.isPaused=paused};if let image=child as? NSImageView,image.animates == paused{image.animates = !paused}}
+  func suspend(_ value:Bool){suspended=value;let offscreen=superview.map{parent in let area=metal.map{$0.convert($0.bounds,to:parent)} ?? convert(bounds,to:parent);return !area.intersects(parent.bounds)} ?? false;let paused=value || root.paused || isHidden || alphaValue<=0 || offscreen;widget?.suspend(paused);(child as? BackgroundMedia)?.suspend(paused);(child as? PulsingOrbView)?.setPaused(paused);(child as? AnimatedTextView)?.pause(paused);if metal?.isPaused != paused{metal?.isPaused=paused};if let image=child as? NSImageView,image.animates == paused{image.animates = !paused}}
   var sceneRect=CGRect.null,sceneAngle=Double.nan
   let root: Configuration, proxy: Configuration, audio: SystemAudio, media: NowPlaying
   var metal: MTKView?, renderer: WallpaperRenderer?, widget: NativeWidget?
@@ -248,7 +285,8 @@ final class SceneNode: NSView {
       layer?.sublayerTransform = CATransform3DMakeScale(next.flipX ? -1 : 1,next.flipY ? -1 : 1,1)
     }
     if alphaValue != next.opacity{alphaValue = next.opacity}
-    let signature = next.kind + "|" + (["image","widget"].contains(next.kind) ? next.asset : "")
+    let renderKind = next.renderingKind
+    let signature = renderKind + "|" + next.orbMode + "|" + (next.carriesAsset ? next.asset : "")
     let rebuild = self.signature != signature
     proxy.visualAudioChannel = next.audioChannel
     proxy.minimalSpectrumColor = next.spectrumMode == "minimal" ? next.color : nil
@@ -257,7 +295,7 @@ final class SceneNode: NSView {
     if !rebuild {for key in SceneDocument.layoutKeys{values[key]=proxy.n(key)}}
     for key in ["sphere","spectrum","card","clockshow","bgshow"]{values[key]=0}
     values[next.kind == "orb" ? "sphere":next.kind == "spectrum" ? "spectrum":next.kind == "card" ? "card":next.kind == "clock" ? "clockshow":"bgshow"]=1
-    values["bgstyle"]=next.kind == "mesh" ? 1:0
+    values["bgstyle"]=renderKind == "mesh" ? 1:0
     for key in ["sensitivity","bass","gate","smoothing","fps","unlimitedfps","quality"]{values[key]=root.n(key)}
     if ["pulse","deformation","glow"].contains(where:{proxy.n($0) != (values[$0] ?? 0)}){previousFrame = .null}
     colors["backgroundcolor"]="#000000"
@@ -269,7 +307,15 @@ final class SceneNode: NSView {
       self.signature = signature;previousSize = .zero;previousFrame = .null
       child?.removeFromSuperview();metal?.isPaused=true;metal=nil;renderer=nil;widget=nil;child=nil
       proxy.scene=nil;proxy.backgroundPath=""
-      if ["orb", "spectrum", "stars", "mesh"].contains(next.kind),
+      if next.mediaBackground {
+        let view = BackgroundMedia(frame:bounds)
+        view.load(next.asset)
+        child = view
+      } else if next.kind == "background" && ["cover","custom"].contains(renderKind) {
+        child = NSHostingView(rootView: SceneGradientBackground(media:media,audio:audio.analyzer,item:next))
+      } else if next.imageOrb {
+        child = PulsingOrbView(asset:next.asset,audio:audio.analyzer,media:media)
+      } else if ["orb", "spectrum", "stars", "mesh"].contains(renderKind),
         let device = MTLCreateSystemDefaultDevice(),
         let renderer = try? WallpaperRenderer(
           config: proxy, analyzer: audio.analyzer, device: device, media: media)
@@ -287,13 +333,15 @@ final class SceneNode: NSView {
         child = view
         proxy.values[
           next.kind == "orb" ? "sphere" : next.kind == "spectrum" ? "spectrum" : "bgshow"] = 1
-        proxy.values["bgstyle"] = next.kind == "mesh" ? 1 : 0
+        proxy.values["bgstyle"] = renderKind == "mesh" ? 1 : 0
       } else if next.kind == "image" {
         let view = NSImageView()
         view.image = NSImage(contentsOfFile: next.asset)
         view.imageScaling = .scaleAxesIndependently
         view.animates = true
         child = view
+      } else if next.kind == "lyrics" {
+        child = NSHostingView(rootView:SceneLyricsView(media:media,config:root,item:next))
       } else if next.kind == "text" {
         let view = AnimatedTextView()
         view.update(next)
@@ -319,6 +367,14 @@ final class SceneNode: NSView {
     item = next
     if proxy.gradients != next.gradients{proxy.gradients=next.gradients}
     (child as? AnimatedTextView)?.update(next)
+    (child as? PulsingOrbView)?.update(channel:next.audioChannel, strength:proxy.n("pulse"))
+    (child as? BackgroundMedia)?.setEffects(dim:next.mediaDim/100,pulse:next.mediaPulse ? next.mediaPulseIntensity/100 : 0,audio:audio.analyzer)
+    if let host = child as? NSHostingView<SceneGradientBackground>, host.rootView.item != next {
+      host.rootView = SceneGradientBackground(media:media,audio:audio.analyzer,item:next)
+    }
+    if let host = child as? NSHostingView<SceneLyricsView>, host.rootView.item != next {
+      host.rootView = SceneLyricsView(media:media,config:root,item:next)
+    }
     suspend(suspended)
     if let text=child as? NSTextField {
       if text.stringValue != next.text{text.stringValue=next.text;previousSize = .zero}
@@ -474,5 +530,97 @@ final class NativeWidget: WKWebView, WKNavigationDelegate {
     let safe =
       url.isFileURL && url.standardizedFileURL.path.hasPrefix(root.standardizedFileURL.path + "/")
     decisionHandler(action.targetFrame?.isMainFrame != false && !safe ? .cancel : .allow)
+  }
+}
+
+private final class PulsingOrbView: NSView {
+  private let image: NSImage?
+  private let audio: SpectrumAnalyzer
+  private weak var media: NowPlaying?
+  private var timer: Timer?
+  private var channel = "both"
+  private var strength = 0.0
+  private var scale = 1.0
+
+  init(asset: String, audio: SpectrumAnalyzer, media:NowPlaying) {
+    self.image = NSImage(contentsOfFile:asset)
+    self.audio = audio
+    self.media = media
+    super.init(frame:.zero)
+  }
+  required init?(coder: NSCoder) { fatalError() }
+  deinit { timer?.invalidate() }
+
+  func update(channel: String, strength: Double) {
+    self.channel = channel
+    self.strength = max(0,strength)
+  }
+
+  func setPaused(_ paused: Bool) {
+    if paused {
+      timer?.invalidate()
+      timer = nil
+    } else if timer == nil {
+      let timer = Timer(timeInterval:1/60,repeats:true) { [weak self] _ in self?.refresh() }
+      RunLoop.main.add(timer,forMode:.common)
+      self.timer = timer
+    }
+  }
+
+  private func refresh() {
+    let snapshot = audio.snapshot()
+    let pulse: Double
+    if channel == "both" {
+      pulse = media?.visualPulse(snapshot).pulse ?? 0
+    } else if snapshot.age >= 0.3 {
+      pulse = 0
+    } else {
+      let bands = snapshot.levels(channel:channel)
+      pulse = Double(zip(snapshot.ranges,bands).filter { $0.0.upperBound <= 160 }.map { $0.1 }.max() ?? 0)
+    }
+    let next = (1 + strength*pulse)/(1 + strength)
+    if abs(next-scale) > 0.001 { scale=next; needsDisplay=true }
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    guard let image, image.size.width > 0, image.size.height > 0 else {return}
+    let ratio = min(bounds.width/image.size.width,bounds.height/image.size.height)*scale
+    let width = image.size.width*ratio, height = image.size.height*ratio
+    image.draw(in:CGRect(x:bounds.midX-width/2,y:bounds.midY-height/2,width:width,height:height),
+      from:.zero,operation:.sourceOver,fraction:1)
+  }
+}
+
+private struct SceneGradientBackground: View {
+  @ObservedObject var media: NowPlaying
+  let audio: SpectrumAnalyzer
+  let item: SceneItem
+  @State private var palette: [Color] = [.black,.gray]
+
+  var body: some View {
+    TimelineView(.animation) { time in
+      let angle = time.date.timeIntervalSinceReferenceDate * 12
+      let snapshot = audio.snapshot()
+      let pulse = media.visualPulse(snapshot).pulse
+      AngularGradient(colors:colors + Array(colors.prefix(1)),center:.center,angle:.degrees(angle))
+        .blur(radius:90)
+        .scaleEffect(1.35)
+        .brightness(item.backgroundMode == "cover" ? (item.coverBrightness-80)/100+pulse*0.1 : pulse*0.06)
+        .clipped()
+    }.onReceive(media.$artwork) { image in
+      guard let image, let bytes=image.tiffRepresentation, let bitmap=NSBitmapImageRep(data:bytes),
+            bitmap.pixelsWide>0, bitmap.pixelsHigh>0 else {return}
+      let samples = [1,3,5,7].compactMap { i in
+        bitmap.colorAt(x:bitmap.pixelsWide*i/8,y:bitmap.pixelsHigh*((i+3)%8)/8)
+      }.map {Color(nsColor:$0)}
+      if samples.count >= 2 {withAnimation(.easeInOut(duration:1.2)) {palette=samples}}
+    }
+  }
+
+  private var colors: [Color] {
+    guard item.backgroundMode == "custom" else {return palette}
+    return (item.gradients["color"] ?? GradientSpec()).palette(item.color).map {
+      Color(nsColor:NSColor(hex:$0.color))
+    }
   }
 }

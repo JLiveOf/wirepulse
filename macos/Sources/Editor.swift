@@ -26,7 +26,10 @@ final class SceneEditorModel: ObservableObject {
     draft = config.preview()
     self.size = size
     snap = config.editorSnap
-    draft.scene = config.scene ?? SceneDocument.migrate(config, size)
+    var scene = config.scene ?? SceneDocument.migrate(config, size)
+    scene.migrateMedia(path:config.backgroundPath,dim:config.n("dim"))
+    draft.scene = scene
+    if scene.items.contains(where: { $0.mediaBackground }) {draft.backgroundPath = ""}
     selected = draft.scene?.items.first { $0.kind == "card" && $0.visible }?.id
   }
   func checkpoint() {
@@ -61,6 +64,7 @@ final class SceneEditorModel: ObservableObject {
     endGesture()
     original.editorSnap = snap
     original.scene = document
+    if document.items.contains(where: { $0.mediaBackground }) {original.backgroundPath = ""}
   }
   func duplicate() {
     guard var item = item else { return }
@@ -82,6 +86,26 @@ final class SceneEditorModel: ObservableObject {
     checkpoint()
     document.items.removeAll { $0.id == item.id }
     selected = nil
+  }
+  func copyDesktopImage() {
+    guard let screen = window?.screen,
+          let url = NSWorkspace.shared.desktopImageURL(for:screen) else {return}
+    do {
+      let image = try SceneAssets.importAsset(url,widget:false)
+      change { $0.asset = image.path }
+    } catch {NSAlert(error:L10n.error(error)).runModal()}
+  }
+  func chooseLayerMedia(video:Bool=false) {
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = video ? [.image,.movie] : [.image]
+    defer { window?.makeKeyAndOrderFront(nil) }
+    guard panel.runModal() == .OK, let url = panel.url else {return}
+    do {
+      let image = try SceneAssets.importAsset(url,widget:false)
+      change { $0.asset = image.path }
+    } catch {
+      NSAlert(error:L10n.error(error)).runModal()
+    }
   }
   func add(_ kind: String) {
     guard document.items.count < 256 else { return }
@@ -525,6 +549,46 @@ struct EditorChrome: View {
           }
         }
         }
+        if item.kind == "lyrics" {
+          Toggle(L10n.text("Ocultar si no se encuentra la letra"),isOn:binding(item.hideMissingLyrics){$0.hideMissingLyrics=$1})
+          ColorPicker(L10n.text("Color"),selection:Binding(get:{Color(nsColor:NSColor(hex:item.color))},
+            set:{color in model.change{$0.color=NSColor(color).hex}}))
+        }
+        if item.kind == "background" {
+          Picker(L10n.text("Tipo"),selection:binding(item.backgroundMode){$0.backgroundMode=$1}) {
+            Text(L10n.text("Estrellas")).tag("stars")
+            Text(L10n.text("Malla")).tag("mesh")
+            Text(L10n.text("Gradiente de portada")).tag("cover")
+            Text(L10n.text("Gradiente personalizado")).tag("custom")
+            Text(L10n.text("Foto/Video")).tag("media")
+          }
+          if item.mediaBackground {
+            Button(L10n.text("Foto/Video")) {model.chooseLayerMedia(video:true)}
+            Button(L10n.text("Usar fondo actual del escritorio")) {model.copyDesktopImage()}
+            Toggle(L10n.text("Pulso de brillo"),isOn:binding(item.mediaPulse){$0.mediaPulse=$1})
+            if item.mediaPulse {
+              Text(L10n.text("Intensidad"))
+              Slider(value:binding(item.mediaPulseIntensity){$0.mediaPulseIntensity=$1},in:0...100,onEditingChanged:gesture)
+            }
+            Text(L10n.text("Oscurecimiento"))
+            Slider(value:binding(item.mediaDim){$0.mediaDim=$1},in:0...100,onEditingChanged:gesture)
+          } else if item.backgroundMode == "custom" {
+            ColorPropertyView(title:"Color",color:binding(item.color){$0.color=$1},
+              gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},gesture:gesture)
+          } else if item.backgroundMode == "cover" {
+            Text(L10n.text("Brillo"))
+            Slider(value:binding(item.coverBrightness){$0.coverBrightness=$1},in:0...100,onEditingChanged:gesture)
+          }
+        }
+        if item.kind == "orb" {
+          Picker(L10n.text("Tipo de orbe"),selection:binding(item.orbMode){$0.orbMode=$1}) {
+            Text(L10n.text("Original")).tag("original")
+            Text(L10n.text("Orbe con imagen")).tag("image")
+          }
+          if item.imageOrb {
+            Button(L10n.text("Añadir imagen o GIF")) { model.chooseLayerMedia() }
+          }
+        }
         if item.kind == "spectrum" || item.kind == "orb" {
           Picker(L10n.text("Canal de audio"),selection:binding(item.audioChannel){$0.audioChannel=$1}) {
             Text(L10n.text("Ambos")).tag("both")
@@ -550,10 +614,12 @@ struct EditorChrome: View {
           : item.kind == "spectrum"
             ? "Espectro"
             : item.kind == "card" ? "Tarjeta" : item.kind == "clock" ? "Reloj" : "Fondo animado"
-        if !["text", "image", "widget"].contains(item.kind) {
+        if !["text", "image", "widget", "lyrics"].contains(item.kind)
+          && !(item.kind == "background" && !["stars","mesh"].contains(item.backgroundMode)) {
           ForEach(
             controls.filter {
               $0.group == group && !SceneDocument.layoutKeys.contains($0.id)
+                && (!item.imageOrb || $0.id == "pulse")
                 && !(item.kind == "spectrum" && item.spectrumMode == "minimal" && $0.id == "segmented")
                 && !["sphere", "spectrum", "card", "clockshow", "bgshow"].contains($0.id)
             }

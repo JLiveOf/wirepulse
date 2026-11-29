@@ -1,5 +1,8 @@
 name: Validate macOS port
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/kaito-beta9-macos]
 permissions:
   contents: read
 jobs:
@@ -13,6 +16,7 @@ jobs:
           ./macos/build.sh
       - name: FFT, Cider, display profiles and relocation
         run: |
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --kaito-self-test
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --effects-self-test
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --localization-self-test
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --layout-self-test desktop/tests/fixtures/portable-layout.wirepulse --layout-output layout-roundtrip-macos.wirepulse

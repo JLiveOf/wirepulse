@@ -51,6 +51,7 @@ final class SpectrumAnalyzer {
   }
   lock.lock();publishedBeat=BeatFrame();published=[Float](repeating:0,count:64);publishedLeft=published;publishedRight=published;publishedRate=rate;publishedSize=count;publishedRanges=ranges;peak=0;peakHz=0;lastSample=0;lock.unlock()
  }
+ func reset() {let previousRate=rate;rate=0;configure(rate:previousRate)}
  func bandIndex(for frequency:Double)->Int {ranges.firstIndex{$0.contains(frequency)} ?? 63}
  private func append(_ l:Float,_ r:Float){
   left[cursor]=l.isFinite ? l:0;right[cursor]=r.isFinite ? r:0;cursor=(cursor+1)%count;hop+=1
@@ -109,6 +110,15 @@ final class SystemAudio: ObservableObject {
  @Published var running=false
  @Published var starting=false
  let analyzer=SpectrumAnalyzer()
+ @Published var focusMusic = UserDefaults.standard.bool(forKey:"focusMusic") {
+  didSet {
+   UserDefaults.standard.set(focusMusic,forKey:"focusMusic")
+   if requested {start()}
+  }
+ }
+ private var focusTimer:DispatchSourceTimer?
+ private var selectedProcesses:[AudioObjectID]?
+ var preferredMusicProvider:()->String = {""}
  @Published var estimateBpm = UserDefaults.standard.object(forKey:"estimateBpm") as? Bool ?? true {
   didSet { UserDefaults.standard.set(estimateBpm,forKey:"estimateBpm"); updateBeatOptions() }
  }
@@ -130,11 +140,44 @@ final class SystemAudio: ObservableObject {
  var requested:Bool{stateLock.lock();defer{stateLock.unlock()};return desired}
  private func matches(_ token:Int)->Bool{stateLock.lock();defer{stateLock.unlock()};return generation==token}
  private func publish(_ token:Int,_ active:Bool,_ message:String,pending:Bool=false){DispatchQueue.main.async{[weak self] in guard let self=self,self.current(token) else{return};self.running=active;self.starting=pending;self.status=message}}
- func start(){let token=request(true);publish(token,false,"Iniciando captura · permite el audio del sistema si macOS lo solicita…",pending:true);control.async{[weak self] in guard let self=self,self.current(token) else{return};self.startDevice(token)}}
- private func startDevice(_ token:Int){
+ func start(){
+  let focused=focusMusic,token=request(true)
+  publish(token,false,"Iniciando captura · permite el audio del sistema si macOS lo solicita…",pending:true)
+  control.async{[weak self] in
+   guard let self=self,self.current(token) else{return}
+   self.focusTimer?.cancel();self.focusTimer=nil
+   self.selectedProcesses=nil
+   if focused {
+    let timer=DispatchSource.makeTimerSource(queue:self.control)
+    timer.schedule(deadline:.now(),repeating:.seconds(1))
+    timer.setEventHandler{[weak self] in
+     DispatchQueue.main.async{[weak self] in
+      guard let self=self,self.current(token) else{return}
+      let preferred=self.preferredMusicProvider()
+      self.control.async{[weak self] in
+       guard let self=self,self.current(token) else{return}
+       let ids=ProviderDetection.musicOutput(preferred:preferred)
+       guard ids != self.selectedProcesses else{return}
+       self.selectedProcesses=ids
+       self.startDevice(token,processes:ids)
+      }
+     }
+    }
+    self.focusTimer=timer;timer.resume()
+   } else {self.startDevice(token,processes:nil)}
+  }
+ }
+ private func startDevice(_ token:Int,processes:[AudioObjectID]?){
   stopDevice()
+  queue.sync {analyzer.reset()}
+  if processes?.isEmpty == true {
+   publish(token,false,"Esperando audio de una aplicación de música",pending:true)
+   return
+  }
   do{
-   let description=CATapDescription(stereoGlobalTapButExcludeProcesses:[]);description.name="WirePulse · audio del sistema";description.uuid=UUID();description.isPrivate=true;description.muteBehavior = .unmuted
+   let description = processes.map { CATapDescription(stereoMixdownOfProcesses:$0) }
+     ?? CATapDescription(stereoGlobalTapButExcludeProcesses:[])
+   description.name="WirePulse · audio del sistema";description.uuid=UUID();description.isPrivate=true;description.muteBehavior = .unmuted
    try check(AudioHardwareCreateProcessTap(description,&tap),"Crear captura de audio")
    var format=AudioStreamBasicDescription();var size=UInt32(MemoryLayout<AudioStreamBasicDescription>.size);var address=AudioObjectPropertyAddress(mSelector:kAudioTapPropertyFormat,mScope:kAudioObjectPropertyScopeGlobal,mElement:kAudioObjectPropertyElementMain)
    try check(AudioObjectGetPropertyData(tap,&address,0,nil,&size,&format),"Leer formato")
@@ -142,7 +185,7 @@ final class SystemAudio: ObservableObject {
    let descriptor:[String:Any]=[kAudioAggregateDeviceNameKey:"WirePulse Audio (privado)",kAudioAggregateDeviceUIDKey:"dev.wirepulse.tap.\(UUID().uuidString)",kAudioAggregateDeviceIsPrivateKey:true,kAudioAggregateDeviceTapAutoStartKey:true,kAudioAggregateDeviceTapListKey:[[kAudioSubTapUIDKey:description.uuid.uuidString,kAudioSubTapDriftCompensationKey:true]]]
    try check(AudioHardwareCreateAggregateDevice(descriptor as CFDictionary,&aggregate),"Crear dispositivo privado")
    let rate=format.mSampleRate
-   analyzer.configure(rate:rate)
+   queue.sync {analyzer.configure(rate:rate)}
    try check(AudioDeviceCreateIOProcIDWithBlock(&proc,aggregate,queue){[weak self] _,input,_,_,_ in
     self?.analyzer.ingestPlanar(UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating:input)),rate:rate)
    },"Conectar analizador")
@@ -151,13 +194,13 @@ final class SystemAudio: ObservableObject {
    publish(token,true,"PCM Float32 · \(Int(rate)) Hz · análisis 20–\(Int(rate/2)) Hz")
    let observedTap=tap
    let listener:AudioObjectPropertyListenerBlock={ [weak self] _,_ in
-    self?.control.async{[weak self] in guard let self=self,self.current(token),self.tap==observedTap else{return};self.start()}
+    self?.control.async{[weak self] in guard let self=self,self.current(token),self.tap==observedTap else{return};self.startDevice(token,processes:processes)}
    }
    formatListener=listener
    AudioObjectAddPropertyListenerBlock(tap,&address,.main,listener)
   }catch{stopDevice();publish(token,false,error.localizedDescription+". Revisa Privacidad y seguridad → Grabación de audio del sistema.")}
  }
- func stop(){let token=request(false);DispatchQueue.main.async{[weak self] in guard let self=self,self.matches(token) else{return};self.running=false;self.starting=false;self.status="Audio detenido"};control.async{[weak self] in self?.stopDevice()}}
+ func stop(){let token=request(false);DispatchQueue.main.async{[weak self] in guard let self=self,self.matches(token) else{return};self.running=false;self.starting=false;self.status="Audio detenido"};control.async{[weak self] in self?.focusTimer?.cancel();self?.focusTimer=nil;self?.stopDevice();self?.queue.sync {self?.analyzer.reset()}}}
  private func stopDevice(){if let listener=formatListener,tap != 0{var address=AudioObjectPropertyAddress(mSelector:kAudioTapPropertyFormat,mScope:kAudioObjectPropertyScopeGlobal,mElement:kAudioObjectPropertyElementMain);AudioObjectRemovePropertyListenerBlock(tap,&address,.main,listener)};formatListener=nil;if let proc=proc,aggregate != 0{AudioDeviceStop(aggregate,proc);AudioDeviceDestroyIOProcID(aggregate,proc)};proc=nil;if aggregate != 0{AudioHardwareDestroyAggregateDevice(aggregate);aggregate=0};if tap != 0{AudioHardwareDestroyProcessTap(tap);tap=0}}
  private func check(_ code:OSStatus,_ action:String)throws{if code != noErr{throw NSError(domain:"WirePulse",code:Int(code),userInfo:[NSLocalizedDescriptionKey:"\(action): error \(code)"])}}
 }
