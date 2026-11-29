@@ -7,6 +7,7 @@ import WebKit
 struct SceneItem: Codable, Identifiable, Equatable {
   var id = UUID().uuidString, kind = "orb", name = "Orbe"
   var rotation = 0.0
+  var flipX = false, flipY = false
   var x = 0.35, y = 0.3, width = 0.3, height = 0.4
   var visible = true, locked = false, keepAspect = true, opacity = 1.0
   var asset = "", text = "Tu texto", font = "System", color = "#ffffff"
@@ -30,7 +31,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
 extension SceneItem {
   enum CodingKeys: String, CodingKey {
     case id, kind, name, x, y, width, height, visible, locked, keepAspect, opacity, asset, text,
-      font, color, style, rotation, gradients,textSize,textBold,textItalic,textAlign,textAnimation,textSpeed,textDistance
+      font, color, style, rotation, flipX, flipY, gradients,textSize,textBold,textItalic,textAlign,textAnimation,textSpeed,textDistance
   }
   init(from decoder: Decoder) throws {
     self.init()
@@ -43,6 +44,8 @@ extension SceneItem {
     width = try c.decodeIfPresent(Double.self, forKey: .width) ?? width
     height = try c.decodeIfPresent(Double.self, forKey: .height) ?? height
     rotation = try c.decodeIfPresent(Double.self, forKey: .rotation) ?? 0
+    flipX = try c.decodeIfPresent(Bool.self, forKey: .flipX) ?? false
+    flipY = try c.decodeIfPresent(Bool.self, forKey: .flipY) ?? false
     visible = try c.decodeIfPresent(Bool.self, forKey: .visible) ?? true
     locked = try c.decodeIfPresent(Bool.self, forKey: .locked) ?? false
     keepAspect = try c.decodeIfPresent(Bool.self, forKey: .keepAspect) ?? true
@@ -238,6 +241,9 @@ final class SceneNode: NSView {
     clipsToBounds = next.kind != "orb"
     layer?.masksToBounds = next.kind != "orb"
     if isHidden == next.visible{isHidden = !next.visible}
+    if item?.flipX != next.flipX || item?.flipY != next.flipY {
+      layer?.sublayerTransform = CATransform3DMakeScale(next.flipX ? -1 : 1,next.flipY ? -1 : 1,1)
+    }
     if alphaValue != next.opacity{alphaValue = next.opacity}
     let signature = next.kind + "|" + (["image","widget"].contains(next.kind) ? next.asset : "")
     let rebuild = self.signature != signature

@@ -22,20 +22,25 @@ final class SpectrumAnalyzer {
  deinit{if let fft=fft{vDSP_DFT_DestroySetup(fft)}}
  // Called while capture is stopped, or on the sole input queue before consuming a new format.
  func configure(rate:Double){
-  guard rate.isFinite,rate>0,rate != self.rate else{return}
+  guard rate.isFinite,rate>=8000,rate<=768000,rate != self.rate else{return}
   if let fft=fft{vDSP_DFT_DestroySetup(fft)}
-  beatTracker=BeatTracker();self.rate=rate;count=8192;while Double(count)<rate/6 && count<65536{count *= 2}
+  beatTracker=BeatTracker();self.rate=rate;count=4096;while Double(count)<rate/12 && count<65536{count *= 2}
   fft=vDSP_DFT_zop_CreateSetup(nil,vDSP_Length(count),.FORWARD)!;cursor=0;hop=0;hopSize=max(1,Int(rate/60))
   left=[Float](repeating:0,count:count);right=left;window=left;real=left;imag=left;outReal=left;outImag=left;power=[Float](repeating:0,count:count/2+1)
   vDSP_hann_window(&window,vDSP_Length(count),Int32(vDSP_HANN_NORM));windowSum=window.reduce(0,+)
-  // DC is its own display band. Every positive-frequency FFT bin, including Nyquist,
-  // belongs to exactly one of the remaining logarithmic bands; no gaps or duplicated bins.
-  starts=[0];ends=[1];ranges=[0...(rate/Double(count)*0.5)]
-  let half=count/2;var boundary=1
-  for b in 0..<63{
-   let end=b==62 ? half+1 : max(boundary+1,min(half+1-(62-b),Int(pow(Double(half+1),Double(b+1)/63).rounded())))
-   starts.append(boundary);ends.append(end)
-   ranges.append((Double(boundary)-0.5)*rate/Double(count)...min(rate/2,(Double(end)-0.5)*rate/Double(count)));boundary=end
+  let maximum = rate / 2
+  let binWidth = rate / Double(count)
+  let firstBin = Int(ceil(20 / binWidth))
+  let lastBin = Int(floor(maximum / binWidth))
+  starts.removeAll(); ends.removeAll(); ranges.removeAll()
+  for band in 0..<64 {
+   let low = 20 * pow(maximum / 20, Double(band) / 64)
+   let high = band == 63 ? maximum : 20 * pow(maximum / 20, Double(band + 1) / 64)
+   let first = min(lastBin, max(firstBin, Int((low / binWidth).rounded(.toNearestOrEven))))
+   let end = min(lastBin + 1, max(first + 1, Int((high / binWidth).rounded(.toNearestOrEven)) + 1))
+   starts.append(first)
+   ends.append(end)
+   ranges.append(low...high)
   }
   lock.lock();publishedBeat=BeatFrame();published=[Float](repeating:0,count:64);publishedRate=rate;publishedSize=count;publishedRanges=ranges;peak=0;peakHz=0;lastSample=0;lock.unlock()
  }
@@ -56,6 +61,12 @@ final class SpectrumAnalyzer {
   guard let rData=second.mData else{return};let r=rData.assumingMemoryBound(to:Float.self),rc=max(1,Int(second.mNumberChannels)),available=min(frames,Int(second.mDataByteSize)/4/rc)
   for f in 0..<available{append(l[f*channels],r[f*rc])}
  }
+ private var estimateBpm = true, bassPulses = false
+ func setBeatOptions(estimate:Bool,bass:Bool) {
+  guard estimate != estimateBpm || bass != bassPulses else { return }
+  estimateBpm = estimate; bassPulses = bass; beatTracker = BeatTracker()
+  lock.lock(); publishedBeat = BeatFrame(); lock.unlock()
+ }
  private func analyze(){
   guard let fft=fft else{return};let half=count/2
   for k in 0...half{power[k]=0}
@@ -65,9 +76,17 @@ final class SpectrumAnalyzer {
    for k in 0...half{let scale:Float=(k==0 || k==half ? 1:2)/windowSum;power[k] += (outReal[k]*outReal[k]+outImag[k]*outImag[k])*scale*scale*0.5}
   }
   var bins=[Float](repeating:0,count:64)
-  for band in 0..<64{var sum:Float=0;for k in starts[band]..<ends[band]{sum += power[k]};let magnitude=sqrt(sum/Float(ends[band]-starts[band]));bins[band]=max(0,min(1,(20*log10(max(0.0000001,magnitude))+72)/60))}
+  for band in 0..<64 {
+   let peakPower = power[starts[band]..<ends[band]].max() ?? 0
+   let range = ranges[band]
+   let center = sqrt(range.lowerBound * range.upperBound)
+   let tilt = 2.1 * log2(center / 500)
+   let decibels = 10 * log10(max(1e-12, Double(peakPower))) + tilt
+   bins[band] = Float(min(1, max(0, (decibels + 70) / 70)))
+  }
   var maximum:Float=0;var index=0;for k in 0...half{if power[k]>maximum{maximum=power[k];index=k}}
-  let beat=beatTracker.feed(bands:bins,ranges:ranges,energy:sqrt(power.reduce(0.0){$0+Double($1)}),dt:Double(hopSize)/rate)
+  let energyBins = bassPulses ? starts[0]..<min(power.count,Int(160 * Double(count) / rate)+1) : power.indices
+  let beat=beatTracker.feed(bands:bins,ranges:ranges,energy:sqrt(power[energyBins].reduce(0.0){$0+Double($1)}),dt:Double(hopSize)/rate,estimateBpm:estimateBpm,bassOnly:bassPulses)
   lock.lock();publishedBeat=beat;published=bins;lastSample=ProcessInfo.processInfo.systemUptime;frames+=1;peak=bins.max() ?? 0;peakHz=Double(index)*rate/Double(count);lock.unlock()
  }
  func snapshot()->SpectrumSnapshot{lock.lock();defer{lock.unlock()};return SpectrumSnapshot(bands:published,age:ProcessInfo.processInfo.systemUptime-lastSample,frames:frames,peak:peak,sampleRate:publishedRate,fftSize:publishedSize,binWidthHz:publishedRate/Double(max(1,publishedSize)),peakFrequencyHz:peakHz,beat:publishedBeat.pulse,bpm:publishedBeat.bpm,beatConfidence:publishedBeat.confidence,ranges:publishedRanges)}
@@ -77,6 +96,17 @@ final class SystemAudio: ObservableObject {
  @Published var running=false
  @Published var starting=false
  let analyzer=SpectrumAnalyzer()
+ @Published var estimateBpm = UserDefaults.standard.object(forKey:"estimateBpm") as? Bool ?? true {
+  didSet { UserDefaults.standard.set(estimateBpm,forKey:"estimateBpm"); updateBeatOptions() }
+ }
+ @Published var bassPulses = UserDefaults.standard.bool(forKey:"bassPulses") {
+  didSet { UserDefaults.standard.set(bassPulses,forKey:"bassPulses"); updateBeatOptions() }
+ }
+ init() { updateBeatOptions() }
+ private func updateBeatOptions() {
+  let estimate = estimateBpm, bass = bassPulses
+  queue.async { self.analyzer.setBeatOptions(estimate:estimate,bass:bass) }
+ }
  private var tap:AudioObjectID=0,aggregate:AudioObjectID=0,proc:AudioDeviceIOProcID?
  private var formatListener:AudioObjectPropertyListenerBlock?
  private let queue=DispatchQueue(label:"dev.wirepulse.audio",qos:.userInitiated)
@@ -105,7 +135,7 @@ final class SystemAudio: ObservableObject {
    },"Conectar analizador")
    try check(AudioDeviceStart(aggregate,proc),"Iniciar captura")
    guard current(token) else{stopDevice();return}
-   publish(token,true,"PCM Float32 · \(Int(rate)) Hz · análisis 0–\(Int(rate/2)) Hz")
+   publish(token,true,"PCM Float32 · \(Int(rate)) Hz · análisis 20–\(Int(rate/2)) Hz")
    let observedTap=tap
    let listener:AudioObjectPropertyListenerBlock={ [weak self] _,_ in
     self?.control.async{[weak self] in guard let self=self,self.current(token),self.tap==observedTap else{return};self.start()}

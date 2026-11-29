@@ -1,9 +1,56 @@
 import SwiftUI
 import AppKit
-struct GradientEditorView:View {
- @Binding var gradient:GradientSpec
- var gesture:(Bool)->Void={_ in}
- var body:some View{DisclosureGroup(L10n.text("Gradiente")){VStack(alignment:.leading){Toggle(L10n.text("Activar gradiente"),isOn:$gradient.enabled);ColorPicker(L10n.text("Segundo color"),selection:Binding(get:{Color(nsColor:NSColor(hex:gradient.end))},set:{gradient.end=NSColor($0).hex}),supportsOpacity:true).disabled(!gradient.enabled);Text(L10n.text("Dirección del gradiente"));Slider(value:$gradient.angle,in:0...360,step:1,onEditingChanged:gesture).disabled(!gradient.enabled)}}}
+
+struct GradientEditorView: View {
+ @Binding var gradient: GradientSpec
+ let start: String
+ var gesture: (Bool)->Void = {_ in}
+ @State private var selected = 0
+ private var points: [GradientPoint] {
+  if let stops = gradient.stops, stops.count >= 2 {return stops}
+  return gradient.palette(start)
+ }
+ private var index: Int {min(selected,points.count-1)}
+ private func update(_ change: (inout GradientPoint)->Void) {
+  var next = points
+  change(&next[index])
+  gradient.stops = next
+ }
+ var body: some View {
+  DisclosureGroup(L10n.text("Gradiente")) {
+   Toggle(L10n.text("Activar gradiente"),isOn:$gradient.enabled)
+   if gradient.enabled {
+    GeometryReader { geometry in
+     let width = max(1,geometry.size.width-16)
+     ZStack(alignment:.leading) {
+      LinearGradient(stops:gradient.palette(start).map {
+       .init(color:Color(nsColor:NSColor(hex:$0.color)),location:$0.offset)
+      },startPoint:.leading,endPoint:.trailing).frame(height:12)
+      ForEach(points.indices,id:\.self) { i in
+       Circle().fill(Color(nsColor:NSColor(hex:points[i].color)))
+        .overlay(Circle().stroke(i == index ? Color.primary : .secondary,lineWidth:i == index ? 3 : 1))
+        .frame(width:16,height:16).offset(x:points[i].offset*width)
+        .gesture(DragGesture(minimumDistance:0,coordinateSpace:.named("gradientBar"))
+         .onChanged { event in
+          if event.translation == .zero {gesture(true)}
+          selected=i
+          var next=points
+          next[i].offset=min(1,max(0,(event.location.x-8)/width))
+          gradient.stops=next
+         }.onEnded {_ in gesture(false)})
+      }
+     }.coordinateSpace(name:"gradientBar")
+    }.frame(height:20)
+    HStack {
+     ColorPicker(L10n.text("Color"),selection:Binding(get:{Color(nsColor:NSColor(hex:points[index].color))},set:{color in update {$0.color=NSColor(color).hex}}))
+     Button("+"){var next=points;next.append(.init(offset:0.5,color:points[index].color));gradient.stops=next;selected=next.count-1}
+     Button("−"){var next=points;next.remove(at:index);selected=min(index,next.count-1);gradient.stops=next}.disabled(points.count<=2)
+    }
+    Text(L10n.text("Dirección del gradiente"))
+    Slider(value:$gradient.angle,in:0...360,step:1,onEditingChanged:gesture)
+   }
+  }
+ }
 }
 struct ColorPropertyView:View {
  let title:String
@@ -11,5 +58,10 @@ struct ColorPropertyView:View {
  @Binding var gradient:GradientSpec
  var supportsOpacity=true
  var gesture:(Bool)->Void={_ in}
- var body:some View{VStack(alignment:.leading){ColorPicker(L10n.text(title),selection:Binding(get:{Color(nsColor:NSColor(hex:color))},set:{color=NSColor($0).hex}),supportsOpacity:supportsOpacity);GradientEditorView(gradient:$gradient,gesture:gesture)}}
+ var body:some View{VStack(alignment:.leading){
+  if gradient.enabled {Text(L10n.text(title))} else {
+   ColorPicker(L10n.text(title),selection:Binding(get:{Color(nsColor:NSColor(hex:color))},set:{color=NSColor($0).hex}),supportsOpacity:supportsOpacity)
+  }
+  GradientEditorView(gradient:$gradient,start:color,gesture:gesture)
+ }}
 }

@@ -22,6 +22,8 @@ struct SettingsView:View {
     if selected=="Reloj" && config.scene==nil{Section(L10n.text("Fuente")){Picker(L10n.text("Fuente del reloj"),selection:$config.clockFont){Text(L10n.text("Sistema")).tag("System");ForEach(EditorChrome.fonts,id:\.self){font in Text(font).tag(font)}}}}
     if selected=="Audio"{
      Section(L10n.text("Audio del sistema")){
+      Toggle(L10n.text("Estimación de BPM"),isOn:$audio.estimateBpm)
+      Toggle(L10n.text("Centrar pulsos en bajos"),isOn:$audio.bassPulses)
       Text(L10n.text(audio.status)).textSelection(.enabled)
       TimelineView(.periodic(from:.now,by:1)){_ in let s=audio.analyzer.snapshot();Text(L10n.text("64 bandas · FFT \(s.fftSize) · \(String(format:"%.2f",s.binWidthHz)) Hz/bin")).font(.caption).foregroundStyle(.secondary)}
       Text(L10n.text("El límite superior es la mitad del muestreo capturado (Nyquist). No cambia la calidad de reproducción ni aumenta la resolución del archivo lossless.")).font(.caption).foregroundStyle(.secondary)

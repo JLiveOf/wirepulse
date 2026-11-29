@@ -253,6 +253,9 @@ final class EditorCanvasView: NSView {
       CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.minX, y: r.midY),
     ]
   }
+  private func rotationHandle(_ rect: CGRect, _ angle: Double) -> CGPoint {
+    Self.rotate(CGPoint(x:rect.midX,y:rect.minY-25),CGPoint(x:rect.midX,y:rect.midY),angle)
+  }
   override func draw(_ dirtyRect: NSRect) {
     guard let item = model.item, item.visible else { return }
     let r = item.rect(bounds.size)
@@ -261,6 +264,9 @@ final class EditorCanvasView: NSView {
     outline.lineWidth = 2
     outline.stroke()
     if !item.locked {
+      let knob = rotationHandle(r,item.rotation)
+      NSColor.systemCyan.setFill()
+      NSBezierPath(ovalIn:CGRect(x:knob.x-5,y:knob.y-5,width:10,height:10)).fill()
       for p in Self.handles(r).map({ Self.rotate($0, CGPoint(x: r.midX, y: r.midY), item.rotation) }
       ) {
         NSColor.white.setFill()
@@ -299,6 +305,10 @@ final class EditorCanvasView: NSView {
             item.rotation)
         }.firstIndex { hypot($0.x - p.x, $0.y - p.y) < 11 } ?? -1
     }
+    if let item = model.item, !item.locked {
+      let knob = rotationHandle(item.rect(bounds.size),item.rotation)
+      if hypot(knob.x-p.x,knob.y-p.y)<11 { handle = 8 }
+    }
     if handle < 0 {
       model.selected =
         model.document.items.last {
@@ -325,6 +335,15 @@ final class EditorCanvasView: NSView {
     let p = convert(event.locationInWindow, from: nil)
     let dx = p.x - start.x
     let dy = p.y - start.y
+    if handle == 8 {
+      var angle = Double(atan2(p.y-initial.midY,p.x-initial.midX) * 180 / .pi + 90)
+      if angle > 180 {angle -= 360}
+      let snapped = (angle/15).rounded()*15
+      if model.snap && !event.modifierFlags.contains(.option) && abs(angle-snapped)<=4 {angle=snapped}
+      model.update { $0.rotation = angle }
+      needsDisplay = true
+      return
+    }
     var r = initial
     if handle < 0 {
       r.origin.x += dx
@@ -430,7 +449,8 @@ struct EditorChrome: View {
           }
           Button(L10n.text("↶")) { model.history(true) }
           Button(L10n.text("↷")) { model.history(false) }
-          Toggle(L10n.text("Ajustar a guías"), isOn: $model.snap).fixedSize()
+          Toggle(L10n.text("Magnetismo"), isOn: $model.snap).fixedSize()
+          Button(L10n.text("Duplicar")) { model.duplicate() }.disabled(model.item == nil || model.item?.locked == true)
           Button(L10n.text("Eliminar objeto")) { model.delete() }.disabled(
             model.item == nil || model.item?.locked == true)
           Button(L10n.text("Propiedades")) { model.inspector.toggle() }
@@ -457,8 +477,8 @@ struct EditorChrome: View {
           Button(L10n.text("Sin giro")) { model.change { $0.rotation = 0 } }
         }
         HStack {
-          Button(L10n.text("Duplicar")) { model.duplicate() }
-          Button(L10n.text("Eliminar")) { model.delete() }
+          Button(L10n.text("Invertir a la izquierda")) { model.change { $0.flipX.toggle() } }
+          Button(L10n.text("Invertir arriba")) { model.change { $0.flipY.toggle() } }
         }
         HStack {
           Button(L10n.text("Centrar")) {

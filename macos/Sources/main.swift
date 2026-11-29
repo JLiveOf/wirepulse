@@ -120,7 +120,7 @@ if CommandLine.arguments.contains("--scene-self-test"){
   pcm.withUnsafeBufferPointer{analyzer.ingest($0.baseAddress!,frames:count,channels:1,rate:Double(rate))};let bpm=analyzer.snapshot().bpm;precondition(abs(bpm-expected)<8,"PCM tempo estimate differs");print("PASS PCM kick audio \(expected) BPM estimated as \(bpm)")
  }
  var motion=BackgroundMotion();for _ in 0..<60{motion.advance(dt:1/60,base:20,direction:135,boost:3,beat:0,bpm:0,paused:false)};precondition(abs(motion.x+sqrt(200))<0.000001 && abs(motion.y-sqrt(200))<0.000001)
- let date=Date(timeIntervalSince1970:13*3600+5*60),oldZone=NSTimeZone.default;NSTimeZone.default=TimeZone(secondsFromGMT:0)!;precondition(ClockOverlay.text(date,hours24:true)=="13:05" && ClockOverlay.text(date,hours24:false)=="01:05 PM");NSTimeZone.default=oldZone
+ let date=Date(timeIntervalSince1970:13*3600+5*60),oldZone=NSTimeZone.default;NSTimeZone.default=TimeZone(secondsFromGMT:0)!;precondition(ClockOverlay.text(date,hours24:true)=="13:05" && ClockOverlay.text(date,hours24:false)=="01:05 PM" && ClockOverlay.text(date,hours24:true,seconds:true)=="13:05:00" && ClockOverlay.text(date,hours24:false,seconds:true)=="01:05:00 PM");NSTimeZone.default=oldZone
  print("PASS clock 12/24-hour formatting and silent constant diagonal movement with beat decay");exit(0)
 }
 if CommandLine.arguments.contains("--startup-self-test"){
@@ -170,9 +170,9 @@ if CommandLine.arguments.contains("--self-test"){
    signal.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:$0.count,channels:1,rate:rate)}
    let s=a.snapshot();precondition(abs(s.peakFrequencyHz-frequency)<=s.binWidthHz)
    precondition(s.maximumHz==rate/2 && s.peak>0.1 && s.ranges.count==64)
-   precondition(s.ranges.first!.lowerBound==0 && s.ranges.last!.upperBound==rate/2)
+   precondition(s.ranges.first!.lowerBound==20 && s.ranges.last!.upperBound==rate/2)
    for i in 1..<64{precondition(abs(s.ranges[i-1].upperBound-s.ranges[i].lowerBound)<0.000001)}
-   print("PASS \(Int(rate)) Hz: tone \(frequency) → \(s.peakFrequencyHz) Hz; full range 0–\(s.maximumHz), FFT \(s.fftSize)")
+   print("PASS \(Int(rate)) Hz: tone \(frequency) → \(s.peakFrequencyHz) Hz; full range 20–\(s.maximumHz), FFT \(s.fftSize)")
   }
  }
  let a=SpectrumAnalyzer(),rate=48000.0,n=32768
@@ -181,10 +181,10 @@ if CommandLine.arguments.contains("--self-test"){
  stereo.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:2,rate:rate)}
  let opposite=a.snapshot();precondition(opposite.peak>0.5 && abs(opposite.peakFrequencyHz-1000)<=opposite.binWidthHz)
  stereo=[Float](repeating:0,count:n*2);stereo.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:2,rate:rate)};precondition(a.snapshot().bands.allSatisfy{$0==0})
- let dc=[Float](repeating:0.1,count:n);dc.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:1,rate:rate)};precondition(a.snapshot().bands[0]>0.5)
+ let dc=[Float](repeating:0.1,count:n);dc.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:1,rate:rate)};precondition(a.snapshot().bands.allSatisfy{$0==0})
  let nyquist=(0..<n).map{Float($0%2==0 ? 0.4:-0.4)};nyquist.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:1,rate:rate)}
  precondition(abs(a.snapshot().peakFrequencyHz-rate/2)<=a.snapshot().binWidthHz && a.snapshot().bands[63]>0)
- print("PASS: opposite-phase stereo retains energy; silence is zero; DC and Nyquist endpoints are covered")
+ print("PASS: opposite-phase stereo retains energy; silence is zero; DC is excluded and Nyquist is covered")
  exit(0)
 }
 if let index=CommandLine.arguments.firstIndex(of:"--render-preview"),CommandLine.arguments.count>index+1{
