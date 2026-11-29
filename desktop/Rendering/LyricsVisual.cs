@@ -55,7 +55,7 @@ internal sealed class LyricsVisual : Control
 
     static bool SameRows(LyricsDisplay a, LyricsDisplay b) =>
         a.Previous == b.Previous && a.Current == b.Current && a.Next == b.Next &&
-        a.LineId == b.LineId && a.HasContext == b.HasContext && a.Gap == b.Gap;
+        a.Credit == b.Credit && a.LineId == b.LineId && a.HasContext == b.HasContext && a.Gap == b.Gap;
 
     static Row GetRow(LyricsDisplay frame, int index) => index switch
     {
@@ -78,8 +78,16 @@ internal sealed class LyricsVisual : Control
         }
 
         double ease = 1 - Math.Pow(1 - transition, 3);
-        double rowHeight = size.Height / 3;
-        using var clip = context.PushClip(new Rect(size));
+        double lyricHeight = size.Height;
+        if (!string.IsNullOrEmpty(current.Credit))
+        {
+            var credit = new FormattedText(current.Credit, CultureInfo.CurrentCulture,
+                FlowDirection.LeftToRight, Typeface.Default, 10, Brushes.White) { MaxTextWidth = size.Width };
+            lyricHeight = Math.Max(0, size.Height - credit.Height - 2);
+            context.DrawText(credit, new Point((size.Width - credit.Width) / 2, lyricHeight));
+        }
+        double rowHeight = lyricHeight / 3;
+        using var clip = context.PushClip(new Rect(0, 0, size.Width, lyricHeight));
         // Give each lyric one moving visual. A matched line changes position, scale and opacity together.
         for (int i = 0; i < 3; i++)
         {
@@ -109,7 +117,7 @@ internal sealed class LyricsVisual : Control
             Draw(row, Center(row) - ease * rowHeight * .18, row.Scale, row.Opacity * (1 - ease), outgoing: true);
         }
 
-        double Center(Row row) => row.Context ? (row.Index + .5) * rowHeight : size.Height / 2;
+        double Center(Row row) => row.Context ? (row.Index + .5) * rowHeight : lyricHeight / 2;
 
         void Draw(Row row, double center, double scale, double fade, bool outgoing = false)
         {
@@ -145,7 +153,7 @@ internal sealed class LyricsVisual : Control
             var typeface = new Typeface(item.Font == "System" ? FontFamily.Default : new FontFamily(item.Font),
                 item.TextItalic ? FontStyle.Italic : FontStyle.Normal,
                 item.TextBold || contextual ? FontWeight.SemiBold : FontWeight.Normal);
-            double height = (contextual ? rowHeight : size.Height) * .92;
+            double height = (contextual ? rowHeight : lyricHeight) * .92;
             double width = size.Width * .94;
             FormattedText Format(double fontSize) =>
                 new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, Math.Max(.25, fontSize), ink)

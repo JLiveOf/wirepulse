@@ -1,7 +1,7 @@
-# WirePulse 5.0.0-beta.3 · Kaito
+# WirePulse 5.0.0-beta.4 · Kaito
 
-- **Letras.** Cada línea se desplaza como una sola pieza de texto durante la transición. Cider puede proporcionar tiempos por palabra para el barrido. Los intervalos sin canto muestran tres puntos animados.
-- **Gradiente de portada.** Mezcla continua en tiempo real. Los pulsos del audio realzan brevemente los colores.
-- **Orbe con imagen.** Conserva su geometría al rotar. El pulso de graves cambia el tamaño de la esfera. La deformación de vértices se mantiene en el orbe original.
+- **Letras de Spotify.** Reproduce una canción en Spotify para encontrar su letra en LRCLIB sin necesidad de una clave.
+- **Texturas y tarjeta musical.** El orbe con imagen respeta la opacidad y la orientación de la textura. La barra de progreso se alinea con el tiempo restante.
+- **Giro con el ratón.** Arrastra el tirador redondo para girar un objeto. Las divisiones del espectro siguen su orientación.
 
 Beta para Windows x64 y Linux x64.

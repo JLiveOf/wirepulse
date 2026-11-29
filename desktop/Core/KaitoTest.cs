@@ -44,6 +44,20 @@ internal static class KaitoTest
             new SceneItem { Kind = "orb", OrbMode = "original" }.ShowsStyle("deformation"),
             "Only the original orb offers vertex deformation");
 
+        var spotify = new Track("Spotify", "Rock & Roll", "The Artist", Duration: 180, Position: 8);
+        using var mock = new HttpClient(new LrclibFixture(
+            """{"trackName":"Rock & Roll","artistName":"The Artist","duration":180,"syncedLyrics":"[00:02.10]First\n[00:07.00]Second\n[00:09.00]\n[00:12.00]Third"}"""));
+        var song = MediaService.FetchSpotifyLyrics(mock, "", spotify, default).GetAwaiter().GetResult();
+        Require(song.Timed && MediaService.DisplayLyrics(spotify, song) is
+            { Current: "Second", Previous: "First", Next: "Third", Credit: "LRCLIB" } &&
+            MediaService.DisplayLyrics(spotify with { Position = 10 }, song).Gap,
+            "Spotify matches LRCLIB synchronized lyrics without an API key");
+        using var wrongDuration = new HttpClient(new LrclibFixture(
+            """{"trackName":"Rock & Roll","artistName":"The Artist","duration":150,"plainLyrics":"Wrong version"}""",
+            "fixture-app"));
+        Require(MediaService.FetchSpotifyLyrics(wrongDuration, "fixture-app", spotify, default)
+            .GetAwaiter().GetResult().Lines.Length == 0, "LRCLIB rejects mismatched recordings");
+
         var size = new Size(1024, 768);
         var document = new SceneDocument
         {
@@ -58,18 +72,39 @@ internal static class KaitoTest
         try
         {
             using var source = new SKBitmap(16, 16);
-            source.Erase(new SKColor(225, 40, 100));
+            for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++)
+                source.SetPixel(x, y, y < 8 ? (x < 8 ? SKColors.Red : SKColors.Green) : SKColors.Blue);
             using (var png = source.Encode(SKEncodedImageFormat.Png, 100))
             using (var file = File.Create(path))
                 png.SaveTo(file);
             using var destination = new SKBitmap(128, 128);
             using var canvas = new SKCanvas(destination);
             using var texture = new OrbTexture();
-            Require(texture.Draw(canvas, path, .5, 45, 64, 64) &&
-                destination.GetPixel(64, 64).Red > 200 && destination.GetPixel(0, 0).Alpha == 0,
-                "Image texture draws onto the curved orb silhouette");
+            Require(texture.Draw(canvas, path, -Math.PI / 2, 45, 64, 64, .35) &&
+                destination.GetPixel(51, 40).Red > 240 && destination.GetPixel(77, 40).Green > 110 &&
+                destination.GetPixel(64, 82).Blue > 240 &&
+                Math.Abs(destination.GetPixel(51, 40).Alpha - 89) <= 1 &&
+                destination.GetPixel(0, 0).Alpha == 0,
+                "Image texture is upright, unmirrored and composited at the selected opacity");
         }
         finally { File.Delete(path); }
+    }
+
+    sealed class LrclibFixture(string track, string? appId = null) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var uri = request.RequestUri!;
+            var sentId = request.Headers.TryGetValues("Lrclib-App-Id", out var ids) ? ids.Single() : null;
+            Require(uri.Scheme == "https" && uri.Host == "lrclib.net" && uri.Query.Contains("track_name=Rock%20%26%20Roll") &&
+                request.Headers.UserAgent.ToString().StartsWith("WirePulse/") && sentId == appId &&
+                !request.Headers.Contains("Lrclib-Api-Key"), "LRCLIB request identifies the desktop client");
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(uri.AbsolutePath == "/api/search" ? "[" + track + "]" : track)
+            });
+        }
     }
 
     static void Require(bool condition, string message)

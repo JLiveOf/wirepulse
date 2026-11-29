@@ -541,6 +541,11 @@
   "Tipo de fondo": "Background type",
   "Gradiente de portada": "Cover gradient",
   "Letras": "Lyrics",
+  "LRCLIB": "LRCLIB",
+  "ID de LRCLIB inválido. Revísalo en Conexiones de terceros o deja el campo vacío.": "Invalid LRCLIB app ID. Check it in Third-party connections or leave the field empty.",
+  "ID público de LRCLIB (opcional)": "LRCLIB public app ID (optional)",
+  "LRCLIB funciona sin clave. Si quieres un ID opcional, crea una aplicación de cliente en lrclib.net/developers y pega su ID público aquí.": "To show Spotify lyrics, enter your LRCLIB public app ID (optional) under Third-party connections.",
+  "La letra solo es compatible con Cider y Spotify": "Lyrics are supported only with Cider and Spotify",
   "Tipo de espectro": "Spectrum type",
   "Minimalista": "Minimal",
   "Color minimalista": "Minimal spectrum color",
@@ -572,5 +577,11 @@
   "Gradiente continuo y reactivo": "Continuous, reactive gradient",
   "El fondo de portada se mezcla en tiempo real y sus colores se intensifican brevemente con el pulso del audio.": "The cover gradient blends in real time and its colors briefly intensify with the beat.",
   "Orbe con imagen estable": "Stable textured orb",
-  "El orbe con textura mantiene sus vértices y conserva el pulso uniforme de tamaño.": "The textured orb keeps its shape while retaining the uniform size pulse."
+  "El orbe con textura mantiene sus vértices y conserva el pulso uniforme de tamaño.": "The textured orb keeps its shape while retaining the uniform size pulse.",
+  "Letras de Spotify": "Spotify lyrics",
+  "Reproduce una canción en Spotify para encontrar su letra en LRCLIB sin necesidad de una clave.": "Add your LRCLIB public app ID (optional) under Third-party connections to show Spotify lyrics.",
+  "Texturas y tarjeta musical": "Textures and music card",
+  "El orbe con imagen respeta la opacidad y la orientación de la textura. La barra de progreso se alinea con el tiempo restante.": "The textured orb respects opacity and image orientation. The progress bar aligns with the remaining time.",
+  "Giro con el ratón": "Rotate with the mouse",
+  "Arrastra el tirador redondo para girar un objeto. Las divisiones del espectro siguen su orientación.": "Drag the round handle to rotate an object. Spectrum segments follow its orientation."
 }

@@ -5,14 +5,14 @@ namespace WirePulse;
 
 internal readonly record struct LyricWord(int Offset, int Length, double Start, double End);
 internal readonly record struct LyricsDisplay(string Previous, string Current, string Next, bool Hideable = false,
-    bool HasContext = false, bool Gap = false, LyricWord[]? Words = null, int LineId = -1, bool Playing = false);
+    bool HasContext = false, bool Gap = false, LyricWord[]? Words = null, int LineId = -1, bool Playing = false, string Credit = "");
 
 public sealed partial class MediaService
 {
     static readonly HttpClient LyricsHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(60) };
-    sealed record LyricLine(double Start, double End, string Text, LyricWord[] Words);
-    sealed record LyricResult(LyricLine[] Lines, bool Timed, bool Instrumental, bool Retry = false, bool Unauthorized = false);
+    internal sealed record LyricLine(double Start, double End, string Text, LyricWord[] Words);
+    internal sealed record LyricResult(LyricLine[] Lines, bool Timed, bool Instrumental, bool Retry = false, bool Unauthorized = false, string Credit = "");
     (string Host, string Token, string Id, string Title, string Artist)? lyricKey;
     Task<LyricResult>? lyricRequest;
     CancellationTokenSource? lyricCancellation;
@@ -24,11 +24,13 @@ public sealed partial class MediaService
     {
         var token = settings.CiderToken;
         var track = Current;
+        if (track is { Provider: "Spotify", Title.Length: > 0 }) return SpotifyLyrics(track);
+        CancelSpotifyLyrics();
         var instructions = new LyricsDisplay("", L10n.Text(LyricsTokenInstructions), "");
         if (track.Title.Length > 0 && track.Provider != "Cider")
         {
             CancelLyrics();
-            return new("", L10n.Text("La letra solo es compatible con Cider"), "");
+            return new("", L10n.Text("La letra solo es compatible con Cider y Spotify"), "");
         }
         if (string.IsNullOrWhiteSpace(token) || ciderAuthorizationRejected ||
             !Uri.TryCreate(settings.CiderUrl, UriKind.Absolute, out var host) ||
@@ -62,6 +64,13 @@ public sealed partial class MediaService
         if (lyricRequest is not { IsCompletedSuccessfully: true }) return new("", L10n.Text("Buscando letra…"), "");
         var result = lyricRequest.Result;
         if (result.Unauthorized) return instructions;
+        return DisplayLyrics(track, result);
+    }
+
+    internal static LyricsDisplay DisplayLyrics(Track track, LyricResult result) => FormatLyrics(track, result) with { Credit = result.Credit };
+
+    static LyricsDisplay FormatLyrics(Track track, LyricResult result)
+    {
         if (result.Instrumental) return new("", L10n.Text("Canción instrumental"), "", true);
         if (result.Lines.Length == 0) return new("", L10n.Text("Letra no encontrada"), "", true);
         if (!result.Timed) return new("", string.Join("\\n", result.Lines.Select(l => l.Text)), "");

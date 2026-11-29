@@ -15,6 +15,8 @@ public sealed record VisualizerOptions(bool Sphere, bool Full, bool Spectrum, bo
     public bool Optimized{get;init;}=true;
     public SKColor? MinimalSpectrum { get; init; }
     public string OrbTexture { get; init; } = "";
+    public double TextureOpacity { get; init; } = 1;
+    public bool SmoothSpectrumEdges { get; init; }
     public SpaceOptions? Space{get;init;}
     static SKColor ToSkia(string text) { var c = Avalonia.Media.Color.Parse(text); return new SKColor(c.R, c.G, c.B, c.A); }
     public static VisualizerOptions Read(Settings s) => new(s.On("sphere"), s.On("fullmesh"), s.On("spectrum"), s.On("segmented"), (int)s.N("density"), s.N("radius"), s.N("sphereX"), s.N("sphereY"), s.N("deformation"), s.N("pulse"), s.N("rotation"), s.N("linewidth"), s.N("glow"), s.N("opacity"), ToSkia(s.Text("wirecolor")), s.N("spectrumX"), s.N("spectrumY"), s.N("spectrumWidth"), s.N("spectrumHeight"), s.N("gate"), s.N("sensitivity"), s.N("bass"), s.N("smoothing"), s.RenderProfile){WireGradient=s.Gradient("wirecolor"),Space=SpaceOptions.Read(s),Quality=s.N("quality"),Optimized=s.On("orboptimized")};
@@ -43,7 +45,8 @@ public sealed class VisualizerPainter : IDisposable
     void Orb(SKCanvas c, double w, double h, double time, double bass, VisualizerOptions o, bool gpu)
     {
         double radius = h * o.Radius / 100 * (1 + bass * o.Pulse), x = w * o.X / 100, y = h * o.Y / 100;
-        if (o.OrbTexture.Length > 0 && (texture ??= new()).Draw(c, o.OrbTexture, angle, radius, x, y)) return;
+        if (o.OrbTexture.Length > 0 && (texture ??= new()).Draw(c, o.OrbTexture, angle, radius, x, y, o.TextureOpacity)) return;
+        if (o.OrbTexture.Length > 0) o = o with { Opacity = o.Opacity * o.TextureOpacity };
         line.Shader=wireShader.Get(o.WireGradient,o.Color,w,h);var ink=line.Shader!=null?SKColors.White:o.Color;
         int wanted = Math.Clamp(o.Density, 8, 72); if (o.Profile == "Ligero") wanted = Math.Min(wanted, 24); else if (o.Profile == "Automático") wanted = Math.Clamp((int)(wanted * Volatile.Read(ref detail)), Math.Min(12, wanted), wanted);
         if (mesh == null || density != wanted) { density = wanted; mesh = new(density); projected = new Vector3[mesh.Vertices.Length]; far = new SKPoint[mesh.Edges.Length * 2]; near = new SKPoint[far.Length]; }
@@ -57,7 +60,8 @@ public sealed class VisualizerPainter : IDisposable
     void Leds(SKCanvas c, double w, double h, double dt, VisualizerOptions o)
     {
         double x = w * o.SpectrumX / 100, y = h * o.SpectrumY / 100, height = h * o.SpectrumH / 100, max = w * o.SpectrumW / 100, row = height / 64, step = Math.Max(4, w / 240), bar = Math.Max(1, row * .68);
-        c.Save(); c.Translate((float)x, (float)y); if (o.Segmented) { if (segments == null || segmentWidth != max || segmentHeight != height || segmentStep != step) { segments?.Dispose(); segments = new(); for (double k = 0; k < max; k += step) segments.AddRect(new((float)k, 0, (float)Math.Min(k + step - 1, max), (float)height)); segmentWidth = max; segmentHeight = height; segmentStep = step; } c.ClipPath(segments, SKClipOperation.Intersect, false); }
+        fill.IsAntialias = gradient.IsAntialias = o.SmoothSpectrumEdges;
+        c.Save(); c.Translate((float)x, (float)y); if (o.Segmented) { if (segments == null || segmentWidth != max || segmentHeight != height || segmentStep != step) { segments?.Dispose(); segments = new(); for (double k = 0; k < max; k += step) segments.AddRect(new((float)k, 0, (float)Math.Min(k + step - 1, max), (float)height)); segmentWidth = max; segmentHeight = height; segmentStep = step; } c.ClipPath(segments, SKClipOperation.Intersect, o.SmoothSpectrumEdges); }
         if (o.MinimalSpectrum is { } ink) fill.Color = ink;
         for (int i = 0; i < 64; i++) { double len = smooth[63 - i] * max; peaks[i] = Math.Max(len, peaks[i] - dt * max * .25); if (len < .01) continue; c.Save(); c.Translate(0, (float)(i * row)); c.Scale((float)len, (float)bar); c.DrawRect(0, 0, 1, 1, o.MinimalSpectrum.HasValue ? fill : gradient); c.Restore(); }
         c.Restore(); if (o.MinimalSpectrum.HasValue) return; fill.Color = new SKColor(255, 30, 60, 115); for (int i = 0; i < 64; i++) if (peaks[i] > 3) c.DrawRect((float)(x + peaks[i]), (float)(y + i * row), 1, (float)bar, fill);

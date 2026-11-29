@@ -64,7 +64,7 @@ public sealed partial class MediaService(Settings settings)
         return paused;
 #endif
     }
-    public static string Provider(string id, string url = "") { var x = id.ToLowerInvariant(); if (x.Contains("cider")) return "Cider"; if (x.Contains("spotify")) return "Spotify"; if (Uri.TryCreate(url, UriKind.Absolute, out var u)) { if (u.Host == "music.youtube.com") return "YouTube Music"; if (u.Host == "youtube.com" || u.Host.EndsWith(".youtube.com") || u.Host == "youtu.be") return "YouTube"; if (u.Host == "music.apple.com") return "Apple Music"; } if (x.Contains("applemusic") || x.Contains("apple.music")) return "Apple Music"; if (x.Contains("chrome") || x.Contains("chromium")) return "Chrome"; if (x.Contains("firefox")) return "Firefox"; return id.Split('.')[0]; }
+    public static string Provider(string id, string url = "") { var x = id.ToLowerInvariant(); if (x.Contains("cider")) return "Cider"; if (x.Contains("spotify")) return "Spotify"; if (Uri.TryCreate(url, UriKind.Absolute, out var u)) { if (u.Host == "open.spotify.com") return "Spotify"; if (u.Host == "music.youtube.com") return "YouTube Music"; if (u.Host == "youtube.com" || u.Host.EndsWith(".youtube.com") || u.Host == "youtu.be") return "YouTube"; if (u.Host == "music.apple.com") return "Apple Music"; } if (x.Contains("applemusic") || x.Contains("apple.music")) return "Apple Music"; if (x.Contains("chrome") || x.Contains("chromium")) return "Chrome"; if (x.Contains("firefox")) return "Firefox"; return id.Split('.')[0]; }
     async Task<Track?> Cider()
     {
         if (!Uri.TryCreate(settings.CiderUrl, UriKind.Absolute, out var host) || !host.IsLoopback || host.Scheme != "http") return null;

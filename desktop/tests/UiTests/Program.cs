@@ -50,6 +50,14 @@ var canvas=new EditorCanvas(()=>scene){Snapping=false};var editorHost=new Window
 var dragStart=scene.Items[0].Bounds(canvas.Bounds.Size).Center;editorHost.MouseDown(dragStart,Avalonia.Input.MouseButton.Left);editorHost.MouseMove(dragStart+new Vector(75,40));editorHost.MouseUp(dragStart+new Vector(75,40),Avalonia.Input.MouseButton.Left);Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 var moved=scene.Items[0].Bounds(canvas.Bounds.Size);if(Math.Abs(moved.X-175)>1||Math.Abs(moved.Y-100)>1)throw new Exception("Pointer drag did not move image independently");
 var handle=moved.BottomRight;editorHost.MouseDown(handle,Avalonia.Input.MouseButton.Left);editorHost.MouseMove(handle+new Vector(50,30));editorHost.MouseUp(handle+new Vector(50,30),Avalonia.Input.MouseButton.Left);Avalonia.Threading.Dispatcher.UIThread.RunJobs();if(Math.Abs(scene.Items[0].Bounds(canvas.Bounds.Size).Width-250)>1)throw new Exception("Pointer resize failed");
+var unrotated=scene.Items[0].Bounds(canvas.Bounds.Size);
+var grip=new Point(unrotated.Center.X,unrotated.Top-23);
+var quarterTurn=SceneGeometry.Rotate(grip,unrotated.Center,90);
+editorHost.MouseDown(grip,Avalonia.Input.MouseButton.Left);editorHost.MouseMove(quarterTurn);
+editorHost.MouseUp(quarterTurn,Avalonia.Input.MouseButton.Left);
+if(Math.Abs(scene.Items[0].Rotation-90)>.01||scene.Items[0].Bounds(canvas.Bounds.Size)!=unrotated)
+    throw new Exception("Rotation grip changed the position/size or missed the angle");
+Console.WriteLine("PASS actual rotation grip pointer drag preserves bounds");
 var before=scene.Items[0].Clone();scene.Items[0].Locked=true;editorHost.MouseDown(moved.Center,Avalonia.Input.MouseButton.Left);editorHost.MouseMove(moved.Center+new Vector(100,100));editorHost.MouseUp(moved.Center+new Vector(100,100),Avalonia.Input.MouseButton.Left);if(scene.Items[0].X!=before.X)throw new Exception("Locked image moved");editorHost.Close();
 var rect=new Rect(390,100,200,100);var snapped=SceneGeometry.Move(rect,new Vector(7,0),new Size(1000,600),[],true);var free=SceneGeometry.Move(rect,new Vector(7,0),new Size(1000,600),[],false);if(snapped.Rect.Center.X!=500||free.Rect.X!=397)throw new Exception("Optional screen-center snapping failed");Console.WriteLine("PASS actual pointer drag/resize, locked objects and optional snapping");
 var preview=right.Preview();preview.Scene=SceneDocument.Migrate(right,new Size(1920,1080));var originalX=right.N("sphereX");preview.Scene.Items[1].X=.2;preview.Set("sphereX",3d);if(right.Scene!=null||right.N("sphereX")!=originalX)throw new Exception("Draft edited original preferences");var duplicate=preview.Scene.Items[1].Clone();duplicate.Style["wirecolor"]=System.Text.Json.Nodes.JsonValue.Create("#00ff00");if(preview.Scene.Items[1].Style["wirecolor"]?.ToString()=="#00ff00")throw new Exception("Duplicate shares mutable style");Console.WriteLine("PASS legacy migration, cancelled draft isolation and deep-copy object styles");

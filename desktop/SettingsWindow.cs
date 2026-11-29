@@ -47,6 +47,7 @@ public sealed class SettingsWindow : Window
         if (group == "Conexiones de terceros")
         {
             Label("Cider es una aplicación de terceros. WirePulse no está afiliado a Cider ni a Apple.");
+            Label(MediaService.LrclibInstructions); Input("ID público de LRCLIB (opcional)", global.LrclibAppId, s => { global.LrclibAppId = s.Trim(); global.Save(); });
             Label(MediaService.LyricsTokenInstructions); Input("Dirección local de Cider", global.CiderUrl, s => { if (Uri.TryCreate(s, UriKind.Absolute, out var u) && u.IsLoopback && u.Scheme == "http") { if (s != global.CiderUrl) global.CiderToken = ""; global.CiderUrl = s; global.Save(); } }); Input("Token de Cider", global.CiderToken, s => { global.CiderToken = s; global.Save(); }, true);
         }
         foreach (var spec in target.Specs.Where(x => x.Group == group && !EditorWindow.LayoutKeys.Contains(x.Key) && (target.Scene==null || group is "Audio" or "Fondo" or "Rendimiento")))

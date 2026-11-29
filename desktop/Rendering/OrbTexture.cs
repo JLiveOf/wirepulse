@@ -11,6 +11,7 @@ internal sealed class OrbTexture : IDisposable
     readonly Vector3[] projected;
     readonly SKPoint[] points = new SKPoint[Columns * Density * 6];
     readonly SKPoint[] texture = new SKPoint[Columns * Density * 6];
+    readonly SKPaint alpha = new();
     readonly SKPaint paint = new() { IsAntialias = true };
     SKBitmap? bitmap;
     SKShader? shader;
@@ -18,7 +19,7 @@ internal sealed class OrbTexture : IDisposable
 
     public OrbTexture() => projected = new Vector3[mesh.Vertices.Length];
 
-    public bool Draw(SKCanvas canvas, string asset, double angle, double radius, double x, double y)
+    public bool Draw(SKCanvas canvas, string asset, double angle, double radius, double x, double y, double opacity = 1)
     {
         if (path != asset)
         {
@@ -47,7 +48,13 @@ internal sealed class OrbTexture : IDisposable
         if (count == 0) return true;
         using var vertices = SKVertices.CreateCopy(SKVertexMode.Triangles, points[..count], texture[..count], null);
         paint.Color = SKColors.White;
+        if (opacity < 1)
+        {
+            alpha.Color = SKColors.White.WithAlpha((byte)Math.Round(Math.Clamp(opacity, 0, 1) * 255));
+            canvas.SaveLayer(alpha);
+        }
         canvas.DrawVertices(vertices, SKBlendMode.Modulate, paint);
+        if (opacity < 1) canvas.Restore();
         return true;
 
         void Add(int ia, int ib, int ic, int ua, int va, int ub, int vb, int uc, int vc)
@@ -64,7 +71,7 @@ internal sealed class OrbTexture : IDisposable
         void Push(Vector3 point, int u, int v)
         {
             points[count] = new(point.X, point.Y);
-            texture[count++] = new(u * bitmap.Width / (float)Columns, v * bitmap.Height / (float)Density);
+            texture[count++] = new((Columns - u) * bitmap.Width / (float)Columns, (Density - v) * bitmap.Height / (float)Density);
         }
     }
 
@@ -74,6 +81,7 @@ internal sealed class OrbTexture : IDisposable
     public void Dispose()
     {
         paint.Dispose();
+        alpha.Dispose();
         shader?.Dispose();
         bitmap?.Dispose();
     }

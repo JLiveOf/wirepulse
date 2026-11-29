@@ -1,17 +1,17 @@
 {
-  "version": "5.0.0-beta.3",
+  "version": "5.0.0-beta.4",
   "features": [
     {
-      "title": "Letras con barrido",
-      "description": "Las líneas cambian de posición suavemente, con barrido por palabra cuando Cider ofrece esos tiempos y tres puntos durante los intervalos sin voz."
+      "title": "Letras de Spotify",
+      "description": "Reproduce una canción en Spotify para encontrar su letra en LRCLIB sin necesidad de una clave."
     },
     {
-      "title": "Gradiente continuo y reactivo",
-      "description": "El fondo de portada se mezcla en tiempo real y sus colores se intensifican brevemente con el pulso del audio."
+      "title": "Texturas y tarjeta musical",
+      "description": "El orbe con imagen respeta la opacidad y la orientación de la textura. La barra de progreso se alinea con el tiempo restante."
     },
     {
-      "title": "Orbe con imagen estable",
-      "description": "El orbe con textura mantiene sus vértices y conserva el pulso uniforme de tamaño."
+      "title": "Giro con el ratón",
+      "description": "Arrastra el tirador redondo para girar un objeto. Las divisiones del espectro siguen su orientación."
     }
   ]
 }
