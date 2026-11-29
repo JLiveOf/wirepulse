@@ -9,7 +9,7 @@ using SkiaSharp;
 
 namespace WirePulse;
 
-internal sealed class CoverGradient(MediaService media) : Control, IDisposable
+internal sealed class CoverGradient(MediaService media, bool custom = false) : Control, IDisposable
 {
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
     static readonly Color[] Idle = [Color.Parse("#191529"), Color.Parse("#243564"), Color.Parse("#552a56")];
@@ -27,11 +27,27 @@ internal sealed class CoverGradient(MediaService media) : Control, IDisposable
     double phase;
     bool disposed;
 
+    GradientSpec? customSpec;
+    double[] coverage = [];
+    public void ConfigurePalette(GradientSpec gradient)
+    {
+        if (customSpec == gradient) return;
+        customSpec = gradient;
+        var stops = gradient.PointsFor("#361870");
+        coverage = stops.Select((stop, index) =>
+        {
+            double left = index == 0 ? 0 : (stops[index - 1].Offset + stop.Offset) / 2;
+            double right = index == stops.Length - 1 ? 1 : (stop.Offset + stops[index + 1].Offset) / 2;
+            return Math.Clamp(Math.Sqrt((right - left) * stops.Length), .4, 1.5);
+        }).ToArray();
+        SetPalette(stops.Select(p => Color.Parse(p.Color)).ToArray());
+    }
+
     public void Advance(double dt, bool paused, SpectrumFrame audio)
     {
         var track = media.Current;
         var nextKey = string.Join('|', track.Provider, track.Title, track.Artist, track.Album, track.Artwork);
-        if (key != nextKey)
+        if (!custom && key != nextKey)
         {
             key = nextKey;
             request?.Cancel();
@@ -120,7 +136,7 @@ internal sealed class CoverGradient(MediaService media) : Control, IDisposable
 
     void SetPalette(Color[] next)
     {
-        from = Enumerable.Range(0, WashCount + 1).Select(Sample).ToArray();
+        from = Enumerable.Range(0, Math.Max(WashCount + 1, Math.Max(palette.Length, next.Length))).Select(Sample).ToArray();
         palette = next;
         blend = 0;
     }
@@ -141,11 +157,12 @@ internal sealed class CoverGradient(MediaService media) : Control, IDisposable
         previousPulse = pulse;
         double light = Math.Clamp(Brightness / 100, 0, 1);
         var ground = Sample(0);
-        Span<(double X, double Y, double InverseRadius, Color Ink)> washes = stackalloc (double, double, double, Color)[WashCount];
-        for (int i = 0; i < WashCount; i++)
+        int count = Math.Max(WashCount, palette.Length);
+        Span<(double X, double Y, double InverseRadius, Color Ink)> washes = count <= 32 ? stackalloc (double, double, double, Color)[count] : new (double, double, double, Color)[count];
+        for (int i = 0; i < count; i++)
         {
             double a = phase * (.75 + i * .13) + i * 2.39996;
-            double radius = .48 + .12 * Math.Sin(a * .77);
+            double radius = (.48 + .12 * Math.Sin(a * .77)) * (coverage.Length == 0 ? 1 : coverage[(i + 1) % coverage.Length]);
             washes[i] = (.5 + Math.Cos(a) * .52, .5 + Math.Sin(a * 1.19) * .49,
                 1 / (radius * radius), Sample(i + 1));
         }

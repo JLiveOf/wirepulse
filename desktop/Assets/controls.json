@@ -480,6 +480,12 @@
     "step": 1
   },
   {
+    "key": "clockseconds", "title": "Mostrar segundos", "kind": "bool", "value": false, "group": "Reloj", "min": 0, "max": 1, "step": 1, "desktopOnly": true
+  },
+  {
+    "key": "clockblink", "title": "Parpadear los dos puntos", "kind": "bool", "value": false, "group": "Reloj", "min": 0, "max": 1, "step": 1, "desktopOnly": true
+  },
+  {
     "key": "clockcolor",
     "title": "Color del reloj",
     "kind": "color",

@@ -47,7 +47,7 @@ internal static class KaitoTest
         var spotify = new Track("Spotify", "Rock & Roll", "The Artist", Duration: 180, Position: 8);
         using var mock = new HttpClient(new LrclibFixture(
             """{"trackName":"Rock & Roll","artistName":"The Artist","duration":180,"syncedLyrics":"[00:02.10]First\n[00:07.00]Second\n[00:09.00]\n[00:12.00]Third"}"""));
-        var song = MediaService.FetchSpotifyLyrics(mock, "", spotify, default).GetAwaiter().GetResult();
+        var song = MediaService.FetchLrclibLyrics(mock, "", spotify, default).GetAwaiter().GetResult();
         Require(song.Timed && MediaService.DisplayLyrics(spotify, song) is
             { Current: "Second", Previous: "First", Next: "Third", Credit: "LRCLIB" } &&
             MediaService.DisplayLyrics(spotify with { Position = 10 }, song).Gap,
@@ -55,8 +55,21 @@ internal static class KaitoTest
         using var wrongDuration = new HttpClient(new LrclibFixture(
             """{"trackName":"Rock & Roll","artistName":"The Artist","duration":150,"plainLyrics":"Wrong version"}""",
             "fixture-app"));
-        Require(MediaService.FetchSpotifyLyrics(wrongDuration, "fixture-app", spotify, default)
+        Require(MediaService.FetchLrclibLyrics(wrongDuration, "fixture-app", spotify, default)
             .GetAwaiter().GetResult().Lines.Length == 0, "LRCLIB rejects mismatched recordings");
+
+        var gradient = new GradientSpec(true) { Stops = [new(1, "#0000ff"), new(.5, "#00ff00"), new(0, "#ff0000")] };
+        gradient = gradient.Clean();
+        using (var bitmap = new SKBitmap(101, 3))
+        using (var canvas = new SKCanvas(bitmap))
+        using (var shader = gradient.Shader(SKColors.White, 100, 3))
+        using (var paint = new SKPaint { Shader = shader })
+        {
+            canvas.DrawPaint(paint);
+            Require(bitmap.GetPixel(50, 1).Green > 245, "Gradient shader honors the middle stop");
+        }
+        Require(ClockText.Format(new DateTime(2026, 1, 1, 15, 5, 9), true,
+            System.Globalization.CultureInfo.InvariantCulture, seconds: true) == "15:05:09", "Clock seconds are optional");
 
         var size = new Size(1024, 768);
         var document = new SceneDocument

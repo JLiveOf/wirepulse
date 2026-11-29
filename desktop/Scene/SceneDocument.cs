@@ -13,7 +13,7 @@ public sealed class SceneItem {
  public double CoverBrightness { get; set; } = 80;
  public bool ShowsStyle(string key) => Kind switch
  {
-     "background" when BackgroundMode == "cover" => false,
+     "background" when BackgroundMode is "cover" or "custom" => false,
      "background" when BackgroundMode == "mesh" => key != "bgdensity",
      "background" or "stars" => key != "bgspacing",
      "mesh" => key != "bgdensity",
@@ -24,6 +24,8 @@ public sealed class SceneItem {
  public bool HideMissingLyrics { get; set; }
  [System.Text.Json.Serialization.JsonIgnore]
  public bool IsBackground => Kind == "background";
+ public bool FlipX { get; set; }
+ public bool FlipY { get; set; }
  public double Rotation{get;set;}
  public bool Visible{get;set;}=true;public bool Locked{get;set;}public bool KeepAspect{get;set;}=true;public double Opacity{get;set;}=1;
  public string Asset{get;set;}="";public string Text{get;set;}="Tu texto";public string Font{get;set;}="System";public string Color{get;set;}="#ffffff";
@@ -44,7 +46,7 @@ public sealed class SceneDocument {
  }
  x.CoverBrightness=Finite(x.CoverBrightness,0,100,80);
  if(x.IsBackground){x.X=x.Y=x.Rotation=0;x.Width=x.Height=1;}
- if(x.BackgroundMode is not ("stars" or "mesh" or "cover"))x.BackgroundMode="stars";
+ if(x.BackgroundMode is not ("stars" or "mesh" or "cover" or "custom"))x.BackgroundMode="stars";
  if(x.SpectrumMode is not ("original" or "minimal"))x.SpectrumMode="original";
  if(x.OrbMode is not ("original" or "image"))x.OrbMode="original";
  if(x.AudioChannel is not ("both" or "left" or "right"))x.AudioChannel="both";

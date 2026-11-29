@@ -24,13 +24,13 @@ public sealed partial class MediaService
     {
         var token = settings.CiderToken;
         var track = Current;
-        if (track is { Provider: "Spotify", Title.Length: > 0 }) return SpotifyLyrics(track);
-        CancelSpotifyLyrics();
+        if (track is { Provider: "Spotify" or "Apple Music", Title.Length: > 0 }) return LrclibLyrics(track);
+        CancelLrclibLyrics();
         var instructions = new LyricsDisplay("", L10n.Text(LyricsTokenInstructions), "");
         if (track.Title.Length > 0 && track.Provider != "Cider")
         {
             CancelLyrics();
-            return new("", L10n.Text("La letra solo es compatible con Cider y Spotify"), "");
+            return new("", L10n.Text("La letra solo es compatible con Cider, Spotify y Apple Music"), "");
         }
         if (string.IsNullOrWhiteSpace(token) || ciderAuthorizationRejected ||
             !Uri.TryCreate(settings.CiderUrl, UriKind.Absolute, out var host) ||

@@ -6,6 +6,7 @@ specs=json.loads((root/'desktop/Assets/controls.json').read_text(encoding='utf8'
 swift=(root/'macos/Sources/Configuration.swift').read_text(encoding='utf8')
 mac={key:(group,kind,args) for key,group,kind,args in re.findall(r'\.init\(id:"([^"]+)",title:"[^"]+",group:"([^"]+)",kind:\.(\w+)(?:\(([^)]+)\))?\)',swift)}
 for spec in specs:
+ if spec.get('desktopOnly'):continue
  key=spec['key'];assert key in mac,f'macOS is missing {key}'
  group,kind,args=mac[key];assert group==spec['group'],f'{key}: group mismatch'
  assert kind==spec['kind'] or (kind,spec['kind']) in [('toggle','bool'),('image','file')],f'{key}: control mismatch {kind}/{spec["kind"]}'

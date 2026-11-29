@@ -31,7 +31,11 @@ public sealed class EditorCanvas:Control {
  }
   if(handle==MoveHandle){selected=document().Items.LastOrDefault(x=>x.Visible&&!x.Locked&&!x.IsBackground&&SceneGeometry.Contains(x.Bounds(Bounds.Size),x.Rotation,point));SelectedId=selected?.Id;SelectionChanged?.Invoke();}if(selected==null||selected.Locked||selected.IsBackground){InvalidateVisual();return;}start=point;initial=selected.Bounds(Bounds.Size);initialRotation=selected.Rotation;startAngle=Angle(initial.Center,point);dragging=true;DragStarted?.Invoke();e.Pointer.Capture(this);e.Handled=true;InvalidateVisual();}
  protected override void OnPointerMoved(PointerEventArgs e){var point=e.GetPosition(this);if(dragging&&Selected is{} item){var delta=point-start;if(handle==RotateHandle){
-   if(Distance(initial.Center,point)>1)item.Rotation=Math.IEEERemainder(initialRotation+Angle(initial.Center,point)-startAngle,360);
+   if(Distance(initial.Center,point)>1){
+    var angle=Math.IEEERemainder(initialRotation+Angle(initial.Center,point)-startAngle,360);
+    var nearest=Math.Round(angle/15)*15;
+    item.Rotation=Snapping&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt)&&Math.Abs(nearest-angle)<=4?nearest:angle;
+   }
    vertical=horizontal=null;
   }else if(handle>=0){item.SetBounds(SceneGeometry.ResizeRotated(initial,delta,handle,item.KeepAspect&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt),item.Rotation),Bounds.Size);vertical=horizontal=null;}else{var others=document().Items.Where(x=>x.Id!=item.Id&&x.Visible).Select(x=>x.Bounds(Bounds.Size));var snap=SceneGeometry.Move(initial,delta,Bounds.Size,others,Snapping&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt));item.SetBounds(snap.Rect,Bounds.Size);vertical=snap.Vertical;horizontal=snap.Horizontal;}Changed?.Invoke();InvalidateVisual();e.Handled=true;return;}
   if(Selected is{Visible:true,Locked:false,IsBackground:false} rotate&&Distance(RotationGrip(rotate.Bounds(Bounds.Size),rotate.Rotation).Handle,point)<10){Cursor=new Cursor(StandardCursorType.Cross);return;}

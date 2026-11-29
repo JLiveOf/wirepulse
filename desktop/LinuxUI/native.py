@@ -139,10 +139,70 @@ class Companion:
   def selected(*_):
    c=w.get_rgba();r,g,b,a=[round(x*255) for x in (c.red,c.green,c.blue,c.alpha)];change(('#%02x%02x%02x'%(r,g,b)) if a==255 else ('#%02x%02x%02x%02x'%(a,r,g,b)))
   w.connect('color-set',selected);self.row(box,title,w);return w
- def gradient(self,box,key,current,change):
-  values=dict(current or {'enabled':False,'end':'#0000ff','angle':0});panel=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10)
-  def update(k,v):values[k]=v;change(dict(values))
-  self.toggle(panel,'Gradiente',values.get('enabled',False),lambda v:update('enabled',v));self.color(panel,'Color final',values.get('end','#0000ff'),lambda v:update('end',v));self.number(panel,'Ángulo del gradiente',values.get('angle',0),-360,360,1,lambda v,g:update('angle',v));exp=Gtk.Expander(label=self.t('Gradiente'));exp.add(panel);self.pack(box,exp)
+ def gradient(self,box,key,current,change,start='#ffffff',palette=False):
+  import cairo
+  values=dict(current or {'enabled':palette,'end':'#007aff','angle':0})
+  points=[dict(p) for p in values.get('stops') or [{'offset':0,'color':start},{'offset':1,'color':values.get('end','#007aff')}]]
+  selected=0;dragging=False
+  panel=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8)
+  track=Gtk.DrawingArea();track.set_size_request(-1,28);track.set_hexpand(True)
+  tools=Gtk.Box(spacing=6);add=Gtk.Button(label='+');remove=Gtk.Button(label='−');color=Gtk.ColorButton()
+  color.set_title(self.t('Elegir color'));color.set_use_alpha(True)
+  add.set_tooltip_text(self.t('Añadir punto de color'));remove.set_tooltip_text(self.t('Eliminar punto de color'))
+  for widget in (add,remove,color):tools.add(widget)
+  def refresh():
+   active=palette or values.get('enabled',False)
+   track.set_sensitive(active);tools.set_sensitive(active);remove.set_sensitive(len(points)>2)
+   color.set_rgba(self.rgba(points[selected]['color']));track.queue_draw()
+  def update(k,v):values[k]=v;change(dict(values));refresh()
+  def save():update('stops',sorted((dict(p) for p in points),key=lambda p:p['offset']))
+  def x_at(t):return 10+t*max(1,track.get_allocated_width()-20)
+  def offset(x):return max(0,min(1,(x-10)/max(1,track.get_allocated_width()-20)))
+  def draw(_,cr):
+   width=track.get_allocated_width()
+   ramp=cairo.LinearGradient(10,0,max(11,width-10),0)
+   for p in sorted(points,key=lambda p:p['offset']):
+    c=self.rgba(p['color']);ramp.add_color_stop_rgba(p['offset'],c.red,c.green,c.blue,c.alpha)
+   cr.arc(14,14,14,math.pi/2,math.pi*1.5);cr.arc(max(14,width-14),14,14,-math.pi/2,math.pi/2);cr.close_path()
+   cr.set_source(ramp);cr.fill()
+   for i in [n for n in range(len(points)) if n!=selected]+[selected]:
+    p=points[i];c=self.rgba(p['color']);cr.arc(x_at(p['offset']),14,7,0,math.tau)
+    cr.set_source_rgba(c.red,c.green,c.blue,c.alpha);cr.fill_preserve()
+    cr.set_source_rgb(1,1,1);cr.set_line_width(2.5 if i==selected else 1);cr.stroke()
+   return False
+  def press(_,event):
+   nonlocal selected,dragging
+   if event.button!=1:return False
+   nearest=min(range(len(points)),key=lambda i:(abs(x_at(points[i]['offset'])-event.x),i!=selected))
+   if abs(x_at(points[nearest]['offset'])-event.x)<=8:selected=nearest
+   else:points.append({'offset':offset(event.x),'color':points[selected]['color']});selected=len(points)-1
+   dragging=True;refresh();return True
+  def move(_,event):
+   if dragging:points[selected]['offset']=offset(event.x);track.queue_draw()
+   return dragging
+  def release(_,event):
+   nonlocal dragging
+   if not dragging or event.button!=1:return False
+   dragging=False;save();return True
+  def insert(_):
+   nonlocal selected
+   ordered=sorted(points,key=lambda p:p['offset'])
+   a,b=max(zip(ordered,ordered[1:]),key=lambda pair:pair[1]['offset']-pair[0]['offset'])
+   points.append({'offset':(a['offset']+b['offset'])/2,'color':points[selected]['color']});selected=len(points)-1;save()
+  def delete(_):
+   nonlocal selected
+   if len(points)<=2:return
+   points.pop(selected);selected=min(selected,len(points)-1);save()
+  def recolor(_):
+   c=color.get_rgba();r,g,b,a=[round(v*255) for v in (c.red,c.green,c.blue,c.alpha)]
+   points[selected]['color']='#%02x%02x%02x%02x'%(a,r,g,b);save()
+  track.add_events(Gdk.EventMask.BUTTON_PRESS_MASK|Gdk.EventMask.BUTTON_RELEASE_MASK|Gdk.EventMask.POINTER_MOTION_MASK)
+  for event,handler in [('draw',draw),('button-press-event',press),('motion-notify-event',move),('button-release-event',release)]:track.connect(event,handler)
+  add.connect('clicked',insert);remove.connect('clicked',delete);color.connect('color-set',recolor)
+  if not palette:self.toggle(panel,'Activar gradiente',values.get('enabled',False),lambda v:update('enabled',v))
+  self.pack(panel,track);self.pack(panel,tools)
+  if not palette:self.number(panel,'Ángulo del gradiente',values.get('angle',0),-360,360,1,lambda v,g:update('angle',v))
+  exp=Gtk.Expander(label=self.t('Gradiente'));exp.add(panel);exp.set_expanded(palette);self.pack(box,exp);refresh()
  def chooser(self,title,save=False,patterns=None,folder=False):
   action=Gtk.FileChooserAction.SELECT_FOLDER if folder else Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN
   dialog=Gtk.FileChooserNative.new(self.t(title),self.window,action,self.t('Guardar' if save else 'Elegir…'),self.t('Cancelar'))
@@ -208,7 +268,7 @@ class Companion:
   self.covered.add(spec['key']);key=spec['key'];value=target.get('values',{}).get(key,spec.get('value',0));kind=spec['kind'];title=spec['title']
   if kind in ('bool','toggle'):self.toggle(box,title,value,lambda v:self.command('set',key=key,value=v))
   elif kind=='slider':self.number(box,title,value,spec['min'],spec['max'],spec['step'],lambda v,g:self.defer('set',key=key,value=v))
-  elif kind=='color':self.color(box,title,value,lambda v:self.command('set',key=key,value=v));self.gradient(box,key,target.get('gradients',{}).get(key),lambda v:self.defer('gradient',key=key,value=v))
+  elif kind=='color':self.color(box,title,value,lambda v:self.command('set',key=key,value=v));self.gradient(box,key,target.get('gradients',{}).get(key),lambda v:self.defer('gradient',key=key,value=v),value)
   elif kind in ('image','file'):
    line=Gtk.Box(spacing=8);self.pack(box,self.label(title));self.pack(line,self.button('Elegir archivo…',lambda:self.choose_background()));self.pack(line,self.button('Quitar',lambda:self.command('set',True,key=key,value='')));self.pack(box,line);self.pack(box,self.label(pathlib.Path(str(value)).name if value else 'Sin archivo',dim=True));self.pack(box,self.label('Los vídeos se reproducen en bucle y sin audio. MP4/H.264 ofrece la mayor compatibilidad; otros formatos dependen de los códecs instalados.',dim=True))
   else:self.entry(box,title,value,lambda v:self.command('set',key=key,value=v))
@@ -238,7 +298,7 @@ class Companion:
    item=Gtk.MenuItem(label=self.t(title));item.connect('activate',lambda _,k=kind:self.add_object(k));menu.append(item)
   folder=Gtk.MenuItem(label=self.t('Widget desde carpeta…'));folder.connect('activate',lambda *_:self.add_object('widget',True));menu.append(folder);menu.show_all();add.set_popup(menu);bar.add(add)
   for title,op in [('↶ Deshacer','editor-undo'),('↷ Rehacer','editor-redo'),('Duplicar','editor-duplicate'),('Eliminar objeto','editor-delete')]:bar.add(self.button(title,lambda v=op:self.command(v,True)))
-  snap=Gtk.CheckButton(label=self.t('Ajustar a guías'));snap.set_active(self.state.get('snap',True));snap.connect('toggled',lambda w:self.command('editor-snap',value=w.get_active()));bar.add(snap);bar.add(self.button('Propiedades',self.toggle_properties));bar.add(self.button('Cancelar',self.cancel_editor));save=self.button('Guardar diseño',lambda:self.command('editor-save'));save.get_style_context().add_class('suggested-action');bar.add(save)
+  snap=Gtk.CheckButton(label=self.t('Magnetismo'));snap.set_active(self.state.get('snap',True));snap.connect('toggled',lambda w:self.command('editor-snap',value=w.get_active()));bar.add(snap);bar.add(self.button('Propiedades',self.toggle_properties));bar.add(self.button('Cancelar',self.cancel_editor));save=self.button('Guardar diseño',lambda:self.command('editor-save'));save.get_style_context().add_class('suggested-action');bar.add(save)
   self.window.connect('size-allocate',lambda *_:self.place_inspector());self.window.connect('key-press-event',self.editor_key);self.toolbar.connect('key-press-event',self.editor_key);self.toolbar.connect('size-allocate',lambda *_:self.place_toolbar());self.toolbar.show_all();self.update_layers();self.build_properties();self.position_editor()
  def position_editor(self):
   s=self.state.get('screen',{});screen=self.window.get_screen();monitor=screen.get_monitor_at_point(int(s.get('x',0)),int(s.get('y',0)));area=screen.get_monitor_workarea(monitor)
@@ -294,6 +354,7 @@ class Companion:
   self.loading=True;kind=item['kind'];self.entry(self.properties,'Nombre',item.get('name',''),lambda v:self.property('name',v));self.toggle(self.properties,'Visible',item.get('visible',True),lambda v:self.property('visible',v))
   if kind!='background':
    self.toggle(self.properties,'Bloqueado',item.get('locked',False),lambda v:self.property('locked',v));self.toggle(self.properties,'Mantener proporciones',item.get('keepAspect',True),lambda v:self.property('keepAspect',v));actions=Gtk.Box(spacing=6)
+   for title,direction in [('Invertir a la izquierda','left'),('Invertir a la derecha','right'),('Invertir arriba','up'),('Invertir abajo','down')]:self.pack(self.properties,self.button(title,lambda v=direction:self.command('editor-flip',key=v)))
    for title,op in [('Centrar','editor-center'),('Ajustar a pantalla','editor-fit')]:self.pack(actions,self.button(title,lambda v=op:self.command(v)))
    self.pack(self.properties,actions);self.number(self.properties,'Giro del objeto',item.get('rotation',0),-360,360,1,lambda v,g:self.property('rotation',v,g))
   self.number(self.properties,'Opacidad',item.get('opacity',1),0,1,.01,lambda v,g:self.property('opacity',v,g))
@@ -302,12 +363,13 @@ class Companion:
    if kind=='text':
     self.pack(self.properties,self.label('Texto'));text=Gtk.TextView();text.set_wrap_mode(Gtk.WrapMode.WORD_CHAR);text.set_size_request(-1,90);buffer=text.get_buffer();buffer.set_text(item.get('text',''));gesture=uuid.uuid4().hex;buffer.connect('changed',lambda b:self.property('text',b.get_text(b.get_start_iter(),b.get_end_iter(),True),gesture));self.pack(self.properties,text)
    self.font(self.properties,'Fuente',item.get('font','System'),lambda v:self.property('font',v))
-   if kind=='text':self.color(self.properties,'Color',item.get('color','#ffffff'),lambda v:self.property('color',v));self.gradient(self.properties,'color',item.get('gradients',{}).get('color'),lambda v:self.defer('editor-gradient',id=item['id'],key='color',value=v))
+   if kind=='text':self.color(self.properties,'Color',item.get('color','#ffffff'),lambda v:self.property('color',v));self.gradient(self.properties,'color',item.get('gradients',{}).get('color'),lambda v:self.defer('editor-gradient',id=item['id'],key='color',value=v),item.get('color','#ffffff'))
   if kind=='text':
    self.number(self.properties,'Tamaño de texto (0 = automático)',item.get('textSize',0),0,512,1,lambda v,g:self.property('textSize',v,g));self.toggle(self.properties,'Negrita',item.get('textBold',False),lambda v:self.property('textBold',v));self.toggle(self.properties,'Cursiva',item.get('textItalic',False),lambda v:self.property('textItalic',v));self.choice(self.properties,'Alineación',['left','center','right'],item.get('textAlign','center'),lambda v:self.property('textAlign',v),['Izquierda','Centro','Derecha']);self.choice(self.properties,'Animación de texto',['none','float','pulse','typewriter','scroll'],item.get('textAnimation','none'),lambda v:self.property('textAnimation',v),['Sin animación','Flotar','Pulso','Máquina de escribir','Desplazar']);self.number(self.properties,'Velocidad de animación',item.get('textSpeed',1),.1,5,.1,lambda v,g:self.property('textSpeed',v,g));self.number(self.properties,'Recorrido de animación',item.get('textDistance',12),0,200,1,lambda v,g:self.property('textDistance',v,g))
   def choice(label,key,ids,labels):self.choice(self.properties,label,ids,item.get(key,ids[0]),lambda v:self.command('editor-property',True,id=item['id'],key=key,value=v),labels)
-  if kind=='background':choice('Tipo de fondo','backgroundMode',['stars','mesh','cover'],['Estrellas','Malla','Gradiente de portada'])
-  if kind=='background' and item.get('backgroundMode')=='cover':self.number(self.properties,'Brillo del gradiente',item.get('coverBrightness',80),0,100,1,lambda v,g:self.property('coverBrightness',v,g))
+  if kind=='background':choice('Tipo de fondo','backgroundMode',['stars','mesh','cover','custom'],['Estrellas','Malla','Gradiente de portada','Gradiente personalizado'])
+  if kind=='background' and item.get('backgroundMode')=='custom':self.gradient(self.properties,'color',item.get('gradients',{}).get('color'),lambda v:self.defer('editor-gradient',id=item['id'],key='color',value=v),'#361870',True)
+  if kind=='background' and item.get('backgroundMode') in ('cover','custom'):self.number(self.properties,'Brillo del gradiente',item.get('coverBrightness',80),0,100,1,lambda v,g:self.property('coverBrightness',v,g))
   if kind in ('orb','spectrum'):choice('Canal de audio','audioChannel',['both','left','right'],['Ambos','Izquierdo','Derecho'])
   if kind=='spectrum':
    choice('Tipo de espectro','spectrumMode',['original','minimal'],['Original','Minimalista'])
@@ -329,7 +391,7 @@ class Companion:
    value=item.get('style',{}).get(key,self.state.get('defaults',{}).get(key,spec.get('value',0)))
    if spec['kind'] in ('bool','toggle'):self.toggle(self.properties,spec['title'],value,lambda v,k=key:self.command('editor-style',id=item['id'],key=k,value=v))
    elif spec['kind']=='slider':self.number(self.properties,spec['title'],value,spec['min'],spec['max'],spec['step'],lambda v,g,k=key:self.defer('editor-style',id=item['id'],key=k,value=v,gesture=g))
-   elif spec['kind']=='color':self.color(self.properties,spec['title'],value,lambda v,k=key:self.command('editor-style',id=item['id'],key=k,value=v));self.gradient(self.properties,key,item.get('gradients',{}).get(key),lambda v,k=key:self.defer('editor-gradient',id=item['id'],key=k,value=v))
+   elif spec['kind']=='color':self.color(self.properties,spec['title'],value,lambda v,k=key:self.command('editor-style',id=item['id'],key=k,value=v));self.gradient(self.properties,key,item.get('gradients',{}).get(key),lambda v,k=key:self.defer('editor-gradient',id=item['id'],key=k,value=v),value)
   self.loading=False;self.properties.show_all()
  def add_object(self,kind,folder=False):
   path=None

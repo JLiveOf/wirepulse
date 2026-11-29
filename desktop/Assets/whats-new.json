@@ -1,17 +1,21 @@
 {
-  "version": "5.0.0-beta.4",
+  "version": "5.0.0-beta.5",
   "features": [
     {
-      "title": "Letras de Spotify",
-      "description": "Reproduce una canción en Spotify para encontrar su letra en LRCLIB sin necesidad de una clave."
+      "title": "Magnetismo e inversión",
+      "description": "Gira con ajuste a intervalos de 15 grados, refleja objetos y duplica desde la barra inferior."
     },
     {
-      "title": "Texturas y tarjeta musical",
-      "description": "El orbe con imagen respeta la opacidad y la orientación de la textura. La barra de progreso se alinea con el tiempo restante."
+      "title": "Reloj con segundos",
+      "description": "Muestra los segundos y activa el parpadeo de los dos puntos por separado."
     },
     {
-      "title": "Giro con el ratón",
-      "description": "Arrastra el tirador redondo para girar un objeto. Las divisiones del espectro siguen su orientación."
+      "title": "Degradados con varios puntos",
+      "description": "Añade y arrastra puntos de color, o crea un fondo animado con tu propia paleta."
+    },
+    {
+      "title": "Letras de Apple Music",
+      "description": "Busca en LRCLIB la letra de la canción detectada en Apple Music."
     }
   ]
 }

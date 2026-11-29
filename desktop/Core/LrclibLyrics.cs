@@ -15,43 +15,43 @@ public sealed partial class MediaService
     static readonly Regex LrcStamp = new(@"\[(\d{1,4}):([0-5]\d(?:[.,]\d{1,3})?)\]",
         RegexOptions.CultureInvariant);
     static readonly Regex LrcOffset = new(@"(?im)^\[offset:([+-]?\d+)\]");
-    (string AppId, string Title, string Artist, string Album, int Duration)? spotifyLyricKey;
-    CancellationTokenSource? spotifyLyricCancellation;
-    Task<LyricResult>? spotifyLyricRequest;
-    DateTimeOffset spotifyLyricRetry;
+    (string AppId, string Title, string Artist, string Album, int Duration)? lrclibLyricKey;
+    CancellationTokenSource? lrclibLyricCancellation;
+    Task<LyricResult>? lrclibLyricRequest;
+    DateTimeOffset lrclibLyricRetry;
 
-    LyricsDisplay SpotifyLyrics(Track track)
+    LyricsDisplay LrclibLyrics(Track track)
     {
         CancelLyrics();
         string appId = settings.LrclibAppId.Trim();
         var key = (appId, track.Title, track.Artist, track.Album, MatchDuration(track.Duration));
-        if (spotifyLyricKey != key || (spotifyLyricRequest is { IsCompletedSuccessfully: true } &&
-            spotifyLyricRequest.Result.Retry && DateTimeOffset.UtcNow >= spotifyLyricRetry))
+        if (lrclibLyricKey != key || (lrclibLyricRequest is { IsCompletedSuccessfully: true } &&
+            lrclibLyricRequest.Result.Retry && DateTimeOffset.UtcNow >= lrclibLyricRetry))
         {
-            CancelSpotifyLyrics();
-            spotifyLyricKey = key;
-            spotifyLyricRetry = DateTimeOffset.UtcNow.AddMinutes(1);
-            spotifyLyricCancellation = new();
-            spotifyLyricRequest = FetchSpotifyLyrics(LrclibHttp, appId, track, spotifyLyricCancellation.Token);
+            CancelLrclibLyrics();
+            lrclibLyricKey = key;
+            lrclibLyricRetry = DateTimeOffset.UtcNow.AddMinutes(1);
+            lrclibLyricCancellation = new();
+            lrclibLyricRequest = FetchLrclibLyrics(LrclibHttp, appId, track, lrclibLyricCancellation.Token);
         }
-        if (spotifyLyricRequest is not { IsCompletedSuccessfully: true })
+        if (lrclibLyricRequest is not { IsCompletedSuccessfully: true })
             return new("", L10n.Text("Buscando letra…"), "");
-        var result = spotifyLyricRequest.Result;
+        var result = lrclibLyricRequest.Result;
         return result.Unauthorized ? new("", L10n.Text(LrclibInvalidId), "") : DisplayLyrics(track, result);
     }
 
-    void CancelSpotifyLyrics()
+    void CancelLrclibLyrics()
     {
-        spotifyLyricCancellation?.Cancel();
-        spotifyLyricCancellation?.Dispose();
-        spotifyLyricCancellation = null;
-        spotifyLyricKey = null;
-        spotifyLyricRequest = null;
+        lrclibLyricCancellation?.Cancel();
+        lrclibLyricCancellation?.Dispose();
+        lrclibLyricCancellation = null;
+        lrclibLyricKey = null;
+        lrclibLyricRequest = null;
     }
 
     static int MatchDuration(double duration) => duration is >= 1 and <= 3600 ? (int)Math.Round(duration) : 0;
 
-    internal static async Task<LyricResult> FetchSpotifyLyrics(HttpClient client, string appId, Track track, CancellationToken ct)
+    internal static async Task<LyricResult> FetchLrclibLyrics(HttpClient client, string appId, Track track, CancellationToken ct)
     {
         try
         {

@@ -51,7 +51,7 @@ public sealed partial class EditorWindow {
     WindowsCheckpoint(request);
     switch(key){
      case "coverBrightness" when item.IsBackground:item.CoverBrightness=Math.Clamp(value!.GetValue<double>(),0,100);break;
-     case "backgroundMode" when item.IsBackground:item.BackgroundMode=ReadChoice("stars","mesh","cover");break;
+     case "backgroundMode" when item.IsBackground:item.BackgroundMode=ReadChoice("stars","mesh","cover","custom");break;
      case "spectrumMode" when item.Kind=="spectrum":item.SpectrumMode=ReadChoice("original","minimal");break;
      case "orbMode" when item.Kind=="orb":item.OrbMode=ReadChoice("original","image");break;
      case "audioChannel" when item.Kind is "orb" or "spectrum":item.AudioChannel=ReadChoice("both","left","right");break;
@@ -77,6 +77,7 @@ public sealed partial class EditorWindow {
    }
    case "editor-undo":History(undo,redo);windowsGesture=null;break;case "editor-redo":History(redo,undo);windowsGesture=null;break;
    case "editor-duplicate":Duplicate();windowsGesture=null;break;case "editor-delete":Delete();windowsGesture=null;break;
+   case "editor-flip":Flip(item,request["key"]?.GetValue<string>()??"");windowsGesture=null;break;
    case "editor-center":if(item!=null){Checkpoint();item.X=(1-item.Width)/2;item.Y=(1-item.Height)/2;Changed();}break;
    case "editor-fit":if(item!=null){Checkpoint();var r=item.Bounds(canvas.Bounds.Size);double scale=Math.Min(canvas.Bounds.Width*.85/r.Width,canvas.Bounds.Height*.85/r.Height);item.SetBounds(new Rect((canvas.Bounds.Width-r.Width*scale)/2,(canvas.Bounds.Height-r.Height*scale)/2,r.Width*scale,r.Height*scale),canvas.Bounds.Size);Changed();}break;
    case "editor-front":case "editor-back":if(item!=null){Checkpoint();Document.Items.Remove(item);if(op=="editor-front")Document.Items.Add(item);else Document.Items.Insert(0,item);Changed(true);}break;
