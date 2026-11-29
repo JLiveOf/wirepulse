@@ -1,21 +1,17 @@
 {
-  "version": "5.0.0-beta.2",
+  "version": "5.0.0-beta.3",
   "features": [
     {
-      "title": "Letras en movimiento",
-      "description": "La línea anterior, la actual y la siguiente se desplazan con transiciones y se ajustan al recuadro."
+      "title": "Letras con barrido",
+      "description": "Las líneas cambian de posición suavemente, con barrido por palabra cuando Cider ofrece esos tiempos y tres puntos durante los intervalos sin voz."
     },
     {
-      "title": "Gradiente líquido",
-      "description": "Los remolinos de color de la portada se mezclan y puedes regular el brillo."
+      "title": "Gradiente continuo y reactivo",
+      "description": "El fondo de portada se mezcla en tiempo real y sus colores se intensifican brevemente con el pulso del audio."
     },
     {
-      "title": "Conexiones de terceros",
-      "description": "Configura Cider en su propia categoría y usa las letras con la detección automática."
-    },
-    {
-      "title": "Propiedades según el estilo",
-      "description": "El editor muestra los controles compatibles con la variante de fondo, espectro u orbe elegida."
+      "title": "Orbe con imagen estable",
+      "description": "El orbe con textura mantiene sus vértices y conserva el pulso uniforme de tamaño."
     }
   ]
 }

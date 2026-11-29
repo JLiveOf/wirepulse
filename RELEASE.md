@@ -1,8 +1,7 @@
-# WirePulse 5.0.0-beta.2 · Kaito
+# WirePulse 5.0.0-beta.3 · Kaito
 
-- **Letras.** La línea anterior, la actual y la siguiente se desplazan con transiciones. El tamaño automático ajusta el texto al recuadro. En Automático se admite Cider y el elemento explica cómo configurar el token o si el reproductor detectado es incompatible.
-- **Fondo de portada.** Colores de la carátula mezclados en un gradiente animado con brillo ajustable.
-- **Conexiones de terceros.** La dirección y el token de Cider tienen su propia sección. Para las letras, el token necesita permisos Playback y Lyrics. WirePulse no está afiliado a Cider ni a Apple.
-- **Editor.** El inspector muestra las propiedades compatibles con la variante de fondo, espectro u orbe seleccionada.
+- **Letras.** Cada línea se desplaza como una sola pieza de texto durante la transición. Cider puede proporcionar tiempos por palabra para el barrido. Los intervalos sin canto muestran tres puntos animados.
+- **Gradiente de portada.** Mezcla continua en tiempo real. Los pulsos del audio realzan brevemente los colores.
+- **Orbe con imagen.** Conserva su geometría al rotar. El pulso de graves cambia el tamaño de la esfera. La deformación de vértices se mantiene en el orbe original.
 
-Beta para Windows x64 y Linux x64. En Linux se mantiene el soporte probado en GNOME Wayland mediante XWayland.
+Beta para Windows x64 y Linux x64.

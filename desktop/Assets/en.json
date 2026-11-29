@@ -566,5 +566,11 @@
   "Los remolinos de color de la portada se mezclan y puedes regular el brillo.": "Color from the artwork blends into moving pools with adjustable brightness.",
   "Configura Cider en su propia categoría y usa las letras con la detección automática.": "Configure Cider in its own category and use lyrics with automatic player detection.",
   "Propiedades según el estilo": "Properties for each style",
-  "El editor muestra los controles compatibles con la variante de fondo, espectro u orbe elegida.": "The editor shows the controls that work with the selected background, spectrum, or orb variant."
+  "El editor muestra los controles compatibles con la variante de fondo, espectro u orbe elegida.": "The editor shows the controls that work with the selected background, spectrum, or orb variant.",
+  "Letras con barrido": "Sweeping lyrics",
+  "Las líneas cambian de posición suavemente, con barrido por palabra cuando Cider ofrece esos tiempos y tres puntos durante los intervalos sin voz.": "Lines move smoothly, with word-by-word highlighting when Cider provides timing and three dots during instrumental breaks.",
+  "Gradiente continuo y reactivo": "Continuous, reactive gradient",
+  "El fondo de portada se mezcla en tiempo real y sus colores se intensifican brevemente con el pulso del audio.": "The cover gradient blends in real time and its colors briefly intensify with the beat.",
+  "Orbe con imagen estable": "Stable textured orb",
+  "El orbe con textura mantiene sus vértices y conserva el pulso uniforme de tamaño.": "The textured orb keeps its shape while retaining the uniform size pulse."
 }

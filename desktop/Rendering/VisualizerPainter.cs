@@ -43,7 +43,7 @@ public sealed class VisualizerPainter : IDisposable
     void Orb(SKCanvas c, double w, double h, double time, double bass, VisualizerOptions o, bool gpu)
     {
         double radius = h * o.Radius / 100 * (1 + bass * o.Pulse), x = w * o.X / 100, y = h * o.Y / 100;
-        if (o.OrbTexture.Length > 0 && (texture ??= new()).Draw(c, o.OrbTexture, smooth, angle, time, radius, x, y, o.Deformation, o.Full, o.Opacity)) return;
+        if (o.OrbTexture.Length > 0 && (texture ??= new()).Draw(c, o.OrbTexture, angle, radius, x, y)) return;
         line.Shader=wireShader.Get(o.WireGradient,o.Color,w,h);var ink=line.Shader!=null?SKColors.White:o.Color;
         int wanted = Math.Clamp(o.Density, 8, 72); if (o.Profile == "Ligero") wanted = Math.Min(wanted, 24); else if (o.Profile == "Automático") wanted = Math.Clamp((int)(wanted * Volatile.Read(ref detail)), Math.Min(12, wanted), wanted);
         if (mesh == null || density != wanted) { density = wanted; mesh = new(density); projected = new Vector3[mesh.Vertices.Length]; far = new SKPoint[mesh.Edges.Length * 2]; near = new SKPoint[far.Length]; }

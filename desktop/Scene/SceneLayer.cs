@@ -54,10 +54,10 @@ public sealed class SceneNode:Decorator,IDisposable {
  public void Resize(Size size){if(size.Width<=0||size.Height<=0||size==previousSize)return;previousSize=size;if(text!=null){text.FontSize=item.TextSize>0?item.TextSize:Math.Clamp(size.Height*.65/Math.Max(1,item.Text.Count(c=>c=='\n')+1),8,512);text.Foreground=(item.Gradients.GetValueOrDefault("color")??new()).Brush(item.Color,size);}if(View==null)return;proxy.Values["sphereX"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["sphereY"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["radius"]=System.Text.Json.Nodes.JsonValue.Create(Math.Min(size.Width,size.Height)/size.Height*50);foreach(string key in new[]{"spectrumX","spectrumY"})proxy.Values[key]=System.Text.Json.Nodes.JsonValue.Create(0d);foreach(string key in new[]{"spectrumWidth","spectrumHeight"})proxy.Values[key]=System.Text.Json.Nodes.JsonValue.Create(100d);proxy.Values["clockX"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["clockY"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["clocksize"]=System.Text.Json.Nodes.JsonValue.Create(size.Height*.72);proxy.Save();}
  public void Suspend(bool value){suspended=value;asset?.Pause(value);View?.Suspend(value);}
  public void Advance(double time,double dt,bool paused){
-  if(!suspended)coverGradient?.Advance(dt,paused);
+  if(!suspended)coverGradient?.Advance(dt,paused,spectrum.Snapshot());
   if(lyricsVisual!=null&&!suspended){
    if(time-lyricsTime>=.075){lyricsTime=time;lyrics=media.Lyrics();}
-   lyricsVisual.Advance(lyrics,dt,paused);
+   lyricsVisual.Advance(lyrics,media.Current.Elapsed,dt,paused);
   }
   if(kind=="text"&&text!=null&&!suspended){if(!paused)textTime+=Math.Max(0,dt);if(textSource!=item.Text){textSource=item.Text;textCharacters=System.Globalization.StringInfo.ParseCombiningCharacters(textSource);}var motion=TextMotion.Frame(item.TextAnimation,textTime,item.TextSpeed,item.TextDistance,textCharacters.Length);textMove.X=motion.X;textMove.Y=motion.Y;textScale.ScaleX=textScale.ScaleY=motion.Scale;text.Opacity=motion.Opacity;var value=motion.Characters>=textCharacters.Length?textSource:textSource[..textCharacters[motion.Characters]];if(text.Text!=value)text.Text=value;}proxy.Paused=paused;View?.Advance(time);asset?.Advance(dt,paused);}
  public void Dispose(){View?.Dispose();image?.Dispose();asset?.Dispose();coverGradient?.Dispose();}

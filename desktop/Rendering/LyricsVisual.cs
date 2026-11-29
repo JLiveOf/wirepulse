@@ -7,13 +7,20 @@ namespace WirePulse;
 
 internal sealed class LyricsVisual : Control
 {
-    const double TransitionSeconds = .34;
-    readonly Dictionary<(string Text, int Row, bool Context), FormattedText> layouts = [];
+    const double TransitionSeconds = .42;
+    const double SideOpacity = .47, SideScale = .86;
+    readonly Dictionary<(string Text, bool Context), FormattedText> layouts = [];
     SceneItem item = new();
     LyricsDisplay previous, current;
     Size layoutSize;
-    double progress = 1;
-    int direction;
+    double transition = 1, elapsed, dotTime;
+
+    readonly record struct Row(string Text, int Id, int Index, bool Context, bool Dots)
+    {
+        public bool Visible => Dots || Text.Length > 0;
+        public double Opacity => Index == 1 ? 1 : SideOpacity;
+        public double Scale => Index == 1 ? 1 : SideScale;
+    }
 
     public void Configure(SceneItem next)
     {
@@ -22,24 +29,43 @@ internal sealed class LyricsVisual : Control
         InvalidateVisual();
     }
 
-    public void Advance(LyricsDisplay next, double dt, bool paused)
+    public void Advance(LyricsDisplay next, double playbackTime, double dt, bool paused)
     {
         IsVisible = !item.HideMissingLyrics || !next.Hideable;
-        bool changed = next != current;
+        bool changed = !SameRows(current, next);
         if (changed)
         {
             previous = current;
-            current = next;
-            direction = previous.HasContext && next.HasContext && previous.Current?.Length > 0 &&
-                previous.Current == next.Previous ? 1 : previous.HasContext && next.HasContext &&
-                previous.Current?.Length > 0 && previous.Current == next.Next ? -1 : 0;
-            progress = 0;
+            transition = 0;
             layouts.Clear();
+            if (next.Gap && !current.Gap) dotTime = 0;
         }
-        if (!changed && progress >= 1) return;
-        progress = paused ? 1 : Math.Min(1, progress + Math.Clamp(dt, 0, .1) / TransitionSeconds);
+
+        current = next;
+        bool wordMoved = current.Words is { Length: > 0 } && elapsed != playbackTime;
+        if (!paused)
+        {
+            elapsed = playbackTime;
+            if (next.Gap && next.Playing) dotTime += Math.Clamp(dt, 0, .1);
+        }
+        if (!changed && transition >= 1 && (paused || (!wordMoved && !(next.Gap && next.Playing)))) return;
+        transition = paused ? 1 : Math.Min(1, transition + Math.Clamp(dt, 0, .1) / TransitionSeconds);
         InvalidateVisual();
     }
+
+    static bool SameRows(LyricsDisplay a, LyricsDisplay b) =>
+        a.Previous == b.Previous && a.Current == b.Current && a.Next == b.Next &&
+        a.LineId == b.LineId && a.HasContext == b.HasContext && a.Gap == b.Gap;
+
+    static Row GetRow(LyricsDisplay frame, int index) => index switch
+    {
+        0 => new(frame.Previous ?? "", frame.LineId - (frame.Gap ? 0 : 1), 0, frame.HasContext, false),
+        1 => new(frame.Current ?? "", frame.Gap ? int.MinValue : frame.LineId, 1, frame.HasContext, frame.Gap),
+        _ => new(frame.Next ?? "", frame.LineId + 1, 2, frame.HasContext, false)
+    };
+
+    static bool Matches(Row a, Row b) => a.Visible && b.Visible &&
+        a.Id == b.Id && a.Context == b.Context && a.Dots == b.Dots && a.Text == b.Text;
 
     public override void Render(DrawingContext context)
     {
@@ -50,60 +76,134 @@ internal sealed class LyricsVisual : Control
             layoutSize = size;
             layouts.Clear();
         }
-        double ease = progress * progress * (3 - 2 * progress);
+
+        double ease = 1 - Math.Pow(1 - transition, 3);
+        double rowHeight = size.Height / 3;
         using var clip = context.PushClip(new Rect(size));
-        for (int row = 0; row < 3; row++)
+        // Give each lyric one moving visual. A matched line changes position, scale and opacity together.
+        for (int i = 0; i < 3; i++)
         {
-            string before = Line(previous, row), after = Line(current, row);
-            double height = size.Height / 3;
-            if (ease < 1 && before.Length > 0 &&
-                (direction != 0 || before != after || previous.HasContext != current.HasContext))
-                Draw(before, row, previous.HasContext, -direction * height * ease, 1 - ease);
-            if (after.Length > 0)
-                Draw(after, row, current.HasContext, direction * height * (1 - ease),
-                    direction == 0 && before == after && previous.HasContext == current.HasContext ? 1 : ease);
+            var row = GetRow(current, i);
+            if (!row.Visible) continue;
+            Row? origin = null;
+            if (ease < 1)
+                for (int j = 0; j < 3; j++)
+                {
+                    var other = GetRow(previous, j);
+                    if (Matches(row, other)) { origin = other; break; }
+                }
+
+            if (origin is { } from)
+                Draw(row, Mix(Center(from), Center(row), ease), Mix(from.Scale, row.Scale, ease),
+                    Mix(from.Opacity, row.Opacity, ease));
+            else
+                Draw(row, Center(row) + (1 - ease) * rowHeight * .18, row.Scale, row.Opacity * ease);
         }
 
-        void Draw(string text, int row, bool hasContext, double offset, double fade)
+        if (ease >= 1) return;
+        for (int i = 0; i < 3; i++)
         {
-            if (fade <= 0) return;
-            double rowHeight = hasContext ? size.Height / 3 : size.Height;
-            if (!layouts.TryGetValue((text, row, hasContext), out var label))
+            var row = GetRow(previous, i);
+            if (!row.Visible || Matches(row, GetRow(current, 0)) ||
+                Matches(row, GetRow(current, 1)) || Matches(row, GetRow(current, 2))) continue;
+            Draw(row, Center(row) - ease * rowHeight * .18, row.Scale, row.Opacity * (1 - ease), outgoing: true);
+        }
+
+        double Center(Row row) => row.Context ? (row.Index + .5) * rowHeight : size.Height / 2;
+
+        void Draw(Row row, double center, double scale, double fade, bool outgoing = false)
+        {
+            if (fade <= .001) return;
+            var ink = (item.Gradients.GetValueOrDefault("color") ?? new()).Brush(item.Color, size);
+            using var opacity = context.PushOpacity(fade);
+            if (row.Dots)
             {
-                var typeface = new Typeface(item.Font == "System" ? FontFamily.Default : new FontFamily(item.Font),
-                    item.TextItalic ? FontStyle.Italic : FontStyle.Normal,
-                    row == 1 || item.TextBold ? FontWeight.SemiBold : FontWeight.Normal);
-                var ink = (item.Gradients.GetValueOrDefault("color") ?? new()).Brush(item.Color, size);
-                double limit = rowHeight * .92;
-                double width = size.Width * .94;
-                double high = Math.Min(120, limit * (row == 1 ? .74 : .59));
-                FormattedText Layout(double fontSize) =>
-                    new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, Math.Max(.25, fontSize), ink)
-                    {
-                        MaxTextWidth = width,
-                        TextAlignment = item.TextAlign switch { "left" => TextAlignment.Left, "right" => TextAlignment.Right, _ => TextAlignment.Center }
-                    };
-                if (item.TextSize > 0) label = Layout(item.TextSize * (row == 1 ? 1 : .82));
-                else
+                double radius = Math.Clamp(rowHeight * .047, 2, 11);
+                for (int i = 0; i < 3; i++)
                 {
-                    double low = .25;
-                    label = Layout(low);
-                    for (int attempt = 0; attempt < 12; attempt++)
-                    {
-                        double mid = (low + high) / 2;
-                        var candidate = Layout(mid);
-                        if (candidate.Height <= limit && candidate.Width <= width + .1) { low = mid; label = candidate; }
-                        else high = mid;
-                    }
+                    double wave = .48 + .52 * Math.Pow((1 + Math.Sin(dotTime * 5.5 - i * 1.2)) / 2, 2);
+                    using var dotOpacity = context.PushOpacity(wave);
+                    context.DrawEllipse(ink, null, new Point(size.Width / 2 + (i - 1) * radius * 3.2, center), radius, radius);
                 }
-                layouts[(text, row, hasContext)] = label;
+                return;
             }
-            double y = (hasContext ? (row + .5) * rowHeight : size.Height / 2) - label.Height / 2 + offset;
-            using var opacity = context.PushOpacity(fade * (row == 1 ? 1 : .48));
-            context.DrawText(label, new Point(size.Width * .03, y));
+
+            var label = Layout(row.Text, row.Context, ink);
+            var origin = new Point(size.Width * .03, center - label.Height / 2);
+            var pivot = new Point(size.Width / 2, center);
+            var transform = Matrix.CreateTranslation(-pivot.X, -pivot.Y) *
+                Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(pivot.X, pivot.Y);
+            using var transformed = context.PushTransform(transform);
+            if (!outgoing && row.Index == 1 && current.Words is { Length: > 0 } words)
+                DrawSweep(context, label, origin, row.Text.Length, words, elapsed);
+            else context.DrawText(label, origin);
+        }
+
+        FormattedText Layout(string text, bool contextual, IBrush ink)
+        {
+            if (layouts.TryGetValue((text, contextual), out var cached)) return cached;
+            var typeface = new Typeface(item.Font == "System" ? FontFamily.Default : new FontFamily(item.Font),
+                item.TextItalic ? FontStyle.Italic : FontStyle.Normal,
+                item.TextBold || contextual ? FontWeight.SemiBold : FontWeight.Normal);
+            double height = (contextual ? rowHeight : size.Height) * .92;
+            double width = size.Width * .94;
+            FormattedText Format(double fontSize) =>
+                new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, Math.Max(.25, fontSize), ink)
+                {
+                    MaxTextWidth = width,
+                    TextAlignment = item.TextAlign switch { "left" => TextAlignment.Left, "right" => TextAlignment.Right, _ => TextAlignment.Center }
+                };
+            FormattedText label;
+            if (item.TextSize > 0) label = Format(item.TextSize);
+            else
+            {
+                double low = .25, high = Math.Min(120, height * .74);
+                label = Format(low);
+                for (int attempt = 0; attempt < 12; attempt++)
+                {
+                    double mid = (low + high) / 2;
+                    var candidate = Format(mid);
+                    if (candidate.Height <= height && candidate.Width <= width + .1) { low = mid; label = candidate; }
+                    else high = mid;
+                }
+            }
+            layouts[(text, contextual)] = label;
+            return label;
         }
     }
 
-    static string Line(LyricsDisplay value, int row) =>
-        (row switch { 0 => value.Previous, 1 => value.Current, _ => value.Next }) ?? "";
+    static void DrawSweep(DrawingContext context, FormattedText text, Point origin, int length, LyricWord[] words, double elapsed)
+    {
+        if (elapsed >= words[^1].End)
+        {
+            context.DrawText(text, origin);
+            return;
+        }
+        using (context.PushOpacity(.45)) context.DrawText(text, origin);
+
+        int complete = 0;
+        foreach (var word in words)
+        {
+            if (elapsed >= word.End) { complete = Math.Max(complete, word.Offset + word.Length); continue; }
+            if (elapsed <= word.Start) break;
+            complete = Math.Max(complete, word.Offset);
+            if (text.BuildHighlightGeometry(origin, word.Offset, word.Length) is { } active)
+            {
+                var bounds = active.Bounds;
+                double fraction = Math.Clamp((elapsed - word.Start) / (word.End - word.Start), 0, 1);
+                using var range = context.PushGeometryClip(active);
+                using var edge = context.PushClip(new Rect(bounds.X, bounds.Y, bounds.Width * fraction, bounds.Height));
+                context.DrawText(text, origin);
+            }
+            break;
+        }
+
+        if (complete > 0 && text.BuildHighlightGeometry(origin, 0, Math.Min(complete, length)) is { } sung)
+        {
+            using var range = context.PushGeometryClip(sung);
+            context.DrawText(text, origin);
+        }
+    }
+
+    static double Mix(double a, double b, double t) => a + (b - a) * t;
 }

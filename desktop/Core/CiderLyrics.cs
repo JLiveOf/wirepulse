@@ -3,13 +3,15 @@ using System.Text.Json.Nodes;
 
 namespace WirePulse;
 
-internal readonly record struct LyricsDisplay(string Previous, string Current, string Next, bool Hideable = false, bool HasContext = false);
+internal readonly record struct LyricWord(int Offset, int Length, double Start, double End);
+internal readonly record struct LyricsDisplay(string Previous, string Current, string Next, bool Hideable = false,
+    bool HasContext = false, bool Gap = false, LyricWord[]? Words = null, int LineId = -1, bool Playing = false);
 
 public sealed partial class MediaService
 {
     static readonly HttpClient LyricsHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(60) };
-    sealed record LyricLine(double Start, double End, string Text);
+    sealed record LyricLine(double Start, double End, string Text, LyricWord[] Words);
     sealed record LyricResult(LyricLine[] Lines, bool Timed, bool Instrumental, bool Retry = false, bool Unauthorized = false);
     (string Host, string Token, string Id, string Title, string Artist)? lyricKey;
     Task<LyricResult>? lyricRequest;
@@ -67,10 +69,16 @@ public sealed partial class MediaService
         double elapsed = track.Elapsed;
         var lines = result.Lines;
         int i = Array.FindLastIndex(lines, l => l.Start <= elapsed);
-        if (i < 0) return new("", "", lines[0].Text, HasContext: true);
+        if (i < 0) return new("", "", lines[0].Text, HasContext: true, Gap: true, Playing: track.Playing);
         string next = i + 1 < lines.Length ? lines[i + 1].Text : "";
-        if (elapsed >= lines[i].End) return new(lines[i].Text, "", next, HasContext: true);
-        return new(i > 0 ? lines[i - 1].Text : "", lines[i].Text, next, HasContext: true);
+        if (elapsed >= lines[i].End)
+        {
+            bool silent = i + 1 < lines.Length ? lines[i + 1].Start - lines[i].End >= .45 :
+                track.Duration - lines[i].End >= .45 && elapsed < track.Duration;
+            if (silent) return new(lines[i].Text, "", next, HasContext: true, Gap: true, LineId: i, Playing: track.Playing);
+        }
+        return new(i > 0 ? lines[i - 1].Text : "", lines[i].Text, next, HasContext: true,
+            Words: lines[i].Words, LineId: i, Playing: track.Playing);
     }
 
     void CancelLyrics()
@@ -82,12 +90,31 @@ public sealed partial class MediaService
         lyricRequest = null;
     }
 
+    internal static LyricWord[] ParseWords(string line, JsonArray? words)
+    {
+        if (words == null) return [];
+        var result = new List<LyricWord>();
+        int cursor = 0;
+        foreach (var item in words.OfType<JsonObject>())
+        {
+            string word = (item["text"] ?? item["word"])?.ToString().Trim() ?? "";
+            if (word.Length == 0 || item["start"] is not JsonValue start || item["end"] is not JsonValue end ||
+                !start.TryGetValue<double>(out double from) || !end.TryGetValue<double>(out double to) ||
+                !double.IsFinite(from) || !double.IsFinite(to) || to <= from) continue;
+            int offset = line.IndexOf(word, cursor, StringComparison.OrdinalIgnoreCase);
+            if (offset < 0) continue;
+            result.Add(new(offset, word.Length, from, to));
+            cursor = offset + word.Length;
+        }
+        return result.ToArray();
+    }
+
     static async Task<LyricResult> FetchLyrics(Uri host, string token, string id, CancellationToken cancellation)
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(host,
-                id.Length == 0 ? "/api/v2/lyrics/current" : "/api/v2/lyrics/" + Uri.EscapeDataString(id)));
+            string path = id.Length == 0 ? "/api/v2/lyrics/current" : "/api/v2/lyrics/" + Uri.EscapeDataString(id);
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(host, path + "?words=true"));
             request.Headers.Add("apptoken", token);
             using var response = await LyricsHttp.SendAsync(request, cancellation);
             if (!response.IsSuccessStatusCode)
@@ -105,7 +132,7 @@ public sealed partial class MediaService
                 string text = line["text"]?.ToString() ?? "";
                 if (string.IsNullOrWhiteSpace(text)) continue;
                 available.Add(new(line["start"]?.GetValue<double>() ?? 0,
-                    line["end"]?.GetValue<double>() ?? double.PositiveInfinity, text));
+                    line["end"]?.GetValue<double>() ?? double.PositiveInfinity, text, ParseWords(text, line["words"] as JsonArray)));
             }
             return new(available.OrderBy(l => l.Start).ToArray(), timed, instrumental);
         }

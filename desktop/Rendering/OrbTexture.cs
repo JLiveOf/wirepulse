@@ -6,6 +6,7 @@ namespace WirePulse;
 internal sealed class OrbTexture : IDisposable
 {
     const int Density = 24, Columns = Density * 2;
+    static readonly double[] StillBands = new double[64];
     readonly OrbMesh mesh = new(Density);
     readonly Vector3[] projected;
     readonly SKPoint[] points = new SKPoint[Columns * Density * 6];
@@ -17,8 +18,7 @@ internal sealed class OrbTexture : IDisposable
 
     public OrbTexture() => projected = new Vector3[mesh.Vertices.Length];
 
-    public bool Draw(SKCanvas canvas, string asset, ReadOnlySpan<double> bands, double angle,
-        double time, double radius, double x, double y, double deformation, bool full, double opacity)
+    public bool Draw(SKCanvas canvas, string asset, double angle, double radius, double x, double y)
     {
         if (path != asset)
         {
@@ -34,7 +34,7 @@ internal sealed class OrbTexture : IDisposable
         }
 
         if (bitmap == null || radius < 1) return false;
-        mesh.Project(projected, bands, angle, time, radius, x, y, deformation, full);
+        mesh.Project(projected, StillBands, angle, 0, radius, x, y, 0, full: true);
         int count = 0;
         for (int row = 0; row < Density; row++)
         for (int col = 0; col < Columns; col++)
@@ -46,7 +46,7 @@ internal sealed class OrbTexture : IDisposable
         }
         if (count == 0) return true;
         using var vertices = SKVertices.CreateCopy(SKVertexMode.Triangles, points[..count], texture[..count], null);
-        paint.Color = SKColors.White.WithAlpha((byte)(255 * opacity));
+        paint.Color = SKColors.White;
         canvas.DrawVertices(vertices, SKBlendMode.Modulate, paint);
         return true;
 

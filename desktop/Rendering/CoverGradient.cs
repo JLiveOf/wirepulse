@@ -20,14 +20,14 @@ internal sealed class CoverGradient(MediaService media) : Control, IDisposable
         PixelFormat.Bgra8888, AlphaFormat.Premul);
     double previousPhase = -1, previousBlend = -1, previousBrightness = -1;
     Color[] palette = Idle, from = Idle;
-    double blend = 1, pendingTime;
+    double blend = 1, pendingTime, pulse, previousPulse;
     public double Brightness { get; set; } = 80;
     CancellationTokenSource? request;
     string? key;
     double phase;
     bool disposed;
 
-    public void Advance(double dt, bool paused)
+    public void Advance(double dt, bool paused, SpectrumFrame audio)
     {
         var track = media.Current;
         var nextKey = string.Join('|', track.Provider, track.Title, track.Artist, track.Album, track.Artwork);
@@ -37,16 +37,24 @@ internal sealed class CoverGradient(MediaService media) : Control, IDisposable
             request?.Cancel();
             request?.Dispose();
             request = new();
-            SetPalette(Idle);
-            _ = Load(track, request.Token);
+            if (track.ImageBytes is { Length: > 0 } || track.Artwork.Length > 0)
+                _ = Load(track, request.Token);
+            else SetPalette(Idle);
         }
         blend = Math.Min(1, blend + Math.Clamp(dt, 0, .1) * .85);
-        if (!paused) phase = (phase + Math.Min(.1, dt) * .22) % (Math.PI * 2);
+        if (!paused)
+        {
+            // Each wash has a different speed. Wrapping a shared angle would jump all the centers.
+            phase += Math.Min(.1, dt) * .22;
+            double onset = audio.Age < .5 ? Math.Clamp(audio.Beat, 0, 1) * Math.Exp(-audio.Age * 7) : 0;
+            pulse = Math.Max(onset, pulse * Math.Exp(-Math.Clamp(dt, 0, .1) * 5));
+            if (pulse < .004) pulse = 0;
+        }
         pendingTime += Math.Clamp(dt, 0, .1);
         if (pendingTime >= 1d / 30)
         {
             pendingTime %= 1d / 30;
-            if (previousPhase != phase || previousBlend != blend || previousBrightness != Brightness)
+            if (previousPhase != phase || previousBlend != blend || previousBrightness != Brightness || previousPulse != pulse)
             {
                 UpdateField();
                 InvalidateVisual();
@@ -130,6 +138,7 @@ internal sealed class CoverGradient(MediaService media) : Control, IDisposable
         previousPhase = phase;
         previousBlend = blend;
         previousBrightness = Brightness;
+        previousPulse = pulse;
         double light = Math.Clamp(Brightness / 100, 0, 1);
         var ground = Sample(0);
         Span<(double X, double Y, double InverseRadius, Color Ink)> washes = stackalloc (double, double, double, Color)[WashCount];
@@ -155,9 +164,12 @@ internal sealed class CoverGradient(MediaService media) : Control, IDisposable
                 green += wash.Ink.G * strength;
                 blue += wash.Ink.B * strength;
             }
-            double factor = light / weight;
+            double average = (red * .2126 + green * .7152 + blue * .0722);
+            double saturation = .18 * pulse;
+            double factor = light * (1 + .10 * pulse) / weight;
+            int Channel(double c) => (int)Math.Clamp((c + (c - average) * saturation) * factor, 0, 255);
             pixels[row * FieldWidth + col] = unchecked((int)0xff000000) |
-                (int)(red * factor) << 16 | (int)(green * factor) << 8 | (int)(blue * factor);
+                Channel(red) << 16 | Channel(green) << 8 | Channel(blue);
         }
 
         using var framebuffer = field.Lock();

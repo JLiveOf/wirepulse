@@ -54,7 +54,7 @@ public sealed class WallpaperView : Panel, IDisposable
     {
         var result = VisualizerOptions.Read(settings);
         if (sceneVisual is { Kind: "orb", OrbMode: "image" } orb)
-            return string.IsNullOrWhiteSpace(orb.Asset) ? result : result with { OrbTexture = orb.Asset, Full = true, Opacity = 1 };
+            return string.IsNullOrWhiteSpace(orb.Asset) ? result : result with { OrbTexture = orb.Asset };
         if (sceneVisual is { Kind: "spectrum", SpectrumMode: "minimal" } spec &&
             Color.TryParse(spec.Color, out var ink))
             return result with { Segmented = false, MinimalSpectrum = new(ink.R, ink.G, ink.B, ink.A) };

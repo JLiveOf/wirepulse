@@ -18,7 +18,7 @@ public sealed class SceneItem {
      "background" or "stars" => key != "bgspacing",
      "mesh" => key != "bgdensity",
      "spectrum" when SpectrumMode == "minimal" => key != "segmented",
-     "orb" when OrbMode == "image" => key is "deformation" or "pulse" or "rotation",
+     "orb" when OrbMode == "image" => key is "pulse" or "rotation",
      _ => true
  };
  public bool HideMissingLyrics { get; set; }

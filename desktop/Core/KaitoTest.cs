@@ -34,6 +34,16 @@ internal static class KaitoTest
             !new SceneItem { Kind = "spectrum", SpectrumMode = "minimal" }.ShowsStyle("segmented"),
             "Inspector filters controls by element mode");
 
+        var wordData = System.Text.Json.Nodes.JsonNode.Parse("""
+            [{"text":"Vuelve","start":1,"end":1.5},{"text":"vuelve","start":1.5,"end":2},{"text":"hoy","start":2.1,"end":3}]
+            """)!.AsArray();
+        var words = MediaService.ParseWords("Vuelve, vuelve hoy", wordData);
+        Require(words.SequenceEqual(new LyricWord[] { new(0, 6, 1, 1.5), new(8, 6, 1.5, 2), new(15, 3, 2.1, 3) }),
+            "Word timings align to the actual line, including repeated words and punctuation");
+        Require(!new SceneItem { Kind = "orb", OrbMode = "image" }.ShowsStyle("deformation") &&
+            new SceneItem { Kind = "orb", OrbMode = "original" }.ShowsStyle("deformation"),
+            "Only the original orb offers vertex deformation");
+
         var size = new Size(1024, 768);
         var document = new SceneDocument
         {
@@ -55,7 +65,7 @@ internal static class KaitoTest
             using var destination = new SKBitmap(128, 128);
             using var canvas = new SKCanvas(destination);
             using var texture = new OrbTexture();
-            Require(texture.Draw(canvas, path, new double[64], .5, 1, 45, 64, 64, 1, true, 1) &&
+            Require(texture.Draw(canvas, path, .5, 45, 64, 64) &&
                 destination.GetPixel(64, 64).Red > 200 && destination.GetPixel(0, 0).Alpha == 0,
                 "Image texture draws onto the curved orb silhouette");
         }
