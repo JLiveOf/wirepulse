@@ -11,6 +11,7 @@ public sealed class WallpaperView : Panel, IDisposable
     readonly bool transparent,cardFillsBounds;SceneLayer? sceneLayer;readonly Settings settings; readonly Spectrum spectrum; readonly MediaService media; readonly VisualizerPainter painter = new(); readonly BackdropMedia mediaBackdrop;readonly Layer dimmer;readonly Layer backdrop, animation, card,clock,presentation;
     public WindowsLayeredPresenter? Presenter{get;private set;}
     public void UsePresenter(WindowsLayeredPresenter? presenter){if(presenter==null||Presenter!=null)return;Presenter=presenter;presentation.InvalidateVisual();}
+    SceneItem? sceneVisual;
     VisualizerOptions options; Bitmap? cover; string artKey = ""; bool loading, disposed,suspended; byte[]? artBytes; DateTime retryAt; readonly CancellationTokenSource artworkStop = new(); string measuredProvider = ""; double measuredTagSize, measuredTagWidth; double clockAt;string lastClock="",lastFont="",lastClockColor="";double lastClockSize;FormattedText? clockText;double cardAt; Track? previousTrack;
     readonly Dictionary<string, IBrush> brushes = []; readonly Dictionary<(string, double, bool, IBrush), FormattedText> textCache = [];
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
@@ -22,7 +23,7 @@ public sealed class WallpaperView : Panel, IDisposable
         get {
             if(sceneLayer!=null)return sceneLayer.EngineStatus;
 #if WINDOWS
-            if(native!=null)return native.Status;
+            if(native!=null&&!RequiresSkia)return native.Status;
 #endif
             return RenderEngines.Skia;
         }
@@ -31,7 +32,7 @@ public sealed class WallpaperView : Panel, IDisposable
         get {
             if(sceneLayer!=null)return sceneLayer.Statistics;
 #if WINDOWS
-            if(native?.Ready==true)return native.Statistics;
+            if(native?.Ready==true&&!RequiresSkia)return native.Statistics;
 #endif
             return painter.Statistics;
         }
@@ -47,10 +48,22 @@ public sealed class WallpaperView : Panel, IDisposable
         Children.Add(card);Children.Add(clock);Children.Add(presentation);UpdateScene(); settings.Changed += ConfigurationChanged;
     }
     IBrush Brush(string color) { if (!brushes.TryGetValue(color, out var brush)) { brush = new SolidColorBrush(Color.Parse(color)); brushes[color] = brush; } return brush; }
-    SpectrumFrame AnimationAudio(){var audio=spectrum.Snapshot();return audio with{Bpm=PlaybackTempo.Resolve(media.Current,audio.Bpm)};}
+    bool RequiresSkia => options.MinimalSpectrum.HasValue || options.OrbTexture.Length > 0;
+    internal void ConfigureSceneVisual(SceneItem item) { sceneVisual=item; ConfigurationChanged(); }
+    VisualizerOptions ReadVisualOptions()
+    {
+        var result = VisualizerOptions.Read(settings);
+        if (sceneVisual is { Kind: "orb", OrbMode: "image" } orb)
+            return result with { OrbTexture = orb.Asset ?? "" };
+        if (sceneVisual is { Kind: "spectrum", SpectrumMode: "minimal" } spec &&
+            Color.TryParse(spec.Color, out var ink))
+            return result with { Segmented = false, MinimalSpectrum = new(ink.R, ink.G, ink.B, ink.A) };
+        return result;
+    }
+    SpectrumFrame AnimationAudio(){var audio=spectrum.Snapshot().SelectChannel(sceneVisual?.AudioChannel ?? "both");return audio with{Bpm=PlaybackTempo.Resolve(media.Current,audio.Bpm)};}
     public void Advance(double seconds) { if (disposed) return;if(!transparent)mediaBackdrop.Advance(seconds,settings.Paused); sceneLayer?.Advance(seconds);
 #if WINDOWS
-        native?.Advance(seconds,settings.Paused);
+        if(!RequiresSkia)native?.Advance(seconds,settings.Paused);
 #endif
         animation.InvalidateVisual();if(Presenter!=null)presentation.InvalidateVisual();if(seconds-clockAt>=1){clockAt=seconds;clock.InvalidateVisual();} if (seconds - cardAt >= .25 || !ReferenceEquals(previousTrack, media.Current)) { cardAt = seconds; previousTrack = media.Current; card.InvalidateVisual(); } }
     public void Suspend(bool value){if(suspended!=value){suspended=value;sceneLayer?.Suspend(value);}mediaBackdrop.Suspend(value);}
@@ -64,11 +77,11 @@ public sealed class WallpaperView : Panel, IDisposable
         native?.Adapt(target);
 #endif
     }
-    void ConfigurationChanged() { if (disposed) return; options = VisualizerOptions.Read(settings);if(!transparent)mediaBackdrop.Refresh();dimmer.InvalidateVisual();UpdateScene(); textCache.Clear();clockText=null;clock.InvalidateVisual(); backdrop.InvalidateVisual(); animation.InvalidateVisual(); card.InvalidateVisual(); }
+    void ConfigurationChanged() { if (disposed) return; options = ReadVisualOptions();if(!transparent)mediaBackdrop.Refresh();dimmer.InvalidateVisual();UpdateScene(); textCache.Clear();clockText=null;clock.InvalidateVisual(); backdrop.InvalidateVisual(); animation.InvalidateVisual(); card.InvalidateVisual(); }
     void UpdateScene(){bool active=settings.Scene!=null;animation.IsVisible=card.IsVisible=clock.IsVisible=!active;if(active){if(sceneLayer==null){sceneLayer=new SceneLayer(settings,spectrum,media);Children.Insert(Children.IndexOf(presentation),sceneLayer);}else sceneLayer.Refresh();}else if(sceneLayer!=null){Children.Remove(sceneLayer);sceneLayer.Dispose();sceneLayer=null;}UpdateNative();}
     void UpdateNative(){
 #if WINDOWS
-        if(native!=null){native.IsVisible=settings.Scene==null;animation.IsVisible=settings.Scene==null&&!native.Ready;}
+        if(native!=null){native.IsVisible=settings.Scene==null&&!RequiresSkia;animation.IsVisible=settings.Scene==null&&(!native.Ready || RequiresSkia);}
 #endif
     }
     void DrawBackground(DrawingContext c, double w, double h)

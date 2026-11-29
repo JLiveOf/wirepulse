@@ -2,7 +2,7 @@
 
 [English](README.md) · [Funciones y descargas](../README.es.md)
 
-Necesitas **.NET SDK 10**. Windows requiere además el Windows SDK y las herramientas de WinUI que usa `build-windows.ps1`. Linux necesita **Cinnamon X11**, FFmpeg, herramientas de PulseAudio/PipeWire y WebKitGTK 4.1 para vídeo, audio y widgets HTML.
+Necesitas **.NET SDK 10**. Windows requiere además el Windows SDK y las herramientas de WinUI que usa `build-windows.ps1`. Linux admite **Cinnamon X11** y **GNOME Wayland mediante XWayland**. Instala FFmpeg, herramientas de PulseAudio/PipeWire y WebKitGTK 4.1 para vídeo, audio y widgets HTML.
 
 ```powershell
 # Windows: compilar la app y el complemento WinUI, y ejecutar las pruebas

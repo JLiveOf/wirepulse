@@ -299,7 +299,23 @@ class Companion:
    if kind=='text':self.color(self.properties,'Color',item.get('color','#ffffff'),lambda v:self.property('color',v));self.gradient(self.properties,'color',item.get('gradients',{}).get('color'),lambda v:self.defer('editor-gradient',id=item['id'],key='color',value=v))
   if kind=='text':
    self.number(self.properties,'Tamaño de texto (0 = automático)',item.get('textSize',0),0,512,1,lambda v,g:self.property('textSize',v,g));self.toggle(self.properties,'Negrita',item.get('textBold',False),lambda v:self.property('textBold',v));self.toggle(self.properties,'Cursiva',item.get('textItalic',False),lambda v:self.property('textItalic',v));self.choice(self.properties,'Alineación',['left','center','right'],item.get('textAlign','center'),lambda v:self.property('textAlign',v),['Izquierda','Centro','Derecha']);self.choice(self.properties,'Animación de texto',['none','float','pulse','typewriter','scroll'],item.get('textAnimation','none'),lambda v:self.property('textAnimation',v),['Sin animación','Flotar','Pulso','Máquina de escribir','Desplazar']);self.number(self.properties,'Velocidad de animación',item.get('textSpeed',1),.1,5,.1,lambda v,g:self.property('textSpeed',v,g));self.number(self.properties,'Recorrido de animación',item.get('textDistance',12),0,200,1,lambda v,g:self.property('textDistance',v,g))
-  group={'orb':'Orbe','spectrum':'Espectro','card':'Tarjeta','clock':'Reloj','stars':'Fondo animado','mesh':'Fondo animado'}.get(kind)
+  def choice(label,key,ids,labels):self.choice(self.properties,label,ids,item.get(key,ids[0]),lambda v:self.command('editor-property',True,id=item['id'],key=key,value=v),labels)
+  if kind=='background':choice('Tipo de fondo','backgroundMode',['stars','mesh','cover'],['Estrellas','Malla','Gradiente de portada'])
+  if kind in ('orb','spectrum'):choice('Canal de audio','audioChannel',['both','left','right'],['Ambos','Izquierdo','Derecho'])
+  if kind=='spectrum':
+   choice('Tipo de espectro','spectrumMode',['original','minimal'],['Original','Minimalista'])
+   if item.get('spectrumMode')=='minimal':self.color(self.properties,'Color minimalista',item.get('color','#ffffff'),lambda v:self.property('color',v))
+  if kind=='orb':
+   choice('Tipo de orbe','orbMode',['original','image'],['Original','Orbe con imagen'])
+   def texture():
+    path=self.chooser('Elegir textura…',patterns=['*.png','*.jpg','*.jpeg','*.webp','*.bmp'])
+    if path:self.command('editor-texture',True,id=item['id'],path=path)
+   self.pack(self.properties,self.button('Elegir textura…',texture))
+  if kind=='lyrics':
+   self.toggle(self.properties,'Ocultar si no se encuentra la letra',item.get('hideMissingLyrics',False),lambda v:self.property('hideMissingLyrics',v))
+   self.number(self.properties,'Tamaño de texto (0 = automático)',item.get('textSize',0),0,512,1,lambda v,g:self.property('textSize',v,g))
+   self.color(self.properties,'Color del texto',item.get('color','#ffffff'),lambda v:self.property('color',v))
+  group={'background':'Fondo animado','orb':'Orbe' ,'spectrum':'Espectro','card':'Tarjeta','clock':'Reloj','stars':'Fondo animado','mesh':'Fondo animado'}.get(kind)
   for spec in self.state.get('specs',[]):
    key=spec['key']
    if spec['group']!=group:continue

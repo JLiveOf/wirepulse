@@ -18,7 +18,7 @@ public sealed partial class EditorWindow {
  void WindowsCheckpoint(JsonObject request){string? gesture=request["gesture"]?.GetValue<string>();if(gesture==null||gesture!=windowsGesture)Checkpoint();windowsGesture=gesture;}
  JsonNode WindowsSnapshot()=>JsonSerializer.SerializeToNode(new{
   language=L10n.Language,open=!finished&&IsVisible,savedUnchanged=JsonSerializer.Serialize(original.Scene)==windowsOriginalSnapshot,selectedId=canvas.SelectedId,selected=Selected,dirty=Snapshot()!=initial,revision=windowsInspectorRevision,
-  items=Document.Items.AsEnumerable().Reverse(),defaults=draft.Values,kinds=SceneDocument.Names,snap=canvas.Snapping,canUndo=undo.Count>0,canRedo=redo.Count>0,
+  items=Document.Items.AsEnumerable().Reverse(),defaults=draft.Values,kinds=AvailableKinds(),snap=canvas.Snapping,canUndo=undo.Count>0,canRedo=redo.Count>0,
   closeRequested=windowsCloseRequested,owner=TryGetPlatformHandle()?.Handle.ToInt64()??0,hostProcess=Environment.ProcessId,
   screen=new{x=windowsScreen.X,y=windowsScreen.Y,width=windowsScreen.Width,height=windowsScreen.Height,scaling=windowsScaling},
   specs=draft.Specs.Where(s=>!LayoutKeys.Contains(s.Key)&&s.Kind is not("image" or "file")&&s.Key is not("sphere" or "spectrum" or "card" or "clockshow" or "bgshow")).Select(s=>new{key=s.Key,title=s.Title,kind=s.Kind,group=s.Group,min=s.Min,max=s.Max,step=s.Step,value=s.Value}),
@@ -34,7 +34,7 @@ public sealed partial class EditorWindow {
    case "editor-gradient":{if(item==null)throw new InvalidOperationException("Selecciona un objeto");string key=request["key"]!.GetValue<string>();if(key!="color"&&!draft.Specs.Any(s=>s.Key==key&&s.Kind=="color"))throw new ArgumentException("Propiedad desconocida");var gradient=request["value"]!.Deserialize<GradientSpec>(WindowsJson)?.Clean()??new();WindowsCheckpoint(request);item.Gradients[key]=gradient;Changed();break;}
    case "editor-style":{
     if(item==null)throw new InvalidOperationException("Selecciona un objeto");string key=request["key"]!.GetValue<string>();
-    string group=item.Kind switch{"orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh"=>"Fondo animado",_=>""};
+    string group=item.Kind switch{"orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
     var spec=draft.Specs.FirstOrDefault(s=>s.Key==key&&s.Group==group&&!LayoutKeys.Contains(key))??throw new ArgumentException("Propiedad no disponible");JsonNode? value;
     if(spec.Kind=="slider"){double number=request["value"]!.GetValue<double>();if(!double.IsFinite(number))throw new ArgumentException("Valor inválido");value=JsonValue.Create(Math.Clamp(number,spec.Min,spec.Max));}
     else if(spec.Kind is "bool" or "toggle")value=JsonValue.Create(request["value"]!.GetValue<bool>());
@@ -42,10 +42,19 @@ public sealed partial class EditorWindow {
     else throw new ArgumentException("Control no compatible");
     if(!JsonNode.DeepEquals(item.Style.GetValueOrDefault(key)??spec.Value,value)){WindowsCheckpoint(request);item.Style[key]=value;Changed();}break;
    }
+   case "editor-texture":{
+    if(item?.Kind!="orb"||request["asset"] is not JsonValue texture)throw new ArgumentException("Elige un orbe y una imagen");
+    WindowsCheckpoint(request);item.Asset=texture.GetValue<string>();item.OrbMode="image";Changed(true);Inspector();break;
+   }
    case "editor-property":{
     if(item==null)throw new InvalidOperationException("Selecciona un objeto");string key=request["key"]!.GetValue<string>();var value=request["value"];
     WindowsCheckpoint(request);
     switch(key){
+     case "backgroundMode" when item.IsBackground:item.BackgroundMode=ReadChoice("stars","mesh","cover");break;
+     case "spectrumMode" when item.Kind=="spectrum":item.SpectrumMode=ReadChoice("original","minimal");break;
+     case "orbMode" when item.Kind=="orb":item.OrbMode=ReadChoice("original","image");break;
+     case "audioChannel" when item.Kind is "orb" or "spectrum":item.AudioChannel=ReadChoice("both","left","right");break;
+     case "hideMissingLyrics" when item.Kind=="lyrics":item.HideMissingLyrics=value!.GetValue<bool>();break;
      case "textSize":item.TextSize=Math.Clamp(value!.GetValue<double>(),0,512);break;
      case "textBold":item.TextBold=value!.GetValue<bool>();break;case "textItalic":item.TextItalic=value!.GetValue<bool>();break;
      case "textAlign":item.TextAlign=value!.GetValue<string>() is var align && align is "left" or "center" or "right"?align:"center";break;
@@ -57,7 +66,8 @@ public sealed partial class EditorWindow {
      case "name":item.Name=value!.GetValue<string>();break;case "text":item.Text=value!.GetValue<string>();break;case "font":item.Font=value!.GetValue<string>();break;
      case "color":{string color=value!.GetValue<string>();if(!Avalonia.Media.Color.TryParse(color,out _))throw new ArgumentException("Color inválido");item.Color=color;break;}
      default:throw new ArgumentException("Propiedad desconocida");
-    }Changed(true);break;
+    }Changed(true);if(key is "orbMode" or "spectrumMode" or "backgroundMode")Inspector();break;
+    string ReadChoice(params string[] choices){var v=value!.GetValue<string>();return choices.Contains(v)?v:throw new ArgumentException("Opción desconocida");}
    }
    case "editor-order":{
     var ids=request["ids"]!.AsArray().Select(x=>x!.GetValue<string>()).ToArray();var map=Document.Items.ToDictionary(x=>x.Id);
@@ -71,10 +81,10 @@ public sealed partial class EditorWindow {
    case "editor-front":case "editor-back":if(item!=null){Checkpoint();Document.Items.Remove(item);if(op=="editor-front")Document.Items.Add(item);else Document.Items.Insert(0,item);Changed(true);}break;
    case "editor-snap":canvas.Snapping=request["value"]!.GetValue<bool>();draft.EditorSnap=canvas.Snapping;canvas.InvalidateVisual();break;
    case "editor-add":{
-    if(Document.Items.Count>=256)throw new InvalidOperationException("El diseño admite como máximo 256 objetos");string kind=request["kind"]!.GetValue<string>();if(!SceneDocument.SceneKinds.Contains(kind))throw new ArgumentException("Tipo desconocido");
+    if(Document.Items.Count>=256)throw new InvalidOperationException("El diseño admite como máximo 256 objetos");string kind=request["kind"]!.GetValue<string>();if(!AvailableKinds().ContainsKey(kind))throw new ArgumentException("Tipo desconocido");
     string? asset=request["asset"]?.GetValue<string>();if(kind is "image" or "widget"&&asset==null)throw new ArgumentException("Elige un archivo");
     var added=SceneDocument.New(kind,canvas.Bounds.Size,draft);if(asset!=null){added.Asset=asset;added.Name=Path.GetFileNameWithoutExtension(asset);if(kind=="image"){using var image=new ImageFrames(asset);added.Height=Math.Min(1,added.Width*canvas.Bounds.Width*image.Height/image.Width/canvas.Bounds.Height);added.Width=added.Height*canvas.Bounds.Height*image.Width/image.Height/canvas.Bounds.Width;}}
-    Checkpoint();Document.Items.Add(added);canvas.SelectedId=added.Id;Changed(true);Inspector();break;
+    Checkpoint();if(added.IsBackground)Document.Items.Insert(0,added);else Document.Items.Add(added);canvas.SelectedId=added.Id;Changed(true);Inspector();break;
    }
    case "editor-save":finished=true;original.Scene=Document.Clone();original.EditorSnap=canvas.Snapping;original.Save();Close();break;
    case "editor-discard":finished=true;Close();break;

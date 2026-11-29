@@ -22,7 +22,7 @@ internal sealed class LinuxSettingsHost(Func<JsonObject,JsonNode> handle):INativ
     if(op=="layout-export"){var snapshot=await Dispatcher.UIThread.InvokeAsync(()=>handle(new(){["op"]="layout-snapshot",["profile"]=request["profile"]?.DeepClone()}));await Task.Run(()=>LayoutPackage.Export(request["value"]!.GetValue<string>(),snapshot.Deserialize<LayoutPackage>(LayoutPackage.Json)!));request["op"]="get";}
     if(op=="layout-import"){var package=await Task.Run(()=>LayoutPackage.Import(request["value"]!.GetValue<string>()));request["layout"]=JsonSerializer.SerializeToNode(package,LayoutPackage.Json);request["op"]="layout-apply";}
     if(op=="import"){request["value"]=await AssetStore.ImportMediaAsync(request["value"]!.GetValue<string>());request["key"]="backgroundimage";request["op"]="set";}
-    if(op=="editor-add"&&request["path"] is JsonValue path){request["asset"]=await Task.Run(()=>AssetStore.Import(path.GetValue<string>(),request["kind"]?.GetValue<string>()=="widget"));}
+    if(op is "editor-add" or "editor-texture" && request["path"] is JsonValue path){request["asset"]=await Task.Run(()=>AssetStore.Import(path.GetValue<string>(),request["kind"]?.GetValue<string>()=="widget"));}
     reply=await Dispatcher.UIThread.InvokeAsync(()=>handle(request));
    }catch(Exception e){reply=new JsonObject{["error"]=e.Message};}await writer.WriteLineAsync(reply.ToJsonString());
   }catch(OperationCanceledException){break;}catch(ObjectDisposedException){break;}catch(Exception e){Trace.WriteLine(e);}}}

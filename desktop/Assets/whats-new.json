@@ -1,20 +1,21 @@
 {
-  "version": "4.5.1",
+  "version": "5.0.0-beta.1",
   "features": [
     {
-      "icon": "update",
-      "title": "Los hotfixes también cuentan",
-      "description": "El actualizador distingue nuevas compilaciones aunque mantengan el mismo número de versión, de forma independiente para cada sistema."
+      "title": "Fondo a pantalla completa",
+      "description": "Estrellas, malla animada y un gradiente que toma sus colores de la portada."
     },
     {
-      "icon": "music",
-      "title": "El mismo cierre, también con la X",
-      "description": "Al cerrar las novedades con la X se corta la música y suena el efecto de apagado de tele antigua, sin fade-out."
+      "title": "Letras de Cider",
+      "description": "Coloca la letra en el escritorio con un token de Cider con permiso Lyrics."
     },
     {
-      "icon": "sparkles",
-      "title": "Ventanas que se mantienen a la vista",
-      "description": "La splash y las novedades permanecen por encima de las ventanas normales. En macOS, sus esquinas siguen el marco nativo del sistema."
+      "title": "Espectro minimalista",
+      "description": "Usa barras continuas de un solo color y elige qué canal de audio escucha el visualizador."
+    },
+    {
+      "title": "Orbe con imagen",
+      "description": "Añade una textura al orbe y elige el canal de audio al que reacciona."
     }
   ]
 }

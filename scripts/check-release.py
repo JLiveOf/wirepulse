@@ -4,6 +4,9 @@ import hashlib,pathlib,sys,tarfile,zipfile,json
 root=pathlib.Path(__file__).resolve().parent.parent
 version=(root/'VERSION').read_text().strip();folder=pathlib.Path(sys.argv[1])
 expected={'BUILD-INFO.json',f'WirePulse-{version}-win-x64-Setup.exe',f'WirePulse-{version}-win-x64.zip',f'WirePulse-{version}-linux-x64.tar.gz',f'wirepulse_{version}_amd64.deb',f'WirePulse-{version}-macOS-arm64.zip'}
+platforms={'windows','linux','linux-deb','macos'}
+if '-beta.' in version:
+ expected.remove(f'WirePulse-{version}-macOS-arm64.zip');platforms.remove('macos')
 actual={p.name for p in folder.iterdir() if p.is_file() and p.name!='SHA256SUMS.txt'}
 assert actual==expected,f'Incomplete or unexpected release contents: {actual^expected}'
 builds=json.loads((folder/'BUILD-INFO.json').read_text())
@@ -11,7 +14,7 @@ for name in sorted(expected):
  path=folder/name
  if name=='BUILD-INFO.json':
   import json
-  manifest=json.loads(path.read_text());assert set(manifest)=={'windows','linux','linux-deb','macos'}
+  manifest=json.loads(path.read_text());assert set(manifest)==platforms
   assert all(x['version']==version and len(x['id'])==40 and x['sequence']>0 for x in manifest.values())
   continue
  assert path.stat().st_size>100_000,f'Empty package: {name}'
@@ -39,4 +42,4 @@ for name in sorted(expected):
    exe=next(x for x in t.getmembers() if x.name.endswith('/WirePulse'));assert exe.mode&0o111,'Linux executable permission missing'
  elif name.endswith('.deb'):assert path.read_bytes()[:8]==b'!<arch>\n','Invalid Debian package'
 (folder/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256((folder/name).read_bytes()).hexdigest()+'  '+name+'\n' for name in sorted(expected)))
-print('PASS all five platform downloads and build identities are complete; SHA-256 manifest generated')
+print('PASS release downloads and build identities are complete; SHA-256 manifest generated')

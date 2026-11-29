@@ -13,6 +13,8 @@ public sealed record VisualizerOptions(bool Sphere, bool Full, bool Spectrum, bo
     public GradientSpec? WireGradient{get;init;}
     public double Quality{get;init;}=1;
     public bool Optimized{get;init;}=true;
+    public SKColor? MinimalSpectrum { get; init; }
+    public string OrbTexture { get; init; } = "";
     public SpaceOptions? Space{get;init;}
     static SKColor ToSkia(string text) { var c = Avalonia.Media.Color.Parse(text); return new SKColor(c.R, c.G, c.B, c.A); }
     public static VisualizerOptions Read(Settings s) => new(s.On("sphere"), s.On("fullmesh"), s.On("spectrum"), s.On("segmented"), (int)s.N("density"), s.N("radius"), s.N("sphereX"), s.N("sphereY"), s.N("deformation"), s.N("pulse"), s.N("rotation"), s.N("linewidth"), s.N("glow"), s.N("opacity"), ToSkia(s.Text("wirecolor")), s.N("spectrumX"), s.N("spectrumY"), s.N("spectrumWidth"), s.N("spectrumHeight"), s.N("gate"), s.N("sensitivity"), s.N("bass"), s.N("smoothing"), s.RenderProfile){WireGradient=s.Gradient("wirecolor"),Space=SpaceOptions.Read(s),Quality=s.N("quality"),Optimized=s.On("orboptimized")};
@@ -21,6 +23,7 @@ public sealed class VisualizerPainter : IDisposable
 {
     SKSurface? scaledSurface;GRContext? scaledContext;SKSizeI scaledSize;
     public void DrawScaled(SKCanvas canvas,double width,double height,VisualizerOptions options,SpectrumFrame audio,bool paused,GRContext? context){if(Math.Abs(options.Quality-1)<.001){Draw(canvas,width,height,options,audio,paused,context!=null);return;}lock(gate){if(disposed)return;var matrix=canvas.TotalMatrix;double scale=Math.Sqrt(matrix.ScaleX*matrix.ScaleX+matrix.SkewY*matrix.SkewY)*Math.Clamp(options.Quality,.5,1.5);var size=new SKSizeI(Math.Clamp((int)Math.Ceiling(width*scale),1,16384),Math.Clamp((int)Math.Ceiling(height*scale),1,16384));if(scaledSurface==null||scaledSize!=size||scaledContext!=context){scaledSurface?.Dispose();scaledContext=context;scaledSize=size;var info=new SKImageInfo(size.Width,size.Height,SKColorType.Bgra8888,SKAlphaType.Premul);scaledSurface=context==null?SKSurface.Create(info):SKSurface.Create(context,false,info);}if(scaledSurface==null){Draw(canvas,width,height,options,audio,paused,context!=null);return;}var target=scaledSurface.Canvas;target.ResetMatrix();target.Clear(SKColors.Transparent);target.Scale((float)(size.Width/width),(float)(size.Height/height));Draw(target,width,height,options,audio,paused,context!=null);using var image=scaledSurface.Snapshot();canvas.DrawImage(image,new SKRect(0,0,(float)width,(float)height),new SKSamplingOptions(SKFilterMode.Linear));}}
+    OrbTexture? texture;
     readonly GradientShaderCache wireShader=new();
     readonly object gate = new();readonly SpaceBackground space=new(); readonly double[] smooth = new double[64], peaks = new double[64]; double last, angle, detail = 1; int density; OrbMesh? mesh; Vector3[] projected = []; SKPoint[] far = [], near = []; SKPath? segments; double segmentWidth, segmentHeight, segmentStep;
     readonly SKPaint line = new() { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Butt }; readonly SKPaint fill = new() { IsAntialias = false }; readonly SKPaint gradient = new() { IsAntialias = false }; readonly SKPath rings = new(), fallback = new(), cpuFar = new(), cpuNear = new(); bool disposed;
@@ -39,10 +42,12 @@ public sealed class VisualizerPainter : IDisposable
     }
     void Orb(SKCanvas c, double w, double h, double time, double bass, VisualizerOptions o, bool gpu)
     {
+        double radius = h * o.Radius / 100 * (1 + bass * o.Pulse), x = w * o.X / 100, y = h * o.Y / 100;
+        if (o.OrbTexture.Length > 0 && (texture ??= new()).Draw(c, o.OrbTexture, smooth, angle, time, radius, x, y, o.Deformation, o.Full, o.Opacity)) return;
         line.Shader=wireShader.Get(o.WireGradient,o.Color,w,h);var ink=line.Shader!=null?SKColors.White:o.Color;
         int wanted = Math.Clamp(o.Density, 8, 72); if (o.Profile == "Ligero") wanted = Math.Min(wanted, 24); else if (o.Profile == "Automático") wanted = Math.Clamp((int)(wanted * Volatile.Read(ref detail)), Math.Min(12, wanted), wanted);
         if (mesh == null || density != wanted) { density = wanted; mesh = new(density); projected = new Vector3[mesh.Vertices.Length]; far = new SKPoint[mesh.Edges.Length * 2]; near = new SKPoint[far.Length]; }
-        double radius = h * o.Radius / 100 * (1 + bass * o.Pulse), x = w * o.X / 100, y = h * o.Y / 100; mesh.Project(projected, smooth, angle, time, radius, x, y, o.Deformation, o.Full,o.Optimized?new Rect(c.LocalClipBounds.Left-o.Glow-o.Line-2,c.LocalClipBounds.Top-o.Glow-o.Line-2,c.LocalClipBounds.Width+2*(o.Glow+o.Line+2),c.LocalClipBounds.Height+2*(o.Glow+o.Line+2)):null);
+        mesh.Project(projected, smooth, angle, time, radius, x, y, o.Deformation, o.Full,o.Optimized?new Rect(c.LocalClipBounds.Left-o.Glow-o.Line-2,c.LocalClipBounds.Top-o.Glow-o.Line-2,c.LocalClipBounds.Width+2*(o.Glow+o.Line+2),c.LocalClipBounds.Height+2*(o.Glow+o.Line+2)):null);
         int nf = 0, nn = 0; float pad = (float)(o.Glow + o.Line); for(int edgeIndex=0;edgeIndex<mesh.Edges.Length;edgeIndex++) {if(!mesh.Visibility.Edge(edgeIndex))continue;var(a,b)=mesh.Edges[edgeIndex]; var p = projected[a]; var q = projected[b]; if(o.Optimized&&!OrbMesh.ClipFront(ref p,ref q))continue; double z = (p.Z + q.Z) * .5; if (!o.Full && Math.Abs(z) > .25) continue; if (Math.Max(p.X, q.X) < -pad || Math.Min(p.X, q.X) > w + pad || Math.Max(p.Y, q.Y) < -pad || Math.Min(p.Y, q.Y) > h + pad) continue; var target = z > 0 ? near : far; int n = z > 0 ? nn : nf; target[n++] = new(p.X, p.Y); target[n++] = new(q.X, q.Y); if (z > 0) nn = n; else nf = n; }
         // Fixed reusable buffers avoid native paths, tessellation and per-frame managed vertex arrays.
 
@@ -53,11 +58,12 @@ public sealed class VisualizerPainter : IDisposable
     {
         double x = w * o.SpectrumX / 100, y = h * o.SpectrumY / 100, height = h * o.SpectrumH / 100, max = w * o.SpectrumW / 100, row = height / 64, step = Math.Max(4, w / 240), bar = Math.Max(1, row * .68);
         c.Save(); c.Translate((float)x, (float)y); if (o.Segmented) { if (segments == null || segmentWidth != max || segmentHeight != height || segmentStep != step) { segments?.Dispose(); segments = new(); for (double k = 0; k < max; k += step) segments.AddRect(new((float)k, 0, (float)Math.Min(k + step - 1, max), (float)height)); segmentWidth = max; segmentHeight = height; segmentStep = step; } c.ClipPath(segments, SKClipOperation.Intersect, false); }
-        for (int i = 0; i < 64; i++) { double len = smooth[63 - i] * max; peaks[i] = Math.Max(len, peaks[i] - dt * max * .25); if (len < .01) continue; c.Save(); c.Translate(0, (float)(i * row)); c.Scale((float)len, (float)bar); c.DrawRect(0, 0, 1, 1, gradient); c.Restore(); }
-        c.Restore(); fill.Color = new SKColor(255, 30, 60, 115); for (int i = 0; i < 64; i++) if (peaks[i] > 3) c.DrawRect((float)(x + peaks[i]), (float)(y + i * row), 1, (float)bar, fill);
+        if (o.MinimalSpectrum is { } ink) fill.Color = ink;
+        for (int i = 0; i < 64; i++) { double len = smooth[63 - i] * max; peaks[i] = Math.Max(len, peaks[i] - dt * max * .25); if (len < .01) continue; c.Save(); c.Translate(0, (float)(i * row)); c.Scale((float)len, (float)bar); c.DrawRect(0, 0, 1, 1, o.MinimalSpectrum.HasValue ? fill : gradient); c.Restore(); }
+        c.Restore(); if (o.MinimalSpectrum.HasValue) return; fill.Color = new SKColor(255, 30, 60, 115); for (int i = 0; i < 64; i++) if (peaks[i] > 3) c.DrawRect((float)(x + peaks[i]), (float)(y + i * row), 1, (float)bar, fill);
     }
     public void Adapt(double targetFps) { double budget = 1000 / Math.Max(1, targetFps), current = Volatile.Read(ref detail); if (Statistics.DrawMs > budget * .65 || (Statistics.Frames > 120 && Statistics.Fps > 0 && Statistics.Fps < targetFps * .85)) current = Math.Max(.5, current - .05); else if (Statistics.DrawMs < budget * .25) current = Math.Min(1, current + .025); Volatile.Write(ref detail, current); }
-    public void Dispose() { lock (gate) { if (disposed) return; disposed = true;scaledSurface?.Dispose();space.Dispose();wireShader.Dispose(); line.Dispose(); fill.Dispose(); gradient.Shader?.Dispose(); gradient.Dispose(); segments?.Dispose(); rings.Dispose(); fallback.Dispose(); cpuFar.Dispose(); cpuNear.Dispose(); } }
+    public void Dispose() { lock (gate) { if (disposed) return; disposed = true;scaledSurface?.Dispose();space.Dispose();texture?.Dispose();wireShader.Dispose(); line.Dispose(); fill.Dispose(); gradient.Shader?.Dispose(); gradient.Dispose(); segments?.Dispose(); rings.Dispose(); fallback.Dispose(); cpuFar.Dispose(); cpuNear.Dispose(); } }
 }
 public sealed class VisualizationOperation(VisualizerPainter painter, VisualizerOptions options, SpectrumFrame audio, bool paused, Rect bounds) : ICustomDrawOperation
 {

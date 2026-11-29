@@ -2,7 +2,7 @@
 
 [Español](README.es.md) · [Features and downloads](../README.md)
 
-Requires **.NET SDK 10**. Windows also needs the Windows SDK and the WinUI tooling used by `build-windows.ps1`. Linux targets **Cinnamon X11**; install FFmpeg, PulseAudio/PipeWire tools and WebKitGTK 4.1 for video, audio and HTML widgets.
+Requires **.NET SDK 10**. Windows also needs the Windows SDK and the WinUI tooling used by `build-windows.ps1`. Linux supports **Cinnamon X11** and **GNOME Wayland through XWayland**; install FFmpeg, PulseAudio/PipeWire tools and WebKitGTK 4.1 for video, audio and HTML widgets.
 
 ```powershell
 # Windows: publish, build the native WinUI companion, and run tests

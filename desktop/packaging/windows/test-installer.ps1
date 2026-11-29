@@ -1,6 +1,7 @@
 param([Parameter(Mandatory)][string]$Installer,[Parameter(Mandatory)][string]$Version)
 $ErrorActionPreference = 'Stop'
 if ($env:CI -ne 'true') { throw 'Run these install/uninstall tests in the disposable CI account.' }
+$coreVersion = ($Version -split '-', 2)[0]
 $Installer = (Resolve-Path $Installer).Path
 $install = Join-Path $env:RUNNER_TEMP 'WirePulse Installation Test'
 $logs = Join-Path $env:RUNNER_TEMP 'wirepulse-installer-logs'
@@ -33,10 +34,10 @@ try {
         if ((Get-ItemProperty $arp).DisplayVersion -ne $Version) { throw 'Uninstall registration has incorrect version' }
         Invoke-Checked (Join-Path $install 'WirePulse.exe') @('--self-test')
         $app = Join-Path $install 'WirePulse.exe'
-        Invoke-Checked $app @('--record-release',"v$Version-beta.1")
+        Invoke-Checked $app @('--record-release',"v$coreVersion-beta.1")
         $versionFile = Join-Path $logs "version-$round.txt"
         $probe = Start-Process -FilePath $app -ArgumentList '--version' -RedirectStandardOutput $versionFile -PassThru -Wait
-        if ($probe.ExitCode -ne 0 -or (Get-Content $versionFile -Raw).Trim() -ne "$Version-beta.1") { throw 'Updater lost installed prerelease identity' }
+        if ($probe.ExitCode -ne 0 -or (Get-Content $versionFile -Raw).Trim() -ne "$coreVersion-beta.1") { throw 'Updater lost installed prerelease identity' }
         Invoke-Checked $app @('--record-release',"v$Version")
         Write-Output 'PASS installed version and prerelease markers'
         if ((Get-Content $sentinel).Trim() -ne 'keep-user-preferences') { throw 'Upgrade changed user preferences' }

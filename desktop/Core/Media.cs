@@ -6,6 +6,7 @@ namespace WirePulse;
 
 public sealed record Track(string Provider = "Audio del sistema", string Title = "", string Artist = "", string Album = "", double Duration = 0, double Position = 0, bool Playing = false, string Artwork = "", byte[]? ImageBytes = null)
 {
+    public string? CiderId { get; init; }
     public double Bpm { get; init; }
     public DateTimeOffset Updated { get; init; } = DateTimeOffset.UtcNow;
     public double Elapsed => Math.Clamp(Position + (Playing ? (DateTimeOffset.UtcNow - Updated).TotalSeconds : 0), 0, Math.Max(0, Duration));
@@ -14,7 +15,7 @@ public static class Commands
 {
     public static async Task<(int Code, string Text)> Run(string file, params string[] args) { using var p = new Process { StartInfo = new() { FileName = file, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false } }; foreach (var a in args) p.StartInfo.ArgumentList.Add(a); try { p.Start(); var stdout = p.StandardOutput.ReadToEndAsync(); var stderr = p.StandardError.ReadToEndAsync(); using var c = new CancellationTokenSource(TimeSpan.FromSeconds(8)); try { await p.WaitForExitAsync(c.Token); } catch { p.Kill(true); return (-1, ""); } await stderr; return (p.ExitCode, (await stdout).Trim()); } catch { return (-1, ""); } }
 }
-public sealed class MediaService(Settings settings)
+public sealed partial class MediaService(Settings settings)
 {
     static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(3) };
     public Track Current { get; private set; } = new(); public string Status { get; private set; } = "Esperando reproductor";
@@ -56,6 +57,6 @@ public sealed class MediaService(Settings settings)
         var v2 = (await Get("/api/v2/playback"))?["data"]; var info = v2?["nowPlaying"]; bool playing; double position, duration;
         if (info != null) { playing = v2?["state"]?.GetValue<string>() == "playing"; position = v2?["time"]?["currentTime"]?.GetValue<double>() ?? 0; duration = v2?["time"]?["duration"]?.GetValue<double>() ?? info["durationInMillis"]?.GetValue<double>() / 1000 ?? 0; }
         else { info = (await Get("/api/v1/playback/now-playing"))?["info"]; if (info == null) return null; playing = (await Get("/api/v1/playback/is-playing"))?["is_playing"]?.GetValue<bool>() == true; position = info["currentPlaybackTime"]?.GetValue<double>() ?? 0; duration = info["durationInMillis"]?.GetValue<double>() / 1000 ?? 0; }
-        return new("Cider", info["name"]?.GetValue<string>() ?? "", info["artistName"]?.GetValue<string>() ?? "", info["albumName"]?.GetValue<string>() ?? "", duration, position, playing, (info["artwork"]?["url"]?.GetValue<string>() ?? "").Replace("{w}", "600").Replace("{h}", "600")){Bpm=PlaybackTempo.Read(info)};
+        return new("Cider", info["name"]?.GetValue<string>() ?? "", info["artistName"]?.GetValue<string>() ?? "", info["albumName"]?.GetValue<string>() ?? "", duration, position, playing, (info["artwork"]?["url"]?.GetValue<string>() ?? "").Replace("{w}", "600").Replace("{h}", "600")){Bpm=PlaybackTempo.Read(info),CiderId=(info["id"]??info["playParams"]?["id"])?.ToString()??""};
     }
 }

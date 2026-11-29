@@ -126,7 +126,29 @@ sealed partial class NativeEditorShell {
   int generalCount=properties.Children.Count;
   string kind=item["kind"]!.GetValue<string>();if(kind=="text"){TextInput("Texto","text",item["text"]!.GetValue<string>(),true);ColorInput("Color del texto","color",item["color"]!.GetValue<string>(),false);}
   if(kind is "text" or "clock"){properties.Children.Add(Label("Fuente"));using var fonts=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts");var names=new[]{"System","Segoe UI","Arial","Consolas"}.Concat(fonts?.GetValueNames().Select(x=>x.Replace(" (TrueType)","").Replace(" (OpenType)",""))??[]).Distinct().Order().ToArray();var picker=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=names,SelectedItem=item["font"]!.GetValue<string>(),HorizontalAlignment=HorizontalAlignment.Stretch};picker.SelectionChanged+=async(_,_)=>{if(!updating&&picker.SelectedItem is string font)await Send(Command("editor-property","font",JsonValue.Create(font)));};properties.Children.Add(picker);}
-  string group=kind switch{"orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh"=>"Fondo animado",_=>""};
+  void Choice(string label,string key,string[] ids,string[] names){properties.Children.Add(Label(label));var choice=new ComboBox{ItemsSource=names,ItemTemplate=LocalizedChoices.Template,SelectedIndex=Array.IndexOf(ids,item[key]?.GetValue<string>()??ids[0]),HorizontalAlignment=HorizontalAlignment.Stretch};choice.SelectionChanged+=async(_,_)=>{if(!updating&&choice.SelectedIndex>=0)await Send(Command("editor-property",key,JsonValue.Create(ids[choice.SelectedIndex])));};properties.Children.Add(choice);}
+  if(kind=="background")Choice("Tipo de fondo","backgroundMode",["stars","mesh","cover"],["Estrellas","Malla","Gradiente de portada"]);
+  if(kind is "orb" or "spectrum")Choice("Canal de audio","audioChannel",["both","left","right"],["Ambos","Izquierdo","Derecho"]);
+  if(kind=="spectrum"){
+   Choice("Tipo de espectro","spectrumMode",["original","minimal"],["Original","Minimalista"]);
+   if(item["spectrumMode"]?.GetValue<string>()=="minimal")ColorInput("Color minimalista","color",item["color"]!.GetValue<string>(),false);
+  }
+  if(kind=="orb"){
+   Choice("Tipo de orbe","orbMode",["original","image"],["Original","Orbe con imagen"]);
+   var textureButton=new Button{Content=L10n.Text("Elegir textura…")};
+   textureButton.Click+=async(_,_)=>{try{
+    var picker=new FileOpenPicker();InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(panel));
+    foreach(var ext in new[]{".png",".jpg",".jpeg",".webp",".bmp"})picker.FileTypeFilter.Add(ext);
+    if(await picker.PickSingleFileAsync() is not{} file)return;
+    var request=Command("editor-texture");request["path"]=file.Path;request["id"]=item["id"]?.DeepClone();await Send(request);
+   }catch(Exception e){Error(e.Message);}};properties.Children.Add(textureButton);
+  }
+  if(kind=="lyrics"){
+   Toggle("Ocultar si no se encuentra la letra",item["hideMissingLyrics"]?.GetValue<bool>()==true,"hideMissingLyrics");
+   Range("Tamaño de texto (0 = automático)","textSize",item["textSize"]?.GetValue<double>()??0,0,512,1,false);
+   ColorInput("Color del texto","color",item["color"]!.GetValue<string>(),false);
+  }
+  string group=kind switch{"orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
   foreach(var spec in state["specs"]!.AsArray().OfType<JsonObject>().Where(s=>s["group"]!.GetValue<string>()==group)){
    string key=spec["key"]!.GetValue<string>(),title=spec["title"]!.GetValue<string>(),type=spec["kind"]!.GetValue<string>();var value=item["style"]?[key]??state["defaults"]?[key]??spec["value"];
    if(type=="slider")Range(title,key,value?.GetValue<double>()??0,spec["min"]!.GetValue<double>(),spec["max"]!.GetValue<double>(),spec["step"]!.GetValue<double>(),true);
@@ -135,7 +157,6 @@ sealed partial class NativeEditorShell {
   }
   if(kind=="text"){
    Range("Tamaño de texto (0 = automático)","textSize",item["textSize"]?.GetValue<double>()??0,0,512,1,false);Toggle("Negrita",item["textBold"]?.GetValue<bool>()==true,"textBold");Toggle("Cursiva",item["textItalic"]?.GetValue<bool>()==true,"textItalic");
-   void Choice(string label,string key,string[] ids,string[] names){properties.Children.Add(Label(label));var choice=new ComboBox{ItemsSource=names,ItemTemplate=LocalizedChoices.Template,SelectedIndex=Array.IndexOf(ids,item[key]?.GetValue<string>()??ids[0]),HorizontalAlignment=HorizontalAlignment.Stretch};choice.SelectionChanged+=async(_,_)=>{if(!updating&&choice.SelectedIndex>=0)await Send(Command("editor-property",key,JsonValue.Create(ids[choice.SelectedIndex])));};properties.Children.Add(choice);}
    Choice("Alineación","textAlign",["left","center","right"],["Izquierda","Centro","Derecha"]);Choice("Animación de texto","textAnimation",["none","float","pulse","typewriter","scroll"],["Sin animación","Flotar","Pulso","Máquina de escribir","Desplazar"]);
    Range("Velocidad de animación","textSpeed",item["textSpeed"]?.GetValue<double>()??1,.1,5,.1,false);Range("Distancia de animación","textDistance",item["textDistance"]?.GetValue<double>()??12,0,200,1,false);
   }

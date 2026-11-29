@@ -4,7 +4,8 @@ namespace WirePulse;
 public static partial class DesktopHost
 {
     public static WindowsLayeredPresenter? Attach(IntPtr window, int width, int height, int x, int y) { if (OperatingSystem.IsWindows())return Windows(window,width,height,x,y);if(OperatingSystem.IsLinux())Linux(window);return null;}
-    public static void Validate() { if (OperatingSystem.IsLinux() && (Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") == "wayland" || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))) throw new InvalidOperationException("El fondo necesita la sesión Cinnamon (X11). Cierra sesión y elige Cinnamon, no Cinnamon Wayland."); }
+    public static void Validate() { if (OperatingSystem.IsLinux() && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"))) throw new InvalidOperationException("El fondo necesita acceso a X11 o a XWayland en una sesión KDE Plasma.");
+ }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string? title);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string? title);
     delegate bool EnumProc(IntPtr h, IntPtr p); [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc callback, IntPtr p);

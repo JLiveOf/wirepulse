@@ -1,9 +1,11 @@
-# WirePulse 4.5.1 · Hotfix
+# WirePulse 5.0.0-beta.1 · Kaito
 
-- Detect newer platform builds even when the release version stays the same. Per-platform source identities and their SHA-256 verified manifest prevent repeated offers and downgrades; skipping a build does not hide later hotfixes.
-- Closing release highlights with the window close button now stops the music and plays the vintage TV shutdown sound on Windows, macOS and Linux, just like Continue. No music fade-out.
-- Splash and welcome/release highlight windows stay above normal application windows on every platform.
-- macOS uses the native window frame for its corners instead of an additional fixed glass corner radius.
-- Windows retains the borderless splash and native caption controls from the previous hotfix.
+Primera beta de WirePulse 5 para Windows y Linux.
 
-The version advances to 4.5.1 so the existing 4.5.0 updater can offer this update. Once installed, WirePulse can also detect future hotfixes with the same version number.
+- **Fondo.** Ocupa toda la pantalla y queda detrás de los demás elementos. Incluye estrellas, malla y un gradiente animado que extrae tres o cuatro colores de la portada.
+- **Letras.** Muestra la línea actual de Cider. Requiere un token con permisos Playback y Lyrics. En las propiedades puedes ocultar el elemento cuando no hay letra.
+- **Espectro.** Conserva el estilo original y añade el minimalista, con barras continuas de un solo color. Cada elemento admite el canal izquierdo, derecho o ambos.
+- **Orbe.** Conserva el modo original y añade una textura de imagen sobre la esfera. Cada orbe admite su propio canal de audio.
+- **Linux.** Compatible con la sesión GNOME Wayland mediante XWayland y con el modo X11 existente. GNOME Wayland se probó en CachyOS.
+
+En Windows, extrae el ZIP completo y abre WirePulse.exe. En Linux, extrae el TAR.GZ y ejecuta ./WirePulse desde la sesión gráfica.

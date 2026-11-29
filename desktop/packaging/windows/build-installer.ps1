@@ -1,6 +1,6 @@
 param([Parameter(Mandatory)][string]$SourceDir,[Parameter(Mandatory)][string]$Version,[Parameter(Mandatory)][string]$OutputDir)
 $ErrorActionPreference = 'Stop'
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version must be major.minor.patch' }
+if ($Version -notmatch '^\d+\.\d+\.\d+(?:-beta\.\d+)?$') { throw 'Version must be major.minor.patch or a numbered beta' }
 $SourceDir = (Resolve-Path $SourceDir).Path
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
 $OutputDir = (Resolve-Path $OutputDir).Path

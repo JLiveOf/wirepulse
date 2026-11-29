@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       number: ${{ steps.version.outputs.number }}
+      desktop_beta: ${{ steps.version.outputs.desktop_beta }}
     steps:
       - uses: actions/checkout@v4
       - id: version
@@ -26,8 +27,26 @@ jobs:
             exit 1
           fi
           echo "number=$version" >> "$GITHUB_OUTPUT"
-  desktop:
+          if [[ "$version" == *-beta.* ]]; then echo "desktop_beta=true"; else echo "desktop_beta=false"; fi >> "$GITHUB_OUTPUT"
+  beta-linux-build:
     needs: version
+    if: needs.version.outputs.desktop_beta == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: python scripts/build-info.py desktop/Assets/build-info.json
+      - run: dotnet publish desktop/WirePulse.csproj -c Release -f net10.0 -r linux-x64 --self-contained true -o desktop/publish -p:DebugType=None -p:DebugSymbols=false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kaito-linux-build
+          path: desktop/publish/
+          if-no-files-found: error
+  desktop:
+    needs: [version, beta-linux-build]
+    if: always() && needs.version.result == 'success' && (needs.version.outputs.desktop_beta != 'true' || needs.beta-linux-build.result == 'success')
     strategy:
       fail-fast: false
       matrix:
@@ -50,7 +69,15 @@ jobs:
       - name: Embed build identity
         run: python ../scripts/build-info.py Assets/build-info.json
       - run: dotnet publish -c Release -f ${{ matrix.framework }} -r ${{ matrix.rid }} --self-contained true -o publish -p:DebugType=None -p:DebugSymbols=false
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && needs.version.outputs.desktop_beta != 'true'
+      - uses: actions/download-artifact@v4
+        if: runner.os == 'Linux' && needs.version.outputs.desktop_beta == 'true'
+        with:
+          name: kaito-linux-build
+          path: desktop/publish
+      - name: Restore Linux executable permission
+        if: runner.os == 'Linux' && needs.version.outputs.desktop_beta == 'true'
+        run: chmod +x publish/WirePulse
       - name: Windows renderer, native WinUI settings and video cadence
         if: runner.os == 'Windows'
         shell: pwsh
@@ -158,6 +185,7 @@ jobs:
           path: desktop/test-results/
   macos:
     needs: version
+    if: needs.version.outputs.desktop_beta != 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -196,7 +224,8 @@ jobs:
           name: layout-roundtrip-macos
           path: layout-roundtrip-macos.wirepulse
   layout-compatibility:
-    needs: [desktop, macos]
+    needs: [version, desktop, macos]
+    if: always() && needs.desktop.result == 'success' && (needs.macos.result == 'success' || needs.version.outputs.desktop_beta == 'true')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -217,7 +246,7 @@ jobs:
           done
   release:
     needs: [version, desktop, macos, layout-compatibility]
-    if: startsWith(github.ref, 'refs/tags/')
+    if: always() && startsWith(github.ref, 'refs/tags/') && needs.layout-compatibility.result == 'success' && needs.desktop.result == 'success' && (needs.macos.result == 'success' || needs.version.outputs.desktop_beta == 'true')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -233,6 +262,7 @@ jobs:
       - name: Verify complete download set and create checksums
         run: python3 scripts/check-release.py packages
       - name: Add the editor video demo
+        if: needs.version.outputs.desktop_beta != 'true'
         run: |
           cp docs/media/editor-demo.mp4 packages/editor-demo.mp4
           cd packages
@@ -243,10 +273,13 @@ jobs:
           VERSION: ${{ needs.version.outputs.number }}
         shell: bash
         run: |
+          title="WirePulse $VERSION · Yamato"
+          flags=(--latest)
+          if [[ "$VERSION" == *-beta.* ]]; then title="WirePulse $VERSION · Beta Kaito"; flags=(--prerelease --latest=false); fi
           if gh release view "v$VERSION" --json isDraft > release-state.json 2>/dev/null; then
             python3 -c 'import json; assert json.load(open("release-state.json"))["isDraft"], "This version is already published; create a new version instead"'
             gh release upload "v$VERSION" packages/* --clobber
           else
-            gh release create "v$VERSION" packages/* --draft --verify-tag --title "WirePulse $VERSION · Yamato" --notes-file RELEASE.md
+            gh release create "v$VERSION" packages/* --draft --verify-tag --title "$title" --notes-file RELEASE.md
           fi
-          gh release edit "v$VERSION" --draft=false --latest
+          gh release edit "v$VERSION" --draft=false "${flags[@]}"

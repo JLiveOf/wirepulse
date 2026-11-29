@@ -2,8 +2,8 @@
 """Fail CI if shared controls and native Swift ranges drift between platforms."""
 import json,pathlib,re
 root=pathlib.Path(__file__).resolve().parent.parent
-specs=json.loads((root/'desktop/Assets/controls.json').read_text())
-swift=(root/'macos/Sources/Configuration.swift').read_text()
+specs=json.loads((root/'desktop/Assets/controls.json').read_text(encoding='utf8'))
+swift=(root/'macos/Sources/Configuration.swift').read_text(encoding='utf8')
 mac={key:(group,kind,args) for key,group,kind,args in re.findall(r'\.init\(id:"([^"]+)",title:"[^"]+",group:"([^"]+)",kind:\.(\w+)(?:\(([^)]+)\))?\)',swift)}
 for spec in specs:
  key=spec['key'];assert key in mac,f'macOS is missing {key}'
@@ -15,21 +15,21 @@ for spec in specs:
  if spec['key'] in defaults:assert float(defaults[spec['key']])==float(spec['value']),f"{spec['key']}: default mismatch"
 providers=['Automático','Ninguno','Apple Music','Spotify','Cider']
 for source in ['desktop/SettingsWindow.cs','desktop/WindowsSettings/SettingsWindow.cs','macos/Sources/Settings.swift']:
- text=(root/source).read_text()
+ text=(root/source).read_text(encoding='utf8')
  for provider in providers:assert '"'+provider+'"' in text,f'{source}: provider missing {provider}'
 for source in ['desktop/WindowsSettings/SettingsWindow.cs','desktop/SettingsWindow.cs','macos/Sources/Settings.swift']:
- text=(root/source).read_text()
+ text=(root/source).read_text(encoding='utf8')
  for group in dict.fromkeys(x['group'] for x in specs):assert '"'+group+'"' in text,f'{source}: page missing {group}'
-assert re.fullmatch(r'4\.\d+\.\d+', (root/'VERSION').read_text().strip()), 'Yamato version mismatch'
+assert re.fullmatch(r'\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?', (root/'VERSION').read_text(encoding='utf8').strip()), 'Invalid release version'
 print(f'PASS {len(specs)} shared controls, groups, slider ranges/steps and five providers across all settings UIs')
 
 for file in ["desktop/SettingsWindow.cs","desktop/WindowsSettings/SettingsWindow.cs","macos/Sources/Settings.swift","desktop/WelcomeWindow.cs","macos/Sources/Welcome.swift"]:
- assert "Mostrar la splash en cada inicio" in (root/file).read_text(), "Missing splash preference: "+file
+ assert "Mostrar la splash en cada inicio" in (root/file).read_text(encoding='utf8'), "Missing splash preference: "+file
 print("PASS splash preference in initial setup and all three settings UIs")
 
 # GTK uses the same specification-driven rows, with native category icons.
 import ast
-gtk=ast.parse((root/'desktop/LinuxUI/native.py').read_text())
+gtk=ast.parse((root/'desktop/LinuxUI/native.py').read_text(encoding='utf8'))
 constants={n.targets[0].id:ast.literal_eval(n.value) for n in gtk.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id in ('GROUPS','ICONS','LAYOUT')}
 assert set(constants['GROUPS'])==set(x['group'] for x in specs)|{'Inicio'}
 assert set(constants['ICONS'])==set(constants['GROUPS']), 'GTK category icon missing'
