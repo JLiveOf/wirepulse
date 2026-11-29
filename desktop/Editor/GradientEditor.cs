@@ -8,7 +8,7 @@ namespace WirePulse;
 
 public static class GradientEditor
 {
- public static Control Create(Window owner,Func<GradientSpec> get,Action<GradientSpec> set,Action? begin=null,string start="#ffffff",bool palette=false)
+ public static Control Create(Window owner,Func<GradientSpec> get,Action<GradientSpec> set,Action? begin=null,string start="#ffffff",bool palette=false,Action<bool>? gradientState=null)
  {
   var spec=get();
   var points=spec.PointsFor(start).ToList();
@@ -34,6 +34,7 @@ public static class GradientEditor
    set(spec);
   }
   void Refresh(){
+   gradientState?.Invoke(enabled.IsChecked==true);
    track.Selected=selected;
    track.IsEnabled=tools.IsEnabled=angle.IsEnabled=enabled.IsChecked==true;
    remove.IsEnabled=points.Count>2;

@@ -1,8 +1,9 @@
-# WirePulse 5.0.0-beta.5 · Kaito
+# WirePulse 5.0.0-beta.6 · Kaito
 
-- **Magnetismo e inversión.** Gira con ajuste a intervalos de 15 grados, refleja objetos y duplica desde la barra inferior.
-- **Reloj con segundos.** Muestra los segundos y activa el parpadeo de los dos puntos por separado.
-- **Degradados con varios puntos.** Añade y arrastra puntos de color, o crea un fondo animado con tu propia paleta.
-- **Letras de Apple Music.** Busca en LRCLIB la letra de la canción detectada en Apple Music.
+- **Fondo Foto/Video.** Elige una foto, un GIF, un vídeo en bucle o copia el fondo actual del escritorio.
+- **Pulso de brillo.** Haz que el fondo Foto/Video se ilumine al ritmo de la música y ajusta la intensidad.
+- **Controles de color.** El selector de color único se oculta al activar su gradiente.
+
+- **Tarjeta multimedia.** Muestra Firefox en la etiqueta del reproductor de Windows cuando recibe su identificador interno.
 
 Beta para Windows x64 y Linux x64.

@@ -65,7 +65,7 @@ sealed partial class NativeEditorShell {
  static string Format(double value,double step)=>value.ToString(step<.01?"0.000":step<1?"0.00":"0",CultureInfo.CurrentCulture);
  JsonObject Command(string op,string? key=null,JsonNode? value=null,string? id=null)=>new(){["op"]=op,["key"]=key,["value"]=value,["id"]=id??(selected.Length>0?selected:null)};
  async Task<JsonObject> Request(JsonObject request){await transport.WaitAsync();try{
-  using var timeout=new CancellationTokenSource(request["op"]?.GetValue<string>()=="editor-add"?TimeSpan.FromMinutes(2):TimeSpan.FromSeconds(8));
+  using var timeout=new CancellationTokenSource(request["op"]?.GetValue<string>() is "editor-add" or "editor-background-media"?TimeSpan.FromMinutes(3):TimeSpan.FromSeconds(8));
   await using var client=new NamedPipeClientStream(".",pipe,PipeDirection.InOut,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);await client.ConnectAsync(timeout.Token);
   using var writer=new StreamWriter(client,new UTF8Encoding(false),leaveOpen:true){AutoFlush=true};using var reader=new StreamReader(client,Encoding.UTF8,leaveOpen:true);await writer.WriteLineAsync(request.ToJsonString());
   var result=JsonNode.Parse(await reader.ReadLineAsync(timeout.Token)??"{}")!.AsObject();if(result["error"] is{} e)throw new InvalidOperationException(e.GetValue<string>());return result;
@@ -114,9 +114,9 @@ sealed partial class NativeEditorShell {
   slider.ValueChanged+=(_,_)=>{number.Text=Format(slider.Value,step);if(!updating)Queue(style?"editor-style":"editor-property",key,JsonValue.Create(slider.Value)!,gesture??Guid.NewGuid().ToString("N"));};stack.Children.Add(slider);properties.Children.Add(stack);
  }
  void TextInput(string label,string key,string value,bool multiline=false){var stack=new StackPanel{Spacing=6};stack.Children.Add(Label(label));var box=new TextBox{Text=value,AcceptsReturn=multiline,TextWrapping=multiline?TextWrapping.Wrap:TextWrapping.NoWrap};box.LostFocus+=async(_,_)=>{if(box.Text!=value){value=box.Text;await Send(Command("editor-property",key,JsonValue.Create(box.Text)));}};stack.Children.Add(box);properties.Children.Add(stack);}
- void ColorInput(string title,string key,string color,bool style){string targetId=selected;
+ void ColorInput(string title,string key,string color,bool style,bool allowGradient=true){string targetId=selected;
   var grid=new Grid{ColumnSpacing=10};grid.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});grid.ColumnDefinitions.Add(new(){Width=GridLength.Auto});var label=Label(title);label.VerticalAlignment=VerticalAlignment.Center;grid.Children.Add(label);
-  var swatch=new Border{Width=38,Height=20,CornerRadius=new CornerRadius(6),Background=Brush(color)};var button=new Button{Content=swatch};AutomationProperties.SetName(button,L10n.Text(title));button.Click+=async(_,_)=>{try{var picker=new ColorPicker{Color=ParseColor(color),IsAlphaEnabled=true,IsMoreButtonVisible=false};var dialog=new ContentDialog{Title=L10n.Text(title),Content=picker,PrimaryButtonText=L10n.Text("Aplicar"),CloseButtonText=L10n.Text("Cancelar"),DefaultButton=ContentDialogButton.Primary,XamlRoot=panelRoot.XamlRoot};string id=selected;if(await dialog.ShowAsync()==ContentDialogResult.Primary){var c=picker.Color;color=$"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";swatch.Background=Brush(color);await Send(Command(style?"editor-style":"editor-property",key,JsonValue.Create(color),id));}}catch(Exception ex){Error(ex.Message);}};Grid.SetColumn(button,1);grid.Children.Add(button);properties.Children.Add(grid);properties.Children.Add(GradientControls.Create(state["selected"]?["gradients"]?[key]?.AsObject(),()=>panelRoot.XamlRoot,(g,gesture)=>Queue("editor-gradient",key,g,gesture??Guid.NewGuid().ToString("N"),targetId),Error,color));
+  var swatch=new Border{Width=38,Height=20,CornerRadius=new CornerRadius(6),Background=Brush(color)};var button=new Button{Content=swatch};AutomationProperties.SetName(button,L10n.Text(title));button.Click+=async(_,_)=>{try{var picker=new ColorPicker{Color=ParseColor(color),IsAlphaEnabled=true,IsMoreButtonVisible=false};var dialog=new ContentDialog{Title=L10n.Text(title),Content=picker,PrimaryButtonText=L10n.Text("Aplicar"),CloseButtonText=L10n.Text("Cancelar"),DefaultButton=ContentDialogButton.Primary,XamlRoot=panelRoot.XamlRoot};string id=selected;if(await dialog.ShowAsync()==ContentDialogResult.Primary){var c=picker.Color;color=$"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";swatch.Background=Brush(color);await Send(Command(style?"editor-style":"editor-property",key,JsonValue.Create(color),id));}}catch(Exception ex){Error(ex.Message);}};Grid.SetColumn(button,1);grid.Children.Add(button);properties.Children.Add(grid);if(allowGradient)properties.Children.Add(GradientControls.Create(state["selected"]?["gradients"]?[key]?.AsObject(),()=>panelRoot.XamlRoot,(g,gesture)=>Queue("editor-gradient",key,g,gesture??Guid.NewGuid().ToString("N"),targetId),Error,color,gradientState:on=>grid.Visibility=on?Visibility.Collapsed:Visibility.Visible));
  }
  void BuildProperties(){
   properties.Children.Clear();if(state["selected"] is not JsonObject item){properties.Children.Add(Label("Selecciona un objeto para editarlo. Arrastra sus bordes para cambiar el tamaño.",true));return;}
@@ -133,12 +133,37 @@ sealed partial class NativeEditorShell {
    properties.Children.Add(GradientControls.Create(item["gradients"]?["color"]?.AsObject(),()=>panelRoot.XamlRoot,
     (g,gesture)=>Queue("editor-gradient","color",g,gesture??Guid.NewGuid().ToString("N"),target),Error,"#361870",true));
   }
-  if(kind=="background")Choice("Tipo de fondo","backgroundMode",["stars","mesh","cover","custom"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado"]);
+  if(kind=="background")Choice("Tipo de fondo","backgroundMode",["stars","mesh","cover","custom","media"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado","Foto/Video"]);
+  if(kind=="background"&&item["backgroundMode"]?.GetValue<string>()=="media"){
+   string id=item["id"]!.GetValue<string>();
+   string path=item["asset"]?.GetValue<string>()??"";
+   properties.Children.Add(path.Length>0?new TextBlock{Text=System.IO.Path.GetFileName(path),TextWrapping=TextWrapping.Wrap}:Label("Sin archivo",true));
+   var choose=new Button{Content=L10n.Text("Elegir archivo…")};
+   choose.Click+=async(_,_)=>{try{
+    var picker=new FileOpenPicker();InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(panel));
+    foreach(var ext in new[]{".png",".jpg",".jpeg",".webp",".bmp",".gif",".mp4",".m4v",".mov",".wmv",".avi",".webm",".mkv"})picker.FileTypeFilter.Add(ext);
+    if(await picker.PickSingleFileAsync() is not{} file)return;
+    var request=Command("editor-background-media",id:id);request["path"]=file.Path;await Drain();await Send(request);
+   }catch(Exception e){Error(e.Message);}};
+   properties.Children.Add(choose);
+   var desktop=new Button{Content=L10n.Text("Usar fondo actual del escritorio")};
+   desktop.Click+=async(_,_)=>{var request=Command("editor-background-media",id:id);request["desktop"]=true;await Drain();await Send(request);};
+   properties.Children.Add(desktop);
+   if(path.Length>0){
+    var clear=new Button{Content=L10n.Text("Quitar fondo")};
+    clear.Click+=async(_,_)=>{var request=Command("editor-background-media",id:id);request["asset"]="";await Drain();await Send(request);};
+    properties.Children.Add(clear);
+   }
+   properties.Children.Add(Label("Los vídeos se reproducen en bucle y sin audio.",true));
+   Range("Oscurecer fondo","mediaDim",item["mediaDim"]?.GetValue<double>()??0,0,100,1,false);
+   Toggle("Pulso de brillo",item["mediaPulse"]?.GetValue<bool>()==true,"mediaPulse");
+   Range("Intensidad del pulso","mediaPulseIntensity",item["mediaPulseIntensity"]?.GetValue<double>()??45,0,100,1,false);
+  }
   if(kind=="background"&&item["backgroundMode"]?.GetValue<string>() is "cover" or "custom")Range("Brillo del gradiente","coverBrightness",item["coverBrightness"]?.GetValue<double>()??80,0,100,1,false);
   if(kind is "orb" or "spectrum")Choice("Canal de audio","audioChannel",["both","left","right"],["Ambos","Izquierdo","Derecho"]);
   if(kind=="spectrum"){
    Choice("Tipo de espectro","spectrumMode",["original","minimal"],["Original","Minimalista"]);
-   if(item["spectrumMode"]?.GetValue<string>()=="minimal")ColorInput("Color minimalista","color",item["color"]!.GetValue<string>(),false);
+   if(item["spectrumMode"]?.GetValue<string>()=="minimal")ColorInput("Color minimalista","color",item["color"]!.GetValue<string>(),false,allowGradient:false);
   }
   if(kind=="orb"){
    Choice("Tipo de orbe","orbMode",["original","image"],["Original","Orbe con imagen"]);

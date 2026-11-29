@@ -11,7 +11,7 @@ namespace WirePulse.WindowsSettings;
 
 internal static class GradientControls
 {
- public static UIElement Create(JsonObject? initial,Func<XamlRoot?> root,Action<JsonObject,string?> set,Action<string> error,string start="#ffffff",bool palette=false)
+ public static UIElement Create(JsonObject? initial,Func<XamlRoot?> root,Action<JsonObject,string?> set,Action<string> error,string start="#ffffff",bool palette=false,Action<bool>? gradientState=null)
  {
   var value=initial?.DeepClone().AsObject()??new JsonObject{["enabled"]=palette,["end"]="#007aff",["angle"]=0d};
   var points=(value["stops"] as JsonArray)?.OfType<JsonObject>().Select(p=>(Offset:p["offset"]!.GetValue<double>(),Ink:p["color"]!.GetValue<string>())).ToList()??[];
@@ -39,6 +39,7 @@ internal static class GradientControls
   double X(double offset)=>padding+offset*Math.Max(1,surface.ActualWidth-2*padding);
   double Offset(double x)=>Math.Clamp((x-padding)/Math.Max(1,surface.ActualWidth-2*padding),0,1);
   void Refresh(){
+   gradientState?.Invoke(toggle.IsOn);
    var ramp=new LinearGradientBrush{StartPoint=new Point(0,.5),EndPoint=new Point(1,.5)};
    foreach(var p in points.OrderBy(p=>p.Offset))ramp.GradientStops.Add(new GradientStop{Offset=p.Offset,Color=Parse(p.Ink)});
    bar.Background=ramp;

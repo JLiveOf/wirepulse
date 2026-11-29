@@ -12,7 +12,17 @@ var startupFolder=Path.Combine(Path.GetTempPath(),"wirepulse-ui-startup-"+Guid.N
 int restarts=0;var window=new SettingsWindow(root,new Spectrum(),new MediaService(root),()=>"Fixture",displays,startupFactory:()=>new StartupRegistration("/tmp/WirePulse",startupFolder,windows:false),windowsGraphics:true,restart:()=>restarts++);
 window.Show();Avalonia.Threading.Dispatcher.UIThread.RunJobs();if(snapshots){using var shot=new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(960,760));shot.Render(window);shot.Save("settings-editor.png");}
 var groups=window.GetVisualDescendants().OfType<ListBox>().First(x=>x.ItemsSource!.Cast<object>().Contains("Orbe"));
-for(int group=0;group<groups.ItemsSource!.Cast<object>().Count();group++){groups.SelectedIndex=group;Avalonia.Threading.Dispatcher.UIThread.RunJobs();var specs=root.Specs.Where(x=>x.Group==groups.SelectedItem?.ToString()&&!EditorWindow.LayoutKeys.Contains(x.Key)).ToArray();if(window.GetVisualDescendants().OfType<Slider>().Count()<specs.Count(x=>x.Kind=="slider")||window.GetVisualDescendants().OfType<CheckBox>().Count()<specs.Count(x=>x.Kind=="bool")+1)throw new Exception("Missing settings controls in "+groups.SelectedItem);Console.WriteLine("PASS settings group "+groups.SelectedItem);}
+for(int group=0;group<groups.ItemsSource!.Cast<object>().Count();group++){groups.SelectedIndex=group;Avalonia.Threading.Dispatcher.UIThread.RunJobs();var specs=root.Specs.Where(x=>x.Group==groups.SelectedItem?.ToString()&&x.Key is not ("backgroundimage" or "dim")&&!EditorWindow.LayoutKeys.Contains(x.Key)).ToArray();if(window.GetVisualDescendants().OfType<Slider>().Count()<specs.Count(x=>x.Kind=="slider")||window.GetVisualDescendants().OfType<CheckBox>().Count()<specs.Count(x=>x.Kind=="bool")+1)throw new Exception("Missing settings controls in "+groups.SelectedItem);Console.WriteLine("PASS settings group "+groups.SelectedItem);}
+groups.SelectedItem="Fondo";Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+window.GetVisualDescendants().OfType<Expander>().Single(x=>x.Header?.ToString()==L10n.Text("Gradiente")).IsExpanded=true;
+Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+var gradientToggle=window.GetVisualDescendants().OfType<CheckBox>().Single(x=>x.Content?.ToString()==L10n.Text("Activar gradiente"));
+var solidLabel=window.GetVisualDescendants().OfType<TextBlock>().Single(x=>x.Text==L10n.Text("Color de fondo"));
+var solidRow=(Control)solidLabel.Parent!;
+if(!solidRow.IsVisible)throw new Exception("Solid color starts hidden");
+gradientToggle.IsChecked=true;if(solidRow.IsVisible)throw new Exception("Solid color remains visible while gradient is on");
+gradientToggle.IsChecked=false;if(!solidRow.IsVisible)throw new Exception("Solid color did not return");
+Console.WriteLine("PASS gradient toggle hides and restores the solid color picker");
 groups.SelectedItem="Orbe";Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 var sphere=window.GetVisualDescendants().OfType<CheckBox>().First(x=>x.Content?.ToString()==L10n.Text("Mostrar orbe"));sphere.IsChecked=false;if(root.On("sphere"))throw new Exception("Orb toggle did not update configuration");
 var mode=window.GetVisualDescendants().OfType<CheckBox>().First(x=>x.Content?.ToString()?.Contains(L10n.Language=="en"?"independently":"independiente")==true);mode.IsChecked=true;Avalonia.Threading.Dispatcher.UIThread.RunJobs();

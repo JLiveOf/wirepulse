@@ -44,6 +44,11 @@ internal static class KaitoTest
             new SceneItem { Kind = "orb", OrbMode = "original" }.ShowsStyle("deformation"),
             "Only the original orb offers vertex deformation");
 
+        Require(MediaService.Provider("308046B0AF4A39CB") == "Firefox" &&
+            MediaService.Provider("308046B0AF4A39CB", "https://www.youtube.com/watch?v=fixture") == "YouTube" &&
+            MediaService.Provider("ABCD0123ABCD4567") == "Audio del sistema",
+            "Media cards identify Firefox and hide unknown opaque session identifiers");
+
         var spotify = new Track("Spotify", "Rock & Roll", "The Artist", Duration: 180, Position: 8);
         using var mock = new HttpClient(new LrclibFixture(
             """{"trackName":"Rock & Roll","artistName":"The Artist","duration":180,"syncedLyrics":"[00:02.10]First\n[00:07.00]Second\n[00:09.00]\n[00:12.00]Third"}"""));
@@ -80,6 +85,14 @@ internal static class KaitoTest
         document.Sanitize();
         Require(document.Items[0] is { Kind: "background", BackgroundMode: "mesh" } &&
             document.Items[0].Bounds(size) == new Rect(size), "Full-screen mesh migrates behind other elements");
+
+        var oldBackdrop = new Settings().Preview();
+        oldBackdrop.Values["backgroundimage"] = System.Text.Json.Nodes.JsonValue.Create("fixture.mp4");
+        oldBackdrop.Values["dim"] = System.Text.Json.Nodes.JsonValue.Create(31d);
+        var migrated = SceneDocument.Migrate(oldBackdrop, size);
+        Require(migrated.Items[0] is { Kind: "background", BackgroundMode: "media", Asset: "fixture.mp4", MediaDim: 31 }
+            && oldBackdrop.Text("backgroundimage") == "fixture.mp4",
+            "Legacy photos and videos migrate behind the existing objects without editing live settings");
 
         string path = Path.Combine(Path.GetTempPath(), $"wirepulse-texture-{Guid.NewGuid():N}.png");
         try

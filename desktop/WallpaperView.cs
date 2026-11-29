@@ -15,7 +15,7 @@ public sealed class WallpaperView : Panel, IDisposable
     VisualizerOptions options; Bitmap? cover; string artKey = ""; bool loading, disposed,suspended; byte[]? artBytes; DateTime retryAt; readonly CancellationTokenSource artworkStop = new(); string measuredProvider = ""; double measuredTagSize, measuredTagWidth; int clockSecond=-1;bool lastBlink;string lastClock="",lastFont="",lastClockColor="";double lastClockSize,lastClockWidth;FormattedText? clockText;double cardAt; Track? previousTrack;
     readonly Dictionary<string, IBrush> brushes = []; readonly Dictionary<(string, double, bool, IBrush), FormattedText> textCache = [];
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
-    public bool HasAnimatedMedia=>!transparent&&mediaBackdrop.Animated;public string MediaBackdropStatus=>mediaBackdrop.Status;public long VideoFrames=>mediaBackdrop.VideoFrames;
+    public bool HasAnimatedMedia=>!transparent&&mediaBackdrop.Animated;public string MediaBackdropStatus=>mediaBackdrop.Status;public long VideoFrames=>sceneLayer?.VideoFrames??mediaBackdrop.VideoFrames;
 #if WINDOWS
     NativeVisualizationControl? native;
 #endif
@@ -40,7 +40,7 @@ public sealed class WallpaperView : Panel, IDisposable
     public WallpaperView(Settings settings, Spectrum spectrum, MediaService media,bool transparent=false,bool cardFillsBounds=false)
     {
         this.transparent=transparent;this.cardFillsBounds=cardFillsBounds;this.settings = settings; this.spectrum = spectrum; this.media = media; options = VisualizerOptions.Read(settings); ClipToBounds = true;
-        mediaBackdrop=new BackdropMedia(settings,!transparent);dimmer=new(c=>{if(settings.Text("backgroundimage").Length>0)c.FillRectangle(new SolidColorBrush(Color.FromArgb((byte)(255*settings.N("dim")/100),0,0,0)),new Rect(Bounds.Size));});backdrop = new(c => DrawBackground(c, Bounds.Width, Bounds.Height)); animation = new(c => c.Custom(new VisualizationOperation(painter, options, AnimationAudio(), settings.Paused, new Rect(Bounds.Size)))); card = new(c => { if (settings.On("card") && (!settings.On("hideidle") || media.Current.Title.Length > 0)) Card(c, Bounds.Width, Bounds.Height); });
+        mediaBackdrop=new BackdropMedia(settings,!transparent&&settings.Scene==null);dimmer=new(c=>{if(settings.Scene==null&&settings.Text("backgroundimage").Length>0)c.FillRectangle(new SolidColorBrush(Color.FromArgb((byte)(255*settings.N("dim")/100),0,0,0)),new Rect(Bounds.Size));});backdrop = new(c => DrawBackground(c, Bounds.Width, Bounds.Height)); animation = new(c => c.Custom(new VisualizationOperation(painter, options, AnimationAudio(), settings.Paused, new Rect(Bounds.Size)))); card = new(c => { if (settings.On("card") && (!settings.On("hideidle") || media.Current.Title.Length > 0)) Card(c, Bounds.Width, Bounds.Height); });
         presentation=new Layer(c=>{if(Presenter is{} output)c.Custom(new LayeredFrameOperation(output,new Rect(Bounds.Size)));});clock=new Layer(DrawClock);Children.Add(backdrop);if(!transparent){Children.Add(mediaBackdrop);Children.Add(dimmer);} Children.Add(animation);
 #if WINDOWS
         if(RenderEngines.Native && (options.Sphere||options.Spectrum||options.Space?.Visible==true)){native=new NativeVisualizationControl(()=>options,AnimationAudio);native.AvailabilityChanged+=UpdateNative;Children.Insert(Children.IndexOf(animation),native);}
@@ -61,7 +61,7 @@ public sealed class WallpaperView : Panel, IDisposable
         return result with { SmoothSpectrumEdges = result.Segmented && sceneVisual is { Kind: "spectrum" } && Math.Abs(Math.IEEERemainder(sceneVisual.Rotation, 90)) > .01 };
     }
     SpectrumFrame AnimationAudio(){var audio=spectrum.Snapshot().SelectChannel(sceneVisual?.AudioChannel ?? "both");return audio with{Bpm=PlaybackTempo.Resolve(media.Current,audio.Bpm)};}
-    public void Advance(double seconds) { if (disposed) return;if(!transparent)mediaBackdrop.Advance(seconds,settings.Paused); sceneLayer?.Advance(seconds);
+    public void Advance(double seconds) { if (disposed) return;if(!transparent&&settings.Scene==null)mediaBackdrop.Advance(seconds,settings.Paused); sceneLayer?.Advance(seconds);
 #if WINDOWS
         if(!RequiresSkia)native?.Advance(seconds,settings.Paused);
 #endif
@@ -77,7 +77,7 @@ public sealed class WallpaperView : Panel, IDisposable
         native?.Adapt(target);
 #endif
     }
-    void ConfigurationChanged() { if (disposed) return; options = ReadVisualOptions();if(!transparent)mediaBackdrop.Refresh();dimmer.InvalidateVisual();UpdateScene(); textCache.Clear();clockText=null;clock.InvalidateVisual(); backdrop.InvalidateVisual(); animation.InvalidateVisual(); card.InvalidateVisual(); }
+    void ConfigurationChanged() { if (disposed) return; options = ReadVisualOptions();if(!transparent)mediaBackdrop.SetSource(settings.Scene==null?settings.Text("backgroundimage"):"");dimmer.InvalidateVisual();UpdateScene(); textCache.Clear();clockText=null;clock.InvalidateVisual(); backdrop.InvalidateVisual(); animation.InvalidateVisual(); card.InvalidateVisual(); }
     void UpdateScene(){bool active=settings.Scene!=null;animation.IsVisible=card.IsVisible=clock.IsVisible=!active;if(active){if(sceneLayer==null){sceneLayer=new SceneLayer(settings,spectrum,media);Children.Insert(Children.IndexOf(presentation),sceneLayer);}else sceneLayer.Refresh();}else if(sceneLayer!=null){Children.Remove(sceneLayer);sceneLayer.Dispose();sceneLayer=null;}UpdateNative();}
     void UpdateNative(){
 #if WINDOWS

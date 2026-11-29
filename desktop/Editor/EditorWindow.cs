@@ -58,10 +58,12 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
   Text("Nombre",item.Name,x=>item.Name=x);Toggle("Visible",item.Visible,x=>item.Visible=x);if(!item.IsBackground){Toggle("Bloquear posición",item.Locked,x=>item.Locked=x);Toggle("Mantener proporciones",item.KeepAspect,x=>item.KeepAspect=x);
   Range("Ángulo (grados)",item.Rotation,-180,180,1,x=>item.Rotation=x);var rotateButtons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};Button(rotateButtons,"↶ 90°",()=>{Checkpoint();item.Rotation-=90;Changed();Inspector();});Button(rotateButtons,"↷ 90°",()=>{Checkpoint();item.Rotation+=90;Changed();Inspector();});Button(rotateButtons,"Sin giro",()=>{Checkpoint();item.Rotation=0;Changed();Inspector();});properties.Children.Add(rotateButtons);}
   var actions=new WrapPanel{ItemSpacing=6,LineSpacing=6};Button(actions,"Eliminar",Delete);if(!item.IsBackground){foreach(var (label,direction) in FlipActions)Button(actions,label,()=>Flip(item,direction));Button(actions,"Centrar",()=>{Checkpoint();item.X=(1-item.Width)/2;item.Y=(1-item.Height)/2;Changed();});Button(actions,"Encajar",()=>{Checkpoint();var r=item.Bounds(canvas.Bounds.Size);double scale=Math.Min(canvas.Bounds.Width*.85/r.Width,canvas.Bounds.Height*.85/r.Height);r=new Rect((canvas.Bounds.Width-r.Width*scale)/2,(canvas.Bounds.Height-r.Height*scale)/2,r.Width*scale,r.Height*scale);item.SetBounds(r,canvas.Bounds.Size);Changed();});Button(actions,"Al frente",()=>{Checkpoint();Document.Items.Remove(item);Document.Items.Add(item);Changed(true);});Button(actions,"Al fondo",()=>{Checkpoint();Document.Items.Remove(item);Document.Items.Insert(0,item);Changed(true);});}properties.Children.Add(actions);
-  if(item.Kind=="text"){Text("Texto",item.Text,x=>item.Text=x,true);properties.Children.Add(ColorDialog.Button(this,item.Color,x=>{Checkpoint();item.Color=x;Changed();}));}
+  if(item.Kind=="text")Text("Texto",item.Text,x=>item.Text=x,true);
+  var textSolid=ColorDialog.Button(this,item.Color,x=>{Checkpoint();item.Color=x;Changed();});
+  if(item.Kind is "text" or "lyrics")properties.Children.Add(textSolid);
   if(item.Kind is "text" or "clock"){Label("Fuente");var fonts=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=new[]{"System"}.Concat(FontManager.Current.SystemFonts.Select(x=>x.Name)).Distinct().OrderBy(x=>x),SelectedItem=item.Font,HorizontalAlignment=HorizontalAlignment.Stretch};fonts.SelectionChanged+=(_,_)=>{Checkpoint();item.Font=fonts.SelectedItem?.ToString()??"System";Changed();};properties.Children.Add(fonts);}
   int generalCount=properties.Children.Count;
-  if(item.IsBackground)Choice("Tipo de fondo",["stars","mesh","cover","custom"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado"],item.BackgroundMode,v=>item.BackgroundMode=v);
+  if(item.IsBackground)Choice("Tipo de fondo",["stars","mesh","cover","custom","media"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado","Foto/Video"],item.BackgroundMode,v=>item.BackgroundMode=v);
   if(item is { IsBackground:true, BackgroundMode:"cover" or "custom" })Range("Brillo del gradiente",item.CoverBrightness,0,100,1,v=>item.CoverBrightness=v);
   if(item.Kind is "orb" or "spectrum")Choice("Canal de audio",["both","left","right"],["Ambos","Izquierdo","Derecho"],item.AudioChannel,v=>item.AudioChannel=v);
   if(item.Kind=="spectrum"){
@@ -79,16 +81,28 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
    }catch(Exception e){await Message("No se pudo abrir la imagen",e.Message);}};
    if(item.OrbMode=="image")properties.Children.Add(textureButton);
   }
+  if(item is {IsBackground:true,BackgroundMode:"media"}){
+   MediaProperties(item);
+   Range("Oscurecer fondo",item.MediaDim,0,100,1,v=>item.MediaDim=v);
+   Toggle("Pulso de brillo",item.MediaPulse,v=>item.MediaPulse=v);
+   Range("Intensidad del pulso",item.MediaPulseIntensity,0,100,1,v=>item.MediaPulseIntensity=v);
+  }
   if(item is {IsBackground:true,BackgroundMode:"custom"})properties.Children.Add(GradientEditor.Create(this,()=>item.Gradients.GetValueOrDefault("color")??new(true),g=>{item.Gradients["color"]=g;Changed();},Checkpoint,"#361870",true));
   if(item.Kind=="lyrics")Toggle("Ocultar si no se encuentra la letra",item.HideMissingLyrics,v=>item.HideMissingLyrics=v);
   string group=item.Kind switch{"orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
   foreach(var spec in draft.Specs.Where(s=>s.Group==group&&item.ShowsStyle(s.Key)&&!LayoutKeys.Contains(s.Key)&&s.Kind!="image"&&s.Key is not("sphere" or "spectrum" or "card" or "clockshow" or "bgshow"))){var value=item.Style.GetValueOrDefault(spec.Key)??spec.Value;
-   if(spec.Kind=="color"){Label(spec.Title);properties.Children.Add(ColorDialog.Button(this,value?.GetValue<string>()??"#ffffff",x=>{Checkpoint();item.Style[spec.Key]=JsonValue.Create(x);Changed();}));properties.Children.Add(GradientEditor.Create(this,()=>item.Gradients.GetValueOrDefault(spec.Key)??new(),g=>{item.Gradients[spec.Key]=g;Changed();},Checkpoint,value?.GetValue<string>()??"#ffffff"));}
+   if(spec.Kind=="color"){
+    var solid=new StackPanel{Spacing=4};
+    solid.Children.Add(new TextBlock{Text=L10n.Text(spec.Title)});
+    solid.Children.Add(ColorDialog.Button(this,value?.GetValue<string>()??"#ffffff",x=>{Checkpoint();item.Style[spec.Key]=JsonValue.Create(x);Changed();}));
+    properties.Children.Add(solid);
+    properties.Children.Add(GradientEditor.Create(this,()=>item.Gradients.GetValueOrDefault(spec.Key)??new(),g=>{item.Gradients[spec.Key]=g;Changed();},Checkpoint,value?.GetValue<string>()??"#ffffff",gradientState:on=>solid.IsVisible=!on));
+   }
    else if(spec.Kind is "bool" or "toggle"){bool on=value is JsonValue v&&(v.TryGetValue<bool>(out var b)?b:v.TryGetValue<double>(out var n)&&n>.5);Toggle(spec.Title,on,x=>item.Style[spec.Key]=JsonValue.Create(x));}
    else if(spec.Kind=="slider")Range(spec.Title,value?.GetValue<double>()??0,spec.Min,spec.Max,spec.Step,x=>item.Style[spec.Key]=JsonValue.Create(x));
   }
-  if(item.Kind=="text"){
-   properties.Children.Add(GradientEditor.Create(this,()=>item.Gradients.GetValueOrDefault("color")??new(),g=>{item.Gradients["color"]=g;Changed();},Checkpoint,item.Color));
+  if(item.Kind is "text" or "lyrics"){
+   properties.Children.Add(GradientEditor.Create(this,()=>item.Gradients.GetValueOrDefault("color")??new(),g=>{item.Gradients["color"]=g;Changed();},Checkpoint,item.Color,gradientState:on=>textSolid.IsVisible=!on));
    Range("Tamaño de texto (0 = automático)",item.TextSize,0,512,1,v=>item.TextSize=v);Toggle("Negrita",item.TextBold,v=>item.TextBold=v);Toggle("Cursiva",item.TextItalic,v=>item.TextItalic=v);
   }
    void Choice(string label,string[] ids,string[] names,string value,Action<string> set){Label(label);var choice=new ComboBox{ItemsSource=names,ItemTemplate=LocalizedChoices.Template,SelectedIndex=Array.IndexOf(ids,value),HorizontalAlignment=HorizontalAlignment.Stretch};choice.SelectionChanged+=(_,_)=>{if(choice.SelectedIndex<0)return;Checkpoint();set(ids[choice.SelectedIndex]);Changed();if(label is "Tipo de fondo" or "Tipo de espectro" or "Tipo de orbe")Inspector();};properties.Children.Add(choice);}
@@ -100,6 +114,28 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
   Range("Opacidad",item.Opacity,0,1,.01,x=>item.Opacity=x);
   var general=new StackPanel{Spacing=10};for(int i=0;i<generalCount;i++){var child=properties.Children[0];properties.Children.RemoveAt(0);general.Children.Add(child);}properties.Children.Add(new Expander{Header=L10n.Text("Propiedades del objeto"),Content=general,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch});
  }
+ void MediaProperties(SceneItem item){
+  var name=new TextBlock{Text=item.Asset.Length==0?L10n.Text("Sin archivo"):Path.GetFileName(item.Asset),TextWrapping=TextWrapping.Wrap};
+  properties.Children.Add(name);
+  var files=new WrapPanel{ItemSpacing=6,LineSpacing=6};
+  Button(files,"Elegir archivo…",async()=>{
+   var result=await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions{Title=L10n.Text("Imágenes, GIF y vídeo"),
+      FileTypeFilter=[new FilePickerFileType(L10n.Text("Imágenes, GIF y vídeo")){Patterns=["*.png","*.jpg","*.jpeg","*.webp","*.bmp","*.gif","*.mp4","*.m4v","*.mov","*.wmv","*.avi","*.webm","*.mkv"]}]});
+   if(result.FirstOrDefault()?.TryGetLocalPath() is{} path)await SetMedia(()=>AssetStore.ImportMediaAsync(path));
+  });
+  Button(files,"Usar fondo actual del escritorio",async()=>await SetMedia(DesktopWallpaper.ImportAsync));
+  Button(files,"Quitar fondo",()=>{SetBackgroundAsset(item,"");Inspector();});
+  properties.Children.Add(files);
+  properties.Children.Add(new TextBlock{Text=L10n.Text("Los vídeos se reproducen en bucle y sin audio."),TextWrapping=TextWrapping.Wrap});
+
+  async Task SetMedia(Func<Task<string>> load){
+   files.IsEnabled=false;
+   try{var asset=await load();if(Document.Items.Contains(item)){SetBackgroundAsset(item,asset);Inspector();}}
+   catch(Exception e){await Message("No se pudo abrir el fondo",e.Message);}
+   finally{files.IsEnabled=true;}
+  }
+ }
+ void SetBackgroundAsset(SceneItem item,string asset){if(item.Asset==asset)return;Checkpoint();item.Asset=asset;Changed();}
  public static readonly HashSet<string> LayoutKeys=["sphereX","sphereY","spectrumX","spectrumY","cardX","cardY","clockX","clockY","radius","spectrumWidth","spectrumHeight","cardscale","clocksize"];
  static readonly (string Label,string Direction)[] FlipActions=[("Invertir a la izquierda","left"),("Invertir a la derecha","right"),("Invertir arriba","up"),("Invertir abajo","down")];
  void Flip(SceneItem? item,string direction){
@@ -114,6 +150,6 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
  void Keys(object? sender,KeyEventArgs e){if(e.Source is Avalonia.Visual source&&(source is TextBox or NumericUpDown||Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(source).Any(x=>x is TextBox or NumericUpDown)))return;bool control=e.KeyModifiers.HasFlag(KeyModifiers.Control);
 if(useWindowsEditor&&e.Key==Key.Escape){windowsCloseRequested=true;e.Handled=true;return;}
 if(e.Key==Key.Escape){Finish(false);e.Handled=true;return;}if(control&&e.Key==Key.S){Finish(true);e.Handled=true;}else if(control&&e.Key==Key.D){Duplicate();e.Handled=true;}else if(control&&e.Key==Key.Z){History(undo,redo);e.Handled=true;}else if(control&&e.Key==Key.Y){History(redo,undo);e.Handled=true;}else if(e.Key is Key.Delete or Key.Back){Delete();e.Handled=true;}else if(Selected is{Locked:false} item&&e.Key is Key.Left or Key.Right or Key.Up or Key.Down){Checkpoint();double step=e.KeyModifiers.HasFlag(KeyModifiers.Shift)?10:1;var delta=e.Key switch{Key.Left=>new Vector(-step,0),Key.Right=>new Vector(step,0),Key.Up=>new Vector(0,-step),_=>new Vector(0,step)};item.SetBounds(item.Bounds(canvas.Bounds.Size).Translate(delta),canvas.Bounds.Size);Changed();e.Handled=true;}}
- async void Finish(bool save){if(finished)return;if(!save&&initial!=Snapshot()){var confirm=new Window{Title=L10n.Text("Descartar cambios"),Width=360,Height=170,WindowStartupLocation=WindowStartupLocation.CenterOwner,CanResize=false};var p=new StackPanel{Margin=new Thickness(20),Spacing=12};p.Children.Add(new TextBlock{Text=L10n.Text("¿Descartar los cambios de este diseño?"),TextWrapping=TextWrapping.Wrap});var buttons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};Button(buttons,"Seguir editando",()=>confirm.Close(false));Button(buttons,"Descartar",()=>confirm.Close(true));p.Children.Add(buttons);confirm.Content=p;if(!await confirm.ShowDialog<bool>(this))return;}finished=true;if(save){original.Scene=Document.Clone();original.EditorSnap=canvas.Snapping;original.Save();}Close();}
+ async void Finish(bool save){if(finished)return;if(!save&&initial!=Snapshot()){var confirm=new Window{Title=L10n.Text("Descartar cambios"),Width=360,Height=170,WindowStartupLocation=WindowStartupLocation.CenterOwner,CanResize=false};var p=new StackPanel{Margin=new Thickness(20),Spacing=12};p.Children.Add(new TextBlock{Text=L10n.Text("¿Descartar los cambios de este diseño?"),TextWrapping=TextWrapping.Wrap});var buttons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};Button(buttons,"Seguir editando",()=>confirm.Close(false));Button(buttons,"Descartar",()=>confirm.Close(true));p.Children.Add(buttons);confirm.Content=p;if(!await confirm.ShowDialog<bool>(this))return;}finished=true;if(save){original.Scene=Document.Clone();original.Values["backgroundimage"]=JsonValue.Create("");original.EditorSnap=canvas.Snapping;original.Save();}Close();}
  async Task Message(string title,string message){var dialog=new Window{Title=L10n.Text(title),Width=440,Height=200,WindowStartupLocation=WindowStartupLocation.CenterOwner};var p=new StackPanel{Margin=new Thickness(20),Spacing=14};p.Children.Add(new TextBlock{Text=L10n.Text(message),TextWrapping=TextWrapping.Wrap});Button(p,"Aceptar",()=>dialog.Close());dialog.Content=p;await dialog.ShowDialog(this);}
 }

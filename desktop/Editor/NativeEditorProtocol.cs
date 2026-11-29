@@ -42,6 +42,9 @@ public sealed partial class EditorWindow {
     else throw new ArgumentException("Control no compatible");
     if(!JsonNode.DeepEquals(item.Style.GetValueOrDefault(key)??spec.Value,value)){WindowsCheckpoint(request);item.Style[key]=value;Changed();}break;
    }
+   case "editor-background-media":
+    if(item is not {IsBackground:true,BackgroundMode:"media"} || request["asset"] is not JsonValue backdrop)throw new ArgumentException("Selecciona un fondo Foto/Video");
+    SetBackgroundAsset(item,backdrop.GetValue<string>());Inspector();break;
    case "editor-texture":{
     if(item?.Kind!="orb"||request["asset"] is not JsonValue texture)throw new ArgumentException("Elige un orbe y una imagen");
     WindowsCheckpoint(request);item.Asset=texture.GetValue<string>();item.OrbMode="image";Changed(true);Inspector();break;
@@ -50,8 +53,11 @@ public sealed partial class EditorWindow {
     if(item==null)throw new InvalidOperationException("Selecciona un objeto");string key=request["key"]!.GetValue<string>();var value=request["value"];
     WindowsCheckpoint(request);
     switch(key){
+     case "mediaPulse" when item is { IsBackground:true, BackgroundMode:"media" }:item.MediaPulse=value!.GetValue<bool>();break;
+     case "mediaPulseIntensity" when item is { IsBackground:true, BackgroundMode:"media" }:item.MediaPulseIntensity=ReadPercent();break;
+     case "mediaDim" when item is { IsBackground:true, BackgroundMode:"media" }:item.MediaDim=ReadPercent();break;
      case "coverBrightness" when item.IsBackground:item.CoverBrightness=Math.Clamp(value!.GetValue<double>(),0,100);break;
-     case "backgroundMode" when item.IsBackground:item.BackgroundMode=ReadChoice("stars","mesh","cover","custom");break;
+     case "backgroundMode" when item.IsBackground:item.BackgroundMode=ReadChoice("stars","mesh","cover","custom","media");break;
      case "spectrumMode" when item.Kind=="spectrum":item.SpectrumMode=ReadChoice("original","minimal");break;
      case "orbMode" when item.Kind=="orb":item.OrbMode=ReadChoice("original","image");break;
      case "audioChannel" when item.Kind is "orb" or "spectrum":item.AudioChannel=ReadChoice("both","left","right");break;
@@ -68,6 +74,7 @@ public sealed partial class EditorWindow {
      case "color":{string color=value!.GetValue<string>();if(!Avalonia.Media.Color.TryParse(color,out _))throw new ArgumentException("Color inválido");item.Color=color;break;}
      default:throw new ArgumentException("Propiedad desconocida");
     }Changed(true);if(key is "orbMode" or "spectrumMode" or "backgroundMode")Inspector();break;
+    double ReadPercent(){double v=value!.GetValue<double>();return double.IsFinite(v)?Math.Clamp(v,0,100):throw new ArgumentException("Valor inválido");}
     string ReadChoice(params string[] choices){var v=value!.GetValue<string>();return choices.Contains(v)?v:throw new ArgumentException("Opción desconocida");}
    }
    case "editor-order":{
@@ -88,7 +95,7 @@ public sealed partial class EditorWindow {
     var added=SceneDocument.New(kind,canvas.Bounds.Size,draft);if(asset!=null){added.Asset=asset;added.Name=Path.GetFileNameWithoutExtension(asset);if(kind=="image"){using var image=new ImageFrames(asset);added.Height=Math.Min(1,added.Width*canvas.Bounds.Width*image.Height/image.Width/canvas.Bounds.Height);added.Width=added.Height*canvas.Bounds.Height*image.Width/image.Height/canvas.Bounds.Width;}}
     Checkpoint();if(added.IsBackground)Document.Items.Insert(0,added);else Document.Items.Add(added);canvas.SelectedId=added.Id;Changed(true);Inspector();break;
    }
-   case "editor-save":finished=true;original.Scene=Document.Clone();original.EditorSnap=canvas.Snapping;original.Save();Close();break;
+   case "editor-save":finished=true;original.Scene=Document.Clone();original.Values["backgroundimage"]=JsonValue.Create("");original.EditorSnap=canvas.Snapping;original.Save();Close();break;
    case "editor-discard":finished=true;Close();break;
    case "editor-continue":windowsCloseRequested=false;break;
    default:throw new ArgumentException("Acción del editor desconocida");

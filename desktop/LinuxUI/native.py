@@ -24,7 +24,7 @@ class Companion:
   if self.args.mode=='settings':values.setdefault('profile',self.profile)
   def work():
    with socket.socket(socket.AF_UNIX) as s:
-    s.settimeout(12);s.connect(self.args.socket);s.sendall((json.dumps(values,ensure_ascii=False)+'\n').encode());reply=s.makefile('rb').readline(4_000_000)
+    s.settimeout(180 if op=='editor-background-media' else 12);s.connect(self.args.socket);s.sendall((json.dumps(values,ensure_ascii=False)+'\n').encode());reply=s.makefile('rb').readline(4_000_000)
    result=json.loads(reply)
    if 'error' in result:raise RuntimeError(result['error'])
    return result
@@ -139,7 +139,12 @@ class Companion:
   def selected(*_):
    c=w.get_rgba();r,g,b,a=[round(x*255) for x in (c.red,c.green,c.blue,c.alpha)];change(('#%02x%02x%02x'%(r,g,b)) if a==255 else ('#%02x%02x%02x%02x'%(a,r,g,b)))
   w.connect('color-set',selected);self.row(box,title,w);return w
- def gradient(self,box,key,current,change,start='#ffffff',palette=False):
+ def gradient_color(self,box,title,key,color,change,gradient,save):
+  solid=Gtk.Box(orientation=Gtk.Orientation.VERTICAL);solid.set_no_show_all(True);self.pack(box,solid)
+  self.color(solid,title,color,change)
+  for row in solid.get_children():row.show_all()
+  self.gradient(box,key,gradient,save,color,solid=solid)
+ def gradient(self,box,key,current,change,start='#ffffff',palette=False,solid=None):
   import cairo
   values=dict(current or {'enabled':palette,'end':'#007aff','angle':0})
   points=[dict(p) for p in values.get('stops') or [{'offset':0,'color':start},{'offset':1,'color':values.get('end','#007aff')}]]
@@ -152,6 +157,7 @@ class Companion:
   for widget in (add,remove,color):tools.add(widget)
   def refresh():
    active=palette or values.get('enabled',False)
+   if solid is not None:solid.set_visible(not active)
    track.set_sensitive(active);tools.set_sensitive(active);remove.set_sensitive(len(points)>2)
    color.set_rgba(self.rgba(points[selected]['color']));track.queue_draw()
   def update(k,v):values[k]=v;change(dict(values));refresh()
@@ -268,17 +274,12 @@ class Companion:
   self.covered.add(spec['key']);key=spec['key'];value=target.get('values',{}).get(key,spec.get('value',0));kind=spec['kind'];title=spec['title']
   if kind in ('bool','toggle'):self.toggle(box,title,value,lambda v:self.command('set',key=key,value=v))
   elif kind=='slider':self.number(box,title,value,spec['min'],spec['max'],spec['step'],lambda v,g:self.defer('set',key=key,value=v))
-  elif kind=='color':self.color(box,title,value,lambda v:self.command('set',key=key,value=v));self.gradient(box,key,target.get('gradients',{}).get(key),lambda v:self.defer('gradient',key=key,value=v),value)
-  elif kind in ('image','file'):
-   line=Gtk.Box(spacing=8);self.pack(box,self.label(title));self.pack(line,self.button('Elegir archivo…',lambda:self.choose_background()));self.pack(line,self.button('Quitar',lambda:self.command('set',True,key=key,value='')));self.pack(box,line);self.pack(box,self.label(pathlib.Path(str(value)).name if value else 'Sin archivo',dim=True));self.pack(box,self.label('Los vídeos se reproducen en bucle y sin audio. MP4/H.264 ofrece la mayor compatibilidad; otros formatos dependen de los códecs instalados.',dim=True))
+  elif kind=='color':self.gradient_color(box,title,key,value,lambda v:self.command('set',key=key,value=v),target.get('gradients',{}).get(key),lambda v:self.defer('gradient',key=key,value=v))
   else:self.entry(box,title,value,lambda v:self.command('set',key=key,value=v))
  def draw_meters(self,area,cr):
   bands=self.state.get('bands',[0]*64) if self.state.get('age',999)<.4 else [0]*64;color=area.get_style_context().get_color(Gtk.StateFlags.SELECTED);cr.set_source_rgba(color.red,color.green,color.blue,1);w=area.get_allocated_width()/64;h=area.get_allocated_height()
   for i,value in enumerate(bands):height=max(2,min(h,float(value)*h));cr.rectangle(i*w,h-height,max(1,w-2),height)
   cr.fill();return False
- def choose_background(self):
-  path=self.chooser('Imágenes, GIF y vídeo',patterns=MEDIA)
-  if path:self.command('import',True,value=path)
  def transfer(self,importing):
   path=self.chooser('Importar layout' if importing else 'Exportar layout',save=not importing,patterns=['*.wirepulse','*.zip'])
   if path:self.command('layout-import' if importing else 'layout-export',True,value=path)
@@ -363,11 +364,23 @@ class Companion:
    if kind=='text':
     self.pack(self.properties,self.label('Texto'));text=Gtk.TextView();text.set_wrap_mode(Gtk.WrapMode.WORD_CHAR);text.set_size_request(-1,90);buffer=text.get_buffer();buffer.set_text(item.get('text',''));gesture=uuid.uuid4().hex;buffer.connect('changed',lambda b:self.property('text',b.get_text(b.get_start_iter(),b.get_end_iter(),True),gesture));self.pack(self.properties,text)
    self.font(self.properties,'Fuente',item.get('font','System'),lambda v:self.property('font',v))
-   if kind=='text':self.color(self.properties,'Color',item.get('color','#ffffff'),lambda v:self.property('color',v));self.gradient(self.properties,'color',item.get('gradients',{}).get('color'),lambda v:self.defer('editor-gradient',id=item['id'],key='color',value=v),item.get('color','#ffffff'))
+   if kind in ('text','lyrics'):self.gradient_color(self.properties,'Color','color',item.get('color','#ffffff'),lambda v:self.property('color',v),item.get('gradients',{}).get('color'),lambda v:self.defer('editor-gradient',id=item['id'],key='color',value=v))
   if kind=='text':
    self.number(self.properties,'Tamaño de texto (0 = automático)',item.get('textSize',0),0,512,1,lambda v,g:self.property('textSize',v,g));self.toggle(self.properties,'Negrita',item.get('textBold',False),lambda v:self.property('textBold',v));self.toggle(self.properties,'Cursiva',item.get('textItalic',False),lambda v:self.property('textItalic',v));self.choice(self.properties,'Alineación',['left','center','right'],item.get('textAlign','center'),lambda v:self.property('textAlign',v),['Izquierda','Centro','Derecha']);self.choice(self.properties,'Animación de texto',['none','float','pulse','typewriter','scroll'],item.get('textAnimation','none'),lambda v:self.property('textAnimation',v),['Sin animación','Flotar','Pulso','Máquina de escribir','Desplazar']);self.number(self.properties,'Velocidad de animación',item.get('textSpeed',1),.1,5,.1,lambda v,g:self.property('textSpeed',v,g));self.number(self.properties,'Recorrido de animación',item.get('textDistance',12),0,200,1,lambda v,g:self.property('textDistance',v,g))
   def choice(label,key,ids,labels):self.choice(self.properties,label,ids,item.get(key,ids[0]),lambda v:self.command('editor-property',True,id=item['id'],key=key,value=v),labels)
-  if kind=='background':choice('Tipo de fondo','backgroundMode',['stars','mesh','cover','custom'],['Estrellas','Malla','Gradiente de portada','Gradiente personalizado'])
+  if kind=='background':choice('Tipo de fondo','backgroundMode',['stars','mesh','cover','custom','media'],['Estrellas','Malla','Gradiente de portada','Gradiente personalizado','Foto/Video'])
+  if kind=='background' and item.get('backgroundMode')=='media':
+   path=item.get('asset','');self.pack(self.properties,self.label(pathlib.Path(path).name if path else 'Sin archivo',dim=True))
+   def pick():
+    file=self.chooser('Imágenes, GIF y vídeo',patterns=MEDIA)
+    if file:self.command('editor-background-media',True,id=item['id'],path=file)
+   self.pack(self.properties,self.button('Elegir archivo…',pick))
+   self.pack(self.properties,self.button('Usar fondo actual del escritorio',lambda:self.command('editor-background-media',True,id=item['id'],desktop=True)))
+   if path:self.pack(self.properties,self.button('Quitar fondo',lambda:self.command('editor-background-media',True,id=item['id'],asset='')))
+   self.pack(self.properties,self.label('Los vídeos se reproducen en bucle y sin audio.',dim=True))
+   self.number(self.properties,'Oscurecer fondo',item.get('mediaDim',0),0,100,1,lambda v,g:self.property('mediaDim',v,g))
+   self.toggle(self.properties,'Pulso de brillo',item.get('mediaPulse',False),lambda v:self.property('mediaPulse',v))
+   self.number(self.properties,'Intensidad del pulso',item.get('mediaPulseIntensity',45),0,100,1,lambda v,g:self.property('mediaPulseIntensity',v,g))
   if kind=='background' and item.get('backgroundMode')=='custom':self.gradient(self.properties,'color',item.get('gradients',{}).get('color'),lambda v:self.defer('editor-gradient',id=item['id'],key='color',value=v),'#361870',True)
   if kind=='background' and item.get('backgroundMode') in ('cover','custom'):self.number(self.properties,'Brillo del gradiente',item.get('coverBrightness',80),0,100,1,lambda v,g:self.property('coverBrightness',v,g))
   if kind in ('orb','spectrum'):choice('Canal de audio','audioChannel',['both','left','right'],['Ambos','Izquierdo','Derecho'])
@@ -391,7 +404,7 @@ class Companion:
    value=item.get('style',{}).get(key,self.state.get('defaults',{}).get(key,spec.get('value',0)))
    if spec['kind'] in ('bool','toggle'):self.toggle(self.properties,spec['title'],value,lambda v,k=key:self.command('editor-style',id=item['id'],key=k,value=v))
    elif spec['kind']=='slider':self.number(self.properties,spec['title'],value,spec['min'],spec['max'],spec['step'],lambda v,g,k=key:self.defer('editor-style',id=item['id'],key=k,value=v,gesture=g))
-   elif spec['kind']=='color':self.color(self.properties,spec['title'],value,lambda v,k=key:self.command('editor-style',id=item['id'],key=k,value=v));self.gradient(self.properties,key,item.get('gradients',{}).get(key),lambda v,k=key:self.defer('editor-gradient',id=item['id'],key=k,value=v),value)
+   elif spec['kind']=='color':self.gradient_color(self.properties,spec['title'],key,value,lambda v,k=key:self.command('editor-style',id=item['id'],key=k,value=v),item.get('gradients',{}).get(key),lambda v,k=key:self.defer('editor-gradient',id=item['id'],key=k,value=v))
   self.loading=False;self.properties.show_all()
  def add_object(self,kind,folder=False):
   path=None

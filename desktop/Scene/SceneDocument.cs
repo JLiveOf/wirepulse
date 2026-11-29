@@ -10,10 +10,13 @@ public sealed class SceneItem {
  public string SpectrumMode { get; set; } = "original";
  public string OrbMode { get; set; } = "original";
  public string AudioChannel { get; set; } = "both";
+ public bool MediaPulse { get; set; }
+ public double MediaPulseIntensity { get; set; } = 45;
+ public double MediaDim { get; set; }
  public double CoverBrightness { get; set; } = 80;
  public bool ShowsStyle(string key) => Kind switch
  {
-     "background" when BackgroundMode is "cover" or "custom" => false,
+     "background" when BackgroundMode is "cover" or "custom" or "media" => false,
      "background" when BackgroundMode == "mesh" => key != "bgdensity",
      "background" or "stars" => key != "bgspacing",
      "mesh" => key != "bgdensity",
@@ -45,8 +48,8 @@ public sealed class SceneDocument {
      x.BackgroundMode=x.Kind;x.Kind="background";x.Name=L10n.Text("Fondo");
  }
  x.CoverBrightness=Finite(x.CoverBrightness,0,100,80);
- if(x.IsBackground){x.X=x.Y=x.Rotation=0;x.Width=x.Height=1;}
- if(x.BackgroundMode is not ("stars" or "mesh" or "cover" or "custom"))x.BackgroundMode="stars";
+ if(x.IsBackground){x.X=x.Y=x.Rotation=0;x.Width=x.Height=1;x.MediaDim=Finite(x.MediaDim,0,100,0);x.MediaPulseIntensity=Finite(x.MediaPulseIntensity,0,100,45);}
+ if(x.BackgroundMode is not ("stars" or "mesh" or "cover" or "custom" or "media"))x.BackgroundMode="stars";
  if(x.SpectrumMode is not ("original" or "minimal"))x.SpectrumMode="original";
  if(x.OrbMode is not ("original" or "image"))x.OrbMode="original";
  if(x.AudioChannel is not ("both" or "left" or "right"))x.AudioChannel="both";
@@ -55,13 +58,20 @@ public sealed class SceneDocument {
  public static readonly string[] SceneKinds=["orb","spectrum","card","clock","background","lyrics","stars","mesh","image","text","widget"];
  public static readonly Dictionary<string,string> Names=new(){["orb"]="Orbe",["spectrum"]="Espectro",["card"]="Tarjeta musical",["clock"]="Reloj",["background"]="Fondo",["lyrics"]="Letras",["image"]="Imagen / GIF",["text"]="Texto",["widget"]="Widget HTML"};
  public static SceneItem New(string kind,Size size,Settings settings){double height=kind switch{"orb"=>size.Height*.32,"spectrum"=>size.Height*.6,"card"=>size.Height*.18,"clock" or "text"=>size.Height*.08,_=>size.Height*.35};double width=kind switch{"orb"=>height,"spectrum"=>size.Width*.15,"card"=>size.Width*.4,"clock" or "text"=>size.Width*.3,_=>size.Width*.35};var item=new SceneItem{Kind=kind,Name=L10n.Text(Names.GetValueOrDefault(kind,kind=="mesh"?"Malla animada":"Estrellas")),Text=L10n.Text("Tu texto"),Gradients=settings.Gradients.ToDictionary(p=>p.Key,p=>p.Value with{}),Font=settings.ClockFont,Color=settings.Text(kind=="clock"?"clockcolor":"wirecolor"),Style=settings.Values.ToDictionary(x=>x.Key,x=>x.Value?.DeepClone())};item.SetBounds(new Rect((size.Width-width)/2,(size.Height-height)/2,width,height),size);return item;}
+ internal void MigrateLegacyBackdrop(Settings settings,bool clearLegacy=true){
+  string path=settings.Text("backgroundimage");
+  if(string.IsNullOrWhiteSpace(path))return;
+  if(!Items.Any(i=>i.IsBackground&&i.BackgroundMode=="media"))
+   Items.Insert(0,new SceneItem{Kind="background",Name=L10n.Text("Foto/Video"),BackgroundMode="media",Asset=path,MediaDim=settings.N("dim"),X=0,Y=0,Width=1,Height=1});
+  if(clearLegacy)settings.Values["backgroundimage"]=JsonValue.Create("");
+ }
  public static SceneDocument Migrate(Settings s,Size size){var scene=new SceneDocument();void Add(string kind,Rect rect,bool visible){var item=New(kind,size,s);item.SetBounds(rect,size);item.Visible=visible;scene.Items.Add(item);}
   double w=size.Width,h=size.Height,r=h*s.N("radius")/100,scale=s.N("cardscale"),cw=Math.Min(850,Math.Max(260,w*.44))*scale,ch=Math.Max(130,h*.21)*scale;
   Add("background",new Rect(0,0,w,h),s.On("bgshow")); scene.Items[0].BackgroundMode=s.BackgroundStyle=="Malla"?"mesh":"stars";
   Add("orb",new Rect(w*s.N("sphereX")/100-r,h*s.N("sphereY")/100-r,r*2,r*2),s.On("sphere"));
   Add("spectrum",new Rect(w*s.N("spectrumX")/100,h*s.N("spectrumY")/100,w*s.N("spectrumWidth")/100,h*s.N("spectrumHeight")/100),s.On("spectrum"));
   Add("card",new Rect(s.TopCentered?(w-cw)/2:w*s.N("cardX")/100,s.TopCentered?h*s.TopMargin/100:h-h*s.N("cardY")/100-ch,cw,ch),s.On("card"));
-  double cs=s.N("clocksize");Add("clock",new Rect(Math.Clamp(w*s.N("clockX")/100-cs*1.8,0,Math.Max(0,w-cs*3.6)),Math.Clamp(h*s.N("clockY")/100-cs*.7,0,Math.Max(0,h-cs*1.4)),cs*3.6,cs*1.4),s.On("clockshow"));return scene;
+  double cs=s.N("clocksize");Add("clock",new Rect(Math.Clamp(w*s.N("clockX")/100-cs*1.8,0,Math.Max(0,w-cs*3.6)),Math.Clamp(h*s.N("clockY")/100-cs*.7,0,Math.Max(0,h-cs*1.4)),cs*3.6,cs*1.4),s.On("clockshow"));scene.MigrateLegacyBackdrop(s,false);return scene;
  }
 }
 public readonly record struct SnapResult(Rect Rect,double? Vertical,double? Horizontal);

@@ -64,7 +64,25 @@ public sealed partial class MediaService(Settings settings)
         return paused;
 #endif
     }
-    public static string Provider(string id, string url = "") { var x = id.ToLowerInvariant(); if (x.Contains("cider")) return "Cider"; if (x.Contains("spotify")) return "Spotify"; if (Uri.TryCreate(url, UriKind.Absolute, out var u)) { if (u.Host == "open.spotify.com") return "Spotify"; if (u.Host == "music.youtube.com") return "YouTube Music"; if (u.Host == "youtube.com" || u.Host.EndsWith(".youtube.com") || u.Host == "youtu.be") return "YouTube"; if (u.Host == "music.apple.com") return "Apple Music"; } if (x.Contains("applemusic") || x.Contains("apple.music")) return "Apple Music"; if (x.Contains("chrome") || x.Contains("chromium")) return "Chrome"; if (x.Contains("firefox")) return "Firefox"; return id.Split('.')[0]; }
+    internal static bool IsOpaqueProvider(string id) => id.Length is >= 12 and <= 16 &&
+        ulong.TryParse(id, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out _);
+
+    public static string Provider(string id, string url = "")
+    {
+        if (id.Contains("cider", StringComparison.OrdinalIgnoreCase)) return "Cider";
+        if (id.Contains("spotify", StringComparison.OrdinalIgnoreCase)) return "Spotify";
+        if (Uri.TryCreate(url, UriKind.Absolute, out var site))
+        {
+            if (site.Host == "open.spotify.com") return "Spotify";
+            if (site.Host == "music.youtube.com") return "YouTube Music";
+            if (site.Host == "youtube.com" || site.Host.EndsWith(".youtube.com") || site.Host == "youtu.be") return "YouTube";
+            if (site.Host == "music.apple.com") return "Apple Music";
+        }
+        if (id.Contains("applemusic", StringComparison.OrdinalIgnoreCase) || id.Contains("apple.music", StringComparison.OrdinalIgnoreCase)) return "Apple Music";
+        if (id.Contains("chrome", StringComparison.OrdinalIgnoreCase) || id.Contains("chromium", StringComparison.OrdinalIgnoreCase)) return "Chrome";
+        if (id.Contains("firefox", StringComparison.OrdinalIgnoreCase) || id.Equals("308046B0AF4A39CB", StringComparison.OrdinalIgnoreCase)) return "Firefox";
+        return string.IsNullOrWhiteSpace(id) || IsOpaqueProvider(id) ? "Audio del sistema" : id.Split('.')[0];
+    }
     async Task<Track?> Cider()
     {
         if (!Uri.TryCreate(settings.CiderUrl, UriKind.Absolute, out var host) || !host.IsLoopback || host.Scheme != "http") return null;

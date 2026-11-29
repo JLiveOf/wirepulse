@@ -1,21 +1,21 @@
 {
-  "version": "5.0.0-beta.5",
+  "version": "5.0.0-beta.6",
   "features": [
     {
-      "title": "Magnetismo e inversión",
-      "description": "Gira con ajuste a intervalos de 15 grados, refleja objetos y duplica desde la barra inferior."
+      "title": "Fondo Foto/Video",
+      "description": "Elige una foto, un GIF, un vídeo en bucle o copia el fondo actual del escritorio."
     },
     {
-      "title": "Reloj con segundos",
-      "description": "Muestra los segundos y activa el parpadeo de los dos puntos por separado."
+      "title": "Pulso de brillo",
+      "description": "Haz que el fondo Foto/Video se ilumine al ritmo de la música y ajusta la intensidad."
     },
     {
-      "title": "Degradados con varios puntos",
-      "description": "Añade y arrastra puntos de color, o crea un fondo animado con tu propia paleta."
+      "title": "Controles de color",
+      "description": "El selector de color único se oculta al activar su gradiente."
     },
     {
-      "title": "Letras de Apple Music",
-      "description": "Busca en LRCLIB la letra de la canción detectada en Apple Music."
+      "title": "Tarjeta multimedia",
+      "description": "Identifica Firefox en Windows aunque el reproductor suministre un identificador interno."
     }
   ]
 }

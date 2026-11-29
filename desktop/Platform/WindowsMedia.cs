@@ -1,4 +1,5 @@
 #if WINDOWS
+using Microsoft.Win32;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 namespace WirePulse;
@@ -6,11 +7,29 @@ public static class WindowsMedia {
  static GlobalSystemMediaTransportControlsSessionManager? manager;
  sealed record Artwork(byte[]? Bytes,DateTimeOffset ReadAt);
  static readonly Dictionary<string,Artwork> art=[];
+ static readonly Lazy<HashSet<string>> firefoxIds=new(ReadFirefoxIds);
+
+ static HashSet<string> ReadFirefoxIds(){
+  var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  foreach(var hive in new[]{RegistryHive.CurrentUser,RegistryHive.LocalMachine})
+  foreach(var view in new[]{RegistryView.Registry64,RegistryView.Registry32}){
+   try{
+    using var root=RegistryKey.OpenBaseKey(hive,view);
+    using var installs=root.OpenSubKey(@"SOFTWARE\Mozilla\Firefox\TaskBarIDs");
+    if(installs==null)continue;
+    foreach(var entry in installs.GetValueNames())
+     if(installs.GetValue(entry) is string id&&MediaService.IsOpaqueProvider(id))ids.Add(id);
+   }catch(Exception error) when(error is UnauthorizedAccessException or System.Security.SecurityException or IOException){}
+  }
+  return ids;
+ }
+ static string SourceName(string id)=>MediaService.IsOpaqueProvider(id)&&firefoxIds.Value.Contains(id)
+  ?"Firefox":MediaService.Provider(id);
  public static async Task<Track?> Read(string selected){
   if(selected=="Ninguno")return null;
   manager??=await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();Track? paused=null;
   foreach(var session in manager.GetSessions()){
-   var data=await session.TryGetMediaPropertiesAsync();if(string.IsNullOrWhiteSpace(data.Title))continue;var provider=MediaService.Provider(session.SourceAppUserModelId);
+   var data=await session.TryGetMediaPropertiesAsync();if(string.IsNullOrWhiteSpace(data.Title))continue;var provider=SourceName(session.SourceAppUserModelId);
    if(selected!="Automático"&&!provider.Contains(selected,StringComparison.OrdinalIgnoreCase))continue;
    var timeline=session.GetTimelineProperties();bool playing=session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
    string key=string.Join('|',session.SourceAppUserModelId,data.Title,data.Artist,data.AlbumTitle);byte[]? bytes=null;

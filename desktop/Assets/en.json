@@ -602,5 +602,21 @@
   "Degradados con varios puntos": "Multi-stop gradients",
   "Añade y arrastra puntos de color, o crea un fondo animado con tu propia paleta.": "Add and drag color stops, or create an animated background with your own palette.",
   "Letras de Apple Music": "Apple Music lyrics",
-  "Busca en LRCLIB la letra de la canción detectada en Apple Music.": "Look up lyrics for the detected Apple Music track in LRCLIB."
+  "Busca en LRCLIB la letra de la canción detectada en Apple Music.": "Look up lyrics for the detected Apple Music track in LRCLIB.",
+  "Foto/Video": "Photo/Video",
+  "Usar fondo actual del escritorio": "Use current desktop wallpaper",
+  "Pulso de brillo": "Brightness pulse",
+  "Intensidad del pulso": "Pulse intensity",
+  "Oscurecer fondo": "Darken background",
+  "No se encontró una imagen de fondo del escritorio.": "No desktop wallpaper image was found.",
+  "No se pudo abrir el fondo": "Could not open the background",
+  "Selecciona un fondo Foto/Video": "Select a Photo/Video background",
+  "Los vídeos se reproducen en bucle y sin audio.": "Videos loop and play without sound.",
+  "Fondo Foto/Video": "Photo/Video background",
+  "Elige una foto, un GIF, un vídeo en bucle o copia el fondo actual del escritorio.": "Choose a photo, a GIF, a looping video, or copy the current desktop wallpaper.",
+  "Haz que el fondo Foto/Video se ilumine al ritmo de la música y ajusta la intensidad.": "Make the Photo/Video background brighten with the music and adjust the intensity.",
+  "Controles de color": "Color controls",
+  "El selector de color único se oculta al activar su gradiente.": "The solid color picker hides when its gradient is enabled.",
+  "Identifica Firefox en Windows aunque el reproductor suministre un identificador interno.": "Identifies Firefox on Windows even when the player supplies an internal ID.",
+  "Tarjeta multimedia": "Media card"
 }
