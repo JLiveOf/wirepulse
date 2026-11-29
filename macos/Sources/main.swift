@@ -179,7 +179,17 @@ if CommandLine.arguments.contains("--self-test"){
  var stereo=[Float](repeating:0,count:n*2)
  for i in 0..<n{let x=Float(sin(2*Double.pi*1000*Double(i)/rate)*0.4);stereo[i*2]=x;stereo[i*2+1] = -x}
  stereo.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:2,rate:rate)}
- let opposite=a.snapshot();precondition(opposite.peak>0.5 && abs(opposite.peakFrequencyHz-1000)<=opposite.binWidthHz)
+ let opposite=a.snapshot()
+ precondition(zip(opposite.leftBands,opposite.rightBands).allSatisfy {abs($0-$1)<0.0001})
+ for channel in 0..<2 {
+  var isolated=stereo
+  for i in 0..<n {isolated[i*2+1-channel]=0}
+  isolated.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:2,rate:rate)}
+  let frame=a.snapshot()
+  precondition((frame.levels(channel:channel == 0 ? "left":"right").max() ?? 0)>0.5)
+  precondition(frame.levels(channel:channel == 0 ? "right":"left").allSatisfy{$0==0})
+ }
+precondition(opposite.peak>0.5 && abs(opposite.peakFrequencyHz-1000)<=opposite.binWidthHz)
  stereo=[Float](repeating:0,count:n*2);stereo.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:2,rate:rate)};precondition(a.snapshot().bands.allSatisfy{$0==0})
  let dc=[Float](repeating:0.1,count:n);dc.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:1,rate:rate)};precondition(a.snapshot().bands.allSatisfy{$0==0})
  let nyquist=(0..<n).map{Float($0%2==0 ? 0.4:-0.4)};nyquist.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:1,rate:rate)}

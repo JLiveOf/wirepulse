@@ -64,6 +64,8 @@ let controls: [ControlSpec] = [
  .init(id:"clockY",title:"Posición vertical",group:"Reloj",kind:.slider(0,100,1))
 ]
 final class Configuration: ObservableObject {
+ var visualAudioChannel = "both"
+ var minimalSpectrumColor: String?
  let persistent:Bool
  let storagePrefix:String
  @Published var independentDisplays:Bool { didSet{if persistent{UserDefaults.standard.set(independentDisplays,forKey:"independentDisplays")} }}

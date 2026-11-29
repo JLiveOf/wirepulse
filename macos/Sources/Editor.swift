@@ -525,6 +525,25 @@ struct EditorChrome: View {
           }
         }
         }
+        if item.kind == "spectrum" || item.kind == "orb" {
+          Picker(L10n.text("Canal de audio"),selection:binding(item.audioChannel){$0.audioChannel=$1}) {
+            Text(L10n.text("Ambos")).tag("both")
+            Text(L10n.text("Izquierdo")).tag("left")
+            Text(L10n.text("Derecho")).tag("right")
+          }
+        }
+        if item.kind == "spectrum" {
+          Picker(L10n.text("Tipo de espectro"),selection:binding(item.spectrumMode){$0.spectrumMode=$1}) {
+            Text(L10n.text("Original")).tag("original")
+            Text(L10n.text("Minimalista")).tag("minimal")
+          }
+          if item.spectrumMode == "minimal" {
+            ColorPicker(L10n.text("Color minimalista"),selection:Binding(
+              get:{Color(nsColor:NSColor(hex:item.color))},
+              set:{color in model.change{$0.color=NSColor(color).hex}}
+            ))
+          }
+        }
         let group =
           item.kind == "orb"
           ? "Orbe"
@@ -535,6 +554,7 @@ struct EditorChrome: View {
           ForEach(
             controls.filter {
               $0.group == group && !SceneDocument.layoutKeys.contains($0.id)
+                && !(item.kind == "spectrum" && item.spectrumMode == "minimal" && $0.id == "segmented")
                 && !["sphere", "spectrum", "card", "clockshow", "bgshow"].contains($0.id)
             }
           ) { spec in style(spec) }

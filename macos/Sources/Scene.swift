@@ -7,6 +7,7 @@ import WebKit
 struct SceneItem: Codable, Identifiable, Equatable {
   var id = UUID().uuidString, kind = "orb", name = "Orbe"
   var rotation = 0.0
+  var spectrumMode = "original", audioChannel = "both"
   var flipX = false, flipY = false
   var x = 0.35, y = 0.3, width = 0.3, height = 0.4
   var visible = true, locked = false, keepAspect = true, opacity = 1.0
@@ -31,7 +32,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
 extension SceneItem {
   enum CodingKeys: String, CodingKey {
     case id, kind, name, x, y, width, height, visible, locked, keepAspect, opacity, asset, text,
-      font, color, style, rotation, flipX, flipY, gradients,textSize,textBold,textItalic,textAlign,textAnimation,textSpeed,textDistance
+      font, color, style, rotation, spectrumMode, audioChannel, flipX, flipY, gradients,textSize,textBold,textItalic,textAlign,textAnimation,textSpeed,textDistance
   }
   init(from decoder: Decoder) throws {
     self.init()
@@ -44,6 +45,8 @@ extension SceneItem {
     width = try c.decodeIfPresent(Double.self, forKey: .width) ?? width
     height = try c.decodeIfPresent(Double.self, forKey: .height) ?? height
     rotation = try c.decodeIfPresent(Double.self, forKey: .rotation) ?? 0
+    spectrumMode = try c.decodeIfPresent(String.self, forKey:.spectrumMode) ?? "original"
+    audioChannel = try c.decodeIfPresent(String.self, forKey:.audioChannel) ?? "both"
     flipX = try c.decodeIfPresent(Bool.self, forKey: .flipX) ?? false
     flipY = try c.decodeIfPresent(Bool.self, forKey: .flipY) ?? false
     visible = try c.decodeIfPresent(Bool.self, forKey: .visible) ?? true
@@ -247,6 +250,8 @@ final class SceneNode: NSView {
     if alphaValue != next.opacity{alphaValue = next.opacity}
     let signature = next.kind + "|" + (["image","widget"].contains(next.kind) ? next.asset : "")
     let rebuild = self.signature != signature
+    proxy.visualAudioChannel = next.audioChannel
+    proxy.minimalSpectrumColor = next.spectrumMode == "minimal" ? next.color : nil
     var values=root.values,colors=root.colors
     for (key,value) in next.style where !SceneDocument.layoutKeys.contains(key){switch value{case .number(let n):values[key]=n;case .bool(let b):values[key]=b ? 1:0;case .string(let s):colors[key]=s}}
     if !rebuild {for key in SceneDocument.layoutKeys{values[key]=proxy.n(key)}}
