@@ -275,7 +275,11 @@ jobs:
         run: |
           title="WirePulse $VERSION · Yamato"
           flags=(--latest)
-          if [[ "$VERSION" == *-beta.* ]]; then title="WirePulse $VERSION · Beta Kaito"; flags=(--prerelease --latest=false); fi
+          if [[ "$VERSION" == *-beta.* ]]; then
+            beta_number=${VERSION##*.}
+            title="WirePulse $VERSION · Beta Kaito $beta_number"
+            flags=(--prerelease --latest=false)
+          fi
           if gh release view "v$VERSION" --json isDraft > release-state.json 2>/dev/null; then
             python3 -c 'import json; assert json.load(open("release-state.json"))["isDraft"], "This version is already published; create a new version instead"'
             gh release upload "v$VERSION" packages/* --clobber
