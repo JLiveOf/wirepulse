@@ -22,18 +22,21 @@ public sealed class SceneLayer:Panel,IDisposable {
  sealed class CountOperation(Rect bounds,RenderStatistics stats):ICustomDrawOperation{public Rect Bounds=>bounds;public bool HitTest(Point p)=>false;public bool Equals(ICustomDrawOperation? o)=>false;public void Dispose(){}public void Render(ImmediateDrawingContext c){var feature=c.TryGetFeature<ISkiaSharpApiLeaseFeature>();if(feature==null)return;using var lease=feature.Lease();if(OperatingSystem.IsWindows()&&!GraphicsBackend.Observed){using var platform=lease.TryLeasePlatformGraphicsApi();GraphicsBackend.Observe(lease.GrContext,platform?.Context.GetType().FullName);}stats.Backend=GraphicsBackend.Description(lease.GrContext!=null);}}
 }
 public sealed class SceneNode:Decorator,IDisposable {
- SceneItem item;CoverGradient? coverGradient;readonly Settings root;readonly Settings proxy;readonly Spectrum spectrum;readonly MediaService media;ImageFrames? image;AssetVisual? asset;TextBlock? text;Size previousSize;Rect renderFrame;string kind="",assetPath="";Dictionary<string,System.Text.Json.Nodes.JsonNode?>? applied;string profile="",font="";double textTime,lyricsTime;bool suspended;readonly TranslateTransform textMove=new();readonly ScaleTransform textScale=new();int[] textCharacters=[];string textSource="";public bool IsAnimatedVisualizer=>kind is "orb" or "spectrum" or "mesh" or "stars" or "background";public WallpaperView? View{get;private set;}
+ SceneItem item;CoverGradient? coverGradient;LyricsVisual? lyricsVisual;LyricsDisplay lyrics;readonly Settings root;readonly Settings proxy;readonly Spectrum spectrum;readonly MediaService media;ImageFrames? image;AssetVisual? asset;TextBlock? text;Size previousSize;Rect renderFrame;string kind="",assetPath="";Dictionary<string,System.Text.Json.Nodes.JsonNode?>? applied;string profile="",font="";double textTime,lyricsTime;bool suspended;readonly TranslateTransform textMove=new();readonly ScaleTransform textScale=new();int[] textCharacters=[];string textSource="";public bool IsAnimatedVisualizer=>kind is "orb" or "spectrum" or "mesh" or "stars" or "background";public WallpaperView? View{get;private set;}
  public SceneNode(SceneItem item,Settings root,Spectrum spectrum,MediaService media){this.item=item;this.root=root;this.spectrum=spectrum;this.media=media;proxy=root.Preview();proxy.Scene=null;ClipToBounds=true;Update(item);}
  public void Update(SceneItem next){
   item=next;ClipToBounds=next.Kind!="orb";
   string nextKind=next.IsBackground?(next.BackgroundMode switch{"cover"=>"cover","mesh"=>"mesh",_=>"stars"}):next.Kind;
   bool rebuild=kind!=nextKind||((next.Kind is "image" or "widget")&&assetPath!=next.Asset);
-  if(rebuild){kind=nextKind;assetPath=next.Asset;coverGradient?.Dispose();coverGradient=null;View?.Dispose();image?.Dispose();asset?.Dispose();View=null;image=null;asset=null;text=null;previousSize=default;applied=null;
+  if(rebuild){kind=nextKind;assetPath=next.Asset;coverGradient?.Dispose();coverGradient=null;lyricsVisual=null;View?.Dispose();image?.Dispose();asset?.Dispose();View=null;image=null;asset=null;text=null;previousSize=default;applied=null;
    if(kind is "image" or "widget"){try{if(kind=="image"){image=new ImageFrames(next.Asset,asynchronous:true);asset=new AssetVisual(image);}else asset=new AssetVisual(next.Asset,spectrum,media);Child=asset;}catch(Exception e){Child=new TextBlock{Text="No se puede mostrar "+next.Name+"\n"+e.Message,Foreground=Brushes.Orange};}return;}
-   if(kind=="cover"){coverGradient=new CoverGradient(media);Child=coverGradient;return;}
-   if(kind is "text" or "lyrics"){text=new TextBlock{TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,VerticalAlignment=Avalonia.Layout.VerticalAlignment.Center,RenderTransformOrigin=RelativePoint.Center,RenderTransform=new TransformGroup{Children=new(){textScale,textMove}}};Child=text;}
+   if(kind=="cover"){coverGradient=new CoverGradient(media);Child=coverGradient;}
+   if(kind=="lyrics"){lyricsVisual=new LyricsVisual();Child=lyricsVisual;}
+   if(kind=="text"){text=new TextBlock{TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,VerticalAlignment=Avalonia.Layout.VerticalAlignment.Center,RenderTransformOrigin=RelativePoint.Center,RenderTransform=new TransformGroup{Children=new(){textScale,textMove}}};Child=text;}
   }
-  if(kind is "image" or "widget" or "cover")return;
+  if(kind is "image" or "widget")return;
+  if(coverGradient!=null){coverGradient.Brightness=next.CoverBrightness;return;}
+  if(lyricsVisual!=null){lyricsVisual.Configure(next);return;}
   if(text!=null){if(text.Text!=next.Text){text.Text=next.Text;previousSize=default;}text.Foreground=(next.Gradients.GetValueOrDefault("color")??new()).Brush(next.Color,Bounds.Size);text.TextAlignment=next.TextAlign=="left"?TextAlignment.Left:next.TextAlign=="right"?TextAlignment.Right:TextAlignment.Center;text.FontWeight=next.TextBold?FontWeight.Bold:FontWeight.Normal;text.FontStyle=next.TextItalic?FontStyle.Italic:FontStyle.Normal;previousSize=default;if(font!=next.Font){font=next.Font;text.FontFamily=font=="System"?FontFamily.Default:new FontFamily(font);}Resize(Bounds.Size);return;}
   bool changed=proxy.Gradients.Count!=next.Gradients.Count||next.Gradients.Any(p=>proxy.Gradients.GetValueOrDefault(p.Key)!=p.Value)||applied==null||profile!=root.RenderProfile||font!=next.Font;
   // Compare values without serializing the scene or replacing retained renderers.
@@ -52,11 +55,9 @@ public sealed class SceneNode:Decorator,IDisposable {
  public void Suspend(bool value){suspended=value;asset?.Pause(value);View?.Suspend(value);}
  public void Advance(double time,double dt,bool paused){
   if(!suspended)coverGradient?.Advance(dt,paused);
-  if(kind=="lyrics"&&text!=null&&!suspended&&time-lyricsTime>=.1){
-   lyricsTime=time;
-   var lyrics=media.Lyrics();
-   text.IsVisible=lyrics.Available&&(!item.HideMissingLyrics||!lyrics.Missing);
-   if(text.Text!=lyrics.Text)text.Text=lyrics.Text;
+  if(lyricsVisual!=null&&!suspended){
+   if(time-lyricsTime>=.075){lyricsTime=time;lyrics=media.Lyrics();}
+   lyricsVisual.Advance(lyrics,dt,paused);
   }
   if(kind=="text"&&text!=null&&!suspended){if(!paused)textTime+=Math.Max(0,dt);if(textSource!=item.Text){textSource=item.Text;textCharacters=System.Globalization.StringInfo.ParseCombiningCharacters(textSource);}var motion=TextMotion.Frame(item.TextAnimation,textTime,item.TextSpeed,item.TextDistance,textCharacters.Length);textMove.X=motion.X;textMove.Y=motion.Y;textScale.ScaleX=textScale.ScaleY=motion.Scale;text.Opacity=motion.Opacity;var value=motion.Characters>=textCharacters.Length?textSource:textSource[..textCharacters[motion.Characters]];if(text.Text!=value)text.Text=value;}proxy.Paused=paused;View?.Advance(time);asset?.Advance(dt,paused);}
  public void Dispose(){View?.Dispose();image?.Dispose();asset?.Dispose();coverGradient?.Dispose();}

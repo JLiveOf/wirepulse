@@ -120,14 +120,16 @@ sealed partial class NativeEditorShell {
  }
  void BuildProperties(){
   properties.Children.Clear();if(state["selected"] is not JsonObject item){properties.Children.Add(Label("Selecciona un objeto para editarlo. Arrastra sus bordes para cambiar el tamaño.",true));return;}
-  TextInput("Nombre","name",item["name"]!.GetValue<string>());Toggle("Visible",item["visible"]!.GetValue<bool>(),"visible");Toggle("Bloquear posición",item["locked"]!.GetValue<bool>(),"locked");Toggle("Mantener proporciones",item["keepAspect"]!.GetValue<bool>(),"keepAspect");
+  string kind=item["kind"]!.GetValue<string>();
+  TextInput("Nombre","name",item["name"]!.GetValue<string>());Toggle("Visible",item["visible"]!.GetValue<bool>(),"visible");if(kind!="background"){Toggle("Bloquear posición",item["locked"]!.GetValue<bool>(),"locked");Toggle("Mantener proporciones",item["keepAspect"]!.GetValue<bool>(),"keepAspect");
   Range("Ángulo (grados)","rotation",item["rotation"]!.GetValue<double>(),-360,360,1,false);
-  var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};foreach(var action in new[]{("Duplicar","editor-duplicate"),("Centrar","editor-center"),("Encajar","editor-fit")}){var button=new Button{Content=L10n.Text(action.Item1)};button.Click+=async(_,_)=>{await Drain();await Send(Command(action.Item2));};actions.Children.Add(button);}properties.Children.Add(actions);
+  var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};foreach(var action in new[]{("Duplicar","editor-duplicate"),("Centrar","editor-center"),("Encajar","editor-fit")}){var button=new Button{Content=L10n.Text(action.Item1)};button.Click+=async(_,_)=>{await Drain();await Send(Command(action.Item2));};actions.Children.Add(button);}properties.Children.Add(actions);}
   int generalCount=properties.Children.Count;
-  string kind=item["kind"]!.GetValue<string>();if(kind=="text"){TextInput("Texto","text",item["text"]!.GetValue<string>(),true);ColorInput("Color del texto","color",item["color"]!.GetValue<string>(),false);}
+  if(kind=="text"){TextInput("Texto","text",item["text"]!.GetValue<string>(),true);ColorInput("Color del texto","color",item["color"]!.GetValue<string>(),false);}
   if(kind is "text" or "clock"){properties.Children.Add(Label("Fuente"));using var fonts=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts");var names=new[]{"System","Segoe UI","Arial","Consolas"}.Concat(fonts?.GetValueNames().Select(x=>x.Replace(" (TrueType)","").Replace(" (OpenType)",""))??[]).Distinct().Order().ToArray();var picker=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=names,SelectedItem=item["font"]!.GetValue<string>(),HorizontalAlignment=HorizontalAlignment.Stretch};picker.SelectionChanged+=async(_,_)=>{if(!updating&&picker.SelectedItem is string font)await Send(Command("editor-property","font",JsonValue.Create(font)));};properties.Children.Add(picker);}
   void Choice(string label,string key,string[] ids,string[] names){properties.Children.Add(Label(label));var choice=new ComboBox{ItemsSource=names,ItemTemplate=LocalizedChoices.Template,SelectedIndex=Array.IndexOf(ids,item[key]?.GetValue<string>()??ids[0]),HorizontalAlignment=HorizontalAlignment.Stretch};choice.SelectionChanged+=async(_,_)=>{if(!updating&&choice.SelectedIndex>=0)await Send(Command("editor-property",key,JsonValue.Create(ids[choice.SelectedIndex])));};properties.Children.Add(choice);}
   if(kind=="background")Choice("Tipo de fondo","backgroundMode",["stars","mesh","cover"],["Estrellas","Malla","Gradiente de portada"]);
+  if(kind=="background"&&item["backgroundMode"]?.GetValue<string>()=="cover")Range("Brillo del gradiente","coverBrightness",item["coverBrightness"]?.GetValue<double>()??80,0,100,1,false);
   if(kind is "orb" or "spectrum")Choice("Canal de audio","audioChannel",["both","left","right"],["Ambos","Izquierdo","Derecho"]);
   if(kind=="spectrum"){
    Choice("Tipo de espectro","spectrumMode",["original","minimal"],["Original","Minimalista"]);
@@ -141,7 +143,7 @@ sealed partial class NativeEditorShell {
     foreach(var ext in new[]{".png",".jpg",".jpeg",".webp",".bmp"})picker.FileTypeFilter.Add(ext);
     if(await picker.PickSingleFileAsync() is not{} file)return;
     var request=Command("editor-texture");request["path"]=file.Path;request["id"]=item["id"]?.DeepClone();await Send(request);
-   }catch(Exception e){Error(e.Message);}};properties.Children.Add(textureButton);
+   }catch(Exception e){Error(e.Message);}};if(item["orbMode"]?.GetValue<string>()=="image")properties.Children.Add(textureButton);
   }
   if(kind=="lyrics"){
    Toggle("Ocultar si no se encuentra la letra",item["hideMissingLyrics"]?.GetValue<bool>()==true,"hideMissingLyrics");

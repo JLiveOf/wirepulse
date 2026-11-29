@@ -5,8 +5,8 @@ import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, Gdk, GLib, Pango, GdkPixbuf
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ICONS={'Audio':'audio-volume-high-symbolic','Fondo':'image-x-generic-symbolic','Fondo animado':'starred-symbolic','Orbe':'web-browser-symbolic','Espectro':'view-sort-ascending-symbolic','Tarjeta':'audio-x-generic-symbolic','Reloj':'preferences-system-time-symbolic','Rendimiento':'preferences-system-symbolic','Inicio':'system-shutdown-symbolic'}
-GROUPS = ['Audio','Fondo','Fondo animado','Orbe','Espectro','Tarjeta','Reloj','Rendimiento','Inicio']
+ICONS={'Audio':'audio-volume-high-symbolic','Fondo':'image-x-generic-symbolic','Fondo animado':'starred-symbolic','Orbe':'web-browser-symbolic','Espectro':'view-sort-ascending-symbolic','Tarjeta':'audio-x-generic-symbolic','Conexiones de terceros':'network-workgroup-symbolic','Reloj':'preferences-system-time-symbolic','Rendimiento':'preferences-system-symbolic','Inicio':'system-shutdown-symbolic'}
+GROUPS = ['Audio','Fondo','Fondo animado','Orbe','Espectro','Tarjeta','Conexiones de terceros','Reloj','Rendimiento','Inicio']
 LAYOUT = {'sphereX','sphereY','radius','spectrumX','spectrumY','spectrumWidth','spectrumHeight','cardX','cardY','cardscale','clockX','clockY','clocksize'}
 MEDIA = ['*.png','*.jpg','*.jpeg','*.webp','*.bmp','*.gif','*.mp4','*.m4v','*.mov','*.wmv','*.avi','*.webm','*.mkv']
 class Companion:
@@ -191,7 +191,9 @@ class Companion:
    area=self.section(self.page,'Actualizaciones');self.toggle(area,'Comprobar al iniciar',self.state.get('updates',{}).get('automatic',True),lambda v:self.command('update-automatic',value=v));self.choice(area,'Canal de actualizaciones',['stable','beta'],self.state.get('updates',{}).get('channel','stable'),lambda v:self.command('update-channel',value=v),['Estable','Beta (prereleases)']);self.pack(area,self.button('Comprobar ahora',lambda:self.command('update-check')));self.widgets['updates']=self.pack(area,self.label(self.state.get('updates',{}).get('status',''),dim=True))
    area=self.section(self.page,'Inicio de sesión');self.choice(area,'Idioma',['system','es','en'],self.state.get('languagePreference','system'),lambda v:self.command('language',value=v),['Idioma del sistema','Español','Inglés']);self.pack(area,self.label('Reinicia WirePulse para aplicar el idioma.',dim=True));self.toggle(area,'Abrir WirePulse al iniciar sesión',self.state.get('startup',False),lambda v:self.command('startup',value=v))
   if group=='Tarjeta':
-   area=self.section(self.page,'Canción actual');self.choice(area,'Proveedor de música',['Automático','Ninguno','Apple Music','Spotify','Cider'],self.state.get('mediaSource','Automático'),lambda v:self.command('property',key='MediaSource',value=v,**{'global':True}));self.entry(area,'Dirección local de Cider',self.state.get('ciderUrl',''),lambda v:self.command('property',key='CiderUrl',value=v,**{'global':True}));self.entry(area,'Token de Cider',self.state.get('ciderToken',''),lambda v:self.command('property',key='CiderToken',value=v,**{'global':True}),True);self.widgets['media']=self.pack(area,self.label(self.state.get('media',''),dim=True))
+   area=self.section(self.page,'Canción actual');self.choice(area,'Proveedor de música',['Automático','Ninguno','Apple Music','Spotify','Cider'],self.state.get('mediaSource','Automático'),lambda v:self.command('property',key='MediaSource',value=v,**{'global':True}))
+  if group=='Conexiones de terceros':
+   area=self.section(self.page,'Cider');self.pack(area,self.label('Cider es una aplicación de terceros. WirePulse no está afiliado a Cider ni a Apple.',dim=True));self.pack(area,self.label('En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros.',dim=True));self.entry(area,'Dirección local de Cider',self.state.get('ciderUrl',''),lambda v:self.command('property',key='CiderUrl',value=v,**{'global':True}));self.entry(area,'Token de Cider',self.state.get('ciderToken',''),lambda v:self.command('property',key='CiderToken',value=v,**{'global':True}),True);self.widgets['media']=self.pack(area,self.label(self.state.get('media',''),dim=True))
   if group=='Fondo animado' and not target.get('scene'):
    self.choice(self.page,'Material',['Estrellas','Malla'],target.get('backgroundStyle','Estrellas'),lambda v:self.command('property',key='BackgroundStyle',value=v));self.widgets['tempo']=self.pack(self.page,self.label('Esperando un ritmo estable',dim=True))
   if group=='Reloj' and not target.get('scene'):self.font(self.page,'Fuente del reloj',target.get('clockFont','System'),lambda v:self.command('property',key='ClockFont',value=v))
@@ -288,9 +290,12 @@ class Companion:
  def build_properties(self):
   self.clear(self.properties);item=self.state.get('selected');self.selected=self.state.get('selectedId')
   if not item:self.pack(self.properties,self.label('Selecciona un objeto'));self.properties.show_all();return
-  self.loading=True;self.entry(self.properties,'Nombre',item.get('name',''),lambda v:self.property('name',v));self.toggle(self.properties,'Visible',item.get('visible',True),lambda v:self.property('visible',v));self.toggle(self.properties,'Bloqueado',item.get('locked',False),lambda v:self.property('locked',v));self.toggle(self.properties,'Mantener proporciones',item.get('keepAspect',True),lambda v:self.property('keepAspect',v));actions=Gtk.Box(spacing=6)
-  for title,op in [('Centrar','editor-center'),('Ajustar a pantalla','editor-fit')]:self.pack(actions,self.button(title,lambda v=op:self.command(v)))
-  self.pack(self.properties,actions);self.number(self.properties,'Giro del objeto',item.get('rotation',0),-360,360,1,lambda v,g:self.property('rotation',v,g));self.number(self.properties,'Opacidad',item.get('opacity',1),0,1,.01,lambda v,g:self.property('opacity',v,g));kind=item['kind']
+  self.loading=True;kind=item['kind'];self.entry(self.properties,'Nombre',item.get('name',''),lambda v:self.property('name',v));self.toggle(self.properties,'Visible',item.get('visible',True),lambda v:self.property('visible',v))
+  if kind!='background':
+   self.toggle(self.properties,'Bloqueado',item.get('locked',False),lambda v:self.property('locked',v));self.toggle(self.properties,'Mantener proporciones',item.get('keepAspect',True),lambda v:self.property('keepAspect',v));actions=Gtk.Box(spacing=6)
+   for title,op in [('Centrar','editor-center'),('Ajustar a pantalla','editor-fit')]:self.pack(actions,self.button(title,lambda v=op:self.command(v)))
+   self.pack(self.properties,actions);self.number(self.properties,'Giro del objeto',item.get('rotation',0),-360,360,1,lambda v,g:self.property('rotation',v,g))
+  self.number(self.properties,'Opacidad',item.get('opacity',1),0,1,.01,lambda v,g:self.property('opacity',v,g))
   if kind in ('image','widget'):self.pack(self.properties,self.label(pathlib.Path(item.get('asset','')).name,dim=True))
   if kind in ('text','clock'):
    if kind=='text':
@@ -301,6 +306,7 @@ class Companion:
    self.number(self.properties,'Tamaño de texto (0 = automático)',item.get('textSize',0),0,512,1,lambda v,g:self.property('textSize',v,g));self.toggle(self.properties,'Negrita',item.get('textBold',False),lambda v:self.property('textBold',v));self.toggle(self.properties,'Cursiva',item.get('textItalic',False),lambda v:self.property('textItalic',v));self.choice(self.properties,'Alineación',['left','center','right'],item.get('textAlign','center'),lambda v:self.property('textAlign',v),['Izquierda','Centro','Derecha']);self.choice(self.properties,'Animación de texto',['none','float','pulse','typewriter','scroll'],item.get('textAnimation','none'),lambda v:self.property('textAnimation',v),['Sin animación','Flotar','Pulso','Máquina de escribir','Desplazar']);self.number(self.properties,'Velocidad de animación',item.get('textSpeed',1),.1,5,.1,lambda v,g:self.property('textSpeed',v,g));self.number(self.properties,'Recorrido de animación',item.get('textDistance',12),0,200,1,lambda v,g:self.property('textDistance',v,g))
   def choice(label,key,ids,labels):self.choice(self.properties,label,ids,item.get(key,ids[0]),lambda v:self.command('editor-property',True,id=item['id'],key=key,value=v),labels)
   if kind=='background':choice('Tipo de fondo','backgroundMode',['stars','mesh','cover'],['Estrellas','Malla','Gradiente de portada'])
+  if kind=='background' and item.get('backgroundMode')=='cover':self.number(self.properties,'Brillo del gradiente',item.get('coverBrightness',80),0,100,1,lambda v,g:self.property('coverBrightness',v,g))
   if kind in ('orb','spectrum'):choice('Canal de audio','audioChannel',['both','left','right'],['Ambos','Izquierdo','Derecho'])
   if kind=='spectrum':
    choice('Tipo de espectro','spectrumMode',['original','minimal'],['Original','Minimalista'])
@@ -310,7 +316,7 @@ class Companion:
    def texture():
     path=self.chooser('Elegir textura…',patterns=['*.png','*.jpg','*.jpeg','*.webp','*.bmp'])
     if path:self.command('editor-texture',True,id=item['id'],path=path)
-   self.pack(self.properties,self.button('Elegir textura…',texture))
+   if item.get('orbMode')=='image':self.pack(self.properties,self.button('Elegir textura…',texture))
   if kind=='lyrics':
    self.toggle(self.properties,'Ocultar si no se encuentra la letra',item.get('hideMissingLyrics',False),lambda v:self.property('hideMissingLyrics',v))
    self.number(self.properties,'Tamaño de texto (0 = automático)',item.get('textSize',0),0,512,1,lambda v,g:self.property('textSize',v,g))

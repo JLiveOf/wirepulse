@@ -1,21 +1,21 @@
 {
-  "version": "5.0.0-beta.1",
+  "version": "5.0.0-beta.2",
   "features": [
     {
-      "title": "Fondo a pantalla completa",
-      "description": "Estrellas, malla animada y un gradiente que toma sus colores de la portada."
+      "title": "Letras en movimiento",
+      "description": "La línea anterior, la actual y la siguiente se desplazan con transiciones y se ajustan al recuadro."
     },
     {
-      "title": "Letras de Cider",
-      "description": "Coloca la letra en el escritorio con un token de Cider con permiso Lyrics."
+      "title": "Gradiente líquido",
+      "description": "Los remolinos de color de la portada se mezclan y puedes regular el brillo."
     },
     {
-      "title": "Espectro minimalista",
-      "description": "Usa barras continuas de un solo color y elige qué canal de audio escucha el visualizador."
+      "title": "Conexiones de terceros",
+      "description": "Configura Cider en su propia categoría y usa las letras con la detección automática."
     },
     {
-      "title": "Orbe con imagen",
-      "description": "Añade una textura al orbe y elige el canal de audio al que reacciona."
+      "title": "Propiedades según el estilo",
+      "description": "El editor muestra los controles compatibles con la variante de fondo, espectro u orbe elegida."
     }
   ]
 }

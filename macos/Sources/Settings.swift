@@ -13,7 +13,7 @@ struct SettingsView:View {
  let groups=["Audio","Fondo","Fondo animado","Orbe","Espectro","Tarjeta","Reloj","Rendimiento","Inicio"]
  var body:some View{
   NavigationSplitView{
-   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power"][group]!).tag(group)}.navigationTitle(L10n.text("WirePulse · Yamato")).navigationSplitViewColumnWidth(170)
+   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power"][group]!).tag(group)}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(170)
   } detail: {
    Form{
     Section{Button(L10n.text("Editar escritorio…")){edit(config)};HStack{Button(L10n.text("Importar layout…")){config.transferLayout(importing:true)};Button(L10n.text("Exportar layout…")){config.transferLayout(importing:false)}}.disabled(config.layoutTransferRunning);if config.layoutTransferRunning{ProgressView(L10n.text("Procesando layout…"))};Text(L10n.text("Mueve, redimensiona y añade objetos con el ratón. Las guías se pueden desactivar.")).font(.caption).foregroundStyle(.secondary)}

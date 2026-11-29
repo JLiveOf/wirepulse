@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using System.Runtime.InteropServices;
 using Avalonia.Threading;
 using SkiaSharp;
 
@@ -10,9 +13,15 @@ internal sealed class CoverGradient(MediaService media) : Control, IDisposable
 {
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
     static readonly Color[] Idle = [Color.Parse("#191529"), Color.Parse("#243564"), Color.Parse("#552a56")];
-    readonly GradientStop[] stops = [new(), new(), new(), new()];
-    readonly LinearGradientBrush brush = new();
-    Color[] palette = Idle;
+    const int WashCount = 7;
+    const int FieldWidth = 128, FieldHeight = 96;
+    readonly int[] pixels = new int[FieldWidth * FieldHeight];
+    readonly WriteableBitmap field = new(new PixelSize(FieldWidth, FieldHeight), new Vector(96, 96),
+        PixelFormat.Bgra8888, AlphaFormat.Premul);
+    double previousPhase = -1, previousBlend = -1, previousBrightness = -1;
+    Color[] palette = Idle, from = Idle;
+    double blend = 1, pendingTime;
+    public double Brightness { get; set; } = 80;
     CancellationTokenSource? request;
     string? key;
     double phase;
@@ -28,11 +37,21 @@ internal sealed class CoverGradient(MediaService media) : Control, IDisposable
             request?.Cancel();
             request?.Dispose();
             request = new();
-            palette = Idle;
+            SetPalette(Idle);
             _ = Load(track, request.Token);
         }
+        blend = Math.Min(1, blend + Math.Clamp(dt, 0, .1) * .85);
         if (!paused) phase = (phase + Math.Min(.1, dt) * .22) % (Math.PI * 2);
-        InvalidateVisual();
+        pendingTime += Math.Clamp(dt, 0, .1);
+        if (pendingTime >= 1d / 30)
+        {
+            pendingTime %= 1d / 30;
+            if (previousPhase != phase || previousBlend != blend || previousBrightness != Brightness)
+            {
+                UpdateField();
+                InvalidateVisual();
+            }
+        }
     }
 
     async Task Load(Track track, CancellationToken token)
@@ -53,13 +72,25 @@ internal sealed class CoverGradient(MediaService media) : Control, IDisposable
                 if (source == null) return null;
                 using var thumb = source.Resize(new SKImageInfo(32, 32), new SKSamplingOptions(SKFilterMode.Linear));
                 if (thumb == null) return null;
-                var buckets = thumb.Pixels.Where(p => p.Alpha >= 128)
-                    .GroupBy(p => (p.Red / 48, p.Green / 48, p.Blue / 48))
-                    .OrderByDescending(g => g.Count())
-                    .Take(4)
-                    .Select(g => Color.FromRgb((byte)g.Average(p => p.Red),
-                        (byte)g.Average(p => p.Green), (byte)g.Average(p => p.Blue)))
-                    .ToList();
+                var candidates = thumb.Pixels.Where(p => p.Alpha >= 128)
+                    .GroupBy(p => (p.Red / 32, p.Green / 32, p.Blue / 32))
+                    .Select(g => (Weight: Math.Sqrt(g.Count()), Ink: Color.FromRgb((byte)g.Average(p => p.Red),
+                        (byte)g.Average(p => p.Green), (byte)g.Average(p => p.Blue))))
+                    .OrderByDescending(c => c.Weight).ToArray();
+                var buckets = new List<Color>();
+                if (candidates.Length > 0)
+                {
+                    buckets.Add(candidates[0].Ink);
+                    while (buckets.Count < 6)
+                    {
+                        var next = candidates
+                            .Select(c => (c.Ink, Distance: buckets.Min(ink => Distance(ink, c.Ink)), c.Weight))
+                            .Where(c => c.Distance > 900)
+                            .OrderByDescending(c => c.Distance * c.Weight).FirstOrDefault();
+                        if (next.Distance == 0) break;
+                        buckets.Add(next.Ink);
+                    }
+                }
                 if (buckets.Count == 0) return null;
                 var shade = buckets[0];
                 if (buckets.Count < 3) buckets.Add(Color.FromRgb((byte)(shade.R / 2), (byte)(shade.G / 2), (byte)(shade.B / 2)));
@@ -69,34 +100,81 @@ internal sealed class CoverGradient(MediaService media) : Control, IDisposable
             if (colors != null) await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (disposed || token.IsCancellationRequested) return;
-                palette = colors;
+                SetPalette(colors);
                 InvalidateVisual();
             });
         }
         catch (Exception) { /* Artwork is optional and may disappear between tracks. */ }
     }
 
-    public override void Render(DrawingContext context)
+    static int Distance(Color a, Color b) =>
+        (a.R-b.R)*(a.R-b.R) + (a.G-b.G)*(a.G-b.G) + (a.B-b.B)*(a.B-b.B);
+
+    void SetPalette(Color[] next)
     {
-        if (brush.GradientStops.Count != palette.Length)
-        {
-            brush.GradientStops.Clear();
-            for (int i = 0; i < palette.Length; i++) brush.GradientStops.Add(stops[i]);
-        }
-        for (int i = 0; i < palette.Length; i++)
-        {
-            stops[i].Color = palette[i];
-            stops[i].Offset = i / (double)(palette.Length - 1);
-        }
-        double x = Math.Cos(phase) * .57, y = Math.Sin(phase) * .57;
-        brush.StartPoint = new RelativePoint(.5-x, .5-y, RelativeUnit.Relative);
-        brush.EndPoint = new RelativePoint(.5+x, .5+y, RelativeUnit.Relative);
-        context.FillRectangle(brush, new Rect(Bounds.Size));
+        from = Enumerable.Range(0, WashCount + 1).Select(Sample).ToArray();
+        palette = next;
+        blend = 0;
     }
+
+    Color Sample(int i)
+    {
+        var a = from[i % from.Length];
+        var b = palette[i % palette.Length];
+        double t = blend * blend * (3-2*blend);
+        return Color.FromRgb((byte)(a.R+(b.R-a.R)*t), (byte)(a.G+(b.G-a.G)*t), (byte)(a.B+(b.B-a.B)*t));
+    }
+
+    void UpdateField()
+    {
+        previousPhase = phase;
+        previousBlend = blend;
+        previousBrightness = Brightness;
+        double light = Math.Clamp(Brightness / 100, 0, 1);
+        var ground = Sample(0);
+        Span<(double X, double Y, double InverseRadius, Color Ink)> washes = stackalloc (double, double, double, Color)[WashCount];
+        for (int i = 0; i < WashCount; i++)
+        {
+            double a = phase * (.75 + i * .13) + i * 2.39996;
+            double radius = .48 + .12 * Math.Sin(a * .77);
+            washes[i] = (.5 + Math.Cos(a) * .52, .5 + Math.Sin(a * 1.19) * .49,
+                1 / (radius * radius), Sample(i + 1));
+        }
+        for (int row = 0; row < FieldHeight; row++)
+        for (int col = 0; col < FieldWidth; col++)
+        {
+            double x = col / (double)(FieldWidth - 1), y = row / (double)(FieldHeight - 1);
+            double red = ground.R * .10, green = ground.G * .10, blue = ground.B * .10, weight = .10;
+            foreach (var wash in washes)
+            {
+                double dx = x - wash.X, dy = y - wash.Y;
+                double strength = Math.Max(0, 1 - (dx * dx + dy * dy) * wash.InverseRadius);
+                strength *= strength;
+                weight += strength;
+                red += wash.Ink.R * strength;
+                green += wash.Ink.G * strength;
+                blue += wash.Ink.B * strength;
+            }
+            double factor = light / weight;
+            pixels[row * FieldWidth + col] = unchecked((int)0xff000000) |
+                (int)(red * factor) << 16 | (int)(green * factor) << 8 | (int)(blue * factor);
+        }
+
+        using var framebuffer = field.Lock();
+        if (framebuffer.RowBytes == FieldWidth * 4)
+            Marshal.Copy(pixels, 0, framebuffer.Address, pixels.Length);
+        else
+            for (int row = 0; row < FieldHeight; row++)
+                Marshal.Copy(pixels, row * FieldWidth, framebuffer.Address + row * framebuffer.RowBytes, FieldWidth);
+    }
+
+    public override void Render(DrawingContext context) =>
+        context.DrawImage(field, new Rect(field.Size), new Rect(Bounds.Size));
 
     public void Dispose()
     {
         disposed = true;
+        field.Dispose();
         request?.Cancel();
         request?.Dispose();
     }

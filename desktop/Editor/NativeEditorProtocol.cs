@@ -21,7 +21,7 @@ public sealed partial class EditorWindow {
   items=Document.Items.AsEnumerable().Reverse(),defaults=draft.Values,kinds=AvailableKinds(),snap=canvas.Snapping,canUndo=undo.Count>0,canRedo=redo.Count>0,
   closeRequested=windowsCloseRequested,owner=TryGetPlatformHandle()?.Handle.ToInt64()??0,hostProcess=Environment.ProcessId,
   screen=new{x=windowsScreen.X,y=windowsScreen.Y,width=windowsScreen.Width,height=windowsScreen.Height,scaling=windowsScaling},
-  specs=draft.Specs.Where(s=>!LayoutKeys.Contains(s.Key)&&s.Kind is not("image" or "file")&&s.Key is not("sphere" or "spectrum" or "card" or "clockshow" or "bgshow")).Select(s=>new{key=s.Key,title=s.Title,kind=s.Kind,group=s.Group,min=s.Min,max=s.Max,step=s.Step,value=s.Value}),
+  specs=draft.Specs.Where(s=>(Selected?.ShowsStyle(s.Key)??true)&&!LayoutKeys.Contains(s.Key)&&s.Kind is not("image" or "file")&&s.Key is not("sphere" or "spectrum" or "card" or "clockshow" or "bgshow")).Select(s=>new{key=s.Key,title=s.Title,kind=s.Kind,group=s.Group,min=s.Min,max=s.Max,step=s.Step,value=s.Value}),
   rendererIdentity=preview.GetVisualDescendants().OfType<SceneNode>().FirstOrDefault(n=>n.View?.Configuration.On("sphere")==true)?.View is{} view?System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(view):0
  },WindowsJson)!;
  internal JsonNode WindowsRequest(JsonObject request){
@@ -35,7 +35,7 @@ public sealed partial class EditorWindow {
    case "editor-style":{
     if(item==null)throw new InvalidOperationException("Selecciona un objeto");string key=request["key"]!.GetValue<string>();
     string group=item.Kind switch{"orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
-    var spec=draft.Specs.FirstOrDefault(s=>s.Key==key&&s.Group==group&&!LayoutKeys.Contains(key))??throw new ArgumentException("Propiedad no disponible");JsonNode? value;
+    var spec=draft.Specs.FirstOrDefault(s=>s.Key==key&&s.Group==group&&item.ShowsStyle(key)&&!LayoutKeys.Contains(key))??throw new ArgumentException("Propiedad no disponible");JsonNode? value;
     if(spec.Kind=="slider"){double number=request["value"]!.GetValue<double>();if(!double.IsFinite(number))throw new ArgumentException("Valor inválido");value=JsonValue.Create(Math.Clamp(number,spec.Min,spec.Max));}
     else if(spec.Kind is "bool" or "toggle")value=JsonValue.Create(request["value"]!.GetValue<bool>());
     else if(spec.Kind=="color"){string color=request["value"]!.GetValue<string>();if(!Avalonia.Media.Color.TryParse(color,out _))throw new ArgumentException("Color inválido");value=JsonValue.Create(color);}
@@ -50,6 +50,7 @@ public sealed partial class EditorWindow {
     if(item==null)throw new InvalidOperationException("Selecciona un objeto");string key=request["key"]!.GetValue<string>();var value=request["value"];
     WindowsCheckpoint(request);
     switch(key){
+     case "coverBrightness" when item.IsBackground:item.CoverBrightness=Math.Clamp(value!.GetValue<double>(),0,100);break;
      case "backgroundMode" when item.IsBackground:item.BackgroundMode=ReadChoice("stars","mesh","cover");break;
      case "spectrumMode" when item.Kind=="spectrum":item.SpectrumMode=ReadChoice("original","minimal");break;
      case "orbMode" when item.Kind=="orb":item.OrbMode=ReadChoice("original","image");break;

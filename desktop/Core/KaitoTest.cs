@@ -21,6 +21,19 @@ internal static class KaitoTest
                 "Stereo selector isolates both channels");
         }
 
+        var cider = new Track("Cider", "Fixture", Position: 9) { CiderId = "test" };
+        var desktop = new Track("Cider", "Fixture", Position: 11, Playing: true);
+        var selected = MediaService.ChooseTrack(cider, desktop);
+        Require(selected is { CiderId: "test", Playing: true, Position: 11 },
+            "Automatic selection retains Cider lyrics identity");
+        var browser = new Track("YouTube Music", "Other track", Playing: true);
+        Require(MediaService.ChooseTrack(cider, browser) == browser,
+            "A playing browser takes priority over paused Cider");
+        Require(!new SceneItem { Kind = "background", BackgroundMode = "cover" }.ShowsStyle("bgdensity") &&
+            !new SceneItem { Kind = "orb", OrbMode = "image" }.ShowsStyle("wirecolor") &&
+            !new SceneItem { Kind = "spectrum", SpectrumMode = "minimal" }.ShowsStyle("segmented"),
+            "Inspector filters controls by element mode");
+
         var size = new Size(1024, 768);
         var document = new SceneDocument
         {

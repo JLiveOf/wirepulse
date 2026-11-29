@@ -10,6 +10,17 @@ public sealed class SceneItem {
  public string SpectrumMode { get; set; } = "original";
  public string OrbMode { get; set; } = "original";
  public string AudioChannel { get; set; } = "both";
+ public double CoverBrightness { get; set; } = 80;
+ public bool ShowsStyle(string key) => Kind switch
+ {
+     "background" when BackgroundMode == "cover" => false,
+     "background" when BackgroundMode == "mesh" => key != "bgdensity",
+     "background" or "stars" => key != "bgspacing",
+     "mesh" => key != "bgdensity",
+     "spectrum" when SpectrumMode == "minimal" => key != "segmented",
+     "orb" when OrbMode == "image" => key is "deformation" or "pulse" or "rotation",
+     _ => true
+ };
  public bool HideMissingLyrics { get; set; }
  [System.Text.Json.Serialization.JsonIgnore]
  public bool IsBackground => Kind == "background";
@@ -31,6 +42,7 @@ public sealed class SceneDocument {
     Math.Abs(x.Width-1)<.001 && Math.Abs(x.Height-1)<.001 && Math.Abs(x.Rotation)<.001){
      x.BackgroundMode=x.Kind;x.Kind="background";x.Name=L10n.Text("Fondo");
  }
+ x.CoverBrightness=Finite(x.CoverBrightness,0,100,80);
  if(x.IsBackground){x.X=x.Y=x.Rotation=0;x.Width=x.Height=1;}
  if(x.BackgroundMode is not ("stars" or "mesh" or "cover"))x.BackgroundMode="stars";
  if(x.SpectrumMode is not ("original" or "minimal"))x.SpectrumMode="original";

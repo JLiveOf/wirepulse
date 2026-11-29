@@ -75,7 +75,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
  func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool{showSettings();return true}
  @objc func showSettings(){
   if let welcome=welcome{NSApp.activate(ignoringOtherApps:true);welcome.window.makeKeyAndOrderFront(nil);return}
-  if settingsWindow==nil{let window=NSWindow(contentRect:NSRect(x:0,y:0,width:820,height:680),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false);window.title=L10n.text("WirePulse · Yamato · Ajustes");window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)}));window.center();window.isReleasedWhenClosed=false;settingsWindow=window}
+  if settingsWindow==nil{let window=NSWindow(contentRect:NSRect(x:0,y:0,width:820,height:680),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false);window.title=L10n.text("WirePulse · Kaito · Ajustes");window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)}));window.center();window.isReleasedWhenClosed=false;settingsWindow=window}
   NSApp.activate(ignoringOtherApps:true);settingsWindow?.makeKeyAndOrderFront(nil)
  }
  @objc func editDesktop(){openEditor(config.independentDisplays ? profileFor(NSScreen.main ?? NSScreen.screens[0]):config)}

@@ -1,4 +1,4 @@
-# Yamato 4.0.0 · cross-platform parity
+# WirePulse 4.0.0 · cross-platform parity
 
 The Windows stable history through `e61e19f` is included, rather than replaced. Swift/AppKit/Metal remains native on macOS. All download formats share VERSION and are published only after the platform jobs pass.
 

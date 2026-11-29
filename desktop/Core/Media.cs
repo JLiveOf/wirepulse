@@ -18,17 +18,32 @@ public static class Commands
 public sealed partial class MediaService(Settings settings)
 {
     static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(3) };
+    bool ciderAuthorizationRejected;
     public Track Current { get; private set; } = new(); public string Status { get; private set; } = "Esperando reproductor";
     public async Task Poll()
     {
         try
         {
+            ciderAuthorizationRejected = false;
             Track? cider = null; if (settings.MediaSource is "Automático" or "Cider") try { cider = await Cider(); } catch { }
 
-            if (settings.MediaSource == "Cider" && cider != null) { Current = cider; Status = "Leyendo Cider"; return; }
-            var native = await Native(); Current = cider?.Playing == true ? cider : native?.Playing == true ? native : cider ?? native ?? new(); Status = Current.Title.Length > 0 ? "Leyendo " + Current.Provider : "Sin canción activa";
+            if ((settings.MediaSource == "Cider" || cider?.Playing == true) && cider != null) { Current = cider; Status = "Leyendo Cider"; return; }
+            var native = await Native();
+            Current = ChooseTrack(cider, native); Status = Current.Title.Length > 0 ? "Leyendo " + Current.Provider : "Sin canción activa";
         }
         catch (Exception e) { Status = e.Message; }
+    }
+    internal static Track ChooseTrack(Track? cider, Track? native)
+    {
+        if (cider?.Playing == true) return cider;
+        if (native?.Playing == true)
+        {
+            if (cider != null && native.Provider == "Cider" &&
+                string.Equals(native.Title.Trim(), cider.Title.Trim(), StringComparison.OrdinalIgnoreCase))
+                return cider with { Playing = true, Position = native.Position, Updated = native.Updated };
+            return native;
+        }
+        return cider ?? native ?? new();
     }
     async Task<Track?> Native()
     {
@@ -53,7 +68,7 @@ public sealed partial class MediaService(Settings settings)
     async Task<Track?> Cider()
     {
         if (!Uri.TryCreate(settings.CiderUrl, UriKind.Absolute, out var host) || !host.IsLoopback || host.Scheme != "http") return null;
-        var authToken = settings.CiderToken; async Task<JsonNode?> Get(string path) { using var req = new HttpRequestMessage(HttpMethod.Get, new Uri(host, path)); if (authToken.Length > 0) req.Headers.Add("apptoken", authToken); using var r = await Http.SendAsync(req); if (r.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) { Status = "Cider requiere un token de Playback válido"; return null; } return r.IsSuccessStatusCode ? JsonNode.Parse(await r.Content.ReadAsStringAsync()) : null; }
+        var authToken = settings.CiderToken; async Task<JsonNode?> Get(string path) { using var req = new HttpRequestMessage(HttpMethod.Get, new Uri(host, path)); if (authToken.Length > 0) req.Headers.Add("apptoken", authToken); using var r = await Http.SendAsync(req); if (r.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) { ciderAuthorizationRejected = true; Status = "Cider requiere un token de Playback válido"; return null; } return r.IsSuccessStatusCode ? JsonNode.Parse(await r.Content.ReadAsStringAsync()) : null; }
         var v2 = (await Get("/api/v2/playback"))?["data"]; var info = v2?["nowPlaying"]; bool playing; double position, duration;
         if (info != null) { playing = v2?["state"]?.GetValue<string>() == "playing"; position = v2?["time"]?["currentTime"]?.GetValue<double>() ?? 0; duration = v2?["time"]?["duration"]?.GetValue<double>() ?? info["durationInMillis"]?.GetValue<double>() / 1000 ?? 0; }
         else { info = (await Get("/api/v1/playback/now-playing"))?["info"]; if (info == null) return null; playing = (await Get("/api/v1/playback/is-playing"))?["is_playing"]?.GetValue<bool>() == true; position = info["currentPlaybackTime"]?.GetValue<double>() ?? 0; duration = info["durationInMillis"]?.GetValue<double>() / 1000 ?? 0; }
