@@ -464,9 +464,13 @@ class Companion:
       selected=self.state['selected'];assert selected['rotation']==35 and abs(selected['opacity']-.6)<.001 and selected['text']=='GTK · WirePulse' and selected['gradients']['color']['enabled'];path=str(ROOT.parent/'tests/fixtures/disposal.gif');self.capture('editor',lambda:step([('editor-add',{'kind':'image','path':path})],after_image))
      step(edits,properties_done)
     def after_image():
-     assert self.state['selected']['kind']=='image';old=[i['id'] for i in self.state['items']];ordered=list(reversed(old))
+     assert self.state['selected']['kind']=='image'
+     reverse=list(reversed(self.state['items']))
+     ordered=[i['id'] for i in reverse]
+     expected=[i['id'] for i in sorted(reverse,key=lambda i:i['kind']=='background')]
      def reordered(s):
-      self.apply(s,True);assert [i['id'] for i in s['items']]==ordered
+      self.apply(s,True)
+      assert [i['id'] for i in s['items']]==expected,'Reordering must keep full-screen backgrounds behind the other objects'
       step([('editor-undo',{}),('editor-redo',{}),('editor-property',{'key':'locked','value':True})],after_lock)
      self.rpc('editor-order',reordered,ids=ordered)
     def after_lock():
