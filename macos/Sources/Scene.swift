@@ -241,9 +241,11 @@ final class SceneRoot: NSView {
       }
       var displayed = item
       if let splashArea, !["background","stars","mesh"].contains(item.kind) {
-        let angle=item.rotation * .pi/180
-        let width=abs(cos(angle))*geometry.width+abs(sin(angle))*geometry.height
-        let height=abs(sin(angle))*geometry.width+abs(cos(angle))*geometry.height
+        let angle = item.rotation * Double.pi / 180
+        let cosine = CGFloat(abs(cos(angle)))
+        let sine = CGFloat(abs(sin(angle)))
+        let width = cosine * geometry.width + sine * geometry.height
+        let height = sine * geometry.width + cosine * geometry.height
         let envelope=CGRect(x:geometry.midX-width/2,y:geometry.midY-height/2,width:width,height:height)
         if envelope.intersects(splashArea) {displayed.visible=false}
       }
