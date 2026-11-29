@@ -30,7 +30,7 @@ internal sealed class MediaBackground : Panel, IDisposable
     {
         media.Advance(time, paused);
         if (intensity == 0) return;
-        double beat = !paused && audio.Age < .45 ? Math.Clamp(audio.Beat, 0, 1) * Math.Exp(-audio.Age * 8) : 0;
+        double beat = paused ? 0 : audio.Beat;
         pulse = Math.Max(beat, pulse * Math.Exp(-Math.Clamp(dt, 0, .2) * 7));
         if (pulse < .003) pulse = 0;
         flash.Opacity = pulse * intensity * .35;

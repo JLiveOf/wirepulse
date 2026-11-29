@@ -1,8 +1,8 @@
-# WirePulse 5.0.0-beta.8 · Kaito
+# WirePulse 5.0.0-beta.9 · Hotfix de Kaito 8
 
-- **Espectro calibrado.** Las bandas logarítmicas de 20 Hz a 16 kHz equilibran graves, medios y agudos.
-- **Escucha y ritmo.** Centra la captura en la app de música y configura la estimación de BPM y los pulsos en bajos.
-- **Inicio en el escritorio.** La animación de inicio aparece sobre el fondo y libera temporalmente el centro de la pantalla.
-- **Ajustes y acceso al editor.** Las categorías vacías se ocultan. El instalador de Windows añade el editor al menú contextual del escritorio.
+- **Espectro según la captura.** El espectro usa la frecuencia de captura real y muestra el rango hasta su límite de Nyquist.
+- En Windows, la escucha por aplicación adopta la frecuencia del dispositivo de salida detectado.
+
+- **Pulsos al ritmo de los BPM.** Los efectos visuales siguen un compás regular a partir del tempo recibido o estimado.
 
 Beta para Windows x64 y Linux x64.

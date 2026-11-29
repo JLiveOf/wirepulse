@@ -35,7 +35,8 @@ public sealed partial class AudioCapture(Spectrum spectrum, bool focus = false, 
   while(!stop.IsCancellationRequested){
    try{
     using var device=enumerator.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);
-    if(endpoint!=device.ID||capture==null){
+    using var client=device.AudioClient;
+    if(endpoint!=device.ID||capture==null||capture.WaveFormat.SampleRate!=client.MixFormat.SampleRate){
      var previous=capture;capture=null;previous?.Dispose();
      var next=new WasapiLoopbackCapture(device);capture=next;endpoint=device.ID;
      var format=next.WaveFormat;float[] converted=[];

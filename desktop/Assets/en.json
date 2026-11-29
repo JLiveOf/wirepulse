@@ -621,7 +621,7 @@
   "Tarjeta multimedia": "Media card",
   "Centrar la escucha en la app de música": "Focus listening on the music app",
   "Estimación de BPM": "BPM estimation",
-  "Centrar pulsos en bajos": "Focus pulses on bass",
+  "Estimar BPM con los graves": "Estimate BPM from bass",
   "Esperando audio de una app de música": "Waiting for audio from a music app",
   "La escucha por aplicación requiere Windows 11 o una versión compatible de Windows.": "Per-app capture requires Windows 11 or a compatible Windows version.",
   "Escuchando": "Listening to",
@@ -634,5 +634,12 @@
   "Ajustes y acceso al editor": "Settings and editor shortcut",
   "Las categorías vacías se ocultan. El instalador de Windows añade el editor al menú contextual del escritorio.": "Empty categories are hidden. The Windows installer adds the editor to the desktop context menu.",
   "El espectro muestra de 20 Hz a 16 kHz, hasta el límite de Nyquist.": "The spectrum shows 20 Hz to 16 kHz, up to the Nyquist limit.",
-  "Estimación de BPM desactivada": "BPM estimation disabled"
+  "Estimación de BPM desactivada": "BPM estimation disabled",
+  "Espectro según la captura": "Spectrum based on capture",
+  "El espectro usa la frecuencia de captura real y muestra el rango hasta su límite de Nyquist.": "The spectrum uses the actual capture rate and shows the range up to its Nyquist limit.",
+  "Muestreo de captura": "Capture sample rate",
+  "Rango del espectro": "Spectrum range",
+  "Esperando el formato de captura": "Waiting for the capture format",
+  "Pulsos al ritmo de los BPM": "BPM-driven pulses",
+  "Los efectos visuales siguen un compás regular a partir del tempo recibido o estimado.": "Visual effects follow a regular beat based on reported or estimated tempo."
 }

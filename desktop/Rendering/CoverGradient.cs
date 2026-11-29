@@ -62,7 +62,7 @@ internal sealed class CoverGradient(MediaService media, bool custom = false) : C
         {
             // Each wash has a different speed. Wrapping a shared angle would jump all the centers.
             phase += Math.Min(.1, dt) * .22;
-            double onset = audio.Age < .5 ? Math.Clamp(audio.Beat, 0, 1) * Math.Exp(-audio.Age * 7) : 0;
+            double onset = audio.Beat;
             pulse = Math.Max(onset, pulse * Math.Exp(-Math.Clamp(dt, 0, .1) * 5));
             if (pulse < .004) pulse = 0;
         }

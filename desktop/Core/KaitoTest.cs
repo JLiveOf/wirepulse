@@ -54,6 +54,16 @@ internal static class KaitoTest
         var isolated=new Spectrum { EstimateBpm=false,BassPulses=true };
         Require(isolated.Snapshot().Bpm==0,"Disabling BPM clears published tempo");
 
+        var pulseClock=new TempoPulse();
+        var tempoFrame=pink.Snapshot() with{Age=0,Bpm=120,Beat=0};
+        var idleTrack=new Track();
+        var first=pulseClock.Read(idleTrack,tempoFrame,0);
+        var offBeat=pulseClock.Read(idleTrack,tempoFrame with{Beat=1},.25);
+        var nextBeat=pulseClock.Read(idleTrack,tempoFrame,.5);
+        var noTempo=pulseClock.Read(idleTrack,tempoFrame with{Bpm=0,Beat=1},.75);
+        Require(first.Pulse==1&&offBeat.Pulse<.1&&nextBeat.Pulse==1&&noTempo.Pulse==0,
+            "Visual pulses follow BPM without triggering on audio onsets");
+
         var cider = new Track("Cider", "Fixture", Position: 9) { CiderId = "test" };
         var desktop = new Track("Cider", "Fixture", Position: 11, Playing: true);
         var selected = MediaService.ChooseTrack(cider, desktop);

@@ -16,7 +16,7 @@ public readonly record struct SpectrumFrame(double[] Bands, double[] Low, double
 /// One complex FFT packs two real channels; reconstruction preserves stereo power, including antiphase.
 public sealed class Spectrum
 {
-    internal const double MinFrequency=20, MaxFrequency=16000, MinDb=-70, MaxDb=0, TiltStrength=2.1;
+    internal const double MinFrequency=20, MinDb=-70, MaxDb=0, TiltStrength=2.1;
     internal const double AttackFactor=.85, DecayFactor=.85;
     internal static double VisualLevel(double previous,double target,double seconds,double smoothing)
     {
@@ -47,11 +47,11 @@ public sealed class Spectrum
         for (int i = 0; i < n; i++) { window[i] = .5 - .5 * Math.Cos(2 * Math.PI * i / n); sum += window[i]; int x = i, r = 0; for (int j = 0; j < bits; j++) { r = (r << 1) | (x & 1); x >>= 1; } reverse[i] = r; }
         for (int i = 0; i < n / 2; i++) { double angle = -2 * Math.PI * i / n; cos[i] = Math.Cos(angle); sin[i] = Math.Sin(angle); }
         cursor=hop=0;starts=new int[64];ends=new int[64];low=new double[64];high=new double[64];
-        double max=Math.Min(MaxFrequency,rate/2d), ratio=max/MinFrequency;
+        double max=rate/2d, ratio=max/MinFrequency;
         int first=Math.Max(1,(int)Math.Ceiling(MinFrequency*n/rate)),lastBin=(int)Math.Floor(max*n/rate);
         for(int b=0;b<64;b++){
             low[b]=MinFrequency*Math.Pow(ratio,b/64d);
-            high[b]=MinFrequency*Math.Pow(ratio,(b+1)/64d);
+            high[b]=b==63?max:MinFrequency*Math.Pow(ratio,(b+1)/64d);
             starts[b]=Math.Clamp((int)Math.Round(low[b]*n/rate),first,lastBin);
             ends[b]=Math.Clamp((int)Math.Round(high[b]*n/rate)+1,starts[b]+1,lastBin+1);
         }
