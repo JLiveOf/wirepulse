@@ -29,7 +29,21 @@ foreach(var (width,height,centered) in new[]{(1920,1080,false),(1440,900,false),
 }
 var random=new Random(42);
 foreach(int rate in new[]{44100,48000,96000,192000}){
- var signal=Enumerable.Range(0,rate).Select(_=>(float)(random.NextDouble()-.5)).ToArray();var legacy=new LegacySpectrum();var optimized=new Spectrum();legacy.Push(signal,signal.Length,2,rate);optimized.Push(signal,signal.Length,2,rate);double error=legacy.Snapshot().Bands.Zip(optimized.Snapshot().Bands,(a,b)=>Math.Abs(a-b)).Max();if(error>1e-9)throw new Exception("Packed stereo FFT differs from independent FFTs: "+error);Console.WriteLine($"PASS independent stereo FFT equivalence at {rate} Hz: error {error:E3}");
+ // Compare the packed transform with independent mono transforms using the current calibration.
+ var signal=Enumerable.Range(0,rate).Select(_=>(float)(random.NextDouble()-.5)).ToArray();
+ var left=new float[signal.Length/2];var right=new float[left.Length];var antiphase=new float[signal.Length];
+ for(int i=0;i<left.Length;i++){left[i]=signal[i*2];right[i]=signal[i*2+1];antiphase[i*2]=left[i];antiphase[i*2+1]=-left[i];}
+ var legacy=new LegacySpectrum();legacy.Push(signal,signal.Length,2,rate);
+ var optimized=new Spectrum();optimized.Push(signal,signal.Length,2,rate);
+ var leftReference=new Spectrum();leftReference.Push(left,left.Length,1,rate);
+ var rightReference=new Spectrum();rightReference.Push(right,right.Length,1,rate);
+ var phaseTest=new Spectrum();phaseTest.Push(antiphase,antiphase.Length,2,rate);
+ double Difference(double[] a,double[] b)=>a.Zip(b,(x,y)=>Math.Abs(x-y)).Max();
+ var packed=optimized.Snapshot();var leftFrame=leftReference.Snapshot();
+ double error=Math.Max(Difference(packed.LeftBands!,leftFrame.Bands),
+  Math.Max(Difference(packed.RightBands!,rightReference.Snapshot().Bands),Difference(phaseTest.Snapshot().Bands,leftFrame.Bands)));
+ if(error>1e-9)throw new Exception("Packed stereo FFT differs from independent channels: "+error);
+ Console.WriteLine($"PASS independent stereo FFT equivalence and antiphase at {rate} Hz: error {error:E3}");
  foreach(string mode in new[]{"legacy-fft","optimized-fft"}){var watch=Stopwatch.StartNew();for(int i=0;i<8;i++){if(mode=="legacy-fft")legacy.Push(signal,signal.Length,2,rate);else optimized.Push(signal,signal.Length,2,rate);}watch.Stop();var r=new{implementation=mode,rate,msPerAudioSecond=watch.Elapsed.TotalMilliseconds/4};results.Add(r);Console.WriteLine(JsonSerializer.Serialize(r));}
 }
 if(args.Length>0){Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(args[0]))!);File.WriteAllText(args[0],JsonSerializer.Serialize(results,new JsonSerializerOptions{WriteIndented=true}));}

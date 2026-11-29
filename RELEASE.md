@@ -1,4 +1,4 @@
-# WirePulse 5.0.0-beta.7 · Kaito
+# WirePulse 5.0.0-beta.8 · Kaito
 
 - **Espectro calibrado.** Las bandas logarítmicas de 20 Hz a 16 kHz equilibran graves, medios y agudos.
 - **Escucha y ritmo.** Centra la captura en la app de música y configura la estimación de BPM y los pulsos en bajos.
