@@ -38,7 +38,7 @@ import json
 from PIL import Image
 s=json.load(open('test-results/status.json'))
 assert s['frames']>50 and abs(s['peak']-1000)<10,s
-assert s['rate']==48000 and s['fft']==8192,s
+assert s['rate']==48000 and s['fft']==4096,s
 assert s['renderFrames']>100,s
 assert s['provider']=='Cider' and s['title']=='WirePulse integration tone',s
 props=open('test-results/x11-properties.txt').read()

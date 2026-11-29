@@ -1,9 +1,8 @@
-# WirePulse 5.0.0-beta.6 · Kaito
+# WirePulse 5.0.0-beta.7 · Kaito
 
-- **Fondo Foto/Video.** Elige una foto, un GIF, un vídeo en bucle o copia el fondo actual del escritorio.
-- **Pulso de brillo.** Haz que el fondo Foto/Video se ilumine al ritmo de la música y ajusta la intensidad.
-- **Controles de color.** El selector de color único se oculta al activar su gradiente.
-
-- **Tarjeta multimedia.** Muestra Firefox en la etiqueta del reproductor de Windows cuando recibe su identificador interno.
+- **Espectro calibrado.** Las bandas logarítmicas de 20 Hz a 16 kHz equilibran graves, medios y agudos.
+- **Escucha y ritmo.** Centra la captura en la app de música y configura la estimación de BPM y los pulsos en bajos.
+- **Inicio en el escritorio.** La animación de inicio aparece sobre el fondo y libera temporalmente el centro de la pantalla.
+- **Ajustes y acceso al editor.** Las categorías vacías se ocultan. El instalador de Windows añade el editor al menú contextual del escritorio.
 
 Beta para Windows x64 y Linux x64.

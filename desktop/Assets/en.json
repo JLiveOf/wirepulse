@@ -618,5 +618,21 @@
   "Controles de color": "Color controls",
   "El selector de color único se oculta al activar su gradiente.": "The solid color picker hides when its gradient is enabled.",
   "Identifica Firefox en Windows aunque el reproductor suministre un identificador interno.": "Identifies Firefox on Windows even when the player supplies an internal ID.",
-  "Tarjeta multimedia": "Media card"
+  "Tarjeta multimedia": "Media card",
+  "Centrar la escucha en la app de música": "Focus listening on the music app",
+  "Estimación de BPM": "BPM estimation",
+  "Centrar pulsos en bajos": "Focus pulses on bass",
+  "Esperando audio de una app de música": "Waiting for audio from a music app",
+  "La escucha por aplicación requiere Windows 11 o una versión compatible de Windows.": "Per-app capture requires Windows 11 or a compatible Windows version.",
+  "Escuchando": "Listening to",
+  "Espectro calibrado": "Calibrated spectrum",
+  "Las bandas logarítmicas de 20 Hz a 16 kHz equilibran graves, medios y agudos.": "Logarithmic bands from 20 Hz to 16 kHz balance bass, mids and treble.",
+  "Escucha y ritmo": "Listening and rhythm",
+  "Centra la captura en la app de música y configura la estimación de BPM y los pulsos en bajos.": "Focus capture on the music app and configure BPM estimation and bass-only pulses.",
+  "Inicio en el escritorio": "Desktop intro",
+  "La animación de inicio aparece sobre el fondo y libera temporalmente el centro de la pantalla.": "The intro plays over the wallpaper and temporarily clears the middle of the screen.",
+  "Ajustes y acceso al editor": "Settings and editor shortcut",
+  "Las categorías vacías se ocultan. El instalador de Windows añade el editor al menú contextual del escritorio.": "Empty categories are hidden. The Windows installer adds the editor to the desktop context menu.",
+  "El espectro muestra de 20 Hz a 16 kHz, hasta el límite de Nyquist.": "The spectrum shows 20 Hz to 16 kHz, up to the Nyquist limit.",
+  "Estimación de BPM desactivada": "BPM estimation disabled"
 }

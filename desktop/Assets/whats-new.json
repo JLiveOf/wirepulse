@@ -1,21 +1,21 @@
 {
-  "version": "5.0.0-beta.6",
+  "version": "5.0.0-beta.7",
   "features": [
     {
-      "title": "Fondo Foto/Video",
-      "description": "Elige una foto, un GIF, un vídeo en bucle o copia el fondo actual del escritorio."
+      "title": "Espectro calibrado",
+      "description": "Las bandas logarítmicas de 20 Hz a 16 kHz equilibran graves, medios y agudos."
     },
     {
-      "title": "Pulso de brillo",
-      "description": "Haz que el fondo Foto/Video se ilumine al ritmo de la música y ajusta la intensidad."
+      "title": "Escucha y ritmo",
+      "description": "Centra la captura en la app de música y configura la estimación de BPM y los pulsos en bajos."
     },
     {
-      "title": "Controles de color",
-      "description": "El selector de color único se oculta al activar su gradiente."
+      "title": "Inicio en el escritorio",
+      "description": "La animación de inicio aparece sobre el fondo y libera temporalmente el centro de la pantalla."
     },
     {
-      "title": "Tarjeta multimedia",
-      "description": "Identifica Firefox en Windows aunque el reproductor suministre un identificador interno."
+      "title": "Ajustes y acceso al editor",
+      "description": "Las categorías vacías se ocultan. El instalador de Windows añade el editor al menú contextual del escritorio."
     }
   ]
 }

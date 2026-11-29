@@ -46,7 +46,7 @@ public sealed class WelcomeWindow : Window
   Closing+=(_,e)=>{if(!allowClose&&Phase!=WelcomePhase.Intro){e.Cancel=true;if(!finishing&&Phase==WelcomePhase.News){acknowledgeNews?.Invoke();NewsAcknowledged=true;configured=true;}Dispatcher.UIThread.Post(async()=>await Finish());}};
   Content=new Border{CornerRadius=new CornerRadius(28),BorderThickness=new Thickness(1),BorderBrush=new SolidColorBrush(Color.Parse("#50ffffff")),Background=new SolidColorBrush(Color.Parse("#55202630")),ClipToBounds=true,Child=canvas};clock=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(16)};clock.Tick+=(_,_)=>Animate();
   var screen=Screens.Primary??Screens.All.FirstOrDefault();if(screen!=null&&OperatingSystem.IsLinux()){backdropBitmap=WelcomeBackdrop.Capture(screen,SetupWidth,SetupHeight);backdrop.Source=backdropBitmap;}
-  Opened+=(_,_)=>{scale=Screens.ScreenFromWindow(this)?.Scaling??1;center=new Point(Position.X+CompactWidth*scale/2,Position.Y+CompactHeight*scale/2);PositionHeader(0);SetIntroProgress(0);elapsed.Start();if(skipIntro)ShowNews(false);else{if(playSound)sound.Play();clock.Start();}};Closed+=(_,_)=>{clock.Stop();sound.Dispose();music.Dispose();bitmap.Dispose();backdropBitmap?.Dispose();};
+  Opened+=(_,_)=>{scale=Screens.ScreenFromWindow(this)?.Scaling??1;center=new Point(Position.X+CompactWidth*scale/2,Position.Y+CompactHeight*scale/2);PositionHeader(0);SetIntroProgress(0);elapsed.Start();if(skipIntro)ShowSetup(false);else{if(playSound)sound.Play();clock.Start();}};Closed+=(_,_)=>{clock.Stop();sound.Dispose();music.Dispose();bitmap.Dispose();backdropBitmap?.Dispose();};
  }
  public WelcomePhase Phase{get;private set;}=WelcomePhase.Intro;
  public bool Configured=>configured;

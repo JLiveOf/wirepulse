@@ -69,7 +69,7 @@ class Companion:
   if self.args.mode=='settings':
    if rebuild or previous.get('independent')!=s.get('independent') or list(previous.get('displays',{}))!=list(s.get('displays',{})):self.build_settings()
    elif old_scene!=self.target().get('scene'):self.build_page()
-   for key,value in [('audio',s.get('audio','')),('media',s.get('media','')),('updates',s.get('updates',{}).get('status','')),('performance','\n'.join(f"{p['name']}: {p['fps']:.0f} FPS / {p['target']:.0f} · {p['drawMs']:.2f} ms · {p['backend']}" for p in s.get('performance',[]))),('tempo',f"{s.get('bpm',0):.0f} BPM")]:
+   for key,value in [('audio',s.get('audio','')),('media',s.get('media','')),('updates',s.get('updates',{}).get('status','')),('performance','\n'.join(f"{p['name']}: {p['fps']:.0f} FPS / {p['target']:.0f} · {p['drawMs']:.2f} ms · {p['backend']}" for p in s.get('performance',[]))),('tempo',f"{s.get('bpm',0):.0f} BPM" if s.get('bpm',0)>0 else ('Esperando un ritmo estable' if s.get('estimateBpm',True) else 'Estimación de BPM desactivada'))]:
     if key in self.widgets:self.widgets[key].set_text(self.t(value))
    if 'fft' in self.widgets:
     rate=s.get('sampleRate',0);fft=s.get('fft',0);self.widgets['fft'].set_text(f"64 bands · FFT {fft} · {rate} Hz · {rate/fft if fft else 0:.2f} Hz/bin" if self.language=='en' else f"64 bandas · FFT {fft} · {rate} Hz · {rate/fft if fft else 0:.2f} Hz/bin")
@@ -240,18 +240,24 @@ class Companion:
   self.pack(right,Gtk.Separator());scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC);self.pack(right,scroll,True);self.page=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=14);self.page.set_border_width(20);scroll.add(self.page)
   def select(_list,row):
    if row:self.group=row.group;self.build_page()
-  sidebar.connect('row-selected',select);sidebar.select_row(sidebar.get_row_at_index(GROUPS.index(self.group)));self.loading=False;self.box.show_all()
+  self.settings_sidebar=sidebar;sidebar.connect('row-selected',select);sidebar.select_row(sidebar.get_row_at_index(GROUPS.index(self.group)));self.loading=False;self.box.show_all()
  def select_profile(self,value):self.flush(True);self.profile=value;self.rpc('get',lambda s:self.apply(s,True))
  def target(self):return self.state.get('displays',{}).get(self.profile,self.state.get('global',{})) if self.state.get('independent') else self.state.get('global',{})
  def build_page(self):
-  self.loading=True;self.widgets={};self.clear(self.page);target=self.target();group=self.group
+  self.loading=True;self.widgets={};self.clear(self.page);target=self.target()
+  empty={'Fondo animado','Orbe','Espectro','Reloj'} if target.get('scene') else set()
+  for row in self.settings_sidebar.get_children():
+   row.set_no_show_all(row.group in empty);row.set_visible(row.group not in empty)
+  if self.group in empty:
+   self.group='Audio';self.settings_sidebar.select_row(self.settings_sidebar.get_row_at_index(0));return
+  group=self.group
   self.pack(self.page,self.label(group,24));tools=self.section(self.page,'Escritorio');self.pack(tools,self.button('Editar escritorio…',lambda:self.command('edit'), 'document-edit'));line=Gtk.Box(spacing=8)
   for importing,title in [(True,'Importar layout…'),(False,'Exportar layout…')]:self.pack(line,self.button(title,lambda v=importing:self.transfer(v)))
   self.pack(tools,line);self.pack(tools,self.label('Mueve, redimensiona y añade objetos con el ratón. Las guías se pueden desactivar.',dim=True))
   if group in ('Orbe','Espectro','Tarjeta','Reloj','Fondo animado'):
    self.pack(self.page,self.button('Mover, redimensionar o añadir objetos…',lambda:self.command('edit')))
   if group=='Audio':
-   area=self.section(self.page,'Audio del sistema');self.widgets['capture']=self.pack(area,self.button('Detener captura' if self.state.get('audioRunning') else 'Activar audio del sistema',lambda:self.command('audio')));self.widgets['audio']=self.pack(area,self.label(self.state.get('audio','')));self.widgets['fft']=self.pack(area,self.label('',dim=True));self.pack(area,self.label('Analiza el sonido que reproducen las aplicaciones, en memoria. No usa el micrófono ni guarda grabaciones.',dim=True));meter=Gtk.DrawingArea();meter.set_size_request(-1,54);meter.connect('draw',self.draw_meters);self.widgets['meters']=meter;self.pack(area,meter)
+   area=self.section(self.page,'Audio del sistema');self.toggle(area,'Centrar la escucha en la app de música',self.state.get('focusMusicAudio',False),lambda v:self.command('property',key='FocusMusicAudio',value=v,**{'global':True}));self.toggle(area,'Estimación de BPM',self.state.get('estimateBpm',True),lambda v:self.command('property',key='EstimateBpm',value=v,**{'global':True}));self.toggle(area,'Centrar pulsos en bajos',self.state.get('bassPulses',False),lambda v:self.command('property',key='BassPulses',value=v,**{'global':True}));self.widgets['capture']=self.pack(area,self.button('Detener captura' if self.state.get('audioRunning') else 'Activar audio del sistema',lambda:self.command('audio')));self.widgets['audio']=self.pack(area,self.label(self.state.get('audio','')));self.widgets['fft']=self.pack(area,self.label('',dim=True));self.widgets['tempo']=self.pack(area,self.label('',dim=True));self.pack(area,self.label('Analiza el sonido que reproducen las aplicaciones, en memoria. No usa el micrófono ni guarda grabaciones.',dim=True));meter=Gtk.DrawingArea();meter.set_size_request(-1,54);meter.connect('draw',self.draw_meters);self.widgets['meters']=meter;self.pack(area,meter)
   if group=='Inicio':
    area=self.section(self.page,'Bienvenida');self.pack(area,self.button('¿Qué hay de nuevo?',lambda:self.command('show-news')));self.toggle(area,'Mostrar la splash en cada inicio',self.state.get('showSplash',False),lambda v:self.command('show-splash',value=v))
    area=self.section(self.page,'Actualizaciones');self.toggle(area,'Comprobar al iniciar',self.state.get('updates',{}).get('automatic',True),lambda v:self.command('update-automatic',value=v));self.choice(area,'Canal de actualizaciones',['stable','beta'],self.state.get('updates',{}).get('channel','stable'),lambda v:self.command('update-channel',value=v),['Estable','Beta (prereleases)']);self.pack(area,self.button('Comprobar ahora',lambda:self.command('update-check')));self.widgets['updates']=self.pack(area,self.label(self.state.get('updates',{}).get('status',''),dim=True))
@@ -429,7 +435,7 @@ class Companion:
  def build_experience(self):
   self.clear(self.box);self.fixed=Gtk.Fixed();self.pack(self.box,self.fixed,True);self.splash_logo=Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ROOT/'Assets/WirePulse.png'),112,112,True));self.splash_name=self.label('WirePulse',30);self.reveal=Gtk.Revealer();self.reveal.set_transition_type(Gtk.RevealerTransitionType.SLIDE_RIGHT);self.reveal.set_transition_duration(int(self.state.get('duration',6.136)*1000));self.reveal.add(self.splash_name);self.fixed.put(self.splash_logo,104,42);self.fixed.put(self.reveal,86,174)
   if self.state.get('update'):self.experience_page('update');return
-  if self.state.get('direct'):self.experience_page('news');return
+  if self.state.get('direct'):self.experience_page('setup' if self.state.get('setup') else 'news');return
   self.rpc('start');self.started=time.monotonic();self.reveal.set_reveal_child(True)
   def intro():
    if self.finished:return False

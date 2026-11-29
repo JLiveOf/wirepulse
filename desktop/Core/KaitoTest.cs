@@ -21,6 +21,39 @@ internal static class KaitoTest
                 "Stereo selector isolates both channels");
         }
 
+        var pink=new Spectrum();
+        var random=new Random(6429);
+        var components=new double[14];
+        var noise=new float[4800];
+        var totals=new double[64];
+        for(int block=0;block<70;block++){
+            for(int i=0;i<noise.Length;i++){
+                int index=block*noise.Length+i+1;
+                int octave=Math.Min(components.Length-1,System.Numerics.BitOperations.TrailingZeroCount((uint)index));
+                components[octave]=random.NextDouble()*2-1;
+                noise[i]=(float)((components.Sum()+random.NextDouble()*2-1)*.04);
+            }
+            pink.Push(noise,noise.Length,1,48000);
+            var bands=pink.Snapshot().Bands;
+            if(block>=10)for(int i=0;i<bands.Length;i++)totals[i]+=bands[i]/60;
+        }
+        var regions=totals.Chunk(16).Select(part=>part.Average()).ToArray();
+        Console.WriteLine("Pink noise heights "+string.Join(" ",regions.Select(x=>x.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture))));
+        Require(regions.Max()-regions.Min()<.08,"Pink-noise response is approximately flat between bass and treble");
+        Require(Spectrum.VisualLevel(0,1,1/60d,.5)>.8&&Spectrum.VisualLevel(1,0,1/60d,.5)>.8,
+            "Spectrum uses fast attack and slower decay");
+
+        var bassDetector=new BeatTracker();
+        var frequencies=Enumerable.Repeat(6000d,64).ToArray();frequencies[0]=80;
+        var synthetic=new double[64];synthetic[34]=1;
+        var treble=bassDetector.Feed(synthetic,frequencies,0,1/60d,false,true);
+        synthetic[0]=1;
+        var downbeat=bassDetector.Feed(synthetic,frequencies,.4,1/60d,false,true);
+        Require(treble.Pulse==0&&downbeat.Pulse>0&&downbeat.Bpm==0,"Bass-only pulses ignore treble even when BPM estimation is disabled");
+
+        var isolated=new Spectrum { EstimateBpm=false,BassPulses=true };
+        Require(isolated.Snapshot().Bpm==0,"Disabling BPM clears published tempo");
+
         var cider = new Track("Cider", "Fixture", Position: 9) { CiderId = "test" };
         var desktop = new Track("Cider", "Fixture", Position: 11, Playing: true);
         var selected = MediaService.ChooseTrack(cider, desktop);

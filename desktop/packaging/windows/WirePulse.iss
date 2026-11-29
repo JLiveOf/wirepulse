@@ -27,12 +27,22 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
+ChangesAssociations=yes
 AppMutex={code:ApplicationMutex}
 SetupMutex=WirePulseInstaller-E547F934-57DE-4EED-A32D-1A5E1563B944
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+spanish.EditDesktopMenu=Editar escritorio con WirePulse
+english.EditDesktopMenu=Edit desktop with WirePulse
+
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\DesktopBackground\Shell\WirePulse.Edit"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{cm:EditDesktopMenu}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\DesktopBackground\Shell\WirePulse.Edit"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\WirePulse.exe,0"
+Root: HKCU; Subkey: "Software\Classes\DesktopBackground\Shell\WirePulse.Edit\command"; ValueType: string; ValueData: """{app}\WirePulse.exe"" --edit-desktop"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
