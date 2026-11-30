@@ -131,7 +131,14 @@ if CommandLine.arguments.contains("--orb-render-self-test"){
  let renderer=try WallpaperRenderer(config:config,analyzer:SpectrumAnalyzer(),device:device)
  renderer.testOptimizedOrb();renderer.testSpectrumFlips();exit(0)
 }
-if let i=CommandLine.arguments.firstIndex(of:"--widget-self-test"),CommandLine.arguments.count>i+1{exit(testNativeWidget(path:CommandLine.arguments[i+1]))}
+if let i=CommandLine.arguments.firstIndex(of:"--widget-self-test"),i+1<CommandLine.arguments.count {
+ let result=testNativeWidget(path:CommandLine.arguments[i+1])
+ if let output=CommandLine.arguments.firstIndex(of:"--widget-test-result"),
+    output+1<CommandLine.arguments.count {
+  try String(result).write(toFile:CommandLine.arguments[output+1],atomically:true,encoding:.utf8)
+ }
+ exit(result)
+}
 if let i=CommandLine.arguments.firstIndex(of:"--editor-preview"),CommandLine.arguments.count>i+1{
  _=NSApplication.shared;NSApp.setActivationPolicy(.accessory)
  let config=Configuration(profile:"editor-preview-"+UUID().uuidString,persistent:false),window=SceneEditorWindow(screen:NSScreen.main ?? NSScreen.screens[0],config:config,audio:SystemAudio(),media:NowPlaying());window.makeKeyAndOrderFront(nil)

@@ -202,7 +202,6 @@ jobs:
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --layout-self-test desktop/tests/fixtures/portable-layout.wirepulse --layout-output layout-roundtrip-macos.wirepulse
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --media-self-test desktop/tests/fixtures/background.mp4
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --self-test
-          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --widget-self-test desktop/tests/fixtures/widget.html
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --editor-self-test --gif-fixture desktop/tests/fixtures/disposal.gif
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --orb-render-self-test
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --scene-self-test
@@ -212,6 +211,16 @@ jobs:
           python3 macos/scripts/test-cider.py macos/dist/WirePulse.app/Contents/MacOS/WirePulse
           python3 macos/scripts/test-relocation.py macos/dist/WirePulse.app
           codesign --verify --deep --strict macos/dist/WirePulse.app
+      - name: WebKit widget in the macOS graphical session
+        timeout-minutes: 2
+        run: |
+          output=$(mktemp -d)
+          open -n -W --stdout "$output/stdout" --stderr "$output/stderr" \
+            macos/dist/WirePulse.app --args \
+            --widget-self-test "$PWD/desktop/tests/fixtures/widget.html" \
+            --widget-test-result "$output/result"
+          cat "$output/stdout" "$output/stderr"
+          test "$(cat "$output/result")" = 0
       - name: Package application
         run: |
           mkdir -p packages
