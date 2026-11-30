@@ -177,11 +177,11 @@ struct LyricMotion {
   self.rows=rows
  }
 
- func position(at elapsed:Double)->(row:Int,focus:Double) {
+ func position(at elapsed:Double,transition:Double=0.42)->(row:Int,focus:Double) {
   let row=rows.lastIndex {$0.start<=elapsed} ?? 0
   guard row>0 else {return (row,0)}
   let remaining=row+1<rows.count ? rows[row+1].start-rows[row].start : 0.52
-  let duration=min(0.42,max(0.001,remaining))
+  let duration=min(transition,max(0.001,remaining))
   let t=min(1,max(0,(elapsed-rows[row].start)/duration))
   let eased=t*t*(3-2*t)
   return (row,Double(row-1)+eased)
@@ -292,14 +292,15 @@ struct SceneLyricsView: View {
  }
 
  private func timedLines(elapsed:Double,size:Double,viewport:CGSize)->some View {
-  let position=motion.position(at:elapsed)
+  let position=motion.position(at:elapsed,transition:media.provider=="Cider" ? 0.18 : 0.42)
   let focus=position.focus
   let spacing=min(viewport.height*0.35,max(size*2.08,viewport.height*0.31))
   let nearby=max(0,position.row-2)..<min(motion.rows.count,position.row+3)
   return ZStack {
    ForEach(nearby,id:\.self) { index in
     let distance=abs(Double(index)-focus)
-    let prominence=max(0,1-distance)
+    let immediate=index==position.row && media.provider=="Cider"
+    let prominence=immediate ? 1 : max(0,1-distance)
     Group {
      switch motion.rows[index].content {
      case .gap:
@@ -309,6 +310,10 @@ struct SceneLyricsView: View {
        let next=index+1<motion.rows.count ? motion.rows[index+1].start : media.duration
        let label=highlighted(line,elapsed:elapsed,fallbackEnd:next)
        label.hidden().overlay {Rectangle().fill(ink).mask(label)}
+        .transaction { transaction in
+         transaction.animation=nil
+         transaction.disablesAnimations=true
+        }
         .accessibilityLabel(Text(line.text))
       } else {
        Text(line.text)
@@ -317,7 +322,7 @@ struct SceneLyricsView: View {
     }
     .fontWeight(.semibold).lineSpacing(size*0.10).lineLimit(2)
     .scaleEffect(0.86+0.14*prominence)
-    .opacity(max(0,1-distance*0.53))
+    .opacity(immediate ? 1 : max(0,1-distance*0.53))
     .frame(width:viewport.width*0.94)
     .offset(y:(Double(index)-focus)*spacing)
    }

@@ -17,7 +17,13 @@ final class NowPlaying:ObservableObject {
  private var updated=ProcessInfo.processInfo.systemUptime,busy=false,artBusy=false
  private var activeSource="",identity="",lastArtAttempt=0.0
  private let cache=NSCache<NSString,NSImage>()
- func elapsed()->Double{min(duration,max(0,position+(playing ? ProcessInfo.processInfo.systemUptime-updated:0)))}
+ static func playbackTime(position:Double,duration:Double,playing:Bool,sampledAt:Double,now:Double)->Double {
+  let elapsed=max(0,position+(playing ? max(0,now-sampledAt):0))
+  return duration>0 ? min(duration,elapsed):elapsed
+ }
+ func elapsed()->Double {
+  Self.playbackTime(position:position,duration:duration,playing:playing,sampledAt:updated,now:ProcessInfo.processInfo.systemUptime)
+ }
  func poll(source:String,ciderURL:String="http://127.0.0.1:10767",ciderToken:String=""){
   guard ["Ninguno","Apple Music","Spotify","Cider","Automático"].contains(source) else{return}
   activeSource=source
@@ -25,7 +31,9 @@ final class NowPlaying:ObservableObject {
   guard !busy else{return};busy=true
   let hadCider=provider=="Cider" && !title.isEmpty
   DispatchQueue.global(qos:.utility).async{[weak self] in
-  let browser=source=="Automático" ? ProviderDetection.browser(from:ProviderDetection.activeOutputBundles()):nil
+  let cider = source=="Cider" || source=="Automático" ? CiderReader.read(address:ciderURL,token:ciderToken):nil
+  let ciderPlaying = cider?["playing"] as? Bool == true
+  let browser=source=="Automático" && !ciderPlaying ? ProviderDetection.browser(from:ProviderDetection.activeOutputBundles()):nil
   let script="""
   JSON.stringify((function(){
    function read(fn,f){try{return fn();}catch(e){return f;}}
@@ -36,9 +44,8 @@ final class NowPlaying:ObservableObject {
    if(playing.length)return playing[0];var web=browser();if(web)return web;return candidates[0]||{};
   })())
   """
-   let (data,error)=source=="Cider" ? (Optional<Data>.none,""):Self.run(arguments:["-l","JavaScript","-e",script]);var info=data.flatMap{try? JSONSerialization.jsonObject(with:$0) as? [String:Any]}
-   if (source=="Cider" || source=="Automático"),
-      let cider=CiderReader.read(address:ciderURL,token:ciderToken) {
+   let (data,error)=source=="Cider" || ciderPlaying ? (Optional<Data>.none,""):Self.run(arguments:["-l","JavaScript","-e",script]);var info=data.flatMap{try? JSONSerialization.jsonObject(with:$0) as? [String:Any]}
+   if let cider {
     let otherNativePlaying=info?["kind"] as? String=="player" && info?["playing"] as? Bool==true
     if source=="Cider" || cider["playing"] as? Bool==true ||
        (hadCider && !otherNativePlaying) || info?["title"] as? String==nil {info=cider}
@@ -57,7 +64,7 @@ final class NowPlaying:ObservableObject {
     let resolved=info["provider"] as? String ?? "Audio del sistema",isBrowser=info["kind"] as? String=="browser",spotify=resolved=="Spotify" && !isBrowser
     self.provider=resolved;self.bpm=resolved=="Cider" ? info["bpm"] as? Double ?? 0:0
     let key=resolved+"|"+pid+"|"+next+"|"+artist+"|"+album,changed=key != self.identity
-    self.title=next;self.artist=artist;self.album=album;self.duration=info["duration"] as? Double ?? 0;self.position=info["position"] as? Double ?? 0;self.playing=info["playing"] as? Bool ?? false;self.updated=ProcessInfo.processInfo.systemUptime;self.note=next.isEmpty ? "\(source) no tiene una canción activa.":"Leyendo \(resolved)"
+    self.title=next;self.artist=artist;self.album=album;self.duration=info["duration"] as? Double ?? 0;self.position=info["position"] as? Double ?? 0;self.playing=info["playing"] as? Bool ?? false;self.updated=info["positionSampledAt"] as? Double ?? ProcessInfo.processInfo.systemUptime;self.note=next.isEmpty ? "\(source) no tiene una canción activa.":"Leyendo \(resolved)"
     if changed{self.identity=key;self.artwork=self.cache.object(forKey:key as NSString);self.lastArtAttempt=0;self.artworkState=self.artwork==nil ? "Esperando portada":"Portada en caché"}
     if isBrowser{self.artworkState="Sin portada proporcionada por esta aplicación"}
     guard !isBrowser,!next.isEmpty,self.artwork==nil,!self.artBusy,ProcessInfo.processInfo.systemUptime-self.lastArtAttempt>=6 else{return}

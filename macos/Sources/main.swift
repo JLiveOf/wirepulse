@@ -204,6 +204,17 @@ if CommandLine.arguments.contains("--editor-self-test"){
  print("PASS native editor draft isolation, duplicate/undo/redo/save, mouse drag/resize, snapping, canvas hit testing and retained scene nodes");exit(0)
 }
 if CommandLine.arguments.contains("--scene-self-test"){
+ let lyricsMotion=LyricMotion(lines:[
+  LyricLine(start:0,end:1,text:"One",words:[]),
+  LyricLine(start:1,end:2,text:"Two",words:[])
+ ],duration:2)
+ let onBeat=lyricsMotion.position(at:1,transition:0.18)
+ precondition(onBeat.row==1 && onBeat.focus==0,"Lyric selection must advance at the playback boundary")
+ precondition(lyricsMotion.position(at:1.18,transition:0.18).focus>0.999,"Cider row animation exceeded its duration")
+ precondition(NowPlaying.playbackTime(position:12,duration:60,playing:true,sampledAt:20,now:20.5)==12.5)
+ precondition(NowPlaying.playbackTime(position:12,duration:0,playing:true,sampledAt:20,now:20.5)==12.5)
+ precondition(NowPlaying.playbackTime(position:12,duration:60,playing:false,sampledAt:20,now:20.5)==12)
+ print("PASS lyric row timing and sampled playback clock")
  let stars=StarMotion(),a=stars.position(0,width:1920,height:1080),b=stars.position(1,width:1920,height:1080);for _ in 0..<60{stars.advance(count:120,dt:1/60,speed:20,direction:135,paused:false)};let aa=stars.position(0,width:1920,height:1080),bb=stars.position(1,width:1920,height:1080);precondition(abs((aa.x-a.x)-(bb.x-b.x))>1);stars.advance(count:120,dt:0.1,speed:200,direction:0,paused:true);precondition(stars.position(0,width:1920,height:1080).x==aa.x)
  precondition(CiderReader.tempo(["bpm":128.5])==128.5 && CiderReader.tempo(["attributes":["tempo":"128.5"]])==128.5 && CiderReader.tempo(["bpm":true])==0 && CiderReader.tempo(["bpm":9999])==0 && CiderReader.tempo([:])==0)
  let player=NowPlaying();player.provider="Cider";player.playing=true;player.bpm=128.5;precondition(player.tempoBpm==128.5);player.playing=false;precondition(player.tempoBpm==0);player.playing=true;player.provider="Spotify";precondition(player.tempoBpm==0)
