@@ -53,6 +53,7 @@ public sealed partial class EditorWindow {
     if(item==null)throw new InvalidOperationException("Selecciona un objeto");string key=request["key"]!.GetValue<string>();var value=request["value"];
     WindowsCheckpoint(request);
     switch(key){
+     case "soundBasedPulse" when item.SupportsPulse:item.SoundBasedPulse=value!.GetValue<bool>();break;
      case "mediaPulse" when item is { IsBackground:true, BackgroundMode:"media" }:item.MediaPulse=value!.GetValue<bool>();break;
      case "mediaPulseIntensity" when item is { IsBackground:true, BackgroundMode:"media" }:item.MediaPulseIntensity=ReadPercent();break;
      case "mediaDim" when item is { IsBackground:true, BackgroundMode:"media" }:item.MediaDim=ReadPercent();break;

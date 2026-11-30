@@ -31,9 +31,27 @@ public sealed partial class MediaService
 {
     readonly TempoPulse visualTempo = new();
 
-    internal SpectrumFrame VisualAudio(SpectrumFrame audio)
+    internal static double SoundPulse(SpectrumFrame audio, string channel)
+    {
+        if (audio.Age >= .45) return 0;
+        var bands = channel switch { "left" => audio.LeftBands, "right" => audio.RightBands, _ => null };
+        double pulse = audio.Beat;
+        if (bands != null)
+        {
+            pulse = 0;
+            for (int i = 0; i < bands.Length && audio.Low[i] < 160; i++)
+                pulse = Math.Max(pulse, bands[i]);
+        }
+        return Math.Clamp(pulse, 0, 1) * Math.Exp(-audio.Age * 7);
+    }
+
+    internal SpectrumFrame VisualAudio(SpectrumFrame audio, bool soundBased = false, string channel = "both")
     {
         var tempo = visualTempo.Read(Current, audio, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
-        return audio with { Bpm = tempo.Bpm, Beat = tempo.Pulse };
+        return audio.SelectChannel(channel) with
+        {
+            Bpm = tempo.Bpm,
+            Beat = soundBased ? SoundPulse(audio, channel) : tempo.Pulse
+        };
     }
 }

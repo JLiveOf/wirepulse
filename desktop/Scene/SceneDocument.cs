@@ -10,6 +10,9 @@ public sealed class SceneItem {
  public string SpectrumMode { get; set; } = "original";
  public string OrbMode { get; set; } = "original";
  public string AudioChannel { get; set; } = "both";
+ public bool SoundBasedPulse { get; set; }
+ [System.Text.Json.Serialization.JsonIgnore]
+ public bool SupportsPulse => Kind is "orb" or "background" or "stars" or "mesh" or "widget";
  public bool MediaPulse { get; set; }
  public double MediaPulseIntensity { get; set; } = 45;
  public double MediaDim { get; set; }

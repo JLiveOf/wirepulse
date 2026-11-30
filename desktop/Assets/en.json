@@ -640,6 +640,7 @@
   "Muestreo de captura": "Capture sample rate",
   "Rango del espectro": "Spectrum range",
   "Esperando el formato de captura": "Waiting for the capture format",
+  "Pulso basado en sonido": "Sound-based pulse",
   "Pulsos al ritmo de los BPM": "BPM-driven pulses",
   "Los efectos visuales siguen un compás regular a partir del tempo recibido o estimado.": "Visual effects follow a regular beat based on reported or estimated tempo."
 }

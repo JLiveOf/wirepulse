@@ -80,7 +80,7 @@ public sealed class WallpaperView : Panel, IDisposable
             return result with { Segmented = false, MinimalSpectrum = new(ink.R, ink.G, ink.B, ink.A) };
         return result with { SmoothSpectrumEdges = result.Segmented && sceneVisual is { Kind: "spectrum" } && Math.Abs(Math.IEEERemainder(sceneVisual.Rotation, 90)) > .01 };
     }
-    SpectrumFrame AnimationAudio(){var audio=spectrum.Snapshot().SelectChannel(sceneVisual?.AudioChannel ?? "both");return media.VisualAudio(audio);}
+    SpectrumFrame AnimationAudio(){return media.VisualAudio(spectrum.Snapshot(),sceneVisual?.SoundBasedPulse==true,sceneVisual?.AudioChannel??"both");}
     public void Advance(double seconds) { if (disposed) return;if(!transparent&&settings.Scene==null)mediaBackdrop.Advance(seconds,settings.Paused); sceneLayer?.Advance(seconds);
 #if WINDOWS
         if(!RequiresSkia)native?.Advance(seconds,settings.Paused);

@@ -36,13 +36,13 @@ public sealed class SceneNode:Decorator,IDisposable {
   string nextKind=next.IsBackground?(next.BackgroundMode switch{"cover"=>"cover","custom"=>"custom","media"=>"media","mesh"=>"mesh",_=>"stars"}):next.Kind;
   bool rebuild=kind!=nextKind||((next.Kind is "image" or "widget")&&assetPath!=next.Asset);
   if(rebuild){kind=nextKind;assetPath=next.Asset;mediaBackground?.Dispose();mediaBackground=null;coverGradient?.Dispose();coverGradient=null;lyricsVisual=null;View?.Dispose();image?.Dispose();asset?.Dispose();View=null;image=null;asset=null;text=null;previousSize=default;applied=null;
-   if(kind is "image" or "widget"){try{if(kind=="image"){image=new ImageFrames(next.Asset,asynchronous:true);asset=new AssetVisual(image);}else asset=new AssetVisual(next.Asset,spectrum,media);Child=asset;}catch(Exception e){Child=new TextBlock{Text="No se puede mostrar "+next.Name+"\n"+e.Message,Foreground=Brushes.Orange};}return;}
+   if(kind is "image" or "widget"){try{if(kind=="image"){image=new ImageFrames(next.Asset,asynchronous:true);asset=new AssetVisual(image);}else asset=new AssetVisual(next.Asset,spectrum,media){SoundBasedPulse=next.SoundBasedPulse};Child=asset;}catch(Exception e){Child=new TextBlock{Text="No se puede mostrar "+next.Name+"\n"+e.Message,Foreground=Brushes.Orange};}return;}
    if(kind=="media"){mediaBackground=new MediaBackground();Child=mediaBackground;}
    if(kind is "cover" or "custom"){coverGradient=new CoverGradient(media,kind=="custom");Child=coverGradient;}
    if(kind=="lyrics"){lyricsVisual=new LyricsVisual();Child=lyricsVisual;}
    if(kind=="text"){text=new TextBlock{TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,VerticalAlignment=Avalonia.Layout.VerticalAlignment.Center,RenderTransformOrigin=RelativePoint.Center,RenderTransform=new TransformGroup{Children=new(){textScale,textMove}}};Child=text;}
   }
-  if(kind is "image" or "widget")return;
+  if(kind is "image" or "widget"){if(asset!=null)asset.SoundBasedPulse=next.SoundBasedPulse;return;}
   if(mediaBackground!=null){mediaBackground.Configure(next);return;}
   if(coverGradient!=null){coverGradient.Brightness=next.CoverBrightness;if(kind=="custom")coverGradient.ConfigurePalette(next.Gradients.GetValueOrDefault("color")??new(true));return;}
   if(lyricsVisual!=null){lyricsVisual.Configure(next);return;}
@@ -50,20 +50,20 @@ public sealed class SceneNode:Decorator,IDisposable {
   bool changed=proxy.Gradients.Count!=next.Gradients.Count||next.Gradients.Any(p=>proxy.Gradients.GetValueOrDefault(p.Key)!=p.Value)||applied==null||profile!=root.RenderProfile||font!=next.Font;
   // Compare values without serializing the scene or replacing retained renderers.
   foreach(var pair in root.Values){var value=next.Style.GetValueOrDefault(pair.Key)??pair.Value;if(pair.Key is "sensitivity" or "bass" or "gate" or "smoothing" or "fps" or "unlimitedfps" or "quality")value=pair.Value;if(applied==null||!applied.TryGetValue(pair.Key,out var old)||!System.Text.Json.Nodes.JsonNode.DeepEquals(old,value))changed=true;}
-  if(!changed){if(kind is "orb" or "spectrum")View?.ConfigureSceneVisual(next);return;}
+  if(!changed){if(kind is "orb" or "spectrum" or "stars" or "mesh")View?.ConfigureSceneVisual(next);return;}
   applied=root.Values.ToDictionary(p=>p.Key,p=>(next.Style.GetValueOrDefault(p.Key)??p.Value)?.DeepClone());foreach(string key in new[]{"sensitivity","bass","gate","smoothing","fps","unlimitedfps","quality"})applied[key]=root.Values[key]?.DeepClone();
   foreach(var pair in applied)if(!EditorWindow.LayoutKeys.Contains(pair.Key))proxy.Values[pair.Key]=pair.Value?.DeepClone();
   proxy.Gradients=next.Gradients.ToDictionary(p=>p.Key,p=>p.Value);font=next.Font;profile=root.RenderProfile;proxy.ClockFont=font;proxy.RenderProfile=profile;proxy.Scene=null;
   foreach(string key in new[]{"sphere","spectrum","card","clockshow","bgshow"})proxy.Values[key]=System.Text.Json.Nodes.JsonValue.Create(false);
   proxy.Values[kind switch{"orb"=>"sphere","spectrum"=>"spectrum","card"=>"card","clock"=>"clockshow",_=>"bgshow"}]=System.Text.Json.Nodes.JsonValue.Create(true);proxy.BackgroundStyle=kind=="mesh"?"Malla":"Estrellas";
-  if(View==null){View=new WallpaperView(proxy,spectrum,media,transparent:true,cardFillsBounds:kind=="card");Child=View;Resize(Bounds.Size);}else proxy.Save();if(kind is "orb" or "spectrum")View.ConfigureSceneVisual(next);
+  if(View==null){View=new WallpaperView(proxy,spectrum,media,transparent:true,cardFillsBounds:kind=="card");Child=View;Resize(Bounds.Size);}else proxy.Save();if(kind is "orb" or "spectrum" or "stars" or "mesh")View.ConfigureSceneVisual(next);
  }
  public void Place(Rect nominal,Size viewport){if(item.Kind=="orb"&&View!=null){double radius=Math.Min(nominal.Width,nominal.Height)/2,reach=radius*(1+proxy.N("pulse"))*(1+.38*proxy.N("deformation"))+proxy.N("glow")+4;var clip=new Rect(viewport);if(item.Rotation!=0){var corners=new[]{clip.TopLeft,clip.TopRight,clip.BottomLeft,clip.BottomRight}.Select(p=>SceneGeometry.Rotate(p,nominal.Center,-item.Rotation)).ToArray();clip=new Rect(new Point(corners.Min(p=>p.X),corners.Min(p=>p.Y)),new Point(corners.Max(p=>p.X),corners.Max(p=>p.Y)));}var expanded=new Rect(nominal.Center.X-reach,nominal.Center.Y-reach,reach*2,reach*2).Intersect(clip);if(expanded.Width<1||expanded.Height<1)expanded=new Rect(nominal.X,nominal.Y,1,1);var local=expanded.Translate(new Vector(-nominal.X,-nominal.Y));if(renderFrame!=local||previousSize!=nominal.Size){renderFrame=local;previousSize=nominal.Size;proxy.Values["sphereX"]=System.Text.Json.Nodes.JsonValue.Create((nominal.Width/2-local.X)/local.Width*100);proxy.Values["sphereY"]=System.Text.Json.Nodes.JsonValue.Create((nominal.Height/2-local.Y)/local.Height*100);proxy.Values["radius"]=System.Text.Json.Nodes.JsonValue.Create(radius/local.Height*100);proxy.Save();InvalidateArrange();}}else{renderFrame=new Rect(nominal.Size);Resize(nominal.Size);}}
  protected override Size ArrangeOverride(Size size){if(item.Kind=="orb"&&View!=null){View.Arrange(renderFrame);return size;}return base.ArrangeOverride(size);}
  public void Resize(Size size){if(size.Width<=0||size.Height<=0||size==previousSize)return;previousSize=size;if(text!=null){text.FontSize=item.TextSize>0?item.TextSize:Math.Clamp(size.Height*.65/Math.Max(1,item.Text.Count(c=>c=='\n')+1),8,512);text.Foreground=(item.Gradients.GetValueOrDefault("color")??new()).Brush(item.Color,size);}if(View==null)return;proxy.Values["sphereX"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["sphereY"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["radius"]=System.Text.Json.Nodes.JsonValue.Create(Math.Min(size.Width,size.Height)/size.Height*50);foreach(string key in new[]{"spectrumX","spectrumY"})proxy.Values[key]=System.Text.Json.Nodes.JsonValue.Create(0d);foreach(string key in new[]{"spectrumWidth","spectrumHeight"})proxy.Values[key]=System.Text.Json.Nodes.JsonValue.Create(100d);proxy.Values["clockX"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["clockY"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["clocksize"]=System.Text.Json.Nodes.JsonValue.Create(size.Height*.72);proxy.Save();}
  public void Suspend(bool value){suspended=value;mediaBackground?.Suspend(value);asset?.Pause(value);View?.Suspend(value);}
  public void Advance(double time,double dt,bool paused){
-  if(!suspended&&(coverGradient!=null||mediaBackground!=null)){var frame=media.VisualAudio(spectrum.Snapshot());coverGradient?.Advance(dt,paused,frame);mediaBackground?.Advance(time,dt,paused,frame);}
+  if(!suspended&&(coverGradient!=null||mediaBackground!=null)){var frame=media.VisualAudio(spectrum.Snapshot(),item.SoundBasedPulse);coverGradient?.Advance(dt,paused,frame);mediaBackground?.Advance(time,dt,paused,frame);}
   if(lyricsVisual!=null&&!suspended){
    if(time-lyricsTime>=.075){lyricsTime=time;lyrics=media.Lyrics();}
    lyricsVisual.Advance(lyrics,media.Current.Elapsed,dt,paused);
@@ -73,6 +73,7 @@ public sealed class SceneNode:Decorator,IDisposable {
 }
 public sealed class AssetVisual:Control,IDisposable {
  readonly ImageFrames? image;readonly HtmlWidget? widget;
+ public bool SoundBasedPulse{set{if(widget!=null)widget.SoundBasedPulse=value;}}
  public AssetVisual(ImageFrames image){this.image=image;image.FrameReady+=FrameReady;}
  void FrameReady()=>Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual);
  public AssetVisual(string path,Spectrum spectrum,MediaService? media=null){widget=new HtmlWidget(path,spectrum,media);widget.Changed+=()=>Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual);}

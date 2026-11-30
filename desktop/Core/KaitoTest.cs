@@ -64,6 +64,14 @@ internal static class KaitoTest
         Require(first.Pulse==1&&offBeat.Pulse<.1&&nextBeat.Pulse==1&&noTempo.Pulse==0,
             "Visual pulses follow BPM without triggering on audio onsets");
 
+        var selectedAudio=tempoFrame with{Beat=.8,LeftBands=new double[64],RightBands=new double[64]};
+        selectedAudio.RightBands![0]=.6;
+        Require(MediaService.SoundPulse(selectedAudio,"both")==.8&&MediaService.SoundPulse(selectedAudio,"left")==0&&
+            MediaService.SoundPulse(selectedAudio,"right")==.6&&MediaService.SoundPulse(selectedAudio with{Age=1},"both")==0,
+            "Sound-based pulses respect stereo selection and stop on stale audio");
+        Require(new SceneItem{Kind="orb"}.SupportsPulse&&!new SceneItem{Kind="clock"}.SupportsPulse,
+            "Pulse mode is exposed only for objects that can react");
+
         var cider = new Track("Cider", "Fixture", Position: 9) { CiderId = "test" };
         var desktop = new Track("Cider", "Fixture", Position: 11, Playing: true);
         var selected = MediaService.ChooseTrack(cider, desktop);
