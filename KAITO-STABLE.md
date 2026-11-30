@@ -12,4 +12,6 @@ Target: `5.0.0`, tag `v5.0.0`. The tag was free at the initial audit. The publis
 
 Baseline validation is running in [GitHub Actions](https://github.com/JLiveOf/wirepulse/actions/runs/46500626606). The initial audit confirmed working SSH authentication and an Apple Silicon Mac with Swift and the macOS 26.5 SDK. No changes were made to the Mac working tree during capture of the patch.
 
+The shared desktop self-test passed locally on Windows with .NET 10. The optimized FFT matched the independent reference within the regression tolerance at all four sample rates. NuGet reported no vulnerable packages for the checked project. The macOS GUI domain exists, but SSH screen capture returned “could not create image from display.” The CachyOS VM boots under QEMU. The Linux app still requires an X11 desktop surface.
+
 Next: implement the native Wayland desktop path, finish deterministic 4.5.1 comparisons, capture matching scenes across real sessions, verify distribution packages and review the release gate before tagging.
