@@ -55,6 +55,8 @@ let controls: [ControlSpec] = [
  .init(id:"bgdirection",title:"Dirección: 0 derecha, 90 abajo",group:"Fondo animado",kind:.slider(0,359,1)),
  .init(id:"bgboost",title:"Aceleración por beat",group:"Fondo animado",kind:.slider(0,8,0.1)),
  .init(id:"clockshow",title:"Mostrar reloj",group:"Reloj",kind:.toggle),
+ .init(id:"clockseconds",title:"Mostrar segundos",group:"Reloj",kind:.toggle),
+ .init(id:"clockblink",title:"Parpadear los dos puntos",group:"Reloj",kind:.toggle),
  .init(id:"clock24",title:"Formato de 24 horas",group:"Reloj",kind:.toggle),
  .init(id:"clockcolor",title:"Color del reloj",group:"Reloj",kind:.color),
  .init(id:"clocksize",title:"Tamaño de fuente",group:"Reloj",kind:.slider(14,160,1)),
@@ -62,10 +64,13 @@ let controls: [ControlSpec] = [
  .init(id:"clockY",title:"Posición vertical",group:"Reloj",kind:.slider(0,100,1))
 ]
 final class Configuration: ObservableObject {
+ var visualAudioChannel = "both"
+ var visualSoundBasedPulse = false
+ var minimalSpectrumColor: String?
  let persistent:Bool
  let storagePrefix:String
  @Published var independentDisplays:Bool { didSet{if persistent{UserDefaults.standard.set(independentDisplays,forKey:"independentDisplays")} }}
- static let defaults: [String:Double] = ["dim":0,"sensitivity":0.7,"bass":1.2,"gate":0.015,"smoothing":0.5,"sphere":1,"orboptimized":1,"fullmesh":1,"radius":55,"sphereX":97,"sphereY":123,"deformation":1,"pulse":0.2,"rotation":0.5,"density":42,"linewidth":0.65,"glow":6,"opacity":1,"spectrum":1,"spectrumX":0,"spectrumY":0,"spectrumHeight":100,"spectrumWidth":15,"segmented":1,"card":1,"hideidle":0,"cardX":0.8,"cardY":1.3,"cardscale":0.75,"unlimitedfps":0,"fps":60,"pausefullscreen":1,"pausemaximized":1,"quality":1,"bgshow":1,"bgreact":1,"bgstyle":0,"bgopacity":0.3,"bgdensity":120,"bgspacing":100,"bgline":0.65,"bgspeed":20,"bgdirection":135,"bgboost":3,"clockshow":1,"clock24":1,"clocksize":48,"clockX":50,"clockY":82]
+ static let defaults: [String:Double] = ["dim":0,"sensitivity":0.7,"bass":1.2,"gate":0.015,"smoothing":0.5,"sphere":1,"orboptimized":1,"fullmesh":1,"radius":55,"sphereX":97,"sphereY":123,"deformation":1,"pulse":0.2,"rotation":0.5,"density":42,"linewidth":0.65,"glow":6,"opacity":1,"spectrum":1,"spectrumX":0,"spectrumY":0,"spectrumHeight":100,"spectrumWidth":15,"segmented":1,"card":1,"hideidle":0,"cardX":0.8,"cardY":1.3,"cardscale":0.75,"unlimitedfps":0,"fps":60,"pausefullscreen":1,"pausemaximized":1,"quality":1,"bgshow":1,"bgreact":1,"bgstyle":0,"bgopacity":0.3,"bgdensity":120,"bgspacing":100,"bgline":0.65,"bgspeed":20,"bgdirection":135,"bgboost":3,"clockshow":1,"clock24":1,"clockseconds":0,"clockblink":0,"clocksize":48,"clockX":50,"clockY":82]
  @Published var values: [String:Double] { didSet { if persistent{UserDefaults.standard.set(values,forKey:storagePrefix+"values") } }}
  @Published var gradients:[String:GradientSpec]{didSet{if persistent,let data=try? JSONEncoder().encode(gradients){UserDefaults.standard.set(data,forKey:storagePrefix+"gradients")}}}
  @Published var colors: [String:String] { didSet { if persistent{UserDefaults.standard.set(colors,forKey:storagePrefix+"colors") } }}

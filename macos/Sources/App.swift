@@ -2,12 +2,15 @@ import AppKit
 import SwiftUI
 import MetalKit
 import Combine
+import AVFoundation
 
 final class WallpaperSurface {
  let config:Configuration;let window:NSWindow;let view:MTKView;let renderer:WallpaperRenderer;let background:BackgroundMedia;let screen:NSScreen
  var suspensionReason="";private var suspended=false
  private var imagePath=""
  private var sceneRoot:SceneRoot?
+ private var desktopSplash:DesktopSplashView?
+ private var splashLegacyScene:SceneRoot?
  private let backgroundDim=CALayer(),backgroundGradient=CAGradientLayer()
  private let audio:SystemAudio,media:NowPlaying
  private var legacy=[NSView]()
@@ -31,14 +34,39 @@ final class WallpaperSurface {
  func update(config:Configuration){
   backgroundDim.frame=background.bounds;backgroundDim.opacity=config.scene != nil && !config.backgroundPath.isEmpty ? Float(config.n("dim")/100):0
 
-  for child in legacy{child.isHidden=config.scene != nil};view.isPaused=config.scene != nil
+  for child in legacy{child.isHidden=config.scene != nil || desktopSplash != nil};view.isPaused=config.scene != nil || desktopSplash != nil
   if config.scene != nil{if sceneRoot==nil,let root=window.contentView{let scene=SceneRoot(frame:root.bounds,config:config,audio:audio,media:media);scene.autoresizingMask=[.width,.height];root.addSubview(scene);sceneRoot=scene};sceneRoot?.refresh()}else{sceneRoot?.removeFromSuperview();sceneRoot=nil}
 background.layer?.backgroundColor=config.gradient("backgroundcolor").enabled ? NSColor.clear.cgColor:config.color("backgroundcolor").cgColor
-  let gradient=config.gradient("backgroundcolor");backgroundGradient.frame=background.bounds;backgroundGradient.isHidden = !gradient.enabled;let w=max(1,background.bounds.width),h=max(1,background.bounds.height);let(a,b)=gradient.points(w,h);backgroundGradient.startPoint=CGPoint(x:a.x/w,y:1-a.y/h);backgroundGradient.endPoint=CGPoint(x:b.x/w,y:1-b.y/h);backgroundGradient.colors=[config.color("backgroundcolor").cgColor,NSColor(hex:gradient.end).cgColor]
+  let gradient=config.gradient("backgroundcolor");backgroundGradient.frame=background.bounds;backgroundGradient.isHidden = !gradient.enabled;let w=max(1,background.bounds.width),h=max(1,background.bounds.height);let(a,b)=gradient.points(w,h);backgroundGradient.startPoint=CGPoint(x:a.x/w,y:1-a.y/h);backgroundGradient.endPoint=CGPoint(x:b.x/w,y:1-b.y/h);let stops=gradient.palette(config.color("backgroundcolor").hex);backgroundGradient.colors=stops.map{NSColor(hex:$0.color).cgColor};backgroundGradient.locations=stops.map{NSNumber(value:$0.offset)}
   if imagePath != config.backgroundPath{imagePath=config.backgroundPath;background.load(imagePath)}
   suspend(suspended)
  }
- func suspend(_ paused:Bool){suspended=paused;view.isPaused=paused || config.paused || config.scene != nil;sceneRoot?.pause(paused);background.suspend(paused || config.paused)}
+ func showSplash(start:Double) {
+  guard desktopSplash == nil, let root=window.contentView else {return}
+  let splash=DesktopSplashView(frame:root.bounds,start:start) { [weak self] in
+   guard let self=self else {return}
+   self.desktopSplash?.removeFromSuperview();self.desktopSplash=nil
+   self.splashLegacyScene?.removeFromSuperview();self.splashLegacyScene=nil
+   self.sceneRoot?.splashArea=nil
+   self.update(config:self.config)
+  }
+  desktopSplash=splash
+  let area=splash.centerArea
+  if let sceneRoot {sceneRoot.splashArea=area}
+  else {
+   let draft=config.preview()
+   var scene=SceneDocument.migrate(draft,root.bounds.size)
+   scene.items.removeAll{$0.mediaBackground}
+   draft.scene=scene
+   let temporary=SceneRoot(frame:root.bounds,config:draft,audio:audio,media:media)
+   temporary.splashArea=area
+   root.addSubview(temporary)
+   splashLegacyScene=temporary
+  }
+  root.addSubview(splash)
+  update(config:config)
+ }
+ func suspend(_ paused:Bool){suspended=paused;view.isPaused=paused || config.paused || config.scene != nil || desktopSplash != nil;splashLegacyScene?.pause(paused);sceneRoot?.pause(paused);background.suspend(paused || config.paused)}
  var frameCount:UInt64{sceneRoot?.frameCount ?? renderer.frameCount}
  var fps:Double{suspended ? 0:(sceneRoot?.fps ?? renderer.fps)}
  func close(){suspend(true);window.orderOut(nil);window.close()}
@@ -49,7 +77,10 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
  private var editorWindow:SceneEditorWindow?
  private var surfaces=[WallpaperSurface](),item:NSStatusItem!,settingsWindow:NSWindow?,timer:Timer?,subscriptions=Set<AnyCancellable>(),observers=[NSObjectProtocol](),resumeAudio=false,displayProfiles=[String:Configuration](),lastIndependent=false,sessionSuspended=false
  private var coverageTimer:Timer?
+ private var splashStarted:Double?
+ private var splashSound:AVAudioPlayer?
  func applicationDidFinishLaunching(_ notification:Notification){
+  audio.preferredMusicProvider = {[weak self] in self?.media.provider ?? ""}
   if !WelcomeController.needsSetup() && !WelcomeController.needsNews(UpdateManager.newsIdentity){DispatchQueue.main.asyncAfter(deadline:.now()+5){Task{await UpdateManager.shared.check()}}}
   NSApp.setActivationPolicy(.accessory)
   item=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength);item.button?.image=NSImage(systemSymbolName:"waveform.circle.fill",accessibilityDescription:"WirePulse")
@@ -66,11 +97,26 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   let diagnostic=CommandLine.arguments.dropFirst().contains{$0.hasPrefix("--") && $0 != "--autostart" && $0 != "--no-settings"}
   let initialSetup=WelcomeController.needsSetup()
   let needsNews=WelcomeController.needsNews(UpdateManager.newsIdentity)
-  if !diagnostic && (initialSetup || needsNews || WelcomeController.showOnStartup){welcome=WelcomeController(audio:audio,startup:startup,initialSetup:initialSetup,showNews:needsNews,onFinish:{[weak self] in let finished=self?.welcome?.finished==true;self?.welcome=nil;if self?.audio.requested==false{self?.audio.start()};if finished{Task{await UpdateManager.shared.check()}}})}
+  let presentWelcome = { [weak self] in
+   guard let self, initialSetup || needsNews else{return};self.welcome=WelcomeController(audio:self.audio,startup:self.startup,initialSetup:initialSetup,showNews:needsNews,skipIntro:true,onFinish:{[weak self] in let finished=self?.welcome?.finished==true;self?.welcome=nil;if self?.audio.requested==false{self?.audio.start()};if finished{Task{await UpdateManager.shared.check()}}})
+  }
+  if !diagnostic && !surfaces.isEmpty && (initialSetup || WelcomeController.showOnStartup) {
+   let start=ProcessInfo.processInfo.systemUptime
+   splashStarted=start
+   if let url=Bundle.main.url(forResource:"Welcome",withExtension:"wav") {
+    splashSound=try? AVAudioPlayer(contentsOf:url)
+    splashSound?.play()
+   }
+   surfaces.forEach{$0.showSplash(start:start)}
+   DispatchQueue.main.asyncAfter(deadline:.now()+6.2){[weak self] in
+    self?.splashStarted=nil;self?.splashSound=nil
+    presentWelcome()
+   }
+  } else if !diagnostic {presentWelcome()}
   if !initialSetup || diagnostic{DispatchQueue.main.asyncAfter(deadline:.now()+0.8){[weak self] in self?.audio.start()}}
 
  }
- private func rebuild(){if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media))}}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)}))}}
+ private func rebuild(){if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}}}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)}))}}
  private func profileFor(_ screen:NSScreen)->Configuration{let key=displayKey(screen);if let p=displayProfiles[key]{return p};let p=Configuration(profile:key,template:config);displayProfiles[key]=p;p.objectWillChange.sink{[weak self] _ in DispatchQueue.main.async{guard let self=self else{return};for surface in self.surfaces{surface.update(config:surface.config)}}}.store(in:&subscriptions);return p}
  func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool{showSettings();return true}
  @objc func showSettings(){

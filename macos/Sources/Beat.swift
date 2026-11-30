@@ -6,15 +6,16 @@ final class BeatTracker {
  private var cursor=0,samples=0,intervalCount=0,intervalCursor=0,estimateAt=0
  private var time=0.0,lastBeat = -100.0,mean=0.001,pulse=0.0,bpm=0.0,confidence=0.0,quiet=0.0,previousEnergy=0.0
  private var beats:Int64=0
- func feed(bands:[Float],ranges:[ClosedRange<Double>],energy:Double,dt:Double)->BeatFrame{
+ func feed(bands:[Float],ranges:[ClosedRange<Double>],energy:Double,dt:Double,estimateBpm:Bool=true,bassOnly:Bool=false)->BeatFrame{
   time+=dt;pulse*=exp(-dt*7);var novelty=0.0,weight=0.0
-  for i in 0..<64{let w=ranges.indices.contains(i) && ranges[i].upperBound<=250 ? 2.0:1.0;novelty+=max(0,Double(bands[i])-previous[i])*w;weight+=w;previous[i]=Double(bands[i])}
+  for i in 0..<64{if bassOnly && ranges[i].upperBound>160 {break};let w=ranges.indices.contains(i) && ranges[i].upperBound<=250 ? 2.0:1.0;novelty+=max(0,Double(bands[i])-previous[i])*w;weight+=w;previous[i]=Double(bands[i])}
   novelty/=max(1,weight);novelty=max(novelty,max(0,energy-previousEnergy)*0.25);previousEnergy=energy
   if energy<0.0001{quiet+=dt;novelty=0}else{quiet=0}
   let threshold=max(0.002,mean*1.8)
-  if quiet==0 && novelty>threshold && time-lastBeat>0.18{let interval=time-lastBeat;if interval>0.23 && interval<1.6{intervals[intervalCursor%12]=interval;intervalCursor+=1;intervalCount=min(intervalCount+1,12)};lastBeat=time;beats+=1;pulse=min(1,max(0.3,novelty/max(0.008,threshold*2)))}
-  mean+=min(1,dt/1.5)*(novelty-mean);history[cursor]=novelty;cursor=(cursor+1)%480;samples=min(480,samples+1);estimateAt+=1
-  if estimateAt>=30{estimateAt=0;estimate(dt:dt)}
+  if quiet==0 && novelty>threshold && time-lastBeat>0.18{let interval=time-lastBeat;if estimateBpm && interval>0.23 && interval<1.6{intervals[intervalCursor%12]=interval;intervalCursor+=1;intervalCount=min(intervalCount+1,12)};lastBeat=time;beats+=1;pulse=min(1,max(0.3,novelty/max(0.008,threshold*2)))}
+  mean+=min(1,dt/1.5)*(novelty-mean)
+  if estimateBpm {history[cursor]=novelty;cursor=(cursor+1)%480;samples=min(480,samples+1);estimateAt+=1
+  if estimateAt>=30{estimateAt=0;estimate(dt:dt)}}
   if quiet>2{bpm=0;confidence=0;pulse=0}
   return BeatFrame(pulse:pulse,bpm:bpm,confidence:confidence,count:beats)
  }

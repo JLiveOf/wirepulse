@@ -27,7 +27,7 @@ final class WelcomeController:NSObject,NSWindowDelegate {
  private let introNameWidth=("WirePulse" as NSString).size(withAttributes:[.font:NSFont.systemFont(ofSize:30,weight:.bold)]).width
  private var center=NSPoint.zero
  private var startToggle:NSButton?,updatesToggle:NSButton?,splashToggle:NSButton?,channel:NSPopUpButton?,errorLabel:NSTextField?
- init(audio:SystemAudio,startup:StartupManager,initialSetup:Bool=true,playSound:Bool=true,showNews:Bool=false,directNews:Bool=false,acknowledgeNews:@escaping()->Void={UserDefaults.standard.set(UpdateManager.newsIdentity,forKey:WelcomeController.newsKey)},onFinish:@escaping()->Void){
+ init(audio:SystemAudio,startup:StartupManager,initialSetup:Bool=true,playSound:Bool=true,showNews:Bool=false,directNews:Bool=false,skipIntro:Bool=false,acknowledgeNews:@escaping()->Void={UserDefaults.standard.set(UpdateManager.newsIdentity,forKey:WelcomeController.newsKey)},onFinish:@escaping()->Void){
   self.audio=audio;self.startup=startup;self.initialSetup=initialSetup;self.onFinish=onFinish;self.showNews=showNews;self.audioEnabled=playSound;self.acknowledgeNews=acknowledgeNews
   window=NSWindow(contentRect:NSRect(x:0,y:0,width:320,height:280),styleMask:[.titled,.closable,.fullSizeContentView],backing:.buffered,defer:false)
   super.init();Self.active=true;window.appearance=NSAppearance(named:.darkAqua);window.title="WirePulse";window.titleVisibility = .hidden;window.titlebarAppearsTransparent=true;window.isOpaque=false;window.backgroundColor = .clear;window.isMovableByWindowBackground=true;window.isReleasedWhenClosed=false;window.delegate=self;window.level = .floating;window.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
@@ -39,7 +39,7 @@ final class WelcomeController:NSObject,NSWindowDelegate {
   window.contentView=backdrop;root.frame=backdrop.bounds;root.autoresizingMask=[.width,.height];root.wantsLayer=true;root.layer?.backgroundColor=NSColor.black.withAlphaComponent(0.32).cgColor
   logo.image=NSImage(named:NSImage.applicationIconName);logo.imageScaling = .scaleProportionallyUpOrDown;root.addSubview(logo);name.isBezeled=false;name.drawsBackground=false;name.isEditable=false;name.textColor = .white;root.addSubview(name)
   form.orientation = .vertical;form.alignment = .leading;form.spacing=10;form.frame=NSRect(x:36,y:28,width:548,height:500);root.addSubview(form)
-  window.center();center=NSPoint(x:window.frame.midX,y:window.frame.midY);NSApp.activate(ignoringOtherApps:true);window.makeKeyAndOrderFront(nil);if directNews{showNewsPage()}else{splash(playSound:playSound)}
+  window.center();center=NSPoint(x:window.frame.midX,y:window.frame.midY);NSApp.activate(ignoringOtherApps:true);window.makeKeyAndOrderFront(nil);if directNews{showNewsPage()}else if skipIntro{showSetup()}else{splash(playSound:playSound)}
  }
  private func label(_ text:String,_ size:CGFloat=14)->NSTextField{let field=NSTextField(wrappingLabelWithString:L10n.text(text));field.font = .systemFont(ofSize:size);field.textColor = .white;field.preferredMaxLayoutWidth=548;return field}
  private func button(_ title:String,_ action:Selector)->NSButton{let b=NSButton(title:L10n.text(title),target:self,action:action);b.bezelStyle = .rounded;return b}
@@ -90,4 +90,42 @@ final class WelcomeController:NSObject,NSWindowDelegate {
  private func finishWithEffect(){guard !finishing else{return};finishing=true;music.stop();guard audioEnabled,let url=Bundle.main.url(forResource:"Shutdown",withExtension:"wav") else{window.close();return};do{player=try AVAudioPlayer(contentsOf:url);player?.play()}catch{};DispatchQueue.main.asyncAfter(deadline:.now()+0.6){[weak self] in self?.window.close()}}
  func windowShouldClose(_ sender:NSWindow)->Bool{guard expanded else{return true};if phase=="news" && !finishing{finishNews()}else{finishWithEffect()};return false}
  func windowWillClose(_ notification:Notification){timer?.invalidate();timer=nil;player?.stop();player=nil;music.stop();Self.active=false;onFinish()}
+}
+
+final class DesktopSplashView:NSView {
+ private let logo=NSImageView()
+ private let title=WelcomeName(labelWithString:"WirePulse")
+ private let start:Double
+ private var timer:Timer?
+ var centerArea:CGRect {
+  CGRect(x:bounds.midX-150,y:bounds.midY-110,width:300,height:220)
+ }
+
+ init(frame:CGRect,start:Double,finish:@escaping()->Void){
+  self.start=start
+  super.init(frame:frame)
+  autoresizingMask=[.width,.height]
+  logo.image=NSImage(named:NSImage.applicationIconName)
+  logo.imageScaling = .scaleProportionallyUpOrDown
+  title.alignment = .center
+  title.font = .systemFont(ofSize:30,weight:.bold)
+  title.textColor = .white
+  addSubview(logo);addSubview(title)
+  let timer=Timer(timeInterval:1/60,repeats:true){[weak self] timer in
+   guard let self=self else {timer.invalidate();return}
+   let elapsed=ProcessInfo.processInfo.systemUptime-self.start
+   self.title.reveal=min(1,max(0,elapsed/3.068))
+   self.alphaValue=min(1,max(0,(6.136-elapsed)/0.45))
+   if elapsed>=6.136 {timer.invalidate();finish()}
+  }
+  RunLoop.main.add(timer,forMode:.common)
+  self.timer=timer
+ }
+ required init?(coder:NSCoder){fatalError()}
+ deinit {timer?.invalidate()}
+ override func layout(){
+  super.layout()
+  logo.frame=CGRect(x:bounds.midX-55,y:bounds.midY-14,width:110,height:110)
+  title.frame=CGRect(x:bounds.midX-150,y:bounds.midY-66,width:300,height:48)
+ }
 }

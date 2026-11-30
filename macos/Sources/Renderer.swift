@@ -88,6 +88,21 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
  var width:Float=1,height:Float=1
  private func point(_ x:Float,_ y:Float)->SIMD2<Float>{SIMD2(x/width*2-1,1-y/height*2)}
  private func triangle(_ a:SIMD2<Float>,_ b:SIMD2<Float>,_ c:SIMD2<Float>,_ color:SIMD4<Float>){guard let gradient=activeGradient else{vertices.append(WireVertex(position:point(a.x,a.y),color:color));vertices.append(WireVertex(position:point(b.x,b.y),color:color));vertices.append(WireVertex(position:point(c.x,c.y),color:color));return};vertices.append(WireVertex(position:point(a.x,a.y),color:gradient.color(a,color.w)));vertices.append(WireVertex(position:point(b.x,b.y),color:gradient.color(b,color.w)));vertices.append(WireVertex(position:point(c.x,c.y),color:gradient.color(c,color.w)))}
+ private func spectrumSegment(_ x:Float,_ y:Float,_ width:Float,_ height:Float,_ color:SIMD4<Float>) {
+  let radius=min(1.25,min(width,height)/2)
+  guard radius>0 else {return}
+  let center=SIMD2(x+width/2,y+height/2)
+  let corners=[SIMD2(x+width-radius,y+height-radius),SIMD2(x+radius,y+height-radius),
+               SIMD2(x+radius,y+radius),SIMD2(x+width-radius,y+radius)]
+  var points=[SIMD2<Float>]()
+  for (index,corner) in corners.enumerated() {
+   for step in 0...3 {
+    let angle=(Float(index)+Float(step)/3)*Float.pi/2
+    points.append(corner+SIMD2(cos(angle),sin(angle))*radius)
+   }
+  }
+  for index in points.indices {triangle(center,points[index],points[(index+1)%points.count],color)}
+ }
  func rect(_ x:Float,_ y:Float,_ w:Float,_ h:Float,_ color:SIMD4<Float>){guard w>0,h>0 else{return};let a=SIMD2(x,y),b=SIMD2(x+w,y),c=SIMD2(x,y+h),d=SIMD2(x+w,y+h);triangle(a,b,c,color);triangle(c,b,d,color)}
  func line(_ a:SIMD2<Float>,_ b:SIMD2<Float>,_ thickness:Float,_ color:SIMD4<Float>){
   if max(a.x,b.x)<0 || min(a.x,b.x)>width || max(a.y,b.y)<0 || min(a.y,b.y)>height{return}
@@ -96,20 +111,23 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
  }
  private func build(width:Float,height:Float,time:Float,dt:Float){
   self.width=max(1,width);self.height=max(1,height);vertices.removeAll(keepingCapacity:true)
-  let snapshot=analyzer.snapshot(),decay=pow(Float(config.n("smoothing")),dt*60)
-  for i in 0..<64{let input=snapshot.age<0.3 && !config.paused ? snapshot.bands[i]:0;let v=min(1,max(0,input-Float(config.n("gate")))*Float(config.n("sensitivity"))*((snapshot.ranges.indices.contains(i) && snapshot.ranges[i].upperBound>20 && snapshot.ranges[i].lowerBound<160) ? Float(config.n("bass")):1));smooth[i]=v+(smooth[i]-v)*decay;if smooth[i]<0.0001{smooth[i]=0}}
+  let snapshot = analyzer.snapshot()
+  let bands = snapshot.levels(channel:config.visualAudioChannel)
+  let frames = dt * 60
+  let attack = pow(Float(0.15), frames)
+  let decay = pow(Float(0.85), (1.5 - Float(config.n("smoothing"))) * frames)
+  for i in 0..<64{let input=snapshot.age<0.3 && !config.paused ? bands[i]:0;let v=min(1,max(0,input-Float(config.n("gate")))*Float(config.n("sensitivity"))*((snapshot.ranges.indices.contains(i) && snapshot.ranges[i].upperBound>20 && snapshot.ranges[i].lowerBound<160) ? Float(config.n("bass")):1));smooth[i] = v > smooth[i] ? v + (smooth[i] - v) * attack : max(v, smooth[i] * decay);if smooth[i]<0.0001{smooth[i]=0}}
   useGradient("backgroundcolor");if !transparent && config.backgroundPath.isEmpty && config.gradient("backgroundcolor").enabled{var color=config.color("backgroundcolor").rgba;color.w=1;rect(0,0,width,height,color)};useGradient("")
   if !config.backgroundPath.isEmpty{rect(0,0,width,height,SIMD4(0,0,0,Float(config.n("dim")/100)))}
-  let beat=snapshot.age<0.8 && !config.paused ? snapshot.beat*exp(-snapshot.age*7):0
-  let ciderBpm=media?.tempoBpm ?? 0
+  let rhythm=media?.visualPulse(snapshot,soundBased:config.visualSoundBasedPulse,channel:config.visualAudioChannel) ?? (bpm:snapshot.bpm,pulse:config.visualSoundBasedPulse ? snapshot.soundPulse(channel:config.visualAudioChannel):0)
+  let beat=config.paused ? 0 : rhythm.pulse
   useGradient("bgcolor")
-  drawSpace(time:time,dt:dt,beat:beat,bpm:ciderBpm>0 ? ciderBpm:snapshot.bpm)
+  drawSpace(time:time,dt:dt,beat:beat,bpm:rhythm.bpm)
   useGradient("wirecolor")
-  let bassIndices=snapshot.ranges.indices.filter{snapshot.ranges[$0].upperBound>20 && snapshot.ranges[$0].lowerBound<160};let low=bassIndices.reduce(Float(0)){$0+smooth[$1]}/Float(max(1,bassIndices.count))
   if !config.paused{angle += dt*Float(config.n("rotation"))}
   if config.on("sphere"){
    let wanted=Int(config.n("density")),n=config.renderProfile=="Ligero" ? min(24,wanted):config.renderProfile=="Automático" ? max(min(12,wanted),Int(Double(wanted)*detail)):wanted;if n != density{makeMesh(n)}
-   let radius=height*Float(config.n("radius")/100)*(1+low*Float(config.n("pulse"))),cx=width*Float(config.n("sphereX")/100),cy=height*Float(config.n("sphereY")/100),full=config.on("fullmesh"),deformation=Float(config.n("deformation"))
+   let radius=height*Float(config.n("radius")/100)*(1+Float(beat)*Float(config.n("pulse"))),cx=width*Float(config.n("sphereX")/100),cy=height*Float(config.n("sphereY")/100),full=config.on("fullmesh"),deformation=Float(config.n("deformation"))
    let ca=cos(angle),sa=sin(angle),ct=cos(Float(0.23)),st=sin(Float(0.23))
    visibility.prepare(bands:smooth,angle:angle,radius:radius,center:SIMD2(cx,cy),deformation:deformation,full:full,width:width,height:height,margin:Float(config.n("glow")+config.n("linewidth")+2),enabled:config.on("orboptimized") && !testDisablePatchCulling)
    for i in mesh.indices where visibility.vertex(i){let p=mesh[i];let e=smooth[p.bin],ripple=sin(p.phase+time*1.7)*e,d:Float=1+deformation*(e*(full ? 0.22:0.045)+ripple*(full ? 0.16:0.025));let x=(p.x*ca-p.z*sa)*d,y=p.y*d,z=(p.x*sa+p.z*ca)*d;projected[i]=SIMD3(cx+x*radius,cy+(y*ct-z*st)*radius,z*ct+y*st)}
@@ -127,8 +145,15 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   if config.on("spectrum"){
    let x=width*Float(config.n("spectrumX")/100),y=height*Float(config.n("spectrumY")/100),h=height*Float(config.n("spectrumHeight")/100),maximum=width*Float(config.n("spectrumWidth")/100),row=h/64,step=max(4,width/240),barHeight=max(1,row*0.68)
    for i in 0..<64{let length=smooth[63-i]*maximum;peaks[i]=max(length,peaks[i]-dt*maximum*0.25)
+    if let hex = config.minimalSpectrumColor {
+     if length > 0 {rect(x,y+Float(i)*row,length,barHeight,NSColor(hex:hex).rgba)}
+     continue
+    }
     if length>0{var offset:Float=0;while offset<length{let f=offset/max(1,length);let color:SIMD4<Float>;if f<0.4{let t=f/0.4;color=SIMD4(0.34+0.38*t,1-0.14*t,0,1)}else if f<0.75{let t=(f-0.4)/0.35;color=SIMD4(0.72+0.28*t,0.86-0.47*t,0,1)}else{let t=(f-0.75)/0.25;color=SIMD4(1,0.39*(1-t),0.16*t,1)}
-     rect(x+offset,y+Float(i)*row,min(config.on("segmented") ? step-1:step,length-offset),barHeight,color);offset+=step
+     let segmentWidth=min(config.on("segmented") ? step-1:step,length-offset)
+     if config.on("segmented"){spectrumSegment(x+offset,y+Float(i)*row,segmentWidth,barHeight,color)}
+     else {rect(x+offset,y+Float(i)*row,segmentWidth,barHeight,color)}
+     offset+=step
     }}
     if peaks[i]>3{rect(x+peaks[i],y+Float(i)*row,1,barHeight,SIMD4(1,0.15,0.2,0.45))}
    }

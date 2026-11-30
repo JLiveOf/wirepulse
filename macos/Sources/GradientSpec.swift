@@ -2,22 +2,24 @@ import AppKit
 import SwiftUI
 import simd
 
+struct GradientPoint: Codable, Equatable { var offset: Double; var color: String }
+
 struct GradientSpec:Codable,Equatable {
  var enabled=false,end="#007aff",angle=0.0
- func cleaned()->GradientSpec{GradientSpec(enabled:enabled,end:NSColor(hex:end).hex,angle:angle.isFinite ? angle.truncatingRemainder(dividingBy:360):0)}
+ var stops: [GradientPoint]?
+ func palette(_ start: String) -> [GradientPoint] {
+  guard let stops, stops.count >= 2 else { return [.init(offset:0,color:start),.init(offset:1,color:end)] }
+  return stops.sorted { $0.offset < $1.offset }
+ }
+ func cleaned()->GradientSpec{GradientSpec(enabled:enabled,end:NSColor(hex:end).hex,angle:angle.isFinite ? angle.truncatingRemainder(dividingBy:360):0, stops:stops?.compactMap { point in
+  guard point.offset.isFinite else {return nil}; return GradientPoint(offset:min(1,max(0,point.offset)),color:NSColor(hex:point.color).hex)
+ })}
  func points(_ w:Double,_ h:Double)->(CGPoint,CGPoint){let a=angle * .pi/180,x=cos(a),y=sin(a),span=abs(x)*w+abs(y)*h;return(CGPoint(x:w/2-x*span/2,y:h/2-y*span/2),CGPoint(x:w/2+x*span/2,y:h/2+y*span/2))}
  func sample(_ start:SIMD4<Float>,_ x:Double,_ y:Double,_ w:Double,_ h:Double)->SIMD4<Float>{
-  let radians:Double=angle * Double.pi/180.0
-  let dx:Double=cos(radians),dy:Double=sin(radians)
-  let offset:Double=(x-w/2.0)*dx+(y-h/2.0)*dy
-  let span:Double=Swift.max(0.0001,abs(dx)*w+abs(dy)*h)
-  let fraction:Double=0.5+offset/span
-  let t:Float=Float(Swift.min(1.0,Swift.max(0.0,fraction)))
-  let endColor:SIMD4<Float>=NSColor(hex:end).rgba
-  return start+(endColor-start)*t
+  GradientSampler(self,start,Float(w),Float(h)).color(SIMD2(Float(x),Float(y)),1)
  }
 
- func shape(_ start:NSColor)->AnyShapeStyle{guard enabled else{return AnyShapeStyle(Color(nsColor:start))};let(a,b)=points(1,1);return AnyShapeStyle(LinearGradient(colors:[Color(nsColor:start),Color(nsColor:NSColor(hex:end))],startPoint:UnitPoint(x:a.x,y:a.y),endPoint:UnitPoint(x:b.x,y:b.y)))}
+ func shape(_ start:NSColor)->AnyShapeStyle{guard enabled else{return AnyShapeStyle(Color(nsColor:start))};let(a,b)=points(1,1);return AnyShapeStyle(LinearGradient(stops:palette(start.hex).map { Gradient.Stop(color:Color(nsColor:NSColor(hex:$0.color)),location:$0.offset) },startPoint:UnitPoint(x:a.x,y:a.y),endPoint:UnitPoint(x:b.x,y:b.y)))}
 }
 enum TextMotion {
  static let modes=["none","float","pulse","typewriter","scroll"]
@@ -26,7 +28,25 @@ enum TextMotion {
 
 /// Palette parsing and projection happen once per group, outside the vertex loop.
 struct GradientSampler {
- let start:SIMD4<Float>,end:SIMD4<Float>,direction:SIMD2<Float>,offset:Float,inverse:Float
- init(_ spec:GradientSpec,_ start:SIMD4<Float>,_ w:Float,_ h:Float){self.start=start;end=NSColor(hex:spec.end).rgba;let a=spec.angle * Double.pi/180.0;let d=SIMD2<Float>(Float(cos(a)),Float(sin(a)));direction=d;let span:Float=Swift.max(0.0001,abs(d.x)*w+abs(d.y)*h);inverse=1/span;offset=0.5-simd_dot(SIMD2<Float>(w/2,h/2),d)/span}
- func color(_ point:SIMD2<Float>,_ opacity:Float)->SIMD4<Float>{let factor:Float=Swift.min(1,Swift.max(0,simd_dot(point,direction)*inverse+offset));var color=start+(end-start)*factor;color.w*=opacity;return color}
+ let colors:[(offset:Float,color:SIMD4<Float>)]
+ let direction:SIMD2<Float>,offset:Float,inverse:Float
+ init(_ spec:GradientSpec,_ start:SIMD4<Float>,_ w:Float,_ h:Float){if let stops = spec.stops, stops.count >= 2 {
+   colors = stops.sorted { $0.offset < $1.offset }.map { (Float($0.offset),NSColor(hex:$0.color).rgba) }
+  } else { colors = [(0,start),(1,NSColor(hex:spec.end).rgba)] }
+  let a=spec.angle * Double.pi/180.0;let d=SIMD2<Float>(Float(cos(a)),Float(sin(a)));direction=d;let span:Float=Swift.max(0.0001,abs(d.x)*w+abs(d.y)*h);inverse=1/span;offset=0.5-simd_dot(SIMD2<Float>(w/2,h/2),d)/span}
+ func color(_ point:SIMD2<Float>,_ opacity:Float)->SIMD4<Float>{
+  let t = simd_dot(point,direction)*inverse+offset
+  var result = colors[0].color
+  for i in 1..<colors.count {
+   let a = colors[i-1], b = colors[i]
+   if t <= a.offset {break}
+   if t <= b.offset {
+    result = a.color + (b.color-a.color)*((t-a.offset)/(b.offset-a.offset))
+    break
+   }
+   result = b.color
+  }
+  result.w *= opacity
+  return result
+ }
 }

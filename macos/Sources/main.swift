@@ -43,11 +43,52 @@ if let i=CommandLine.arguments.firstIndex(of:"--layout-self-test"),CommandLine.a
  let fm=FileManager.default,temp=fm.temporaryDirectory.appendingPathComponent("wirepulse-layout-test-"+UUID().uuidString);try fm.createDirectory(at:temp,withIntermediateDirectories:true);defer{try? fm.removeItem(at:temp)}
  let package=try LayoutPackage.load(URL(fileURLWithPath:CommandLine.arguments[i+1]),destination:temp);let image=package.scene.items.first{$0.kind=="image"}!;precondition(image.x==0.125 && image.rotation==32 && fm.fileExists(atPath:image.asset));let widget=package.scene.items.first{$0.kind=="widget"}!;precondition(fm.fileExists(atPath:URL(fileURLWithPath:widget.asset).deletingLastPathComponent().appendingPathComponent("script.js").path));let config=Configuration(profile:UUID().uuidString,persistent:false);package.apply(config)
  let outputIndex=CommandLine.arguments.firstIndex(of:"--layout-output"),output=outputIndex.map{CommandLine.arguments[$0+1]} ?? temp.appendingPathComponent("roundtrip.wirepulse").path
- try LayoutPackage.export(to:URL(fileURLWithPath:output),config:config,size:CGSize(width:1920,height:1080));let round=try LayoutPackage.load(URL(fileURLWithPath:output),destination:temp);precondition(round.scene.items.count==package.scene.items.count && round.snap==package.snap);let originalBytes=try Data(contentsOf:URL(fileURLWithPath:image.asset)),roundBytes=try Data(contentsOf:URL(fileURLWithPath:round.scene.items.first{$0.kind=="image"}!.asset));precondition(originalBytes==roundBytes);if let text=round.scene.items.first(where:{$0.id=="animated-text"}){precondition(text.textAnimation=="float" && text.textSize==37 && text.textBold && text.textItalic && text.textAlign=="right" && text.gradients["color"]?.angle==135 && round.background.gradient?.angle==90)};try? fm.removeItem(at:temp);print("PASS native portable layout geometry, styles, image/video/widget resources and roundtrip");exit(0)
+ try LayoutPackage.export(to:URL(fileURLWithPath:output),config:config,size:CGSize(width:1920,height:1080));let round=try LayoutPackage.load(URL(fileURLWithPath:output),destination:temp);precondition(round.scene.items.count==config.scene?.items.count && round.snap==package.snap);if !package.background.asset.isEmpty {
+  let asset = config.scene?.items.first {$0.mediaBackground}
+  let matching = round.scene.items.first {$0.id==asset?.id}
+  if let asset, let matching {
+   precondition(asset.mediaDim==matching.mediaDim)
+   let expected=try Data(contentsOf:URL(fileURLWithPath:asset.asset))
+   let actual=try Data(contentsOf:URL(fileURLWithPath:matching.asset))
+   precondition(expected==actual)
+  }
+ };let originalBytes=try Data(contentsOf:URL(fileURLWithPath:image.asset)),roundBytes=try Data(contentsOf:URL(fileURLWithPath:round.scene.items.first{$0.kind=="image"}!.asset));precondition(originalBytes==roundBytes);if let text=round.scene.items.first(where:{$0.id=="animated-text"}){precondition(text.textAnimation=="float" && text.textSize==37 && text.textBold && text.textItalic && text.textAlign=="right" && text.gradients["color"]?.angle==135 && round.background.gradient?.angle==90)};try? fm.removeItem(at:temp);print("PASS native portable layout geometry, styles, image/video/widget resources and roundtrip");exit(0)
 }
 if let i=CommandLine.arguments.firstIndex(of:"--media-self-test"),CommandLine.arguments.count>i+1{
  for size in [CGSize(width:100,height:100),CGSize(width:1200,height:300),CGSize(width:300,height:1200)]{let viewport=CGRect(x:0,y:0,width:640,height:360),frame=BackgroundMedia.cover(size,in:viewport);precondition(frame.contains(viewport) && abs(frame.width/frame.height-size.width/size.height)<0.0001,"Background must fill without distortion or letterboxing")}
  _=NSApplication.shared;let media=BackgroundMedia(frame:CGRect(x:0,y:0,width:640,height:360));media.load(CommandLine.arguments[i+1]);let deadline=Date().addingTimeInterval(8);while media.playbackSeconds<0.2 && Date()<deadline{RunLoop.current.run(until:Date().addingTimeInterval(0.05))};precondition(media.hasVideo && media.playbackSeconds>=0.2,"Native video did not start");media.suspend(true);let before=media.playbackSeconds;RunLoop.current.run(until:Date().addingTimeInterval(0.25));precondition(abs(media.playbackSeconds-before)<0.1,"Native video did not pause");media.suspend(false);RunLoop.current.run(until:Date().addingTimeInterval(0.15));media.load("");precondition(!media.hasVideo,"Video resources retained after replacement");print("PASS AVFoundation background playback, pause, resume and replacement");exit(0)
+}
+if CommandLine.arguments.contains("--kaito-self-test") {
+ _=NSApplication.shared
+ var tempo=TempoPulse()
+ precondition(tempo.read(bpm:120,identity:"test",elapsed:0,at:0)==1)
+ precondition(tempo.read(bpm:120,identity:"test",elapsed:0,at:0.25)<0.05)
+ precondition(tempo.read(bpm:120,identity:"test",elapsed:0,at:0.5)==1)
+ let lines=SongLyrics.lrc("[00:02.00][00:09.50] First\n[00:04.25] Second")
+ precondition(lines.map(\.start)==[2,4.25,9.5] && lines.map(\.text)==["First","Second","First"])
+ let audio=SystemAudio(),media=NowPlaying()
+ let config=Configuration(profile:"kaito-test-"+UUID().uuidString,persistent:false)
+ var center=SceneItem()
+ center.kind="text";center.x=0.46;center.y=0.46;center.width=0.08;center.height=0.08
+ var side=SceneItem()
+ side.kind="image";side.x=0.01;side.y=0.01;side.width=0.05;side.height=0.05
+ var background=SceneItem()
+ background.kind="background";background.backgroundMode="custom"
+ config.scene=SceneDocument(items:[center,side,background])
+ let size=CGRect(x:0,y:0,width:1200,height:800)
+ let scene=SceneRoot(frame:size,config:config,audio:audio,media:media)
+ precondition(scene.subviews.count==3)
+ scene.splashArea=CGRect(x:450,y:290,width:300,height:220)
+ precondition(scene.subviews.filter(\.isHidden).count==1)
+ scene.splashArea=nil
+ precondition(scene.subviews.allSatisfy{!$0.isHidden})
+ var finished=false
+ let splash=DesktopSplashView(frame:size,start:ProcessInfo.processInfo.systemUptime-6.2){finished=true}
+ splash.layout()
+ RunLoop.current.run(until:Date().addingTimeInterval(0.15))
+ precondition(finished && splash.centerArea.midX==600 && splash.centerArea.midY==400)
+ print("PASS Kaito LRC timing, splash geometry and central occlusion restoration")
+ exit(0)
 }
 if CommandLine.arguments.contains("--display-surface-self-test"){
  _=NSApplication.shared
@@ -120,7 +161,7 @@ if CommandLine.arguments.contains("--scene-self-test"){
   pcm.withUnsafeBufferPointer{analyzer.ingest($0.baseAddress!,frames:count,channels:1,rate:Double(rate))};let bpm=analyzer.snapshot().bpm;precondition(abs(bpm-expected)<8,"PCM tempo estimate differs");print("PASS PCM kick audio \(expected) BPM estimated as \(bpm)")
  }
  var motion=BackgroundMotion();for _ in 0..<60{motion.advance(dt:1/60,base:20,direction:135,boost:3,beat:0,bpm:0,paused:false)};precondition(abs(motion.x+sqrt(200))<0.000001 && abs(motion.y-sqrt(200))<0.000001)
- let date=Date(timeIntervalSince1970:13*3600+5*60),oldZone=NSTimeZone.default;NSTimeZone.default=TimeZone(secondsFromGMT:0)!;precondition(ClockOverlay.text(date,hours24:true)=="13:05" && ClockOverlay.text(date,hours24:false)=="01:05 PM");NSTimeZone.default=oldZone
+ let date=Date(timeIntervalSince1970:13*3600+5*60),oldZone=NSTimeZone.default;NSTimeZone.default=TimeZone(secondsFromGMT:0)!;precondition(ClockOverlay.text(date,hours24:true)=="13:05" && ClockOverlay.text(date,hours24:false)=="01:05 PM" && ClockOverlay.text(date,hours24:true,seconds:true)=="13:05:00" && ClockOverlay.text(date,hours24:false,seconds:true)=="01:05:00 PM");NSTimeZone.default=oldZone
  print("PASS clock 12/24-hour formatting and silent constant diagonal movement with beat decay");exit(0)
 }
 if CommandLine.arguments.contains("--startup-self-test"){
@@ -170,21 +211,31 @@ if CommandLine.arguments.contains("--self-test"){
    signal.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:$0.count,channels:1,rate:rate)}
    let s=a.snapshot();precondition(abs(s.peakFrequencyHz-frequency)<=s.binWidthHz)
    precondition(s.maximumHz==rate/2 && s.peak>0.1 && s.ranges.count==64)
-   precondition(s.ranges.first!.lowerBound==0 && s.ranges.last!.upperBound==rate/2)
+   precondition(s.ranges.first!.lowerBound==20 && s.ranges.last!.upperBound==rate/2)
    for i in 1..<64{precondition(abs(s.ranges[i-1].upperBound-s.ranges[i].lowerBound)<0.000001)}
-   print("PASS \(Int(rate)) Hz: tone \(frequency) → \(s.peakFrequencyHz) Hz; full range 0–\(s.maximumHz), FFT \(s.fftSize)")
+   print("PASS \(Int(rate)) Hz: tone \(frequency) → \(s.peakFrequencyHz) Hz; full range 20–\(s.maximumHz), FFT \(s.fftSize)")
   }
  }
  let a=SpectrumAnalyzer(),rate=48000.0,n=32768
  var stereo=[Float](repeating:0,count:n*2)
  for i in 0..<n{let x=Float(sin(2*Double.pi*1000*Double(i)/rate)*0.4);stereo[i*2]=x;stereo[i*2+1] = -x}
  stereo.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:2,rate:rate)}
- let opposite=a.snapshot();precondition(opposite.peak>0.5 && abs(opposite.peakFrequencyHz-1000)<=opposite.binWidthHz)
+ let opposite=a.snapshot()
+ precondition(zip(opposite.leftBands,opposite.rightBands).allSatisfy {abs($0-$1)<0.0001})
+ for channel in 0..<2 {
+  var isolated=stereo
+  for i in 0..<n {isolated[i*2+1-channel]=0}
+  isolated.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:2,rate:rate)}
+  let frame=a.snapshot()
+  precondition((frame.levels(channel:channel == 0 ? "left":"right").max() ?? 0)>0.5)
+  precondition(frame.levels(channel:channel == 0 ? "right":"left").allSatisfy{$0==0})
+ }
+precondition(opposite.peak>0.5 && abs(opposite.peakFrequencyHz-1000)<=opposite.binWidthHz)
  stereo=[Float](repeating:0,count:n*2);stereo.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:2,rate:rate)};precondition(a.snapshot().bands.allSatisfy{$0==0})
- let dc=[Float](repeating:0.1,count:n);dc.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:1,rate:rate)};precondition(a.snapshot().bands[0]>0.5)
+ let dc=[Float](repeating:0.1,count:n);dc.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:1,rate:rate)};precondition(a.snapshot().bands.allSatisfy{$0==0})
  let nyquist=(0..<n).map{Float($0%2==0 ? 0.4:-0.4)};nyquist.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:1,rate:rate)}
  precondition(abs(a.snapshot().peakFrequencyHz-rate/2)<=a.snapshot().binWidthHz && a.snapshot().bands[63]>0)
- print("PASS: opposite-phase stereo retains energy; silence is zero; DC and Nyquist endpoints are covered")
+ print("PASS: opposite-phase stereo retains energy; silence is zero; DC is excluded and Nyquist is covered")
  exit(0)
 }
 if let index=CommandLine.arguments.firstIndex(of:"--render-preview"),CommandLine.arguments.count>index+1{

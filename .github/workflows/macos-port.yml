@@ -1,0 +1,36 @@
+name: Validate macOS port
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/kaito-beta9-macos]
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native Apple silicon app
+        run: |
+          test "$(uname -m)" = arm64
+          ./macos/build.sh
+      - name: FFT, Cider, display profiles and relocation
+        run: |
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --kaito-self-test
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --effects-self-test
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --localization-self-test
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --layout-self-test desktop/tests/fixtures/portable-layout.wirepulse --layout-output layout-roundtrip-macos.wirepulse
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --media-self-test desktop/tests/fixtures/background.mp4
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --self-test
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --widget-self-test desktop/tests/fixtures/widget.html
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --editor-self-test --gif-fixture desktop/tests/fixtures/disposal.gif
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --orb-render-self-test
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --scene-self-test
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --welcome-self-test
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --startup-self-test
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --display-profile-test
+          python3 macos/scripts/test-cider.py macos/dist/WirePulse.app/Contents/MacOS/WirePulse
+          python3 macos/scripts/test-relocation.py macos/dist/WirePulse.app
+          codesign --verify --deep --strict macos/dist/WirePulse.app
+          python3 scripts/check-localization.py
+          python3 scripts/check-parity.py

@@ -18,19 +18,42 @@ struct BrowserAudioSource {
  }
 }
 enum ProviderDetection {
- static func activeOutputBundles()->[String]{
+ static func activeOutputBundles()->[String]{activeOutputs().map(\.bundle)}
+ static func activeOutputs()->[(id:AudioObjectID,bundle:String)]{
   var address=AudioObjectPropertyAddress(mSelector:kAudioHardwarePropertyProcessObjectList,mScope:kAudioObjectPropertyScopeGlobal,mElement:kAudioObjectPropertyElementMain),size:UInt32=0
   guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject),&address,0,nil,&size)==noErr else{return []}
   guard size>0 else{return []}
   var ids=[AudioObjectID](repeating:0,count:Int(size)/MemoryLayout<AudioObjectID>.size)
   let result=ids.withUnsafeMutableBytes{AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject),&address,0,nil,&size,$0.baseAddress!)}
-  guard result==noErr else{return []};var bundles=[String]()
+  guard result==noErr else{return []};var bundles=[(id:AudioObjectID,bundle:String)]()
   for object in ids{
    var active:UInt32=0,n=UInt32(MemoryLayout<UInt32>.size);var property=AudioObjectPropertyAddress(mSelector:kAudioProcessPropertyIsRunningOutput,mScope:kAudioObjectPropertyScopeGlobal,mElement:kAudioObjectPropertyElementMain)
    guard AudioObjectGetPropertyData(object,&property,0,nil,&n,&active)==noErr,active != 0 else{continue}
    property.mSelector=kAudioProcessPropertyBundleID;var value:UnsafeRawPointer?;n=UInt32(MemoryLayout<UnsafeRawPointer?>.size)
-   if AudioObjectGetPropertyData(object,&property,0,nil,&n,&value)==noErr,let value=value{bundles.append(Unmanaged<CFString>.fromOpaque(value).takeRetainedValue() as String)}
+   if AudioObjectGetPropertyData(object,&property,0,nil,&n,&value)==noErr,let value=value{bundles.append((object,Unmanaged<CFString>.fromOpaque(value).takeRetainedValue() as String))}
   };return bundles
+ }
+ static func musicOutput(preferred:String)->[AudioObjectID]{
+  let players = ["sh.cider.electron","sh.cider","com.cidercollective.cider","com.apple.Music","com.spotify.client"]
+  let browsers = ["com.apple.Safari","com.google.Chrome","com.microsoft.edgemac","com.brave.Browser",
+                  "org.mozilla.firefox","company.thebrowser.Browser","com.apple.WebKit.WebContent"]
+  let outputs = activeOutputs()
+  let prefixes: [String]
+  switch preferred {
+  case "Apple Music": prefixes = ["com.apple.Music"]
+  case "Spotify": prefixes = ["com.spotify.client"]
+  case "Cider": prefixes = Array(players.prefix(3))
+  default: prefixes = []
+  }
+  func matching(_ prefix:String)->[AudioObjectID] {
+   outputs.filter { $0.bundle.caseInsensitiveCompare(prefix) == .orderedSame
+    || $0.bundle.lowercased().hasPrefix(prefix.lowercased()+".") }.map(\.id).sorted()
+  }
+  for prefix in prefixes + players + browsers {
+   let matches = matching(prefix)
+   if !matches.isEmpty { return matches }
+  }
+  return []
  }
  static func browser(from bundles:[String])->BrowserAudioSource?{
   let definitions:[(String,String,Bool)]=[("Safari","com.apple.Safari",true),("Google Chrome","com.google.Chrome",true),("Microsoft Edge","com.microsoft.edgemac",true),("Brave","com.brave.Browser",true),("Firefox","org.mozilla.firefox",false),("Arc","company.thebrowser.Browser",false),("Navegador WebKit","com.apple.WebKit.WebContent",false)]
