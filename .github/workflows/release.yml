@@ -99,6 +99,9 @@ jobs:
       - name: Portable cross-platform layout package
         shell: bash
         run: ./publish/WirePulse${{ matrix.rid == 'win-x64' && '.exe' || '' }} --layout-self-test tests/fixtures/portable-layout.wirepulse --layout-output layout-roundtrip.wirepulse
+      - name: Compare spectrum amplitudes with WirePulse 4.5.1
+        shell: bash
+        run: ./publish/WirePulse${{ matrix.rid == 'win-x64' && '.exe' || '' }} --spectrum-reference tests/fixtures/stable-spectrum-4.5.1.json
       - uses: actions/upload-artifact@v4
         with:
           name: layout-roundtrip-${{ matrix.rid }}
@@ -202,6 +205,7 @@ jobs:
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --layout-self-test desktop/tests/fixtures/portable-layout.wirepulse --layout-output layout-roundtrip-macos.wirepulse
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --media-self-test desktop/tests/fixtures/background.mp4
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --self-test
+          macos/dist/WirePulse.app/Contents/MacOS/WirePulse --spectrum-reference desktop/tests/fixtures/stable-spectrum-4.5.1.json
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --editor-self-test --gif-fixture desktop/tests/fixtures/disposal.gif
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --orb-render-self-test
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --scene-self-test

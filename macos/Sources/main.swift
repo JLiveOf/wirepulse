@@ -39,6 +39,34 @@ import MetalKit
 import ServiceManagement
 import ImageIO
 
+if let index=CommandLine.arguments.firstIndex(of:"--spectrum-reference"),index+1<CommandLine.arguments.count {
+ struct Reference:Decodable {
+  let rate:Int,fft:Int
+  let peak:Double,bands:[Double]
+ }
+ let fixture=try Data(contentsOf:URL(fileURLWithPath:CommandLine.arguments[index+1]))
+ for reference in try JSONDecoder().decode([Reference].self,from:fixture) {
+  let rate=Double(reference.rate)
+  let pcm=(0..<reference.rate).map { index -> Float in
+   let time=Double(index)/rate
+   let angle=2*Double.pi*time
+   let bass=0.08*cos(65*angle)
+   let mids=0.05*cos(1000*angle)
+   let treble=0.02*cos(9000*angle)
+   return Float(0.035+bass+mids+treble)
+  }
+  let analyzer=SpectrumAnalyzer()
+  pcm.withUnsafeBufferPointer{analyzer.ingest($0.baseAddress!,frames:$0.count,channels:1,rate:rate)}
+  let frame=analyzer.snapshot()
+  let error=zip(frame.bands,reference.bands).map{abs(Double($0)-$1)}.max() ?? .infinity
+  precondition(frame.bands.count==reference.bands.count && frame.fftSize==reference.fft &&
+               abs(frame.peakFrequencyHz-reference.peak)<1e-6 && error<0.0001,
+               "Stable spectrum mismatch at \(reference.rate) Hz: \(error)")
+  print("PASS WirePulse 4.5.1 spectrum matches at \(reference.rate) Hz (max error \(error))")
+ }
+ exit(0)
+}
+
 if let index=CommandLine.arguments.firstIndex(of:"--visual-layout"),index+1<CommandLine.arguments.count {
  let app=NSApplication.shared
  app.setActivationPolicy(.regular)

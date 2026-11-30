@@ -26,6 +26,7 @@ internal static class Program
 #endif
             if(Option("--layout-self-test") is string layout)return LayoutPackageTest.Run(layout,Option("--layout-output")??"layout-roundtrip.wirepulse");
             if (args.Contains("--self-test")) return SelfTest.Run();
+            if (Option("--spectrum-reference") is string reference) return SelfTest.VerifySpectrumReference(reference);
             int result;
             using(var instance = new SingleInstance(
 #if WINDOWS

@@ -5,6 +5,27 @@ namespace WirePulse;
 
 public static class SelfTest
 {
+    public static int VerifySpectrumReference(string path)
+    {
+        using var fixture=System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        foreach (var expected in fixture.RootElement.EnumerateArray())
+        {
+            int rate=expected.GetProperty("rate").GetInt32();
+            var pcm=new float[rate];
+            for(int i=0;i<pcm.Length;i++)
+                pcm[i]=(float)(.035+.08*Math.Cos(Math.Tau*65*i/rate)+.05*Math.Cos(Math.Tau*1000*i/rate)+.02*Math.Cos(Math.Tau*9000*i/rate));
+            var spectrum=new Spectrum();
+            spectrum.Push(pcm,pcm.Length,1,rate);
+            var frame=spectrum.Snapshot();
+            var reference=expected.GetProperty("bands").EnumerateArray().Select(x=>x.GetDouble()).ToArray();
+            Check(frame.Bands.Length==reference.Length && frame.FftSize==expected.GetProperty("fft").GetInt32()
+                && Math.Abs(frame.PeakHz-expected.GetProperty("peak").GetDouble())<1e-6
+                && frame.Bands.Zip(reference,(actual,wanted)=>Math.Abs(actual-wanted)).Max()<0.0001,
+                $"WirePulse 4.5.1 spectrum matches at {rate} Hz");
+        }
+        return 0;
+    }
+
     static void Check(bool ok, string message) { if (!ok) throw new Exception(message); Console.WriteLine("PASS " + message); }
     public static int Run()
     {

@@ -15,3 +15,18 @@ Baseline validation is running in [GitHub Actions](https://github.com/JLiveOf/wi
 The shared desktop self-test passed locally on Windows with .NET 10. The optimized FFT matched the independent reference within the regression tolerance at all four sample rates. NuGet reported no vulnerable packages for the checked project. The macOS GUI domain exists, but SSH screen capture returned “could not create image from display.” The CachyOS VM boots under QEMU. The Linux app still requires an X11 desktop surface.
 
 Next: implement the native Wayland desktop path, finish deterministic 4.5.1 comparisons, capture matching scenes across real sessions, verify distribution packages and review the release gate before tagging.
+
+## Physical and VM validation
+
+- Windows `003fc4c`: fixed the WinUI smoke test for scenes with hidden legacy categories. The local rerun passed editor save and discard, monitor cadence, WinUI settings, and video cadence. Inspected the WinUI editor screenshot.
+- Linux `003fc4c`: deployed the Windows cross-build to CachyOS. The self-test exited 0 in a GNOME Wayland session. A QEMU capture showed the wallpaper running through XWayland. Starting without `DISPLAY` reproduced the native Wayland release blocker.
+- macOS `b2db375`: compiled the Apple Silicon app, verified its ad-hoc signature, ran audio, effects, scene and welcome tests, and verified a DMG with `hdiutil`. Screen Sharing allowed inspection of the live desktop. The temporary build prompted for Cider Keychain access, so the complete visual test is still open. Restored the installed app after the check.
+- [CI for the WinUI test fix](https://github.com/JLiveOf/wirepulse/actions/runs/46502274711) was pending at the checkpoint.
+
+## Same-layout visual comparison
+
+- Captured the portable fixture in a 960 × 540 window on Windows, CachyOS under XWayland and macOS via Screen Sharing. The video, GIF and orb were live. WebView2 and macOS WebKit drew the widget. The unpacked CachyOS build reported a missing WebKitGTK library.
+- Repeated with a static PNG and a flat background. The orb and rotated asset align across platforms. The image opacity fix in `171fe66` visibly restored translucency on Windows and Linux. A reference image sample measured RGB 177/11/22 on Windows, 178/12/23 on Linux and 163/45/45 on Mac. Animation phases and display color profiles were uncontrolled.
+- An older Linux CI run failed on its stale 4096 FFT assertion. The integration assertion now checks the restored 8192 FFT. [CI for the opacity fix](https://github.com/JLiveOf/wirepulse/actions/runs/46504161375) was pending at the checkpoint.
+- macOS editor, Metal orb, startup, independent profiles, Cider and relocation checks passed. WebKit failed when launched directly from SSH. The graphical launch in `98cfccf` passed widget loading, audio events, transparency, suspension and the explicit result check on the physical Mac. The hosted workflow now runs the same check.
+- Mounted the local DMG read-only and verified the app signature, exact executable and build identity against the unpacked build. The Applications link resolved to `/Applications`.
