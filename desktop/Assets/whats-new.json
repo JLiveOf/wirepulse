@@ -1,9 +1,9 @@
 {
-  "version": "5.0.0-beta.10",
+  "version": "5.0.0",
   "features": [
     {
       "title": "Paridad en Windows, Linux y macOS",
-      "description": "La misma escena, propiedades y efectos están disponibles en los tres sistemas."
+      "description": "Importa y exporta diseños de escritorio entre Windows, Linux y macOS."
     },
     {
       "title": "Splash integrada en el escritorio",
@@ -14,12 +14,8 @@
       "description": "El fondo de portada se mezcla en tiempo real y sus colores se intensifican brevemente con el pulso del audio."
     },
     {
-      "title": "Pulso basado en sonido",
-      "description": "Cada objeto compatible puede elegir entre el tempo musical y la reacción directa al sonido."
-    },
-    {
-      "title": "Respuesta de audio de Kaito 6",
-      "description": "El espectro recupera las bandas, el FFT y el suavizado visual utilizados en la beta 6."
+      "title": "Respuesta de audio de WirePulse 4.5.1",
+      "description": "El espectro recupera la calibración estable y el orbe vuelve a pulsar con los graves suavizados."
     }
   ]
 }

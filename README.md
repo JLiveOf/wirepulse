@@ -18,7 +18,7 @@ An audio-reactive wallpaper for **Windows, macOS and Linux (Cinnamon X11 or GNOM
 | System | Package |
 | --- | --- |
 | Windows 10/11 x64 | `win-x64-Setup.exe` or portable `.zip` |
-| macOS 14.2+, Apple silicon | `macOS-arm64.zip` — move the app to Applications |
+| macOS 14.2+, Apple silicon | `macOS-arm64.dmg` or `macOS-arm64.zip` |
 | Linux x64, Cinnamon X11 or GNOME Wayland | `.deb` or portable `linux-x64.tar.gz` |
 
 Linux uses native GTK 3 controls; the `.deb` installs their dependencies. Portable users also need `python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-3.0` and `librsvg2-common`. Linux video backgrounds require FFmpeg. Audio and artwork may require system permissions. macOS builds are ad-hoc signed, not notarized; Windows builds are unsigned.

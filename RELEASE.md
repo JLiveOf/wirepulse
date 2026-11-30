@@ -1,9 +1,15 @@
-# WirePulse 5.0.0-beta.10 · Beta Kaito 10
+# WirePulse 5 Kaito
 
-- **Paridad multiplataforma.** Windows, Linux y macOS incluyen la misma escena, propiedades, efectos y formato de proyecto.
-- **Splash en el escritorio.** La animación ocurre dentro del fondo activo, oculta los elementos centrales y restaura la escena al terminar.
-- **Gradiente de portada líquido.** Los colores extraídos de la portada se mezclan continuamente y reaccionan al pulso.
-- **Pulso configurable por objeto.** Cada elemento compatible puede seguir el BPM o reaccionar directamente al sonido.
-- **Audio y espectro de Kaito 6.** Se restauran el agrupado de bandas, FFT, nivelado y suavizado visual de la beta 6 en los tres sistemas.
+Kaito expands the desktop editor with stereo spectrum modes, textured orbs, timed lyrics, animated artwork gradients, and photo or video backgrounds. The startup animation plays on the wallpaper and restores the scene when it ends. Portable layouts carry compatible scene objects and assets between systems.
 
-Beta para Windows x64, Linux x64 y macOS con Apple Silicon.
+The spectrum returns to the WirePulse 4.5.1 frequency bands, amplitude normalization, and smoothing. The original orb responds to smoothed bass. Background motion follows detected onsets, with tempo available to control movement.
+
+The Windows app uses WinUI 3 and supports native Direct3D and Direct2D visualization paths. macOS uses SwiftUI, AppKit, Metal, and Core Audio. Linux uses native GTK controls and PulseAudio-compatible capture, including PipeWire systems with its PulseAudio compatibility service.
+
+## Installation
+
+- **Windows 10 or 11, x64.** Run the setup executable or extract the portable ZIP.
+- **macOS 14.2 or later, Apple Silicon.** Open the disk image and drag WirePulse to Applications, or extract the ZIP and move the app there. Allow system-audio recording when prompted.
+- **Linux x64.** Install the Debian package with your package manager or extract the portable tarball and run WirePulse. FFmpeg is required for video backgrounds.
+
+Use the SHA-256 manifest to verify your download. See the repository documentation for graphics backend and desktop-session requirements.
