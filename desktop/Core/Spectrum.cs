@@ -5,6 +5,7 @@ public readonly record struct SpectrumFrame(double[] Bands, double[] Low, double
 {
     public double[]? LeftBands { get; init; }
     public double[]? RightBands { get; init; }
+    internal double OnsetPulse(double maximumAge = .8) => Age < maximumAge ? Beat * Math.Exp(-Age * 7) : 0;
     public SpectrumFrame SelectChannel(string channel) => channel switch
     {
         "left" when LeftBands != null => this with { Bands = LeftBands, Beat = 0 },

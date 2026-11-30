@@ -43,10 +43,9 @@ editors={
  'macOS':(root/'macos/Sources/Editor.swift').read_text(encoding='utf8'),
 }
 for platform,source in editors.items():
- if platform!='macOS':
-  assert 'Pulso basado en sonido' in source and 'soundBasedPulse' in source, platform+' editor is missing per-object sound pulses'
+ assert 'Pulso basado en sonido' not in source, platform+' editor still exposes the superseded BPM pulse mode'
  assert all(label in source for label in ['Gradiente de portada','Gradiente personalizado','Foto/Video']), platform+' editor is missing background modes'
-print('PASS background modes on all platforms and per-object pulse selection on Windows/Linux')
+print('PASS background modes and stable pulse controls across all three editors')
 
 workflow=(root/'.github/workflows/release.yml').read_text(encoding='utf8')
 assert 'macos:\n    needs: version\n    runs-on:' in workflow, 'macOS must build for beta releases too'

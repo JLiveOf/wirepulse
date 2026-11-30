@@ -40,6 +40,7 @@ foreach(int rate in new[]{44100,48000,96000,192000}){
  var phaseTest=new Spectrum();phaseTest.Push(antiphase,antiphase.Length,2,rate);
  double Difference(double[] a,double[] b)=>a.Zip(b,(x,y)=>Math.Abs(x-y)).Max();
  var packed=optimized.Snapshot();var leftFrame=leftReference.Snapshot();
+ if(Difference(packed.Bands,legacy.Snapshot().Bands)>1e-9)throw new Exception("Mixed spectrum differs from the stable FFT reference");
  double error=Math.Max(Difference(packed.LeftBands!,leftFrame.Bands),
   Math.Max(Difference(packed.RightBands!,rightReference.Snapshot().Bands),Difference(phaseTest.Snapshot().Bands,leftFrame.Bands)));
  if(error>1e-9)throw new Exception("Packed stereo FFT differs from independent channels: "+error);

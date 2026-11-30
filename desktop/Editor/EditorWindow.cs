@@ -81,7 +81,6 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
    }catch(Exception e){await Message("No se pudo abrir la imagen",e.Message);}};
    if(item.OrbMode=="image")properties.Children.Add(textureButton);
   }
-  if(item.SupportsPulse)Toggle("Pulso basado en sonido",item.SoundBasedPulse,v=>item.SoundBasedPulse=v);
   if(item is {IsBackground:true,BackgroundMode:"media"}){
    MediaProperties(item);
    Range("Oscurecer fondo",item.MediaDim,0,100,1,v=>item.MediaDim=v);

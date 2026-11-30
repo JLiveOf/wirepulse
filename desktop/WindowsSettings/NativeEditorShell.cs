@@ -134,7 +134,6 @@ sealed partial class NativeEditorShell {
     (g,gesture)=>Queue("editor-gradient","color",g,gesture??Guid.NewGuid().ToString("N"),target),Error,"#361870",true));
   }
   if(kind=="background")Choice("Tipo de fondo","backgroundMode",["stars","mesh","cover","custom","media"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado","Foto/Video"]);
-  if(kind is "orb" or "background" or "stars" or "mesh" or "widget")Toggle("Pulso basado en sonido",item["soundBasedPulse"]?.GetValue<bool>()==true,"soundBasedPulse");
   if(kind=="background"&&item["backgroundMode"]?.GetValue<string>()=="media"){
    string id=item["id"]!.GetValue<string>();
    string path=item["asset"]?.GetValue<string>()??"";

@@ -34,23 +34,11 @@ internal static class KaitoTest
         var isolated=new Spectrum { EstimateBpm=false,BassPulses=true };
         Require(isolated.Snapshot().Bpm==0,"Disabling BPM clears published tempo");
 
-        var pulseClock=new TempoPulse();
-        var tempoFrame=new SpectrumFrame(new double[64],new double[64],Enumerable.Repeat(200d,64).ToArray(),48000,8192,0,1,0,Bpm:120);
-        var idleTrack=new Track();
-        var first=pulseClock.Read(idleTrack,tempoFrame,0);
-        var offBeat=pulseClock.Read(idleTrack,tempoFrame with{Beat=1},.25);
-        var nextBeat=pulseClock.Read(idleTrack,tempoFrame,.5);
-        var noTempo=pulseClock.Read(idleTrack,tempoFrame with{Bpm=0,Beat=1},.75);
-        Require(first.Pulse==1&&offBeat.Pulse<.1&&nextBeat.Pulse==1&&noTempo.Pulse==0,
-            "Visual pulses follow BPM without triggering on audio onsets");
-
-        var selectedAudio=tempoFrame with{Beat=.8,LeftBands=new double[64],RightBands=new double[64]};
-        selectedAudio.RightBands![0]=.6;
-        Require(MediaService.SoundPulse(selectedAudio,"both")==.8&&MediaService.SoundPulse(selectedAudio,"left")==0&&
-            MediaService.SoundPulse(selectedAudio,"right")==.6&&MediaService.SoundPulse(selectedAudio with{Age=1},"both")==0,
-            "Sound-based pulses respect stereo selection and stop on stale audio");
-        Require(new SceneItem{Kind="orb"}.SupportsPulse&&!new SceneItem{Kind="clock"}.SupportsPulse,
-            "Pulse mode is exposed only for objects that can react");
+        var onset = new SpectrumFrame(new double[64], new double[64], new double[64], 48000, 8192, 0, 1, .2, Beat:.8);
+        Require(Math.Abs(onset.OnsetPulse() - .8 * Math.Exp(-.2 * 7)) < 1e-12 &&
+            (onset with { Age = .8 }).OnsetPulse() == 0 &&
+            (onset with { Beat = 0, Bpm = 120 }).OnsetPulse() == 0,
+            "Stable onset envelope decays, expires and stays silent with BPM alone");
 
         var cider = new Track("Cider", "Fixture", Position: 9) { CiderId = "test" };
         var desktop = new Track("Cider", "Fixture", Position: 11, Playing: true);

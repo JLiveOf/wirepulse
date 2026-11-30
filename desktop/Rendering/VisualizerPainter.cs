@@ -35,16 +35,16 @@ public sealed class VisualizerPainter : IDisposable
     {
         lock (gate)
         {
-            if (disposed) return; long start = Stopwatch.GetTimestamp(); double now = start / (double)Stopwatch.Frequency, dt = last == 0 ? 1 / 60d : Math.Clamp(now - last, 0, .1); last = now; double decay = Math.Pow(o.Smoothing, dt * 60);
-            for (int i = 0; i < 64; i++) { bool isBass = audio.High[i] > 20 && audio.Low[i] < 160; double input = audio.Age < .3 && !paused ? audio.Bands[i] : 0, v = Math.Clamp(Math.Max(0, input - o.Gate) * o.Sensitivity * (isBass ? o.Bass : 1), 0, 1); smooth[i] = v + (smooth[i] - v) * decay; if (smooth[i] < .0001) smooth[i] = 0; }
-            double beat=paused?0:audio.Beat;if(o.Space is{} background)space.Draw(canvas,width,height,now,dt,background,beat,audio.Bpm,paused,gpu,o.Profile=="Ligero");
-            if (!paused) angle += dt * o.Rotation; if (o.Sphere) Orb(canvas, width, height, now, beat, o, gpu); if (o.Spectrum) Leds(canvas, width, height, dt, o);
+            if (disposed) return; long start = Stopwatch.GetTimestamp(); double now = start / (double)Stopwatch.Frequency, dt = last == 0 ? 1 / 60d : Math.Clamp(now - last, 0, .1); last = now; double decay = Math.Pow(o.Smoothing, dt * 60), bass = 0; int bassCount = 0;
+            for (int i = 0; i < 64; i++) { bool isBass = audio.High[i] > 20 && audio.Low[i] < 160; double input = audio.Age < .3 && !paused ? audio.Bands[i] : 0, v = Math.Clamp(Math.Max(0, input - o.Gate) * o.Sensitivity * (isBass ? o.Bass : 1), 0, 1); smooth[i] = v + (smooth[i] - v) * decay; if (smooth[i] < .0001) smooth[i] = 0; if (isBass) { bass += smooth[i]; bassCount++; } }
+            double beat=paused ? 0 : audio.OnsetPulse();if(o.Space is{} background)space.Draw(canvas,width,height,now,dt,background,beat,audio.Bpm,paused,gpu,o.Profile=="Ligero");
+            if (!paused) angle += dt * o.Rotation; if (o.Sphere) Orb(canvas, width, height, now, bassCount > 0 ? bass / bassCount : 0, o, gpu); if (o.Spectrum) Leds(canvas, width, height, dt, o);
             Statistics.Backend = GraphicsBackend.Description(gpu); Statistics.Record(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         }
     }
-    void Orb(SKCanvas c, double w, double h, double time, double beat, VisualizerOptions o, bool gpu)
+    void Orb(SKCanvas c, double w, double h, double time, double bass, VisualizerOptions o, bool gpu)
     {
-        double radius = h * o.Radius / 100 * (1 + beat * o.Pulse), x = w * o.X / 100, y = h * o.Y / 100;
+        double radius = h * o.Radius / 100 * (1 + bass * o.Pulse), x = w * o.X / 100, y = h * o.Y / 100;
         if (o.OrbTexture.Length > 0 && (texture ??= new()).Draw(c, o.OrbTexture, angle, radius, x, y, o.TextureOpacity)) return;
         if (o.OrbTexture.Length > 0) o = o with { Opacity = o.Opacity * o.TextureOpacity };
         line.Shader=wireShader.Get(o.WireGradient,o.Color,w,h);var ink=line.Shader!=null?SKColors.White:o.Color;
