@@ -1,9 +1,21 @@
 {
-  "version": "5.0.1",
+  "version": "5.1.0",
   "features": [
     {
-      "title": "Vídeos de fondo sin límite de tamaño",
-      "description": "Importa vídeos de fondo grandes en Windows, Linux y macOS."
+      "title": "Editor de macOS más fluido",
+      "description": "Abre el editor y cambia de objeto con menos trabajo. La barra se alinea al borde inferior cuando se oculta el Dock."
+    },
+    {
+      "title": "Letras de Cider sincronizadas",
+      "description": "El barrido en macOS sigue las marcas de cada palabra y carga la letra de la canción correcta al cambiar de pista."
+    },
+    {
+      "title": "Nuevo diseño predeterminado",
+      "description": "El diseño inicial incluye dos espectros, reloj, tarjeta, letras y orbe sobre el fondo del sistema."
+    },
+    {
+      "title": "Pausas desde la configuración inicial",
+      "description": "Elige por separado si WirePulse pausa el fondo con ventanas maximizadas o apps a pantalla completa."
     }
   ]
 }

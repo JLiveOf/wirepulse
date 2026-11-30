@@ -654,5 +654,13 @@
   "Pulsos al ritmo de los BPM": "BPM-driven pulses",
   "Los efectos visuales siguen un compás regular a partir del tempo recibido o estimado.": "Visual effects follow a regular beat based on reported or estimated tempo.",
   "Vídeos de fondo sin límite de tamaño": "Background videos without a size limit",
-  "Importa vídeos de fondo grandes en Windows, Linux y macOS.": "Import large background videos on Windows, Linux, and macOS."
+  "Importa vídeos de fondo grandes en Windows, Linux y macOS.": "Import large background videos on Windows, Linux, and macOS.",
+  "Editor de macOS más fluido": "Smoother macOS editor",
+  "Abre el editor y cambia de objeto con menos trabajo. La barra se alinea al borde inferior cuando se oculta el Dock.": "The editor does less work on open and object selection. Its toolbar aligns to the bottom edge with the Dock hidden.",
+  "Letras de Cider sincronizadas": "Synced Cider lyrics",
+  "El barrido en macOS sigue las marcas de cada palabra y carga la letra de la canción correcta al cambiar de pista.": "On macOS, the sweep follows word timing and loads the correct lyrics when the track changes.",
+  "Nuevo diseño predeterminado": "New default layout",
+  "El diseño inicial incluye dos espectros, reloj, tarjeta, letras y orbe sobre el fondo del sistema.": "The initial layout includes two spectrum displays, a clock, a music card, lyrics, and an orb over the system wallpaper.",
+  "Pausas desde la configuración inicial": "Pause options during initial setup",
+  "Elige por separado si WirePulse pausa el fondo con ventanas maximizadas o apps a pantalla completa.": "Choose separately whether WirePulse pauses for maximized windows or fullscreen apps."
 }

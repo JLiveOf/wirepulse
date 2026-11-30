@@ -98,7 +98,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   let initialSetup=WelcomeController.needsSetup()
   let needsNews=WelcomeController.needsNews(UpdateManager.newsIdentity)
   let presentWelcome = { [weak self] in
-   guard let self, initialSetup || needsNews else{return};self.welcome=WelcomeController(audio:self.audio,startup:self.startup,initialSetup:initialSetup,showNews:needsNews,skipIntro:true,onFinish:{[weak self] in let finished=self?.welcome?.finished==true;self?.welcome=nil;if self?.audio.requested==false{self?.audio.start()};if finished{Task{await UpdateManager.shared.check()}}})
+   guard let self, initialSetup || needsNews else{return};self.welcome=WelcomeController(audio:self.audio,startup:self.startup,config:self.config,initialSetup:initialSetup,showNews:needsNews,skipIntro:true,onFinish:{[weak self] in let finished=self?.welcome?.finished==true;self?.welcome=nil;if self?.audio.requested==false{self?.audio.start()};if finished{Task{await UpdateManager.shared.check()}}})
   }
   if !diagnostic && !surfaces.isEmpty && (initialSetup || WelcomeController.showOnStartup) {
    let start=ProcessInfo.processInfo.systemUptime

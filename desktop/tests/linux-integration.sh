@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export DISPLAY=:97 XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=X-Cinnamon LIBGL_ALWAYS_SOFTWARE=1
-export XDG_CONFIG_HOME="$(mktemp -d)"
+export XDG_CONFIG_HOME="$(mktemp -d)" GSETTINGS_BACKEND=keyfile
 mkdir -p test-results
 Xvfb :97 -screen 0 1280x720x24 +extension GLX +extension Composite >test-results/xvfb.log 2>&1 &
 trap 'jobs -pr | xargs -r kill || true' EXIT
@@ -23,6 +23,7 @@ with wave.open('test-results/tone.wav','wb') as f:
 PY
 gsettings set org.cinnamon.desktop.background picture-uri "file://$PWD/test-results/system-wallpaper.png"
 gsettings set org.cinnamon.desktop.background picture-options 'zoom'
+test "$(gsettings get org.cinnamon.desktop.background picture-uri)" = "'file://$PWD/test-results/system-wallpaper.png'"
 paplay --device=wirepulse_test test-results/tone.wav &
 /usr/bin/python3 tests/mpris-fixture.py >test-results/mpris.log 2>&1 &
 ./publish/WirePulse --no-settings --probe-seconds 22 --probe-output "$PWD/test-results/status.json" --render-output "$PWD/test-results/render.png" >test-results/app.log 2>&1 &

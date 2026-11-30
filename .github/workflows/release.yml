@@ -306,7 +306,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.number }}
         shell: bash
         run: |
-          title="WirePulse 5 Kaito"
+          title="WirePulse $VERSION Kaito"
           flags=(--latest)
           if [[ "$VERSION" == *-beta.* ]]; then
             beta_number=${VERSION##*.}

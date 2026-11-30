@@ -1,10 +1,9 @@
-# WirePulse 5.0.1 Kaito
+# WirePulse 5.1.0 Kaito
 
-This hotfix removes the import size limit for background videos on Windows, Linux, and macOS. Video format support and the portable layout packaging limits still apply.
-
-Kaito expands the desktop editor with stereo spectrum modes, textured orbs, timed lyrics, animated artwork gradients, and photo or video backgrounds. The startup animation plays on the wallpaper and restores the scene when it ends. Portable layouts carry compatible scene objects and assets between systems.
-
-The spectrum returns to the WirePulse 4.5.1 frequency bands, amplitude normalization, and smoothing. The original orb responds to smoothed bass. Background motion follows detected onsets, with tempo available to control movement.
+- The macOS editor does less work when opening and switching objects. Its toolbar sits at the bottom of the display in editing mode.
+- macOS uses the Windows lyric sweep and row style. Cider timing drives the highlight and stale lyrics are discarded on track changes.
+- New installs and resets use a shared layout with two spectrum displays, the music card, a clock, lyrics, and an orb over the system wallpaper.
+- Setup and Performance settings offer separate switches for maximized windows and fullscreen apps on all three platforms.
 
 The Windows app uses WinUI 3 and supports native Direct3D and Direct2D visualization paths. macOS uses SwiftUI, AppKit, Metal, and Core Audio. Linux uses native GTK controls and PulseAudio-compatible capture, including PipeWire systems with its PulseAudio compatibility service.
 

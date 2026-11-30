@@ -16,6 +16,7 @@ final class WelcomeController:NSObject,NSWindowDelegate {
  let window:NSWindow
  private let root=NSView(),logo=NSImageView(),name=WelcomeName(labelWithString:"WirePulse"),form=NSStackView()
  private let audio:SystemAudio,startup:StartupManager,onFinish:()->Void,initialSetup:Bool,showNews:Bool,audioEnabled:Bool
+ private let config:Configuration?
  private let music=SetupMusic()
  private(set) var phase="intro"
  private(set) var newsAcknowledged=false
@@ -26,9 +27,9 @@ final class WelcomeController:NSObject,NSWindowDelegate {
  private var timer:Timer?,player:AVAudioPlayer?,permissionStatus:NSTextField?,setup=false,completed=false,transitionStart:Double?,introStart=0.0,introDuration=6.136
  private let introNameWidth=("WirePulse" as NSString).size(withAttributes:[.font:NSFont.systemFont(ofSize:30,weight:.bold)]).width
  private var center=NSPoint.zero
- private var startToggle:NSButton?,updatesToggle:NSButton?,splashToggle:NSButton?,channel:NSPopUpButton?,errorLabel:NSTextField?
- init(audio:SystemAudio,startup:StartupManager,initialSetup:Bool=true,playSound:Bool=true,showNews:Bool=false,directNews:Bool=false,skipIntro:Bool=false,acknowledgeNews:@escaping()->Void={UserDefaults.standard.set(UpdateManager.newsIdentity,forKey:WelcomeController.newsKey)},onFinish:@escaping()->Void){
-  self.audio=audio;self.startup=startup;self.initialSetup=initialSetup;self.onFinish=onFinish;self.showNews=showNews;self.audioEnabled=playSound;self.acknowledgeNews=acknowledgeNews
+ private var startToggle:NSButton?,updatesToggle:NSButton?,splashToggle:NSButton?,fullscreenToggle:NSButton?,maximizedToggle:NSButton?,channel:NSPopUpButton?,errorLabel:NSTextField?
+ init(audio:SystemAudio,startup:StartupManager,config:Configuration?=nil,initialSetup:Bool=true,playSound:Bool=true,showNews:Bool=false,directNews:Bool=false,skipIntro:Bool=false,acknowledgeNews:@escaping()->Void={UserDefaults.standard.set(UpdateManager.newsIdentity,forKey:WelcomeController.newsKey)},onFinish:@escaping()->Void){
+  self.audio=audio;self.startup=startup;self.config=config;self.initialSetup=initialSetup;self.onFinish=onFinish;self.showNews=showNews;self.audioEnabled=playSound;self.acknowledgeNews=acknowledgeNews
   window=NSWindow(contentRect:NSRect(x:0,y:0,width:320,height:280),styleMask:[.titled,.closable,.fullSizeContentView],backing:.buffered,defer:false)
   super.init();Self.active=true;window.appearance=NSAppearance(named:.darkAqua);window.title="WirePulse";window.titleVisibility = .hidden;window.titlebarAppearsTransparent=true;window.isOpaque=false;window.backgroundColor = .clear;window.isMovableByWindowBackground=true;window.isReleasedWhenClosed=false;window.delegate=self;window.level = .floating;window.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
   window.standardWindowButton(.closeButton)?.isHidden=true;window.standardWindowButton(.miniaturizeButton)?.isHidden=true;window.standardWindowButton(.zoomButton)?.isHidden=true
@@ -69,10 +70,16 @@ final class WelcomeController:NSObject,NSWindowDelegate {
   startup.refresh();let start=NSButton(checkboxWithTitle:L10n.text("Abrir WirePulse al iniciar sesión"),target:nil,action:nil);start.state=startup.enabled ? .on:.off;startToggle=start;form.addArrangedSubview(start)
   let updates=NSButton(checkboxWithTitle:L10n.text("Comprobar actualizaciones automáticamente"),target:nil,action:nil);updates.state=UpdateManager.shared.preferences.automatic ? .on:.off;updatesToggle=updates;form.addArrangedSubview(updates)
   let splash=NSButton(checkboxWithTitle:L10n.text("Mostrar la splash en cada inicio"),target:nil,action:nil);splash.state=Self.showOnStartup ? .on:.off;splashToggle=splash;form.addArrangedSubview(splash)
+  let fullscreen=NSButton(checkboxWithTitle:L10n.text("Pausar con una app a pantalla completa"),target:nil,action:nil)
+  fullscreen.state=(config?.on("pausefullscreen") ?? true) ? .on:.off
+  fullscreenToggle=fullscreen;form.addArrangedSubview(fullscreen)
+  let maximized=NSButton(checkboxWithTitle:L10n.text("Pausar con una ventana maximizada"),target:nil,action:nil)
+  maximized.state=(config?.on("pausemaximized") ?? true) ? .on:.off
+  maximizedToggle=maximized;form.addArrangedSubview(maximized)
   form.addArrangedSubview(label("Canal de actualizaciones"));let picker=NSPopUpButton();picker.addItems(withTitles:[L10n.text("Estable"),L10n.text("Beta (prereleases)")]);picker.selectItem(at:UpdateManager.shared.preferences.channel=="beta" ? 1:0);channel=picker;form.addArrangedSubview(picker)
   form.addArrangedSubview(label("Puedes cambiar estas opciones más adelante en Ajustes."));let error=label("");error.textColor = .systemOrange;errorLabel=error;form.addArrangedSubview(error);let finish=button(showNews ? "Continuar":"Empezar",#selector(save));finish.keyEquivalent="\r";form.addArrangedSubview(footer(finish));expand()
  }
- @objc private func save(){let desired=startToggle?.state == .on;if desired != startup.enabled{startup.setEnabled(desired)};guard startup.enabled==desired else{errorLabel?.stringValue=L10n.text(startup.note);return};UpdateManager.shared.configure(channel:channel?.indexOfSelectedItem==1 ? "beta":"stable",automatic:updatesToggle?.state == .on);guard UpdateManager.shared.lastSaveSucceeded else{errorLabel?.stringValue=UpdateManager.shared.status;return};Self.showOnStartup=splashToggle?.state == .on;UserDefaults.standard.set(UpdateManager.installed,forKey:Self.versionKey);UserDefaults.standard.set(true,forKey:"hasLaunched");UserDefaults.standard.set(true,forKey:"startupPrompted");completed=true;if showNews{showNewsPage()}else{finishWithEffect()}}
+ @objc private func save(){let desired=startToggle?.state == .on;if desired != startup.enabled{startup.setEnabled(desired)};guard startup.enabled==desired else{errorLabel?.stringValue=L10n.text(startup.note);return};UpdateManager.shared.configure(channel:channel?.indexOfSelectedItem==1 ? "beta":"stable",automatic:updatesToggle?.state == .on);guard UpdateManager.shared.lastSaveSucceeded else{errorLabel?.stringValue=UpdateManager.shared.status;return};config?.values["pausefullscreen"]=fullscreenToggle?.state == .on ? 1:0;config?.values["pausemaximized"]=maximizedToggle?.state == .on ? 1:0;Self.showOnStartup=splashToggle?.state == .on;UserDefaults.standard.set(UpdateManager.installed,forKey:Self.versionKey);UserDefaults.standard.set(true,forKey:"hasLaunched");UserDefaults.standard.set(true,forKey:"startupPrompted");completed=true;if showNews{showNewsPage()}else{finishWithEffect()}}
  @objc private func toggleMusic(){music.muted.toggle();musicButton?.title=L10n.text(music.muted ? "Activar música":"Silenciar música")}
  private func footer(_ finish:NSButton)->NSStackView{let mute=button(music.muted ? "Activar música":"Silenciar música",#selector(toggleMusic));musicButton=mute;let row=NSStackView(views:[mute,finish]);row.orientation = .horizontal;row.spacing=12;return row}
  private func expand(){player?.stop();player=nil;if audioEnabled{music.start()};form.isHidden=false;form.alphaValue=0;name.reveal=1;window.standardWindowButton(.closeButton)?.isHidden=false;fadeOnly=expanded;if !expanded{center=NSPoint(x:window.frame.midX,y:window.frame.midY);expanded=true};transitionStart=ProcessInfo.processInfo.systemUptime;timer?.invalidate();timer=Timer.scheduledTimer(withTimeInterval:1.0/60,repeats:true){[weak self] _ in self?.animate()}}
