@@ -60,7 +60,7 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
   var actions=new WrapPanel{ItemSpacing=6,LineSpacing=6};Button(actions,"Eliminar",Delete);if(!item.IsBackground){foreach(var (label,direction) in FlipActions)Button(actions,label,()=>Flip(item,direction));Button(actions,"Centrar",()=>{Checkpoint();item.X=(1-item.Width)/2;item.Y=(1-item.Height)/2;Changed();});Button(actions,"Encajar",()=>{Checkpoint();var r=item.Bounds(canvas.Bounds.Size);double scale=Math.Min(canvas.Bounds.Width*.85/r.Width,canvas.Bounds.Height*.85/r.Height);r=new Rect((canvas.Bounds.Width-r.Width*scale)/2,(canvas.Bounds.Height-r.Height*scale)/2,r.Width*scale,r.Height*scale);item.SetBounds(r,canvas.Bounds.Size);Changed();});Button(actions,"Al frente",()=>{Checkpoint();Document.Items.Remove(item);Document.Items.Add(item);Changed(true);});Button(actions,"Al fondo",()=>{Checkpoint();Document.Items.Remove(item);Document.Items.Insert(0,item);Changed(true);});}properties.Children.Add(actions);
   if(item.Kind=="text")Text("Texto",item.Text,x=>item.Text=x,true);
   var textSolid=ColorDialog.Button(this,item.Color,x=>{Checkpoint();item.Color=x;Changed();});
-  if(item.Kind is "text" or "lyrics")properties.Children.Add(textSolid);
+  if(item.Kind=="text")properties.Children.Add(textSolid);
   if(item.Kind is "text" or "clock"){Label("Fuente");var fonts=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=new[]{"System"}.Concat(FontManager.Current.SystemFonts.Select(x=>x.Name)).Distinct().OrderBy(x=>x),SelectedItem=item.Font,HorizontalAlignment=HorizontalAlignment.Stretch};fonts.SelectionChanged+=(_,_)=>{Checkpoint();item.Font=fonts.SelectedItem?.ToString()??"System";Changed();};properties.Children.Add(fonts);}
   int generalCount=properties.Children.Count;
   if(item.IsBackground)Choice("Tipo de fondo",["stars","mesh","cover","custom","media"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado","Foto/Video"],item.BackgroundMode,v=>item.BackgroundMode=v);
@@ -88,7 +88,15 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
    Range("Intensidad del pulso",item.MediaPulseIntensity,0,100,1,v=>item.MediaPulseIntensity=v);
   }
   if(item is {IsBackground:true,BackgroundMode:"custom"})properties.Children.Add(GradientEditor.Create(this,()=>item.Gradients.GetValueOrDefault("color")??new(true),g=>{item.Gradients["color"]=g;Changed();},Checkpoint,"#361870",true));
-  if(item.Kind=="lyrics")Toggle("Ocultar si no se encuentra la letra",item.HideMissingLyrics,v=>item.HideMissingLyrics=v);
+  if(item.Kind=="lyrics"){
+   Toggle("Ocultar si no se encuentra la letra",item.HideMissingLyrics,v=>item.HideMissingLyrics=v);
+   Range("Tamaño de texto (0 = automático)",item.TextSize,0,512,1,v=>item.TextSize=v);
+   var colorGroup=new StackPanel{Spacing=4};
+   colorGroup.Children.Add(new TextBlock{Text=L10n.Text("Color del texto")});
+   colorGroup.Children.Add(textSolid);
+   properties.Children.Add(colorGroup);
+   properties.Children.Add(GradientEditor.Create(this,()=>item.Gradients.GetValueOrDefault("color")??new(),g=>{item.Gradients["color"]=g;Changed();},Checkpoint,item.Color,gradientState:on=>colorGroup.IsVisible=!on));
+  }
   string group=item.Kind switch{"orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
   foreach(var spec in draft.Specs.Where(s=>s.Group==group&&item.ShowsStyle(s.Key)&&!LayoutKeys.Contains(s.Key)&&s.Kind!="image"&&s.Key is not("sphere" or "spectrum" or "card" or "clockshow" or "bgshow"))){var value=item.Style.GetValueOrDefault(spec.Key)??spec.Value;
    if(spec.Kind=="color"){
@@ -101,7 +109,7 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
    else if(spec.Kind is "bool" or "toggle"){bool on=value is JsonValue v&&(v.TryGetValue<bool>(out var b)?b:v.TryGetValue<double>(out var n)&&n>.5);Toggle(spec.Title,on,x=>item.Style[spec.Key]=JsonValue.Create(x));}
    else if(spec.Kind=="slider")Range(spec.Title,value?.GetValue<double>()??0,spec.Min,spec.Max,spec.Step,x=>item.Style[spec.Key]=JsonValue.Create(x));
   }
-  if(item.Kind is "text" or "lyrics"){
+  if(item.Kind=="text"){
    properties.Children.Add(GradientEditor.Create(this,()=>item.Gradients.GetValueOrDefault("color")??new(),g=>{item.Gradients["color"]=g;Changed();},Checkpoint,item.Color,gradientState:on=>textSolid.IsVisible=!on));
    Range("Tamaño de texto (0 = automático)",item.TextSize,0,512,1,v=>item.TextSize=v);Toggle("Negrita",item.TextBold,v=>item.TextBold=v);Toggle("Cursiva",item.TextItalic,v=>item.TextItalic=v);
   }
