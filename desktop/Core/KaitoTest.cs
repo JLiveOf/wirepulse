@@ -14,6 +14,16 @@ internal static class KaitoTest
             && defaults.Items.All(item => item.Asset.Length == 0 && !item.Style.ContainsKey("backgroundimage")),
             "The shared default layout uses the system wallpaper and contains no local assets");
 
+        var bounds = new PixelRect(0, 0, 1920, 1080);
+        var work = new PixelRect(0, 0, 1920, 1040);
+        var fullscreenWindow = new LinuxCoverage.Window(bounds, Fullscreen: true, Maximized: true, Work: work);
+        var maximizedWindow = new LinuxCoverage.Window(work, Fullscreen: false, Maximized: true, Work: work);
+        Require(LinuxCoverage.Reason(bounds, false, true, [fullscreenWindow]) == ""
+            && LinuxCoverage.Reason(bounds, true, false, [fullscreenWindow]) == "pantalla completa"
+            && LinuxCoverage.Reason(bounds, true, false, [maximizedWindow]) == ""
+            && LinuxCoverage.Reason(bounds, false, true, [maximizedWindow]) == "ventana maximizada",
+            "Linux fullscreen and maximized pause preferences are independent");
+
         foreach (int channel in new[] { 0, 1 })
         {
             var spectrum = new Spectrum();

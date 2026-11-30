@@ -8,9 +8,14 @@ enum DisplayPolicy {
   let top=NSScreen.screens.first?.frame.maxY ?? 0,full=quartz(screen.frame,desktopTop:top),work=quartz(screen.visibleFrame,desktopTop:top)
   for window in windows{
    guard (window[kCGWindowOwnerPID as String] as? Int) != Int(ProcessInfo.processInfo.processIdentifier),window[kCGWindowLayer as String] as? Int==0,(window[kCGWindowAlpha as String] as? Double ?? 1)>0,let raw=window[kCGWindowBounds as String] as? [String:Any],let rect=CGRect(dictionaryRepresentation:raw as CFDictionary) else{continue}
-   if covers(rect,full){if config.on("pausefullscreen"){return "pantalla completa"}}
-   else if config.on("pausemaximized") && covers(rect,work){return "ventana maximizada"}
+   let coverage=reason(window:rect,full:full,work:work,
+    fullscreen:config.on("pausefullscreen"),maximized:config.on("pausemaximized"))
+   if !coverage.isEmpty {return coverage}
   }
   return ""
+ }
+ static func reason(window:CGRect,full:CGRect,work:CGRect,fullscreen:Bool,maximized:Bool)->String {
+  if covers(window,full) {return fullscreen ? "pantalla completa":""}
+  return maximized && covers(window,work) ? "ventana maximizada":""
  }
 }
