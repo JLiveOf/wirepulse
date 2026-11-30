@@ -5,13 +5,17 @@ namespace WirePulse;
 
 internal static class DesktopWallpaper
 {
-    public static async Task<string> ImportAsync()
+    public static async Task<string> ImportAsync() => await LoadAsync(copy: true)
+        ?? throw new InvalidOperationException(L10n.Text("No se encontró una imagen de fondo del escritorio."));
+
+    public static Task<string?> CurrentAsync() => LoadAsync(copy: false);
+
+    static async Task<string?> LoadAsync(bool copy)
     {
         string? path = OperatingSystem.IsWindows() ? ReadWindows() : await ReadLinux();
-        if (path == null)
-            throw new InvalidOperationException(L10n.Text("No se encontró una imagen de fondo del escritorio."));
+        if (path == null) return null;
         using (var codec = SkiaSharp.SKCodec.Create(path))
-            if (codec != null) return await AssetStore.ImportMediaAsync(path);
+            if (codec != null) return copy ? await AssetStore.ImportMediaAsync(path) : path;
 
         // Some GNOME themes ship wallpapers as JPEG XL, which Skia may not decode.
         if (!OperatingSystem.IsLinux())

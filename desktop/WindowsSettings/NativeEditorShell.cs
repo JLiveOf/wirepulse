@@ -130,7 +130,7 @@ sealed partial class NativeEditorShell {
   if(kind=="text"){TextInput("Texto","text",item["text"]!.GetValue<string>(),true);ColorInput("Color del texto","color",item["color"]!.GetValue<string>(),false);}
   if(kind is "text" or "clock"){properties.Children.Add(Label("Fuente"));using var fonts=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts");var names=new[]{"System","Segoe UI","Arial","Consolas"}.Concat(fonts?.GetValueNames().Select(x=>x.Replace(" (TrueType)","").Replace(" (OpenType)",""))??[]).Distinct().Order().ToArray();var picker=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=names,SelectedItem=item["font"]!.GetValue<string>(),HorizontalAlignment=HorizontalAlignment.Stretch};picker.SelectionChanged+=async(_,_)=>{if(!updating&&picker.SelectedItem is string font)await Send(Command("editor-property","font",JsonValue.Create(font)));};properties.Children.Add(picker);}
   void Choice(string label,string key,string[] ids,string[] names){properties.Children.Add(Label(label));var choice=new ComboBox{ItemsSource=names,ItemTemplate=LocalizedChoices.Template,SelectedIndex=Array.IndexOf(ids,item[key]?.GetValue<string>()??ids[0]),HorizontalAlignment=HorizontalAlignment.Stretch};choice.SelectionChanged+=async(_,_)=>{if(!updating&&choice.SelectedIndex>=0)await Send(Command("editor-property",key,JsonValue.Create(ids[choice.SelectedIndex])));};properties.Children.Add(choice);}
-  if(kind=="background")Choice("Tipo de fondo","backgroundMode",["stars","mesh","cover","custom","media"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado","Foto/Video"]);
+  if(kind=="background")Choice("Tipo de fondo","backgroundMode",["stars","mesh","cover","custom","media","desktop"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado","Foto/Video","Fondo del sistema"]);
   if(kind=="background"&&item["backgroundMode"]?.GetValue<string>()=="custom"){
    string target=selected;
    properties.Children.Add(GradientControls.Create(item["gradients"]?["color"]?.AsObject(),()=>panelRoot.XamlRoot,
@@ -157,6 +157,8 @@ sealed partial class NativeEditorShell {
     properties.Children.Add(clear);
    }
    properties.Children.Add(Label("Los vídeos se reproducen en bucle y sin audio.",true));
+  }
+  if(kind=="background"&&item["backgroundMode"]?.GetValue<string>() is "media" or "desktop"){
    Range("Oscurecer fondo","mediaDim",item["mediaDim"]?.GetValue<double>()??0,0,100,1,false);
    Toggle("Pulso de brillo",item["mediaPulse"]?.GetValue<bool>()==true,"mediaPulse");
    Range("Intensidad del pulso","mediaPulseIntensity",item["mediaPulseIntensity"]?.GetValue<double>()??45,0,100,1,false);

@@ -7,6 +7,13 @@ internal static class KaitoTest
 {
     internal static void Run()
     {
+        var defaults = SceneDocument.CreateDefault();
+        Require(defaults.Items.Select(item => item.Kind).SequenceEqual(
+            new[] { "background", "spectrum", "card", "clock", "lyrics", "spectrum", "orb" })
+            && defaults.Items[0].BackgroundMode == "desktop"
+            && defaults.Items.All(item => item.Asset.Length == 0 && !item.Style.ContainsKey("backgroundimage")),
+            "The shared default layout uses the system wallpaper and contains no local assets");
+
         foreach (int channel in new[] { 0, 1 })
         {
             var spectrum = new Spectrum();

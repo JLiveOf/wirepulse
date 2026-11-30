@@ -72,7 +72,7 @@ background.layer?.backgroundColor=config.gradient("backgroundcolor").enabled ? N
  func close(){suspend(true);window.orderOut(nil);window.close()}
 }
 final class AppDelegate:NSObject,NSApplicationDelegate{
- let config=Configuration(),audio=SystemAudio(),media=NowPlaying(),startup=StartupManager()
+ let config=Configuration(installDefaultScene:true),audio=SystemAudio(),media=NowPlaying(),startup=StartupManager()
  private var welcome:WelcomeController?
  private var editorWindow:SceneEditorWindow?
  private var surfaces=[WallpaperSurface](),item:NSStatusItem!,settingsWindow:NSWindow?,timer:Timer?,subscriptions=Set<AnyCancellable>(),observers=[NSObjectProtocol](),resumeAudio=false,displayProfiles=[String:Configuration](),lastIndependent=false,sessionSuspended=false

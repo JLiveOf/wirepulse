@@ -27,7 +27,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
   var style = [String: SceneValue]()
   mutating func cleanEffects(){textSize=textSize.isFinite ? min(512,max(0,textSize)):0;textSpeed=textSpeed.isFinite ? min(5,max(0.1,textSpeed)):1;textDistance=textDistance.isFinite ? min(200,max(0,textDistance)):12;if !TextMotion.modes.contains(textAnimation){textAnimation="none"};if !["left","center","right"].contains(textAlign){textAlign="center"};gradients=Dictionary(uniqueKeysWithValues:gradients.prefix(32).map{($0.key,$0.value.cleaned())})}
   mutating func normalizeModes() {
-    if !["stars","mesh","cover","custom","media"].contains(backgroundMode) {backgroundMode="stars"}
+    if !["stars","mesh","cover","custom","media","desktop"].contains(backgroundMode) {backgroundMode="stars"}
     if !["original","minimal"].contains(spectrumMode) {spectrumMode="original"}
     if !["original","image"].contains(orbMode) {orbMode="original"}
     if !["both","left","right"].contains(audioChannel) {audioChannel="both"}
@@ -127,6 +127,11 @@ enum SceneValue: Codable, Equatable {
   }
 }
 struct SceneDocument: Codable, Equatable {
+  static func createDefault()->SceneDocument? {
+    guard let url=Bundle.main.url(forResource:"default-scene",withExtension:"json"),
+          let data=try? Data(contentsOf:url) else {return nil}
+    return try? JSONDecoder().decode(SceneDocument.self,from:data)
+  }
   var version = 1, items = [SceneItem]()
   static let kinds = [
     ("orb", "Orbe"), ("spectrum", "Espectro"), ("card", "Tarjeta musical"), ("clock", "Reloj"),
@@ -307,6 +312,14 @@ final class SceneNode: NSView {
     layer?.masksToBounds = true
   }
   required init?(coder: NSCoder) { fatalError() }
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    if item?.renderingKind=="desktop" {loadSystemWallpaper()}
+  }
+  private func loadSystemWallpaper() {
+    guard let screen=window?.screen,let background=child as? BackgroundMedia else {return}
+    background.load(NSWorkspace.shared.desktopImageURL(for:screen)?.path ?? "")
+  }
   func apply(_ input: SceneItem) {var next=input;next.cleanEffects()
     clipsToBounds = next.kind != "orb"
     layer?.masksToBounds = next.kind != "orb"
@@ -343,9 +356,9 @@ final class SceneNode: NSView {
       self.signature = signature;previousSize = .zero;previousFrame = .null
       child?.removeFromSuperview();metal?.isPaused=true;metal=nil;renderer=nil;widget=nil;child=nil
       proxy.scene=nil;proxy.backgroundPath=""
-      if next.mediaBackground {
+      if next.mediaBackground || renderKind=="desktop" {
         let view = BackgroundMedia(frame:bounds)
-        view.load(next.asset)
+        if renderKind=="media" {view.load(next.asset)}
         child = view
       } else if next.kind == "background" && ["cover","custom"].contains(renderKind) {
         child = NSHostingView(rootView: SceneGradientBackground(media:media,audio:audio.analyzer,item:next))
@@ -404,6 +417,7 @@ final class SceneNode: NSView {
     if proxy.gradients != next.gradients{proxy.gradients=next.gradients}
     (child as? AnimatedTextView)?.update(next)
     (child as? PulsingOrbView)?.update(channel:next.audioChannel,strength:proxy.n("pulse"))
+    if rebuild && renderKind=="desktop" {loadSystemWallpaper()}
     (child as? BackgroundMedia)?.setEffects(dim:next.mediaDim/100,pulse:next.mediaPulse ? next.mediaPulseIntensity/100 : 0,audio:audio.analyzer)
     if let host = child as? NSHostingView<SceneGradientBackground>, host.rootView.item != next {
       host.rootView = SceneGradientBackground(media:media,audio:audio.analyzer,item:next)

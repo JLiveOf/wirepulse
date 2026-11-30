@@ -204,6 +204,11 @@ if CommandLine.arguments.contains("--editor-self-test"){
  print("PASS native editor draft isolation, duplicate/undo/redo/save, mouse drag/resize, snapping, canvas hit testing and retained scene nodes");exit(0)
 }
 if CommandLine.arguments.contains("--scene-self-test"){
+ let defaults=SceneDocument.createDefault()
+ precondition(defaults?.items.map(\.kind)==["background","spectrum","card","clock","lyrics","spectrum","orb"])
+ precondition(defaults?.items.first?.backgroundMode=="desktop")
+ precondition(defaults?.items.allSatisfy{$0.asset.isEmpty && $0.style["backgroundimage"]==nil}==true)
+ print("PASS shared default layout and system wallpaper mode")
  let lyricsMotion=LyricMotion(lines:[
   LyricLine(start:0,end:1,text:"One",words:[]),
   LyricLine(start:1,end:2,text:"Two",words:[])

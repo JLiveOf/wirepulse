@@ -19,7 +19,7 @@ public sealed class SceneItem {
  public double CoverBrightness { get; set; } = 80;
  public bool ShowsStyle(string key) => Kind switch
  {
-     "background" when BackgroundMode is "cover" or "custom" or "media" => false,
+     "background" when BackgroundMode is "cover" or "custom" or "media" or "desktop" => false,
      "background" when BackgroundMode == "mesh" => key != "bgdensity",
      "background" or "stars" => key != "bgspacing",
      "mesh" => key != "bgdensity",
@@ -44,6 +44,13 @@ public sealed class SceneItem {
 }
 public sealed class SceneDocument {
  public int Version{get;set;}=1;public List<SceneItem> Items{get;set;}=[];
+ public static SceneDocument CreateDefault(){
+  using var data=typeof(SceneDocument).Assembly.GetManifestResourceStream("WirePulse.Assets.default-scene.json")
+   ?? throw new InvalidOperationException("Missing default scene.");
+  var scene=JsonSerializer.Deserialize<SceneDocument>(data,new JsonSerializerOptions{PropertyNameCaseInsensitive=true})!;
+  scene.Sanitize();
+  return scene;
+ }
  public SceneDocument Clone()=>JsonSerializer.Deserialize<SceneDocument>(JsonSerializer.Serialize(this))!;
  public void Sanitize(){Items=Items.Where(x=>SceneKinds.Contains(x.Kind)).Take(256).OrderBy(x=>!x.IsBackground).ToList();var ids=new HashSet<string>();foreach(var x in Items){
  if(x.Kind is "stars" or "mesh" && Math.Abs(x.X)<.001 && Math.Abs(x.Y)<.001 &&
@@ -52,7 +59,7 @@ public sealed class SceneDocument {
  }
  x.CoverBrightness=Finite(x.CoverBrightness,0,100,80);
  if(x.IsBackground){x.X=x.Y=x.Rotation=0;x.Width=x.Height=1;x.MediaDim=Finite(x.MediaDim,0,100,0);x.MediaPulseIntensity=Finite(x.MediaPulseIntensity,0,100,45);}
- if(x.BackgroundMode is not ("stars" or "mesh" or "cover" or "custom" or "media"))x.BackgroundMode="stars";
+ if(x.BackgroundMode is not ("stars" or "mesh" or "cover" or "custom" or "media" or "desktop"))x.BackgroundMode="stars";
  if(x.SpectrumMode is not ("original" or "minimal"))x.SpectrumMode="original";
  if(x.OrbMode is not ("original" or "image"))x.OrbMode="original";
  if(x.AudioChannel is not ("both" or "left" or "right"))x.AudioChannel="both";

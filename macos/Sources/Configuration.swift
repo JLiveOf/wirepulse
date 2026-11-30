@@ -86,7 +86,7 @@ final class Configuration: ObservableObject {
  @Published var paused = false
  @Published var scene:SceneDocument? {didSet{if persistent{if let scene=scene,let data=try? JSONEncoder().encode(scene){UserDefaults.standard.set(data,forKey:storagePrefix+"scene")}else{UserDefaults.standard.removeObject(forKey:storagePrefix+"scene")}}}}
  @Published var editorSnap:Bool {didSet{if persistent{UserDefaults.standard.set(editorSnap,forKey:storagePrefix+"editorSnap")}}}
- init(profile:String="",template:Configuration?=nil,persistent:Bool=true) {
+ init(profile:String="",template:Configuration?=nil,persistent:Bool=true,installDefaultScene:Bool=false) {
   self.persistent=persistent
   renderProfile=UserDefaults.standard.string(forKey:(profile.isEmpty ? "":"display-"+profile+"-")+"renderProfile") ?? template?.renderProfile ?? "Automático"
   storagePrefix=profile.isEmpty ? "":"display-"+profile+"-"
@@ -103,6 +103,13 @@ final class Configuration: ObservableObject {
   colors = (template?.colors ?? ["backgroundcolor":"#000000","wirecolor":"#ff143c","accent":"#b226bf","bgcolor":"#ff143c","clockcolor":"#ffffff"]).merging(UserDefaults.standard.dictionary(forKey:storagePrefix+"colors") as? [String:String] ?? [:]) { _,new in new }
   backgroundPath = UserDefaults.standard.string(forKey:storagePrefix+"backgroundPath") ?? template?.backgroundPath ?? ""
   mediaSource = UserDefaults.standard.string(forKey:"mediaSource") ?? "Automático"
+  if installDefaultScene,scene==nil,UserDefaults.standard.object(forKey:storagePrefix+"values")==nil,
+     let defaults=SceneDocument.createDefault() {
+   scene=defaults
+   if persistent,let data=try? JSONEncoder().encode(defaults) {
+    UserDefaults.standard.set(data,forKey:storagePrefix+"scene")
+   }
+  }
   if persistent && profile.isEmpty && UserDefaults.standard.integer(forKey:"desktopPresetRevision")<2 {
    values["spectrumX"]=0;values["spectrumY"]=0;values["spectrumHeight"]=100;colors["backgroundcolor"]="#000000"
    UserDefaults.standard.set(values,forKey:storagePrefix+"values");UserDefaults.standard.set(colors,forKey:storagePrefix+"colors");UserDefaults.standard.set(2,forKey:"desktopPresetRevision")
@@ -116,7 +123,7 @@ final class Configuration: ObservableObject {
  func gradient(_ key:String)->GradientSpec{gradients[key] ?? GradientSpec()}
  func paint(_ key:String)->AnyShapeStyle{gradient(key).shape(color(key))}
  func color(_ key:String)->NSColor { NSColor(hex:colors[key] ?? "#ffffff") }
- func reset() { scene=nil;gradients=[:]; values=Self.defaults; colors=["backgroundcolor":"#000000","wirecolor":"#ff143c","accent":"#b226bf","bgcolor":"#ff143c","clockcolor":"#ffffff"];backgroundPath="";clockFont="System";topCentered=true;topMargin=4.8 }
+ func reset() { scene=SceneDocument.createDefault();gradients=[:]; values=Self.defaults; colors=["backgroundcolor":"#000000","wirecolor":"#ff143c","accent":"#b226bf","bgcolor":"#ff143c","clockcolor":"#ffffff"];backgroundPath="";clockFont="System";topCentered=true;topMargin=4.8 }
  func chooseImage() {
   let panel=NSOpenPanel();panel.allowedContentTypes=[.image,.movie];panel.canChooseDirectories=false
   guard panel.runModal() == .OK,let url=panel.url else{return}

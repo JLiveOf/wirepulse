@@ -66,7 +66,7 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
   if(item.Kind is "text" or "clock"){Label("Fuente");var fonts=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=new[]{"System"}.Concat(FontManager.Current.SystemFonts.Select(x=>x.Name)).Distinct().OrderBy(x=>x),SelectedItem=item.Font,HorizontalAlignment=HorizontalAlignment.Stretch};fonts.SelectionChanged+=(_,_)=>{Checkpoint();item.Font=fonts.SelectedItem?.ToString()??"System";Changed();};properties.Children.Add(fonts);}
   Range("Opacidad",item.Opacity,0,1,.01,x=>item.Opacity=x);
   Label("Apariencia y comportamiento");
-  if(item.IsBackground)Choice("Tipo de fondo",["stars","mesh","cover","custom","media"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado","Foto/Video"],item.BackgroundMode,v=>item.BackgroundMode=v);
+  if(item.IsBackground)Choice("Tipo de fondo",["stars","mesh","cover","custom","media","desktop"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado","Foto/Video","Fondo del sistema"],item.BackgroundMode,v=>item.BackgroundMode=v);
   if(item is { IsBackground:true, BackgroundMode:"cover" or "custom" })Range("Brillo del gradiente",item.CoverBrightness,0,100,1,v=>item.CoverBrightness=v);
   if(item.Kind is "orb" or "spectrum")Choice("Canal de audio",["both","left","right"],["Ambos","Izquierdo","Derecho"],item.AudioChannel,v=>item.AudioChannel=v);
   if(item.Kind=="spectrum"){
@@ -84,8 +84,8 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
    }catch(Exception e){await Message("No se pudo abrir la imagen",e.Message);}};
    if(item.OrbMode=="image")properties.Children.Add(textureButton);
   }
-  if(item is {IsBackground:true,BackgroundMode:"media"}){
-   MediaProperties(item);
+  if(item is {IsBackground:true,BackgroundMode:"media" or "desktop"}){
+   if(item.BackgroundMode=="media")MediaProperties(item);
    Range("Oscurecer fondo",item.MediaDim,0,100,1,v=>item.MediaDim=v);
    Toggle("Pulso de brillo",item.MediaPulse,v=>item.MediaPulse=v);
    Range("Intensidad del pulso",item.MediaPulseIntensity,0,100,1,v=>item.MediaPulseIntensity=v);

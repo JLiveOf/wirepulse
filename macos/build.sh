@@ -7,6 +7,7 @@ python3 "$project_dir/../scripts/build-info.py" "$app_dir/Contents/Resources/bui
 cp "$project_dir/Resources/Info.plist" "$app_dir/Contents/Info.plist"
 cp -R "$project_dir/Resources/en.lproj" "$project_dir/Resources/es.lproj" "$app_dir/Contents/Resources/"
 cp "$project_dir/../desktop/Assets/en.json" "$app_dir/Contents/Resources/en.json"
+cp "$project_dir/../desktop/Assets/default-scene.json" "$app_dir/Contents/Resources/default-scene.json"
 cp "$project_dir/../desktop/Assets/Shutdown.wav" "$app_dir/Contents/Resources/Shutdown.wav"
 cp "$project_dir/../desktop/Assets/Setup-"*.wav "$app_dir/Contents/Resources/"
 cp "$project_dir/../desktop/Assets/whats-new.json" "$app_dir/Contents/Resources/whats-new.json"

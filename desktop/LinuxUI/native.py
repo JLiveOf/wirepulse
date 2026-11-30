@@ -379,7 +379,7 @@ class Companion:
   if kind=='text':
    self.number(self.properties,'Tamaño de texto (0 = automático)',item.get('textSize',0),0,512,1,lambda v,g:self.property('textSize',v,g));self.toggle(self.properties,'Negrita',item.get('textBold',False),lambda v:self.property('textBold',v));self.toggle(self.properties,'Cursiva',item.get('textItalic',False),lambda v:self.property('textItalic',v));self.choice(self.properties,'Alineación',['left','center','right'],item.get('textAlign','center'),lambda v:self.property('textAlign',v),['Izquierda','Centro','Derecha']);self.choice(self.properties,'Animación de texto',['none','float','pulse','typewriter','scroll'],item.get('textAnimation','none'),lambda v:self.property('textAnimation',v),['Sin animación','Flotar','Pulso','Máquina de escribir','Desplazar']);self.number(self.properties,'Velocidad de animación',item.get('textSpeed',1),.1,5,.1,lambda v,g:self.property('textSpeed',v,g));self.number(self.properties,'Recorrido de animación',item.get('textDistance',12),0,200,1,lambda v,g:self.property('textDistance',v,g))
   def choice(label,key,ids,labels):self.choice(self.properties,label,ids,item.get(key,ids[0]),lambda v:self.command('editor-property',True,id=item['id'],key=key,value=v),labels)
-  if kind=='background':choice('Tipo de fondo','backgroundMode',['stars','mesh','cover','custom','media'],['Estrellas','Malla','Gradiente de portada','Gradiente personalizado','Foto/Video'])
+  if kind=='background':choice('Tipo de fondo','backgroundMode',['stars','mesh','cover','custom','media','desktop'],['Estrellas','Malla','Gradiente de portada','Gradiente personalizado','Foto/Video','Fondo del sistema'])
   if kind=='background' and item.get('backgroundMode')=='media':
    path=item.get('asset','');self.pack(self.properties,self.label(pathlib.Path(path).name if path else 'Sin archivo',dim=True))
    def pick():
@@ -389,6 +389,7 @@ class Companion:
    self.pack(self.properties,self.button('Usar fondo actual del escritorio',lambda:self.command('editor-background-media',True,id=item['id'],desktop=True)))
    if path:self.pack(self.properties,self.button('Quitar fondo',lambda:self.command('editor-background-media',True,id=item['id'],asset='')))
    self.pack(self.properties,self.label('Los vídeos se reproducen en bucle y sin audio.',dim=True))
+  if kind=='background' and item.get('backgroundMode') in ('media','desktop'):
    self.number(self.properties,'Oscurecer fondo',item.get('mediaDim',0),0,100,1,lambda v,g:self.property('mediaDim',v,g))
    self.toggle(self.properties,'Pulso de brillo',item.get('mediaPulse',False),lambda v:self.property('mediaPulse',v))
    self.number(self.properties,'Intensidad del pulso',item.get('mediaPulseIntensity',45),0,100,1,lambda v,g:self.property('mediaPulseIntensity',v,g))

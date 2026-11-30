@@ -631,10 +631,13 @@ struct EditorChrome: View {
             Text(L10n.text("Gradiente de portada")).tag("cover")
             Text(L10n.text("Gradiente personalizado")).tag("custom")
             Text(L10n.text("Foto/Video")).tag("media")
+            Text(L10n.text("Fondo del sistema")).tag("desktop")
           }
           if item.mediaBackground {
             Button(L10n.text("Foto/Video")) {model.chooseLayerMedia(video:true)}
             Button(L10n.text("Usar fondo actual del escritorio")) {model.copyDesktopImage()}
+          }
+          if item.mediaBackground || item.backgroundMode=="desktop" {
             Toggle(L10n.text("Pulso de brillo"),isOn:binding(item.mediaPulse){$0.mediaPulse=$1})
             if item.mediaPulse {
               Text(L10n.text("Intensidad"))
