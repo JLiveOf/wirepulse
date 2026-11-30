@@ -17,7 +17,7 @@ struct SettingsView:View {
  }
  var body:some View{
   NavigationSplitView{
-   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power","Conexiones de terceros":"link"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(170)
+   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power","Conexiones de terceros":"link"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(225)
   } detail: {
    Form{
     Section{Button(L10n.text("Editar escritorio…")){edit(config)};HStack{Button(L10n.text("Importar layout…")){config.transferLayout(importing:true)};Button(L10n.text("Exportar layout…")){config.transferLayout(importing:false)}}.disabled(config.layoutTransferRunning);if config.layoutTransferRunning{ProgressView(L10n.text("Procesando layout…"))};Text(L10n.text("Mueve, redimensiona y añade objetos con el ratón. Las guías se pueden desactivar.")).font(.caption).foregroundStyle(.secondary)}

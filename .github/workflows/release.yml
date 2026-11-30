@@ -1,12 +1,15 @@
 name: Build and publish all platforms
 on:
   push:
-    branches: [main]
+    branches: [main, kaito-stable]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 jobs:
   version:
     runs-on: ubuntu-24.04
@@ -213,6 +216,17 @@ jobs:
         run: |
           mkdir -p packages
           ditto -c -k --sequesterRsrc --keepParent macos/dist/WirePulse.app packages/WirePulse-${{ needs.version.outputs.number }}-macOS-arm64.zip
+      - name: Create and verify macOS disk image
+        if: needs.version.outputs.desktop_beta != 'true'
+        env:
+          VERSION: ${{ needs.version.outputs.number }}
+        run: |
+          mkdir dmg-root
+          ditto macos/dist/WirePulse.app dmg-root/WirePulse.app
+          ln -s /Applications dmg-root/Applications
+          image="packages/WirePulse-$VERSION-macOS-arm64.dmg"
+          hdiutil create -volname WirePulse -srcfolder dmg-root -format UDZO "$image"
+          hdiutil verify "$image"
       - uses: actions/upload-artifact@v4
         with:
           name: release-macOS-arm64
@@ -272,7 +286,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.number }}
         shell: bash
         run: |
-          title="WirePulse $VERSION · Kaito"
+          title="WirePulse 5 Kaito"
           flags=(--latest)
           if [[ "$VERSION" == *-beta.* ]]; then
             beta_number=${VERSION##*.}

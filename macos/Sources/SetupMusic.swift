@@ -30,7 +30,19 @@ final class SetupMusic {
  deinit{stop()}
 }
 struct WhatsNewContent:Decodable {
- struct Feature:Decodable{let icon:String,title:String,description:String}
+ struct Feature:Decodable {
+  let icon:String,title:String,description:String
+  init(icon:String,title:String,description:String) {
+   self.icon=icon;self.title=title;self.description=description
+  }
+  private enum CodingKeys:String,CodingKey {case icon,title,description}
+  init(from decoder:Decoder)throws {
+   let fields=try decoder.container(keyedBy:CodingKeys.self)
+   icon=try fields.decodeIfPresent(String.self,forKey:.icon) ?? "sparkles"
+   title=try fields.decode(String.self,forKey:.title)
+   description=try fields.decode(String.self,forKey:.description)
+  }
+ }
  let version:String,features:[Feature]
  static let current:WhatsNewContent={if let url=Bundle.main.url(forResource:"whats-new",withExtension:"json"),let data=try? Data(contentsOf:url),let notes=try? JSONDecoder().decode(WhatsNewContent.self,from:data),!notes.features.isEmpty{return notes};return WhatsNewContent(version:UpdateManager.buildVersion,features:[Feature(icon:"sparkles",title:"Novedades de WirePulse",description:"Consulta las notas de esta versión en GitHub.")])}()
 }

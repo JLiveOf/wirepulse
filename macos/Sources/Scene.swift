@@ -11,12 +11,12 @@ struct SceneItem: Codable, Identifiable, Equatable {
   var hideMissingLyrics = false
   var backgroundMode = "stars", mediaPulse = false
   var soundBasedPulse = false
-  var supportsPulse:Bool {["orb","background","stars","mesh","widget"].contains(kind)}
   var mediaPulseIntensity = 45.0, mediaDim = 0.0, coverBrightness = 80.0
+  var isBackground: Bool {kind == "background"}
   var mediaBackground: Bool {kind == "background" && backgroundMode == "media"}
   var renderingKind: String {kind == "background" ? backgroundMode : kind}
   var imageOrb: Bool {kind == "orb" && orbMode == "image"}
-  var carriesAsset: Bool {mediaBackground || imageOrb || ["image","widget"].contains(kind)}
+  var carriesAsset: Bool {mediaBackground || ["image","widget","orb"].contains(kind)}
   var flipX = false, flipY = false
   var x = 0.35, y = 0.3, width = 0.3, height = 0.4
   var visible = true, locked = false, keepAspect = true, opacity = 1.0
@@ -26,12 +26,29 @@ struct SceneItem: Codable, Identifiable, Equatable {
   var textBold=false,textItalic=false,textAlign="center",textAnimation="none"
   var style = [String: SceneValue]()
   mutating func cleanEffects(){textSize=textSize.isFinite ? min(512,max(0,textSize)):0;textSpeed=textSpeed.isFinite ? min(5,max(0.1,textSpeed)):1;textDistance=textDistance.isFinite ? min(200,max(0,textDistance)):12;if !TextMotion.modes.contains(textAnimation){textAnimation="none"};if !["left","center","right"].contains(textAlign){textAlign="center"};gradients=Dictionary(uniqueKeysWithValues:gradients.prefix(32).map{($0.key,$0.value.cleaned())})}
+  mutating func normalizeModes() {
+    if !["stars","mesh","cover","custom","media"].contains(backgroundMode) {backgroundMode="stars"}
+    if !["original","minimal"].contains(spectrumMode) {spectrumMode="original"}
+    if !["original","image"].contains(orbMode) {orbMode="original"}
+    if !["both","left","right"].contains(audioChannel) {audioChannel="both"}
+    coverBrightness = coverBrightness.isFinite ? min(100,max(0,coverBrightness)) : 80
+    if isBackground {
+      x=0; y=0; width=1; height=1; rotation=0
+      mediaDim = mediaDim.isFinite ? min(100,max(0,mediaDim)) : 0
+      mediaPulseIntensity = mediaPulseIntensity.isFinite ? min(100,max(0,mediaPulseIntensity)) : 45
+    }
+  }
   func rect(_ size: CGSize) -> CGRect {
-    CGRect(
+    if isBackground {return CGRect(origin:.zero,size:size)}
+    return CGRect(
       x: x * size.width, y: y * size.height, width: width * size.width, height: height * size.height
     )
   }
   mutating func setRect(_ r: CGRect, _ size: CGSize) {
+    guard !isBackground else {
+      x=0; y=0; width=1; height=1
+      return
+    }
     x = r.minX / size.width
     y = r.minY / size.height
     width = r.width / size.width
@@ -83,6 +100,7 @@ extension SceneItem {
     textSpeed=try c.decodeIfPresent(Double.self,forKey:.textSpeed) ?? 1
     textDistance=try c.decodeIfPresent(Double.self,forKey:.textDistance) ?? 12
     style = try c.decodeIfPresent([String: SceneValue].self, forKey: .style) ?? [:]
+    normalizeModes()
   }
 }
 enum SceneValue: Codable, Equatable {
@@ -126,6 +144,13 @@ struct SceneDocument: Codable, Equatable {
     item.font = c.clockFont
     item.style = c.values.mapValues { .number($0) }.merging(c.colors.mapValues { .string($0) }) {
       _, new in new
+    }
+    if kind == "lyrics" {
+      // Match the centered lyrics frame in the reference layout.
+      item.x=0.286;item.y=0.357
+      item.width=0.428;item.height=0.286
+      item.keepAspect=false
+      return item
     }
     let h =
       size.height
@@ -286,15 +311,20 @@ final class SceneNode: NSView {
     clipsToBounds = next.kind != "orb"
     layer?.masksToBounds = next.kind != "orb"
     if isHidden == next.visible{isHidden = !next.visible}
-    if item?.flipX != next.flipX || item?.flipY != next.flipY {
-      layer?.sublayerTransform = CATransform3DMakeScale(next.flipX ? -1 : 1,next.flipY ? -1 : 1,1)
+    // MTKView owns its drawable layer. Mirror spectrum vertices in its
+    // viewport so AppKit clipping and hit testing keep their original bounds.
+    let spectrum = next.kind == "spectrum"
+    proxy.spectrumFlipX = spectrum && next.flipX
+    proxy.spectrumFlipY = spectrum && next.flipY
+    if item?.kind != next.kind || item?.flipX != next.flipX || item?.flipY != next.flipY {
+      layer?.sublayerTransform = CATransform3DMakeScale(
+        !spectrum && next.flipX ? -1 : 1, !spectrum && next.flipY ? -1 : 1, 1)
     }
     if alphaValue != next.opacity{alphaValue = next.opacity}
     let renderKind = next.renderingKind
     let signature = renderKind + "|" + next.orbMode + "|" + (next.carriesAsset ? next.asset : "")
     let rebuild = self.signature != signature
     proxy.visualAudioChannel = next.audioChannel
-    proxy.visualSoundBasedPulse = next.soundBasedPulse
     proxy.minimalSpectrumColor = next.spectrumMode == "minimal" ? next.color : nil
     var values=root.values,colors=root.colors
     for (key,value) in next.style where !SceneDocument.layoutKeys.contains(key){switch value{case .number(let n):values[key]=n;case .bool(let b):values[key]=b ? 1:0;case .string(let s):colors[key]=s}}
@@ -320,7 +350,7 @@ final class SceneNode: NSView {
       } else if next.kind == "background" && ["cover","custom"].contains(renderKind) {
         child = NSHostingView(rootView: SceneGradientBackground(media:media,audio:audio.analyzer,item:next))
       } else if next.imageOrb {
-        child = PulsingOrbView(asset:next.asset,audio:audio.analyzer,media:media)
+        child = PulsingOrbView(asset:next.asset,audio:audio.analyzer,config:proxy)
       } else if ["orb", "spectrum", "stars", "mesh"].contains(renderKind),
         let device = MTLCreateSystemDefaultDevice(),
         let renderer = try? WallpaperRenderer(
@@ -373,9 +403,8 @@ final class SceneNode: NSView {
     item = next
     if proxy.gradients != next.gradients{proxy.gradients=next.gradients}
     (child as? AnimatedTextView)?.update(next)
-    (child as? PulsingOrbView)?.update(channel:next.audioChannel,strength:proxy.n("pulse"),soundBased:next.soundBasedPulse)
-    widget?.soundBasedPulse=next.soundBasedPulse
-    (child as? BackgroundMedia)?.setEffects(dim:next.mediaDim/100,pulse:next.mediaPulse ? next.mediaPulseIntensity/100 : 0,audio:audio.analyzer,media:media,soundBased:next.soundBasedPulse)
+    (child as? PulsingOrbView)?.update(channel:next.audioChannel,strength:proxy.n("pulse"))
+    (child as? BackgroundMedia)?.setEffects(dim:next.mediaDim/100,pulse:next.mediaPulse ? next.mediaPulseIntensity/100 : 0,audio:audio.analyzer)
     if let host = child as? NSHostingView<SceneGradientBackground>, host.rootView.item != next {
       host.rootView = SceneGradientBackground(media:media,audio:audio.analyzer,item:next)
     }
@@ -486,10 +515,9 @@ struct SceneMusicCard: View {
 final class NativeWidget: WKWebView, WKNavigationDelegate {
   private var timer: Timer?, root: URL
   private var suspended=false
-  var soundBasedPulse=false
   func suspend(_ value:Bool){guard suspended != value else{return};suspended=value;if value{let zero="{\"bands\":["+Array(repeating:"0",count:64).joined(separator:",")+"],\"beat\":0,\"bpm\":0,\"playing\":false}";evaluateJavaScript("window.wirepulseAudio="+zero+";window.dispatchEvent(new CustomEvent('wirepulse:audio',{detail:window.wirepulseAudio}));",completionHandler:nil)}}
   init(path: String, audio: SystemAudio, media: NowPlaying) {
-    root = URL(fileURLWithPath: path).deletingLastPathComponent()
+    root = SceneAssets.widgetRoot(for:URL(fileURLWithPath:path))
     let config = WKWebViewConfiguration()
     config.mediaTypesRequiringUserActionForPlayback = .all
     // WebKit does not expose a public macOS switch for the white page backing.
@@ -512,7 +540,7 @@ final class NativeWidget: WKWebView, WKNavigationDelegate {
       [weak self, weak audio, weak media] _ in
       guard let self = self,!self.suspended,let s = audio?.analyzer.snapshot() else { return }
       let json: [String: Any] = [
-        "bands": s.bands, "beat": media?.visualPulse(s,soundBased:soundBasedPulse).pulse ?? (soundBasedPulse ? s.soundPulse() : 0),
+        "bands": s.bands, "beat": s.age < 1 ? s.beat : 0,
         "bpm": (media?.tempoBpm ?? 0) > 0 ? media!.tempoBpm : s.bpm, "playing": s.age < 0.4,
       ]
       if let data = try? JSONSerialization.data(withJSONObject: json),
@@ -544,24 +572,24 @@ final class NativeWidget: WKWebView, WKNavigationDelegate {
 private final class PulsingOrbView: NSView {
   private let image: NSImage?
   private let audio: SpectrumAnalyzer
-  private weak var media: NowPlaying?
+  private let config: Configuration
+  private var bassLevel:Float=0
+  private var lastUpdate:Double?
   private var timer: Timer?
   private var channel = "both"
-  private var soundBased = false
   private var strength = 0.0
   private var scale = 1.0
 
-  init(asset: String, audio: SpectrumAnalyzer, media:NowPlaying) {
+  init(asset: String, audio: SpectrumAnalyzer, config:Configuration) {
     self.image = NSImage(contentsOfFile:asset)
     self.audio = audio
-    self.media = media
+    self.config = config
     super.init(frame:.zero)
   }
   required init?(coder: NSCoder) { fatalError() }
   deinit { timer?.invalidate() }
 
-  func update(channel:String,strength:Double,soundBased:Bool) {
-    self.soundBased=soundBased
+  func update(channel:String,strength:Double) {
     self.channel = channel
     self.strength = max(0,strength)
   }
@@ -570,6 +598,7 @@ private final class PulsingOrbView: NSView {
     if paused {
       timer?.invalidate()
       timer = nil
+      lastUpdate = nil
     } else if timer == nil {
       let timer = Timer(timeInterval:1/60,repeats:true) { [weak self] _ in self?.refresh() }
       RunLoop.main.add(timer,forMode:.common)
@@ -579,8 +608,15 @@ private final class PulsingOrbView: NSView {
 
   private func refresh() {
     let snapshot = audio.snapshot()
-    let pulse=soundBased ? snapshot.soundPulse(channel:channel) : (media?.visualPulse(snapshot).pulse ?? 0)
-    let next = (1 + strength*pulse)/(1 + strength)
+    let now=ProcessInfo.processInfo.systemUptime
+    let dt=now-(lastUpdate ?? now-1/60)
+    lastUpdate=now
+    let gate=Float(config.n("gate")),sensitivity=Float(config.n("sensitivity")),bass=Float(config.n("bass"))
+    let input=snapshot.levels(channel:channel).map { min(1,max(0,$0-gate)*sensitivity*bass) }
+    let target=snapshot.age<0.3 ? snapshot.orbBassLevel(input) : 0
+    let decay=pow(Float(config.n("smoothing")),Float(dt*60))
+    bassLevel=target+(bassLevel-target)*decay
+    let next = (1 + strength*Double(bassLevel))/(1 + strength)
     if abs(next-scale) > 0.001 { scale=next; needsDisplay=true }
   }
 
@@ -608,10 +644,10 @@ private struct SceneGradientBackground: View {
     } : []
     return TimelineView(.animation(minimumInterval:1.0/30)) { frame in
       let palette = custom ? customPalette : interpolatedPalette(at:frame.date)
-      let pulse = media.visualPulse(audio.snapshot(),soundBased:item.soundBasedPulse).pulse
-      let brightness = (custom ? 1 : item.coverBrightness/100) + pulse*0.12
+      let pulse = audio.snapshot().onsetPulse(maximumAge:0.5)
+      let brightness = item.coverBrightness/100
       if let image = LiquidInk.render(palette,time:frame.date.timeIntervalSinceReferenceDate,
-                                      brightness:brightness) {
+                                      brightness:brightness,pulse:pulse) {
         Image(decorative:image,scale:1).resizable().interpolation(.high)
       }
     }.onReceive(media.$artwork) { image in
@@ -704,10 +740,11 @@ struct LiquidInk: Equatable {
   private static let space=CGColorSpace(name:CGColorSpace.sRGB)!
   private static let bitmapInfo=CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedLast.rawValue).union(.byteOrder32Big)
 
-  static func render(_ palette:[Self],time:Double,brightness:Double) -> CGImage? {
+  static func render(_ palette:[Self],time:Double,brightness:Double,pulse:Double=0) -> CGImage? {
     guard !palette.isEmpty else{return nil}
     let width=80, height=56
-    let phase=time*0.18
+    let phase=time*0.22
+    let saturation=1+0.32*min(1,max(0,pulse))
     let blobs=(0..<max(7,palette.count)).map { index in
       let offset=Double(index)*2.3999632297
       let x=0.5+0.43*sin(phase*(0.67+0.07*Double(index%4))+offset)
@@ -730,9 +767,10 @@ struct LiquidInk: Equatable {
         }
         let index=(y*width+x)*4
         let gain=255*brightness/total
-        bytes[index]=UInt8(min(255,max(0,r*gain)))
-        bytes[index+1]=UInt8(min(255,max(0,g*gain)))
-        bytes[index+2]=UInt8(min(255,max(0,b*gain)))
+        let luminance=0.2126*r+0.7152*g+0.0722*b
+        bytes[index]=UInt8(min(255,max(0,(luminance+(r-luminance)*saturation)*gain)))
+        bytes[index+1]=UInt8(min(255,max(0,(luminance+(g-luminance)*saturation)*gain)))
+        bytes[index+2]=UInt8(min(255,max(0,(luminance+(b-luminance)*saturation)*gain)))
       }
     }
     guard let provider=CGDataProvider(data:Data(bytes) as CFData) else{return nil}

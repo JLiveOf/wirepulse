@@ -64,8 +64,8 @@ let controls: [ControlSpec] = [
  .init(id:"clockY",title:"Posición vertical",group:"Reloj",kind:.slider(0,100,1))
 ]
 final class Configuration: ObservableObject {
+ var spectrumFlipX = false, spectrumFlipY = false
  var visualAudioChannel = "both"
- var visualSoundBasedPulse = false
  var minimalSpectrumColor: String?
  let persistent:Bool
  let storagePrefix:String

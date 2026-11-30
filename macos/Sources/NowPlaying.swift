@@ -15,15 +15,6 @@ final class NowPlaying:ObservableObject {
  @Published var artworkState="Sin portada"
  @Published var note="Selecciona Apple Music o Spotify para mostrar sus metadatos."
  private var updated=ProcessInfo.processInfo.systemUptime,busy=false,artBusy=false
- private var visualTempo = TempoPulse()
- func visualPulse(_ audio:SpectrumSnapshot,soundBased:Bool=false,channel:String="both")->(bpm:Double,pulse:Double) {
-  let estimated=audio.age<2 ? audio.bpm : 0
-  let candidate=tempoBpm>0 ? tempoBpm : estimated
-  let bpm=(!title.isEmpty && !playing) || !candidate.isFinite || candidate<20 || candidate>400 ? 0 : candidate
-  let now=ProcessInfo.processInfo.systemUptime
-  let motion=visualTempo.read(bpm:bpm,identity:identity,elapsed:elapsed(),at:now)
-  return (bpm,soundBased ? audio.soundPulse(channel:channel) : motion)
- }
  private var activeSource="",identity="",lastArtAttempt=0.0
  private let cache=NSCache<NSString,NSImage>()
  func elapsed()->Double{min(duration,max(0,position+(playing ? ProcessInfo.processInfo.systemUptime-updated:0)))}
@@ -32,6 +23,7 @@ final class NowPlaying:ObservableObject {
   activeSource=source
   guard source != "Ninguno" else{playing=false;position=0;duration=0;updated=ProcessInfo.processInfo.systemUptime;bpm=0;title="";artist="";album="";identity="";provider="Audio del sistema";artwork=nil;artworkState="Sin fuente seleccionada";return}
   guard !busy else{return};busy=true
+  let hadCider=provider=="Cider" && !title.isEmpty
   DispatchQueue.global(qos:.utility).async{[weak self] in
   let browser=source=="Automático" ? ProviderDetection.browser(from:ProviderDetection.activeOutputBundles()):nil
   let script="""
@@ -45,10 +37,22 @@ final class NowPlaying:ObservableObject {
   })())
   """
    let (data,error)=source=="Cider" ? (Optional<Data>.none,""):Self.run(arguments:["-l","JavaScript","-e",script]);var info=data.flatMap{try? JSONSerialization.jsonObject(with:$0) as? [String:Any]}
-   if source=="Cider" || source=="Automático"{if let cider=CiderReader.read(address:ciderURL,token:ciderToken),source=="Cider" || cider["playing"] as? Bool==true || info?["title"] as? String==nil{info=cider}}
+   if (source=="Cider" || source=="Automático"),
+      let cider=CiderReader.read(address:ciderURL,token:ciderToken) {
+    let otherNativePlaying=info?["kind"] as? String=="player" && info?["playing"] as? Bool==true
+    if source=="Cider" || cider["playing"] as? Bool==true ||
+       (hadCider && !otherNativePlaying) || info?["title"] as? String==nil {info=cider}
+   }
    let result=info
    DispatchQueue.main.async{guard let self=self else{return};self.busy=false;guard self.activeSource==source else{return}
     guard let info=result,(error.isEmpty || result?["provider"] as? String=="Cider") else{self.note="Autoriza WirePulse en Privacidad y seguridad → Automatización para leer \(source).";return}
+    if info["provider"] as? String=="Cider",info["title"]==nil,
+       self.provider=="Cider",!self.title.isEmpty {
+     self.position=(info["position"] as? Double).flatMap{$0.isFinite && $0>=0 ? $0 : nil} ?? self.elapsed()
+     self.playing=false
+     self.updated=ProcessInfo.processInfo.systemUptime
+     return
+    }
     let next=info["title"] as? String ?? "",artist=info["artist"] as? String ?? "",album=info["album"] as? String ?? "",pid=info["id"] as? String ?? ""
     let resolved=info["provider"] as? String ?? "Audio del sistema",isBrowser=info["kind"] as? String=="browser",spotify=resolved=="Spotify" && !isBrowser
     self.provider=resolved;self.bpm=resolved=="Cider" ? info["bpm"] as? Double ?? 0:0
@@ -111,23 +115,5 @@ struct MusicCard:View {
      .padding(.bottom,config.topCentered ? 0:h*config.n("cardY")/100)
    }
   }.allowsHitTesting(false)
- }
-}
-
-struct TempoPulse {
- private var identity=""
- private var last=0.0,phase=0.0,tempo=0.0
-
- mutating func read(bpm:Double,identity:String,elapsed:Double,at time:Double)->Double {
-  if bpm==0 {phase=0}
-  else if tempo==0 || self.identity != identity {
-   phase=max(0,elapsed*bpm/60).truncatingRemainder(dividingBy:1)
-  } else {
-   phase=(phase+max(0,time-last)*bpm/60).truncatingRemainder(dividingBy:1)
-  }
-  self.identity=identity
-  last=time
-  tempo=bpm
-  return bpm>0 ? exp(-phase*7) : 0
  }
 }

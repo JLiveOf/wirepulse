@@ -60,10 +60,6 @@ if let i=CommandLine.arguments.firstIndex(of:"--media-self-test"),CommandLine.ar
 }
 if CommandLine.arguments.contains("--kaito-self-test") {
  _=NSApplication.shared
- var tempo=TempoPulse()
- precondition(tempo.read(bpm:120,identity:"test",elapsed:0,at:0)==1)
- precondition(tempo.read(bpm:120,identity:"test",elapsed:0,at:0.25)<0.05)
- precondition(tempo.read(bpm:120,identity:"test",elapsed:0,at:0.5)==1)
  let lines=SongLyrics.lrc("[00:02.00][00:09.50] First\n[00:04.25] Second")
  precondition(lines.map(\.start)==[2,4.25,9.5] && lines.map(\.text)==["First","Second","First"])
  let audio=SystemAudio(),media=NowPlaying()
@@ -110,7 +106,7 @@ if CommandLine.arguments.contains("--orb-render-self-test"){
  let config=Configuration(profile:UUID().uuidString,persistent:false)
  guard let device=MTLCreateSystemDefaultDevice() else{fatalError("Metal unavailable")}
  let renderer=try WallpaperRenderer(config:config,analyzer:SpectrumAnalyzer(),device:device)
- renderer.testOptimizedOrb();exit(0)
+ renderer.testOptimizedOrb();renderer.testSpectrumFlips();exit(0)
 }
 if let i=CommandLine.arguments.firstIndex(of:"--widget-self-test"),CommandLine.arguments.count>i+1{exit(testNativeWidget(path:CommandLine.arguments[i+1]))}
 if let i=CommandLine.arguments.firstIndex(of:"--editor-preview"),CommandLine.arguments.count>i+1{
@@ -232,10 +228,14 @@ if CommandLine.arguments.contains("--self-test"){
  }
 precondition(opposite.peak>0.5 && abs(opposite.peakFrequencyHz-1000)<=opposite.binWidthHz)
  stereo=[Float](repeating:0,count:n*2);stereo.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:2,rate:rate)};precondition(a.snapshot().bands.allSatisfy{$0==0})
- let dc=[Float](repeating:0.1,count:n);dc.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:1,rate:rate)};precondition(a.snapshot().bands.allSatisfy{$0==0})
+ let dc=[Float](repeating:0.1,count:n);dc.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:1,rate:rate)}
+ let dcFrame=a.snapshot()
+ // Beta 10 places bin zero in a dedicated band. A Hann window also leaks
+ // constant input into bin one, so check the peak and the DC band's level.
+ precondition(dcFrame.peakFrequencyHz == 0 && abs(dcFrame.bands[0] - Float(52.0/60.0)) < 0.001)
  let nyquist=(0..<n).map{Float($0%2==0 ? 0.4:-0.4)};nyquist.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:n,channels:1,rate:rate)}
  precondition(abs(a.snapshot().peakFrequencyHz-rate/2)<=a.snapshot().binWidthHz && a.snapshot().bands[63]>0)
- print("PASS: opposite-phase stereo retains energy; silence is zero; DC is excluded and Nyquist is covered")
+ print("PASS: opposite-phase stereo retains energy; silence is zero; DC and Nyquist each have coverage")
  exit(0)
 }
 if let index=CommandLine.arguments.firstIndex(of:"--render-preview"),CommandLine.arguments.count>index+1{

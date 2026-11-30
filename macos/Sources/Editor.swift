@@ -138,6 +138,28 @@ final class SceneEditorModel: ObservableObject {
   }
 }
 enum SceneAssets {
+  static func widgetRoot(for source: URL) -> URL {
+    let file=source.standardizedFileURL
+    var candidate=file.deletingLastPathComponent()
+    while candidate.path != "/" {
+      let parent=candidate.deletingLastPathComponent()
+      if parent.lastPathComponent == "assets" {
+        let package=parent.deletingLastPathComponent().lastPathComponent
+        if package.hasPrefix("layout-"),
+           UUID(uuidString:String(package.dropFirst(7))) != nil {
+          return candidate
+        }
+      }
+      if parent.lastPathComponent == "Assets",
+         parent.deletingLastPathComponent().lastPathComponent == "WirePulse",
+         UUID(uuidString:candidate.lastPathComponent) != nil {
+        return candidate
+      }
+      candidate=parent
+    }
+    return file.deletingLastPathComponent()
+  }
+
   static func importAsset(_ source: URL, widget: Bool) throws -> URL {
     let fm = FileManager.default
     let folder = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -265,6 +287,8 @@ final class EditorCanvasView: NSView {
   override var acceptsFirstResponder: Bool { true }
   let model: SceneEditorModel
   var start = CGPoint.zero, initial = CGRect.zero, handle = -1, dragging = false
+  private var initialRotation = 0.0
+  private var verticalGuide:CGFloat?, horizontalGuide:CGFloat?
   init(_ model: SceneEditorModel) {
     self.model = model
     super.init(frame: CGRect(origin: .zero, size: model.size))
@@ -281,13 +305,27 @@ final class EditorCanvasView: NSView {
     Self.rotate(CGPoint(x:rect.midX,y:rect.minY-25),CGPoint(x:rect.midX,y:rect.midY),angle)
   }
   override func draw(_ dirtyRect: NSRect) {
+    if verticalGuide != nil || horizontalGuide != nil {
+      NSColor.systemCyan.setStroke()
+      let guides=NSBezierPath()
+      guides.lineWidth=1
+      if let x=verticalGuide {
+        guides.move(to:CGPoint(x:x,y:bounds.minY))
+        guides.line(to:CGPoint(x:x,y:bounds.maxY))
+      }
+      if let y=horizontalGuide {
+        guides.move(to:CGPoint(x:bounds.minX,y:y))
+        guides.line(to:CGPoint(x:bounds.maxX,y:y))
+      }
+      guides.stroke()
+    }
     guard let item = model.item, item.visible else { return }
     let r = item.rect(bounds.size)
     (item.locked ? NSColor.systemOrange : NSColor.systemCyan).setStroke()
     let outline = outlinePath(r, model.item?.rotation ?? 0)
     outline.lineWidth = 2
     outline.stroke()
-    if !item.locked {
+    if !item.locked && !item.isBackground {
       let knob = rotationHandle(r,item.rotation)
       NSColor.systemCyan.setFill()
       NSBezierPath(ovalIn:CGRect(x:knob.x-5,y:knob.y-5,width:10,height:10)).fill()
@@ -321,7 +359,7 @@ final class EditorCanvasView: NSView {
     window?.makeFirstResponder(self)
     let p = convert(event.locationInWindow, from: nil)
     handle = -1
-    if let item = model.item, !item.locked {
+    if let item = model.item, !item.locked, !item.isBackground {
       handle =
         Self.handles(item.rect(bounds.size)).map {
           Self.rotate(
@@ -329,14 +367,14 @@ final class EditorCanvasView: NSView {
             item.rotation)
         }.firstIndex { hypot($0.x - p.x, $0.y - p.y) < 11 } ?? -1
     }
-    if let item = model.item, !item.locked {
+    if let item = model.item, !item.locked, !item.isBackground {
       let knob = rotationHandle(item.rect(bounds.size),item.rotation)
       if hypot(knob.x-p.x,knob.y-p.y)<11 { handle = 8 }
     }
     if handle < 0 {
       model.selected =
         model.document.items.last {
-          $0.visible && !$0.locked
+          $0.visible && !$0.locked && !$0.isBackground
             && $0.rect(bounds.size).contains(
               Self.rotate(
                 p, CGPoint(x: $0.rect(bounds.size).midX, y: $0.rect(bounds.size).midY), -$0.rotation
@@ -344,30 +382,35 @@ final class EditorCanvasView: NSView {
         }?
         .id
     }
-    guard let item = model.item, !item.locked else {
+    guard let item = model.item, !item.locked, !item.isBackground else {
       needsDisplay = true
       return
     }
     start = p
     initial = item.rect(bounds.size)
+    initialRotation = item.rotation
     dragging = true
     model.checkpoint()
     needsDisplay = true
   }
   override func mouseDragged(with event: NSEvent) {
-    guard dragging, let item = model.item else { return }
+    guard dragging, let item = model.item, !item.isBackground else { return }
     let p = convert(event.locationInWindow, from: nil)
     let dx = p.x - start.x
     let dy = p.y - start.y
     if handle == 8 {
-      var angle = Double(atan2(p.y-initial.midY,p.x-initial.midX) * 180 / .pi + 90)
+      let from = atan2(Double(start.y-initial.midY),Double(start.x-initial.midX))
+      let to = atan2(Double(p.y-initial.midY),Double(p.x-initial.midX))
+      var angle = (initialRotation + (to-from)*180/Double.pi).truncatingRemainder(dividingBy:360)
       if angle > 180 {angle -= 360}
+      if angle < -180 {angle += 360}
       let snapped = (angle/15).rounded()*15
       if model.snap && !event.modifierFlags.contains(.option) && abs(angle-snapped)<=4 {angle=snapped}
       model.update { $0.rotation = angle }
       needsDisplay = true
       return
     }
+    verticalGuide=nil;horizontalGuide=nil
     var r = initial
     if handle < 0 {
       r.origin.x += dx
@@ -380,11 +423,18 @@ final class EditorCanvasView: NSView {
           [0, bounds.midX, bounds.maxX] + others.flatMap { [$0.minX, $0.midX, $0.maxX] }
         let ys: [CGFloat] =
           [0, bounds.midY, bounds.maxY] + others.flatMap { [$0.minY, $0.midY, $0.maxY] }
-        r.origin.x += nearest([r.minX, r.midX, r.maxX], xs)
-        r.origin.y += nearest([r.minY, r.midY, r.maxY], ys)
+        let x=nearestGuide([r.minX,r.midX,r.maxX],xs)
+        let y=nearestGuide([r.minY,r.midY,r.maxY],ys)
+        r.origin.x += x.offset
+        r.origin.y += y.offset
+        verticalGuide=x.target
+        horizontalGuide=y.target
       }
-      r.origin.x = max(min(0, 24 - r.width), min(bounds.width - 24, r.minX))
-      r.origin.y = max(min(0, 24 - r.height), min(bounds.height - 24, r.minY))
+      let clampedX=max(min(0,24-r.width),min(bounds.width-24,r.minX))
+      let clampedY=max(min(0,24-r.height),min(bounds.height-24,r.minY))
+      if clampedX != r.minX {verticalGuide=nil}
+      if clampedY != r.minY {horizontalGuide=nil}
+      r.origin=CGPoint(x:clampedX,y:clampedY)
     } else {
       let local = Self.rotate(CGPoint(x: dx, y: dy), .zero, -item.rotation)
       let dx = local.x
@@ -422,17 +472,24 @@ final class EditorCanvasView: NSView {
     needsDisplay = true
   }
   func nearest(_ edges: [CGFloat], _ targets: [CGFloat]) -> CGFloat {
-    var offset: CGFloat = 0
+    nearestGuide(edges,targets).offset
+  }
+  func nearestGuide(_ edges:[CGFloat],_ targets:[CGFloat])->(offset:CGFloat,target:CGFloat?) {
+    var match:(offset:CGFloat,target:CGFloat?)=(0,nil)
     var best: CGFloat = 8
     for t in targets {
       for e in edges where abs(t - e) < best {
         best = abs(t - e)
-        offset = t - e
+        match = (t-e,t)
       }
     }
-    return offset
+    return match
   }
-  override func mouseUp(with event: NSEvent) { dragging = false }
+  override func mouseUp(with event: NSEvent) {
+    dragging=false
+    verticalGuide=nil;horizontalGuide=nil
+    needsDisplay=true
+  }
   override func keyDown(with event: NSEvent) {
     if event.modifierFlags.contains(.command) {
       switch event.charactersIgnoringModifiers {
@@ -469,7 +526,7 @@ struct EditorChrome: View {
         Spacer()
         HStack {
           Menu(L10n.text("＋ Añadir")) {
-            ForEach(SceneDocument.kinds, id: \.0) { kind in Button(L10n.text(kind.1)) { model.add(kind.0) } }
+            ForEach(SceneDocument.kinds.filter { !["stars", "mesh"].contains($0.0) }, id: \.0) { kind in Button(L10n.text(kind.1)) { model.add(kind.0) } }
           }
           Button(L10n.text("↶")) { model.history(true) }
           Button(L10n.text("↷")) { model.history(false) }
@@ -491,6 +548,7 @@ struct EditorChrome: View {
         TextField(L10n.text("Nombre"), text: binding(item.name) { $0.name = $1 })
         Toggle(L10n.text("Visible"), isOn: binding(item.visible) { $0.visible = $1 })
         Toggle(L10n.text("Bloquear posición"), isOn: binding(item.locked) { $0.locked = $1 })
+        if !item.isBackground {
         Toggle(L10n.text("Mantener proporciones"), isOn: binding(item.keepAspect) { $0.keepAspect = $1 })
         Text(L10n.text("Ángulo (°)"))
         Slider(value:binding(item.rotation){$0.rotation=$1},in: -180...180,step:1,onEditingChanged:gesture)
@@ -501,8 +559,12 @@ struct EditorChrome: View {
           Button(L10n.text("Sin giro")) { model.change { $0.rotation = 0 } }
         }
         HStack {
-          Button(L10n.text("Invertir a la izquierda")) { model.change { $0.flipX.toggle() } }
-          Button(L10n.text("Invertir arriba")) { model.change { $0.flipY.toggle() } }
+          Button(L10n.text("Invertir a la izquierda")) { model.change { $0.flipX = true } }.disabled(item.flipX)
+          Button(L10n.text("Invertir a la derecha")) { model.change { $0.flipX = false } }
+        }
+        HStack {
+          Button(L10n.text("Invertir arriba")) { model.change { $0.flipY = true } }.disabled(item.flipY)
+          Button(L10n.text("Invertir abajo")) { model.change { $0.flipY = false } }
         }
         HStack {
           Button(L10n.text("Centrar")) {
@@ -536,6 +598,7 @@ struct EditorChrome: View {
             model.document.items.insert(item, at: 0)
           }
         }
+        }
         if item.kind == "text" {
           TextEditor(text: binding(item.text) { $0.text = $1 }).frame(height: 80)
           ColorPropertyView(title:"Color",color:binding(item.color){$0.color=$1},gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},gesture:gesture)
@@ -548,9 +611,6 @@ struct EditorChrome: View {
             }
           }
         }
-        }
-        if item.supportsPulse {
-          Toggle(L10n.text("Pulso basado en sonido"),isOn:binding(item.soundBasedPulse){$0.soundBasedPulse=$1})
         }
         if item.kind == "lyrics" {
           Toggle(L10n.text("Ocultar si no se encuentra la letra"),isOn:binding(item.hideMissingLyrics){$0.hideMissingLyrics=$1})
@@ -576,10 +636,12 @@ struct EditorChrome: View {
             Text(L10n.text("Oscurecimiento"))
             Slider(value:binding(item.mediaDim){$0.mediaDim=$1},in:0...100,onEditingChanged:gesture)
           } else if item.backgroundMode == "custom" {
-            ColorPropertyView(title:"Color",color:binding(item.color){$0.color=$1},
-              gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},gesture:gesture)
-          } else if item.backgroundMode == "cover" {
-            Text(L10n.text("Brillo"))
+            GradientEditorView(
+              gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},
+              start:item.color,gesture:gesture,alwaysGradient:true)
+          }
+          if ["cover","custom"].contains(item.backgroundMode) {
+            Text(L10n.text("Brillo del gradiente"))
             Slider(value:binding(item.coverBrightness){$0.coverBrightness=$1},in:0...100,onEditingChanged:gesture)
           }
         }

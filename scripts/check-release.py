@@ -5,6 +5,8 @@ root=pathlib.Path(__file__).resolve().parent.parent
 version=(root/'VERSION').read_text().strip();folder=pathlib.Path(sys.argv[1])
 expected={'BUILD-INFO.json',f'WirePulse-{version}-win-x64-Setup.exe',f'WirePulse-{version}-win-x64.zip',f'WirePulse-{version}-linux-x64.tar.gz',f'wirepulse_{version}_amd64.deb',f'WirePulse-{version}-macOS-arm64.zip'}
 platforms={'windows','linux','linux-deb','macos'}
+if '-beta.' not in version:
+ expected.add(f'WirePulse-{version}-macOS-arm64.dmg')
 actual={p.name for p in folder.iterdir() if p.is_file() and p.name!='SHA256SUMS.txt'}
 assert actual==expected,f'Incomplete or unexpected release contents: {actual^expected}'
 builds=json.loads((folder/'BUILD-INFO.json').read_text())
@@ -39,5 +41,9 @@ for name in sorted(expected):
    assert json.load(t.extractfile(next(x for x in t.getmembers() if x.name.endswith('/Assets/build-info.json'))))==builds['linux'],'Linux source identity does not match manifest'
    exe=next(x for x in t.getmembers() if x.name.endswith('/WirePulse'));assert exe.mode&0o111,'Linux executable permission missing'
  elif name.endswith('.deb'):assert path.read_bytes()[:8]==b'!<arch>\n','Invalid Debian package'
+ elif name.endswith('.dmg'):
+  with path.open('rb') as image:
+   image.seek(-512,2)
+   assert image.read(4)==b'koly','Invalid macOS disk image'
 (folder/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256((folder/name).read_bytes()).hexdigest()+'  '+name+'\n' for name in sorted(expected)))
 print('PASS release downloads and build identities are complete; SHA-256 manifest generated')

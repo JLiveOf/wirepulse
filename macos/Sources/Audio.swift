@@ -11,13 +11,18 @@ struct SpectrumSnapshot {
  func levels(channel:String)->[Float] {
   switch channel {case "left":return leftBands;case "right":return rightBands;default:return bands}
  }
- func soundPulse(channel:String="both")->Double {
-  guard age<0.45 else{return 0}
-  let strength:Double
-  if channel=="left" || channel=="right" {
-   strength=Double(zip(ranges,levels(channel:channel)).filter{$0.0.lowerBound<160}.map{$0.1}.max() ?? 0)
-  }else{strength=beat}
-  return min(1,max(0,strength))*exp(-age*7)
+ func onsetPulse(channel:String="both",maximumAge:Double=0.8,decay:Double=7)->Double {
+  guard channel != "left",channel != "right",age<maximumAge else{return 0}
+  return min(1,max(0,beat))*exp(-age*decay)
+ }
+ func orbBassLevel(_ levels:[Float])->Float {
+  var total:Float=0
+  var count=0
+  for (index,range) in ranges.enumerated() where range.upperBound>20 && range.lowerBound<160 {
+   total += levels[index]
+   count += 1
+  }
+  return total/Float(max(1,count))
  }
  var maximumHz:Double {sampleRate/2}
 }

@@ -117,15 +117,16 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   for i in 0..<64{let input=snapshot.age<0.3 && !config.paused ? bands[i]:0;let v=min(1,max(0,input-Float(config.n("gate")))*Float(config.n("sensitivity"))*((snapshot.ranges.indices.contains(i) && snapshot.ranges[i].upperBound>20 && snapshot.ranges[i].lowerBound<160) ? Float(config.n("bass")):1));smooth[i]=v+(smooth[i]-v)*decay;if smooth[i]<0.0001{smooth[i]=0}}
   useGradient("backgroundcolor");if !transparent && config.backgroundPath.isEmpty && config.gradient("backgroundcolor").enabled{var color=config.color("backgroundcolor").rgba;color.w=1;rect(0,0,width,height,color)};useGradient("")
   if !config.backgroundPath.isEmpty{rect(0,0,width,height,SIMD4(0,0,0,Float(config.n("dim")/100)))}
-  let rhythm=media?.visualPulse(snapshot,soundBased:config.visualSoundBasedPulse,channel:config.visualAudioChannel) ?? (bpm:snapshot.bpm,pulse:config.visualSoundBasedPulse ? snapshot.soundPulse(channel:config.visualAudioChannel):0)
-  let beat=config.paused ? 0 : rhythm.pulse
+  let ciderBpm=media?.tempoBpm ?? 0
+  let beat=config.paused ? 0 : snapshot.onsetPulse()
   useGradient("bgcolor")
-  drawSpace(time:time,dt:dt,beat:beat,bpm:rhythm.bpm)
+  drawSpace(time:time,dt:dt,beat:beat,bpm:ciderBpm>0 ? ciderBpm : snapshot.bpm)
   useGradient("wirecolor")
   if !config.paused{angle += dt*Float(config.n("rotation"))}
   if config.on("sphere"){
    let wanted=Int(config.n("density")),n=config.renderProfile=="Ligero" ? min(24,wanted):config.renderProfile=="Automático" ? max(min(12,wanted),Int(Double(wanted)*detail)):wanted;if n != density{makeMesh(n)}
-   let radius=height*Float(config.n("radius")/100)*(1+Float(beat)*Float(config.n("pulse"))),cx=width*Float(config.n("sphereX")/100),cy=height*Float(config.n("sphereY")/100),full=config.on("fullmesh"),deformation=Float(config.n("deformation"))
+   let bassLevel=snapshot.orbBassLevel(smooth)
+   let radius=height*Float(config.n("radius")/100)*(1+bassLevel*Float(config.n("pulse"))),cx=width*Float(config.n("sphereX")/100),cy=height*Float(config.n("sphereY")/100),full=config.on("fullmesh"),deformation=Float(config.n("deformation"))
    let ca=cos(angle),sa=sin(angle),ct=cos(Float(0.23)),st=sin(Float(0.23))
    visibility.prepare(bands:smooth,angle:angle,radius:radius,center:SIMD2(cx,cy),deformation:deformation,full:full,width:width,height:height,margin:Float(config.n("glow")+config.n("linewidth")+2),enabled:config.on("orboptimized") && !testDisablePatchCulling)
    for i in mesh.indices where visibility.vertex(i){let p=mesh[i];let e=smooth[p.bin],ripple=sin(p.phase+time*1.7)*e,d:Float=1+deformation*(e*(full ? 0.22:0.045)+ripple*(full ? 0.16:0.025));let x=(p.x*ca-p.z*sa)*d,y=p.y*d,z=(p.x*sa+p.z*ca)*d;projected[i]=SIMD3(cx+x*radius,cy+(y*ct-z*st)*radius,z*ct+y*st)}
@@ -141,6 +142,7 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   }
   useGradient("")
   if config.on("spectrum"){
+   let firstSpectrumVertex = vertices.count
    let x=width*Float(config.n("spectrumX")/100),y=height*Float(config.n("spectrumY")/100),h=height*Float(config.n("spectrumHeight")/100),maximum=width*Float(config.n("spectrumWidth")/100),row=h/64,step=max(4,width/240),barHeight=max(1,row*0.68)
    for i in 0..<64{let length=smooth[63-i]*maximum;peaks[i]=max(length,peaks[i]-dt*maximum*0.25)
     if let hex = config.minimalSpectrumColor {
@@ -154,6 +156,12 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
      offset+=step
     }}
     if peaks[i]>3{rect(x+peaks[i],y+Float(i)*row,1,barHeight,SIMD4(1,0.15,0.2,0.45))}
+   }
+   if config.spectrumFlipX || config.spectrumFlipY {
+    for index in firstSpectrumVertex..<vertices.count {
+     if config.spectrumFlipX {vertices[index].position.x *= -1}
+     if config.spectrumFlipY {vertices[index].position.y *= -1}
+    }
    }
   }
  }
@@ -170,6 +178,35 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   var a=SIMD3<Float>(0,0,-1),b=SIMD3<Float>(2,0,1);precondition(OrbVisibility.clipFront(&a,&b) && a.z==0 && a.x==1);a=SIMD3(0,0,-2);b=SIMD3(0,0,-1);precondition(!OrbVisibility.clipFront(&a,&b))
   testDisablePatchCulling=false
   print("PASS \(cases) front-clipped Metal orb frames preserve triangles with offscreen culling; silhouette crossings clip at Z=0")
+ }
+ func testSpectrumFlips() {
+  config.paused=true
+  config.values["sphere"]=0
+  config.values["bgshow"]=0
+  config.values["spectrum"]=1
+  config.values["spectrumX"]=0
+  config.values["spectrumY"]=0
+  config.values["spectrumWidth"]=100
+  config.values["spectrumHeight"]=100
+  smooth=(1...64).map { Float($0)/128 }
+  for minimal in [false,true] {
+   config.minimalSpectrumColor=minimal ? "#27b2f4" : nil
+   config.spectrumFlipX=false;config.spectrumFlipY=false
+   build(width:320,height:192,time:0,dt:0)
+   let original=vertices
+   precondition(!original.isEmpty)
+   for (x,y) in [(true,false),(false,true),(true,true)] {
+    config.spectrumFlipX=x;config.spectrumFlipY=y
+    build(width:320,height:192,time:0,dt:0)
+    precondition(vertices.count==original.count)
+    for (source,flipped) in zip(original,vertices) {
+     let expected=SIMD2(x ? -source.position.x : source.position.x,
+                        y ? -source.position.y : source.position.y)
+     precondition(flipped.position==expected && flipped.color==source.color)
+    }
+   }
+  }
+  print("PASS original and minimalist spectrum vertices remain in their viewport after either flip")
  }
  func renderPreview(to url:URL)throws{
   width=1920;height=1080;build(width:width,height:height,time:1,dt:1/60)

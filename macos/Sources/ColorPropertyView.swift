@@ -5,6 +5,7 @@ struct GradientEditorView: View {
  @Binding var gradient: GradientSpec
  let start: String
  var gesture: (Bool)->Void = {_ in}
+ var alwaysGradient=false
  @State private var selected = 0
  private var points: [GradientPoint] {
   if let stops = gradient.stops, stops.count >= 2 {return stops}
@@ -18,8 +19,8 @@ struct GradientEditorView: View {
  }
  var body: some View {
   DisclosureGroup(L10n.text("Gradiente")) {
-   Toggle(L10n.text("Activar gradiente"),isOn:$gradient.enabled)
-   if gradient.enabled {
+   if !alwaysGradient {Toggle(L10n.text("Activar gradiente"),isOn:$gradient.enabled)}
+   if gradient.enabled || alwaysGradient {
     GeometryReader { geometry in
      let width = max(1,geometry.size.width-16)
      ZStack(alignment:.leading) {

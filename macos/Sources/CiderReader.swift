@@ -13,7 +13,12 @@ final class CiderReader:NSObject,URLSessionTaskDelegate {
   let delegate=CiderReader(),session=URLSession(configuration:.ephemeral,delegate:delegate,delegateQueue:nil);defer{session.invalidateAndCancel()}
   func get(_ path:String)->[String:Any]?{guard let url=URL(string:path,relativeTo:host) else{return nil};var request=URLRequest(url:url);request.timeoutInterval=1;request.setValue(token,forHTTPHeaderField:"apptoken");let sem=DispatchSemaphore(value:0);var value:[String:Any]?;session.dataTask(with:request){bytes,response,_ in defer{sem.signal()};if let response=response as? HTTPURLResponse,response.statusCode==200,let bytes=bytes{value=(try? JSONSerialization.jsonObject(with:bytes)) as? [String:Any]}}.resume();guard sem.wait(timeout:.now()+1.3) == .success else{return nil};return value}
   let snapshot=get("/api/v2/playback")?["data"] as? [String:Any]
-  guard let info=(snapshot?["nowPlaying"] as? [String:Any]) ?? (get("/api/v1/playback/now-playing")?["info"] as? [String:Any]),let name=info["name"] as? String,!name.isEmpty else{return nil}
+  guard let info=(snapshot?["nowPlaying"] as? [String:Any]) ?? (get("/api/v1/playback/now-playing")?["info"] as? [String:Any]),let name=info["name"] as? String,!name.isEmpty else{
+   guard (snapshot?["state"] as? String)?.lowercased()=="paused" else{return nil}
+   var paused:[String:Any]=["provider":"Cider","kind":"player","playing":false]
+   if let position=(snapshot?["time"] as? [String:Any])?["currentTime"] as? Double {paused["position"]=position}
+   return paused
+  }
   let time=snapshot?["time"] as? [String:Any]
   let playing=snapshot == nil ? (get("/api/v1/playback/is-playing")?["is_playing"] as? Bool ?? false):snapshot?["state"] as? String=="playing"
   let artwork=(info["artwork"] as? [String:Any])?["url"] as? String ?? ""
