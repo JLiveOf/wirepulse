@@ -79,6 +79,9 @@ PYVIDEO
 
 # GTK controls and editor commands run against the actual .NET renderer, not a mock settings file.
 if test -f publish/LinuxUI/native.py; then
+ # Exercise legacy settings categories separately from the fresh-install render above.
+ mkdir -p "$XDG_CONFIG_HOME/WirePulse"
+ printf '%s\n' '{"values":{},"suspendFullscreen":false,"suspendMaximized":true}' > "$XDG_CONFIG_HOME/WirePulse/settings.json"
  ./publish/WirePulse --no-settings --gtk-ui-test-output "$PWD/test-results/gtk-native.json" --probe-seconds 90 --probe-output "$PWD/test-results/gtk-app.json" >test-results/gtk-app.log 2>&1
  python3 - <<'PYGTK'
 import json

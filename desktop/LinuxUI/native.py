@@ -461,6 +461,9 @@ class Companion:
    if phase=='setup':
     self.pack(body,self.label('Vamos a preparar tu escritorio',24));choices={}
     for key,title in [('startup','Abrir WirePulse al iniciar sesión'),('automatic','Comprobar actualizaciones automáticamente'),('splash','Mostrar la splash en cada inicio'),('pauseFullscreen','Pausar con una app a pantalla completa'),('pauseMaximized','Pausar con una ventana maximizada')]:choices[key]=self.toggle(body,title,self.state.get(key,key.startswith('pause')),lambda v:None)
+    if self.args.test_output:
+     assert choices['pauseFullscreen'].get_active()==self.state['pauseFullscreen']
+     assert choices['pauseMaximized'].get_active()==self.state['pauseMaximized']
     channel=self.choice(body,'Canal de actualizaciones',['stable','beta'],self.state.get('channel','stable'),lambda v:None,['Estable','Beta (prereleases)'])
     def save():self.rpc('save',lambda s:(setattr(self,'state',s),self.experience_page('news') if s.get('news') else self.finish()),**{k:w.get_active() for k,w in choices.items()},priority=False,channel=channel.get_active_id())
     self.footer(body,save)
