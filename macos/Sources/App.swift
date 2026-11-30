@@ -97,8 +97,10 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   let diagnostic=CommandLine.arguments.dropFirst().contains{$0.hasPrefix("--") && $0 != "--autostart" && $0 != "--no-settings"}
   let initialSetup=WelcomeController.needsSetup()
   let needsNews=WelcomeController.needsNews(UpdateManager.newsIdentity)
-  if !diagnostic && (initialSetup || needsNews){welcome=WelcomeController(audio:audio,startup:startup,initialSetup:initialSetup,showNews:needsNews,onFinish:{[weak self] in let finished=self?.welcome?.finished==true;self?.welcome=nil;if self?.audio.requested==false{self?.audio.start()};if finished{Task{await UpdateManager.shared.check()}}})}
-  if !diagnostic && WelcomeController.showOnStartup && !initialSetup && !needsNews {
+  let presentWelcome = { [weak self] in
+   guard let self, initialSetup || needsNews else{return};self.welcome=WelcomeController(audio:self.audio,startup:self.startup,initialSetup:initialSetup,showNews:needsNews,skipIntro:true,onFinish:{[weak self] in let finished=self?.welcome?.finished==true;self?.welcome=nil;if self?.audio.requested==false{self?.audio.start()};if finished{Task{await UpdateManager.shared.check()}}})
+  }
+  if !diagnostic && !surfaces.isEmpty && (initialSetup || WelcomeController.showOnStartup) {
    let start=ProcessInfo.processInfo.systemUptime
    splashStarted=start
    if let url=Bundle.main.url(forResource:"Welcome",withExtension:"wav") {
@@ -106,8 +108,11 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
     splashSound?.play()
    }
    surfaces.forEach{$0.showSplash(start:start)}
-   DispatchQueue.main.asyncAfter(deadline:.now()+6.2){[weak self] in self?.splashStarted=nil;self?.splashSound=nil}
-  }
+   DispatchQueue.main.asyncAfter(deadline:.now()+6.2){[weak self] in
+    self?.splashStarted=nil;self?.splashSound=nil
+    presentWelcome()
+   }
+  } else if !diagnostic {presentWelcome()}
   if !initialSetup || diagnostic{DispatchQueue.main.asyncAfter(deadline:.now()+0.8){[weak self] in self?.audio.start()}}
 
  }

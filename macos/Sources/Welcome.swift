@@ -27,7 +27,7 @@ final class WelcomeController:NSObject,NSWindowDelegate {
  private let introNameWidth=("WirePulse" as NSString).size(withAttributes:[.font:NSFont.systemFont(ofSize:30,weight:.bold)]).width
  private var center=NSPoint.zero
  private var startToggle:NSButton?,updatesToggle:NSButton?,splashToggle:NSButton?,channel:NSPopUpButton?,errorLabel:NSTextField?
- init(audio:SystemAudio,startup:StartupManager,initialSetup:Bool=true,playSound:Bool=true,showNews:Bool=false,directNews:Bool=false,acknowledgeNews:@escaping()->Void={UserDefaults.standard.set(UpdateManager.newsIdentity,forKey:WelcomeController.newsKey)},onFinish:@escaping()->Void){
+ init(audio:SystemAudio,startup:StartupManager,initialSetup:Bool=true,playSound:Bool=true,showNews:Bool=false,directNews:Bool=false,skipIntro:Bool=false,acknowledgeNews:@escaping()->Void={UserDefaults.standard.set(UpdateManager.newsIdentity,forKey:WelcomeController.newsKey)},onFinish:@escaping()->Void){
   self.audio=audio;self.startup=startup;self.initialSetup=initialSetup;self.onFinish=onFinish;self.showNews=showNews;self.audioEnabled=playSound;self.acknowledgeNews=acknowledgeNews
   window=NSWindow(contentRect:NSRect(x:0,y:0,width:320,height:280),styleMask:[.titled,.closable,.fullSizeContentView],backing:.buffered,defer:false)
   super.init();Self.active=true;window.appearance=NSAppearance(named:.darkAqua);window.title="WirePulse";window.titleVisibility = .hidden;window.titlebarAppearsTransparent=true;window.isOpaque=false;window.backgroundColor = .clear;window.isMovableByWindowBackground=true;window.isReleasedWhenClosed=false;window.delegate=self;window.level = .floating;window.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
@@ -39,7 +39,7 @@ final class WelcomeController:NSObject,NSWindowDelegate {
   window.contentView=backdrop;root.frame=backdrop.bounds;root.autoresizingMask=[.width,.height];root.wantsLayer=true;root.layer?.backgroundColor=NSColor.black.withAlphaComponent(0.32).cgColor
   logo.image=NSImage(named:NSImage.applicationIconName);logo.imageScaling = .scaleProportionallyUpOrDown;root.addSubview(logo);name.isBezeled=false;name.drawsBackground=false;name.isEditable=false;name.textColor = .white;root.addSubview(name)
   form.orientation = .vertical;form.alignment = .leading;form.spacing=10;form.frame=NSRect(x:36,y:28,width:548,height:500);root.addSubview(form)
-  window.center();center=NSPoint(x:window.frame.midX,y:window.frame.midY);NSApp.activate(ignoringOtherApps:true);window.makeKeyAndOrderFront(nil);if directNews{showNewsPage()}else{splash(playSound:playSound)}
+  window.center();center=NSPoint(x:window.frame.midX,y:window.frame.midY);NSApp.activate(ignoringOtherApps:true);window.makeKeyAndOrderFront(nil);if directNews{showNewsPage()}else if skipIntro{showSetup()}else{splash(playSound:playSound)}
  }
  private func label(_ text:String,_ size:CGFloat=14)->NSTextField{let field=NSTextField(wrappingLabelWithString:L10n.text(text));field.font = .systemFont(ofSize:size);field.textColor = .white;field.preferredMaxLayoutWidth=548;return field}
  private func button(_ title:String,_ action:Selector)->NSButton{let b=NSButton(title:L10n.text(title),target:self,action:action);b.bezelStyle = .rounded;return b}

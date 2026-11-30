@@ -65,6 +65,7 @@ let controls: [ControlSpec] = [
 ]
 final class Configuration: ObservableObject {
  var visualAudioChannel = "both"
+ var visualSoundBasedPulse = false
  var minimalSpectrumColor: String?
  let persistent:Bool
  let storagePrefix:String

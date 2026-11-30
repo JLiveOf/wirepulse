@@ -119,16 +119,15 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   for i in 0..<64{let input=snapshot.age<0.3 && !config.paused ? bands[i]:0;let v=min(1,max(0,input-Float(config.n("gate")))*Float(config.n("sensitivity"))*((snapshot.ranges.indices.contains(i) && snapshot.ranges[i].upperBound>20 && snapshot.ranges[i].lowerBound<160) ? Float(config.n("bass")):1));smooth[i] = v > smooth[i] ? v + (smooth[i] - v) * attack : max(v, smooth[i] * decay);if smooth[i]<0.0001{smooth[i]=0}}
   useGradient("backgroundcolor");if !transparent && config.backgroundPath.isEmpty && config.gradient("backgroundcolor").enabled{var color=config.color("backgroundcolor").rgba;color.w=1;rect(0,0,width,height,color)};useGradient("")
   if !config.backgroundPath.isEmpty{rect(0,0,width,height,SIMD4(0,0,0,Float(config.n("dim")/100)))}
-  let rhythm=media?.visualPulse(snapshot) ?? (bpm:snapshot.bpm,pulse:snapshot.age<0.8 ? snapshot.beat*exp(-snapshot.age*7):0)
+  let rhythm=media?.visualPulse(snapshot,soundBased:config.visualSoundBasedPulse,channel:config.visualAudioChannel) ?? (bpm:snapshot.bpm,pulse:config.visualSoundBasedPulse ? snapshot.soundPulse(channel:config.visualAudioChannel):0)
   let beat=config.paused ? 0 : rhythm.pulse
   useGradient("bgcolor")
   drawSpace(time:time,dt:dt,beat:beat,bpm:rhythm.bpm)
   useGradient("wirecolor")
-  let bassIndices=snapshot.ranges.indices.filter{snapshot.ranges[$0].upperBound>20 && snapshot.ranges[$0].lowerBound<160};let low=bassIndices.reduce(Float(0)){$0+smooth[$1]}/Float(max(1,bassIndices.count))
   if !config.paused{angle += dt*Float(config.n("rotation"))}
   if config.on("sphere"){
    let wanted=Int(config.n("density")),n=config.renderProfile=="Ligero" ? min(24,wanted):config.renderProfile=="Automático" ? max(min(12,wanted),Int(Double(wanted)*detail)):wanted;if n != density{makeMesh(n)}
-   let radius=height*Float(config.n("radius")/100)*(1+low*Float(config.n("pulse"))),cx=width*Float(config.n("sphereX")/100),cy=height*Float(config.n("sphereY")/100),full=config.on("fullmesh"),deformation=Float(config.n("deformation"))
+   let radius=height*Float(config.n("radius")/100)*(1+Float(beat)*Float(config.n("pulse"))),cx=width*Float(config.n("sphereX")/100),cy=height*Float(config.n("sphereY")/100),full=config.on("fullmesh"),deformation=Float(config.n("deformation"))
    let ca=cos(angle),sa=sin(angle),ct=cos(Float(0.23)),st=sin(Float(0.23))
    visibility.prepare(bands:smooth,angle:angle,radius:radius,center:SIMD2(cx,cy),deformation:deformation,full:full,width:width,height:height,margin:Float(config.n("glow")+config.n("linewidth")+2),enabled:config.on("orboptimized") && !testDisablePatchCulling)
    for i in mesh.indices where visibility.vertex(i){let p=mesh[i];let e=smooth[p.bin],ripple=sin(p.phase+time*1.7)*e,d:Float=1+deformation*(e*(full ? 0.22:0.045)+ripple*(full ? 0.16:0.025));let x=(p.x*ca-p.z*sa)*d,y=p.y*d,z=(p.x*sa+p.z*ca)*d;projected[i]=SIMD3(cx+x*radius,cy+(y*ct-z*st)*radius,z*ct+y*st)}

@@ -549,6 +549,9 @@ struct EditorChrome: View {
           }
         }
         }
+        if item.supportsPulse {
+          Toggle(L10n.text("Pulso basado en sonido"),isOn:binding(item.soundBasedPulse){$0.soundBasedPulse=$1})
+        }
         if item.kind == "lyrics" {
           Toggle(L10n.text("Ocultar si no se encuentra la letra"),isOn:binding(item.hideMissingLyrics){$0.hideMissingLyrics=$1})
           ColorPicker(L10n.text("Color"),selection:Binding(get:{Color(nsColor:NSColor(hex:item.color))},

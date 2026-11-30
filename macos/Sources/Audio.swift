@@ -11,6 +11,14 @@ struct SpectrumSnapshot {
  func levels(channel:String)->[Float] {
   switch channel {case "left":return leftBands;case "right":return rightBands;default:return bands}
  }
+ func soundPulse(channel:String="both")->Double {
+  guard age<0.45 else{return 0}
+  let strength:Double
+  if channel=="left" || channel=="right" {
+   strength=Double(zip(ranges,levels(channel:channel)).filter{$0.0.lowerBound<160}.map{$0.1}.max() ?? 0)
+  }else{strength=beat}
+  return min(1,max(0,strength))*exp(-age*7)
+ }
  var maximumHz:Double {sampleRate/2}
 }
 final class SpectrumAnalyzer {

@@ -10,6 +10,8 @@ struct SceneItem: Codable, Identifiable, Equatable {
   var orbMode = "original", spectrumMode = "original", audioChannel = "both"
   var hideMissingLyrics = false
   var backgroundMode = "stars", mediaPulse = false
+  var soundBasedPulse = false
+  var supportsPulse:Bool {["orb","background","stars","mesh","widget"].contains(kind)}
   var mediaPulseIntensity = 45.0, mediaDim = 0.0, coverBrightness = 80.0
   var mediaBackground: Bool {kind == "background" && backgroundMode == "media"}
   var renderingKind: String {kind == "background" ? backgroundMode : kind}
@@ -39,7 +41,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
 extension SceneItem {
   enum CodingKeys: String, CodingKey {
     case id, kind, name, x, y, width, height, visible, locked, keepAspect, opacity, asset, text,
-      font, color, style, rotation, hideMissingLyrics, backgroundMode, mediaPulse, mediaPulseIntensity, mediaDim, coverBrightness, orbMode, spectrumMode, audioChannel, flipX, flipY, gradients,textSize,textBold,textItalic,textAlign,textAnimation,textSpeed,textDistance
+      font, color, style, rotation, hideMissingLyrics, backgroundMode, mediaPulse, soundBasedPulse, mediaPulseIntensity, mediaDim, coverBrightness, orbMode, spectrumMode, audioChannel, flipX, flipY, gradients,textSize,textBold,textItalic,textAlign,textAnimation,textSpeed,textDistance
   }
   init(from decoder: Decoder) throws {
     self.init()
@@ -54,6 +56,7 @@ extension SceneItem {
     rotation = try c.decodeIfPresent(Double.self, forKey: .rotation) ?? 0
     hideMissingLyrics = try c.decodeIfPresent(Bool.self,forKey:.hideMissingLyrics) ?? false
     backgroundMode = try c.decodeIfPresent(String.self,forKey:.backgroundMode) ?? "stars"
+    soundBasedPulse = try c.decodeIfPresent(Bool.self,forKey:.soundBasedPulse) ?? false
     mediaPulse = try c.decodeIfPresent(Bool.self,forKey:.mediaPulse) ?? false
     mediaPulseIntensity = try c.decodeIfPresent(Double.self,forKey:.mediaPulseIntensity) ?? 45
     mediaDim = try c.decodeIfPresent(Double.self,forKey:.mediaDim) ?? 0
@@ -291,6 +294,7 @@ final class SceneNode: NSView {
     let signature = renderKind + "|" + next.orbMode + "|" + (next.carriesAsset ? next.asset : "")
     let rebuild = self.signature != signature
     proxy.visualAudioChannel = next.audioChannel
+    proxy.visualSoundBasedPulse = next.soundBasedPulse
     proxy.minimalSpectrumColor = next.spectrumMode == "minimal" ? next.color : nil
     var values=root.values,colors=root.colors
     for (key,value) in next.style where !SceneDocument.layoutKeys.contains(key){switch value{case .number(let n):values[key]=n;case .bool(let b):values[key]=b ? 1:0;case .string(let s):colors[key]=s}}
@@ -369,8 +373,9 @@ final class SceneNode: NSView {
     item = next
     if proxy.gradients != next.gradients{proxy.gradients=next.gradients}
     (child as? AnimatedTextView)?.update(next)
-    (child as? PulsingOrbView)?.update(channel:next.audioChannel, strength:proxy.n("pulse"))
-    (child as? BackgroundMedia)?.setEffects(dim:next.mediaDim/100,pulse:next.mediaPulse ? next.mediaPulseIntensity/100 : 0,audio:audio.analyzer)
+    (child as? PulsingOrbView)?.update(channel:next.audioChannel,strength:proxy.n("pulse"),soundBased:next.soundBasedPulse)
+    widget?.soundBasedPulse=next.soundBasedPulse
+    (child as? BackgroundMedia)?.setEffects(dim:next.mediaDim/100,pulse:next.mediaPulse ? next.mediaPulseIntensity/100 : 0,audio:audio.analyzer,media:media,soundBased:next.soundBasedPulse)
     if let host = child as? NSHostingView<SceneGradientBackground>, host.rootView.item != next {
       host.rootView = SceneGradientBackground(media:media,audio:audio.analyzer,item:next)
     }
@@ -481,6 +486,7 @@ struct SceneMusicCard: View {
 final class NativeWidget: WKWebView, WKNavigationDelegate {
   private var timer: Timer?, root: URL
   private var suspended=false
+  var soundBasedPulse=false
   func suspend(_ value:Bool){guard suspended != value else{return};suspended=value;if value{let zero="{\"bands\":["+Array(repeating:"0",count:64).joined(separator:",")+"],\"beat\":0,\"bpm\":0,\"playing\":false}";evaluateJavaScript("window.wirepulseAudio="+zero+";window.dispatchEvent(new CustomEvent('wirepulse:audio',{detail:window.wirepulseAudio}));",completionHandler:nil)}}
   init(path: String, audio: SystemAudio, media: NowPlaying) {
     root = URL(fileURLWithPath: path).deletingLastPathComponent()
@@ -506,7 +512,7 @@ final class NativeWidget: WKWebView, WKNavigationDelegate {
       [weak self, weak audio, weak media] _ in
       guard let self = self,!self.suspended,let s = audio?.analyzer.snapshot() else { return }
       let json: [String: Any] = [
-        "bands": s.bands, "beat": s.age < 1 ? s.beat : 0,
+        "bands": s.bands, "beat": media?.visualPulse(s,soundBased:soundBasedPulse).pulse ?? (soundBasedPulse ? s.soundPulse() : 0),
         "bpm": (media?.tempoBpm ?? 0) > 0 ? media!.tempoBpm : s.bpm, "playing": s.age < 0.4,
       ]
       if let data = try? JSONSerialization.data(withJSONObject: json),
@@ -541,6 +547,7 @@ private final class PulsingOrbView: NSView {
   private weak var media: NowPlaying?
   private var timer: Timer?
   private var channel = "both"
+  private var soundBased = false
   private var strength = 0.0
   private var scale = 1.0
 
@@ -553,7 +560,8 @@ private final class PulsingOrbView: NSView {
   required init?(coder: NSCoder) { fatalError() }
   deinit { timer?.invalidate() }
 
-  func update(channel: String, strength: Double) {
+  func update(channel:String,strength:Double,soundBased:Bool) {
+    self.soundBased=soundBased
     self.channel = channel
     self.strength = max(0,strength)
   }
@@ -571,15 +579,7 @@ private final class PulsingOrbView: NSView {
 
   private func refresh() {
     let snapshot = audio.snapshot()
-    let pulse: Double
-    if channel == "both" {
-      pulse = media?.visualPulse(snapshot).pulse ?? 0
-    } else if snapshot.age >= 0.3 {
-      pulse = 0
-    } else {
-      let bands = snapshot.levels(channel:channel)
-      pulse = Double(zip(snapshot.ranges,bands).filter { $0.0.upperBound <= 160 }.map { $0.1 }.max() ?? 0)
-    }
+    let pulse=soundBased ? snapshot.soundPulse(channel:channel) : (media?.visualPulse(snapshot).pulse ?? 0)
     let next = (1 + strength*pulse)/(1 + strength)
     if abs(next-scale) > 0.001 { scale=next; needsDisplay=true }
   }
@@ -597,32 +597,147 @@ private struct SceneGradientBackground: View {
   @ObservedObject var media: NowPlaying
   let audio: SpectrumAnalyzer
   let item: SceneItem
-  @State private var palette: [Color] = [.black,.gray]
+  @State private var previousPalette = LiquidInk.fallback
+  @State private var coverPalette = LiquidInk.fallback
+  @State private var changedAt = Date.distantPast
 
   var body: some View {
-    TimelineView(.animation) { time in
-      let angle = time.date.timeIntervalSinceReferenceDate * 12
-      let snapshot = audio.snapshot()
-      let pulse = media.visualPulse(snapshot).pulse
-      AngularGradient(colors:colors + Array(colors.prefix(1)),center:.center,angle:.degrees(angle))
-        .blur(radius:90)
-        .scaleEffect(1.35)
-        .brightness(item.backgroundMode == "cover" ? (item.coverBrightness-80)/100+pulse*0.1 : pulse*0.06)
-        .clipped()
+    let custom = item.backgroundMode == "custom"
+    let customPalette = custom ? (item.gradients["color"] ?? GradientSpec()).palette(item.color).map {
+      LiquidInk(NSColor(hex:$0.color)) ?? LiquidInk.fallback[0]
+    } : []
+    return TimelineView(.animation(minimumInterval:1.0/30)) { frame in
+      let palette = custom ? customPalette : interpolatedPalette(at:frame.date)
+      let pulse = media.visualPulse(audio.snapshot(),soundBased:item.soundBasedPulse).pulse
+      let brightness = (custom ? 1 : item.coverBrightness/100) + pulse*0.12
+      if let image = LiquidInk.render(palette,time:frame.date.timeIntervalSinceReferenceDate,
+                                      brightness:brightness) {
+        Image(decorative:image,scale:1).resizable().interpolation(.high)
+      }
     }.onReceive(media.$artwork) { image in
-      guard let image, let bytes=image.tiffRepresentation, let bitmap=NSBitmapImageRep(data:bytes),
-            bitmap.pixelsWide>0, bitmap.pixelsHigh>0 else {return}
-      let samples = [1,3,5,7].compactMap { i in
-        bitmap.colorAt(x:bitmap.pixelsWide*i/8,y:bitmap.pixelsHigh*((i+3)%8)/8)
-      }.map {Color(nsColor:$0)}
-      if samples.count >= 2 {withAnimation(.easeInOut(duration:1.2)) {palette=samples}}
+      guard !custom else{return}
+      let next = image.flatMap(LiquidInk.extract) ?? LiquidInk.fallback
+      guard next != coverPalette else{return}
+      let now = Date()
+      previousPalette = interpolatedPalette(at:now)
+      coverPalette = next
+      changedAt = now
     }
   }
 
-  private var colors: [Color] {
-    guard item.backgroundMode == "custom" else {return palette}
-    return (item.gradients["color"] ?? GradientSpec()).palette(item.color).map {
-      Color(nsColor:NSColor(hex:$0.color))
+  private func interpolatedPalette(at date:Date) -> [LiquidInk] {
+    let fraction = min(1,max(0,date.timeIntervalSince(changedAt)/1.2))
+    let blend = fraction*fraction*(3-2*fraction)
+    return zip(previousPalette,coverPalette).map { $0.mixed(with:$1,amount:blend) }
+  }
+}
+
+struct LiquidInk: Equatable {
+  let r:Double
+  let g:Double
+  let b:Double
+
+  init(_ r:Double,_ g:Double,_ b:Double) { self.r=r;self.g=g;self.b=b }
+
+  init?(_ color:NSColor) {
+    guard let rgb=color.usingColorSpace(.sRGB) else{return nil}
+    self.init(rgb.redComponent,rgb.greenComponent,rgb.blueComponent)
+  }
+
+  static let fallback = [LiquidInk(0.08,0.13,0.31),LiquidInk(0.29,0.12,0.34),
+                         LiquidInk(0.11,0.24,0.35),LiquidInk(0.04,0.07,0.16)]
+
+  func mixed(with other:Self,amount:Double) -> Self {
+    Self(r+(other.r-r)*amount,g+(other.g-g)*amount,b+(other.b-b)*amount)
+  }
+
+  private func distance(to other:Self) -> Double {
+    let dr=r-other.r, dg=g-other.g, db=b-other.b
+    return dr*dr+dg*dg+db*db
+  }
+
+  static func extract(_ image:NSImage) -> [Self]? {
+    guard let source=image.cgImage(forProposedRect:nil,context:nil,hints:nil) else{return nil}
+    let side=32
+    var bytes=[UInt8](repeating:0,count:side*side*4)
+    let drawn=bytes.withUnsafeMutableBytes { raw -> Bool in
+      guard let context=CGContext(data:raw.baseAddress,width:side,height:side,bitsPerComponent:8,
+                                   bytesPerRow:side*4,space:space,bitmapInfo:bitmapInfo.rawValue) else{return false}
+      context.interpolationQuality = .medium
+      context.draw(source,in:CGRect(x:0,y:0,width:side,height:side))
+      return true
     }
+    guard drawn else{return nil}
+    var buckets:[Int:(count:Int,r:Int,g:Int,b:Int)]=[:]
+    for index in stride(from:0,to:bytes.count,by:4) {
+      let alpha=Int(bytes[index+3])
+      guard alpha>=128 else{continue}
+      let r=Int(bytes[index])*255/alpha, g=Int(bytes[index+1])*255/alpha, b=Int(bytes[index+2])*255/alpha
+      let key=(r/32)*64+(g/32)*8+b/32
+      let sample=buckets[key,default:(0,0,0,0)]
+      buckets[key]=(sample.count+1,sample.r+r,sample.g+g,sample.b+b)
+    }
+    var candidates=buckets.sorted{$0.key<$1.key}.map { entry in
+      let sample=entry.value, scale=255*Double(sample.count)
+      return (ink:Self(Double(sample.r)/scale,Double(sample.g)/scale,Double(sample.b)/scale),
+              weight:sqrt(Double(sample.count)))
+    }
+    guard let first=candidates.indices.max(by:{candidates[$0].weight<candidates[$1].weight}) else{return nil}
+    var palette=[candidates.remove(at:first).ink]
+    while palette.count<4 {
+      let scores=candidates.map { candidate in
+        let distance=palette.map{candidate.ink.distance(to:$0)}.min() ?? 0
+        return candidate.weight * max(0,distance-0.018)
+      }
+      if let next=scores.indices.max(by:{scores[$0]<scores[$1]}),scores[next]>0 {
+        palette.append(candidates.remove(at:next).ink)
+      } else {
+        let base=palette[0]
+        let shade=[0.0,0.20,0.42,0.62][palette.count]
+        let accent=base.r+base.g+base.b>0.9 ? Self(0.02,0.02,0.02) : Self(0.75,0.75,0.75)
+        palette.append(base.mixed(with:accent,amount:shade))
+      }
+    }
+    return palette
+  }
+
+  private static let space=CGColorSpace(name:CGColorSpace.sRGB)!
+  private static let bitmapInfo=CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedLast.rawValue).union(.byteOrder32Big)
+
+  static func render(_ palette:[Self],time:Double,brightness:Double) -> CGImage? {
+    guard !palette.isEmpty else{return nil}
+    let width=80, height=56
+    let phase=time*0.18
+    let blobs=(0..<max(7,palette.count)).map { index in
+      let offset=Double(index)*2.3999632297
+      let x=0.5+0.43*sin(phase*(0.67+0.07*Double(index%4))+offset)
+      let y=0.5+0.42*cos(phase*(0.83+0.06*Double(index%3))+offset*1.36)
+      return (x:x,y:y,ink:palette[index%palette.count])
+    }
+    var bytes=[UInt8](repeating:255,count:width*height*4)
+    for y in 0..<height {
+      let v=Double(y)/Double(height-1)
+      for x in 0..<width {
+        let u=Double(x)/Double(width-1)
+        let warpedX=u+0.11*sin(v*6.8+phase)+0.05*cos(u*9.3-v*5.2-phase)
+        let warpedY=v+0.10*cos(u*6.1-phase*0.8)
+        var r=0.0,g=0.0,b=0.0,total=0.0
+        for blob in blobs {
+          let dx=warpedX-blob.x, dy=warpedY-blob.y
+          let proximity=1/(1+12*(dx*dx+dy*dy))
+          let weight=proximity*proximity
+          r+=blob.ink.r*weight;g+=blob.ink.g*weight;b+=blob.ink.b*weight;total+=weight
+        }
+        let index=(y*width+x)*4
+        let gain=255*brightness/total
+        bytes[index]=UInt8(min(255,max(0,r*gain)))
+        bytes[index+1]=UInt8(min(255,max(0,g*gain)))
+        bytes[index+2]=UInt8(min(255,max(0,b*gain)))
+      }
+    }
+    guard let provider=CGDataProvider(data:Data(bytes) as CFData) else{return nil}
+    return CGImage(width:width,height:height,bitsPerComponent:8,bitsPerPixel:32,
+                   bytesPerRow:width*4,space:space,bitmapInfo:bitmapInfo,provider:provider,
+                   decode:nil,shouldInterpolate:true,intent:.defaultIntent)
   }
 }

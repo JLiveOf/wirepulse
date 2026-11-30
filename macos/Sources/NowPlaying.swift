@@ -16,14 +16,13 @@ final class NowPlaying:ObservableObject {
  @Published var note="Selecciona Apple Music o Spotify para mostrar sus metadatos."
  private var updated=ProcessInfo.processInfo.systemUptime,busy=false,artBusy=false
  private var visualTempo = TempoPulse()
- func visualPulse(_ audio:SpectrumSnapshot)->(bpm:Double,pulse:Double) {
+ func visualPulse(_ audio:SpectrumSnapshot,soundBased:Bool=false,channel:String="both")->(bpm:Double,pulse:Double) {
   let estimated=audio.age<2 ? audio.bpm : 0
   let candidate=tempoBpm>0 ? tempoBpm : estimated
   let bpm=(!title.isEmpty && !playing) || !candidate.isFinite || candidate<20 || candidate>400 ? 0 : candidate
   let now=ProcessInfo.processInfo.systemUptime
   let motion=visualTempo.read(bpm:bpm,identity:identity,elapsed:elapsed(),at:now)
-  let audioPulse=audio.age<0.8 && (title.isEmpty || playing) ? audio.beat*exp(-audio.age*7) : 0
-  return (bpm,bpm>0 ? motion : audioPulse)
+  return (bpm,soundBased ? audio.soundPulse(channel:channel) : motion)
  }
  private var activeSource="",identity="",lastArtAttempt=0.0
  private let cache=NSCache<NSString,NSImage>()
