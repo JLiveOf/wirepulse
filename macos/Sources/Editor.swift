@@ -108,7 +108,7 @@ final class SceneEditorModel: ObservableObject {
     }
   }
   func add(_ kind: String) {
-    guard document.items.count < 256 else { return }
+    guard document.items.count < 256, SceneDocument.addableKinds.contains(where:{$0.0==kind}) else { return }
     var item = SceneDocument.make(kind, draft, size)
     if kind == "image" || kind == "widget" {
       let panel = NSOpenPanel()
@@ -526,7 +526,7 @@ struct EditorChrome: View {
         Spacer()
         HStack {
           Menu(L10n.text("＋ Añadir")) {
-            ForEach(SceneDocument.kinds.filter { !["stars", "mesh"].contains($0.0) }, id: \.0) { kind in Button(L10n.text(kind.1)) { model.add(kind.0) } }
+            ForEach(SceneDocument.addableKinds, id: \.0) { kind in Button(L10n.text(kind.1)) { model.add(kind.0) } }
           }
           Button(L10n.text("↶")) { model.history(true) }
           Button(L10n.text("↷")) { model.history(false) }
@@ -640,7 +640,7 @@ struct EditorChrome: View {
           } else if item.backgroundMode == "custom" {
             GradientEditorView(
               gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},
-              start:item.color,gesture:gesture,alwaysGradient:true)
+              start:"#361870",gesture:gesture,alwaysGradient:true)
           }
           if ["cover","custom"].contains(item.backgroundMode) {
             Text(L10n.text("Brillo del gradiente"))
@@ -742,6 +742,14 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
   var subscription: AnyCancellable?
   var onFinish:(()->Void)?
   private let initial: SceneDocument
+  private var previousPresentation: NSApplication.PresentationOptions?
+  func enterEditingPresentation() {
+    guard previousPresentation == nil else { return }
+    let options = NSApp.presentationOptions
+    previousPresentation = options
+    NSApp.presentationOptions = options.subtracting([.autoHideDock,.autoHideMenuBar])
+      .union([.hideDock,.hideMenuBar])
+  }
   init(screen: NSScreen, config: Configuration, audio: SystemAudio, media: NowPlaying) {
     model = SceneEditorModel(config, screen.frame.size)
     initial = model.document
@@ -777,7 +785,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     }
   }
   func windowShouldClose(_ sender:NSWindow)->Bool{finish(false);return false}
-  func windowWillClose(_ notification:Notification){previewScene?.pause(true);previewBackground?.suspend(true);if NSColorPanel.sharedColorPanelExists{NSColorPanel.shared.orderOut(nil)};onFinish?();onFinish=nil}
+  func windowWillClose(_ notification:Notification){if let previousPresentation{NSApp.presentationOptions=previousPresentation;self.previousPresentation=nil};previewScene?.pause(true);previewBackground?.suspend(true);if NSColorPanel.sharedColorPanelExists{NSColorPanel.shared.orderOut(nil)};onFinish?();onFinish=nil}
   static func controlsFrame(screen: CGRect, visible: CGRect) -> CGRect {
     let safe = screen.intersection(visible)
     return safe.offsetBy(dx: -screen.minX, dy: -screen.minY)

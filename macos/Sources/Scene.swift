@@ -133,6 +133,7 @@ struct SceneDocument: Codable, Equatable {
     ("background", "Fondo"), ("stars", "Estrellas"), ("mesh", "Malla animada"), ("image", "Imagen / GIF"), ("text", "Texto"),
     ("widget", "Widget HTML"), ("lyrics", "Letras"),
   ]
+  static let addableKinds = kinds.filter { $0.0 != "stars" && $0.0 != "mesh" }
   static let layoutKeys: Set<String> = [
     "sphereX", "sphereY", "radius", "spectrumX", "spectrumY", "spectrumWidth", "spectrumHeight",
     "cardX", "cardY", "cardscale", "clockX", "clockY", "clocksize",
@@ -635,18 +636,25 @@ private struct SceneGradientBackground: View {
   @State private var previousPalette = LiquidInk.fallback
   @State private var coverPalette = LiquidInk.fallback
   @State private var changedAt = Date.distantPast
+  @State private var startedAt = Date()
 
   var body: some View {
     let custom = item.backgroundMode == "custom"
-    let customPalette = custom ? (item.gradients["color"] ?? GradientSpec()).palette(item.color).map {
+    let stops = custom ? (item.gradients["color"] ?? GradientSpec()).palette("#361870") : []
+    let customPalette = stops.map {
       LiquidInk(NSColor(hex:$0.color)) ?? LiquidInk.fallback[0]
-    } : []
+    }
+    let coverage = stops.indices.map { index in
+      let left = index == 0 ? 0 : (stops[index-1].offset + stops[index].offset)/2
+      let right = index == stops.count-1 ? 1 : (stops[index].offset + stops[index+1].offset)/2
+      return min(1.5,max(0.4,sqrt((right-left)*Double(stops.count))))
+    }
     return TimelineView(.animation(minimumInterval:1.0/30)) { frame in
       let palette = custom ? customPalette : interpolatedPalette(at:frame.date)
       let pulse = audio.snapshot().onsetPulse(maximumAge:0.5)
       let brightness = item.coverBrightness/100
-      if let image = LiquidInk.render(palette,time:frame.date.timeIntervalSinceReferenceDate,
-                                      brightness:brightness,pulse:pulse) {
+      if let image = LiquidInk.render(palette,time:max(0,frame.date.timeIntervalSince(startedAt)),
+                                      brightness:brightness,pulse:pulse,coverage:coverage) {
         Image(decorative:image,scale:1).resizable().interpolation(.high)
       }
     }.onReceive(media.$artwork) { image in
@@ -739,33 +747,35 @@ struct LiquidInk: Equatable {
   private static let space=CGColorSpace(name:CGColorSpace.sRGB)!
   private static let bitmapInfo=CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedLast.rawValue).union(.byteOrder32Big)
 
-  static func render(_ palette:[Self],time:Double,brightness:Double,pulse:Double=0) -> CGImage? {
+  static func render(_ palette:[Self],time:Double,brightness:Double,pulse:Double=0,coverage:[Double]=[]) -> CGImage? {
     guard !palette.isEmpty else{return nil}
-    let width=80, height=56
+    let width=128, height=96
     let phase=time*0.22
-    let saturation=1+0.32*min(1,max(0,pulse))
+    let beat=min(1,max(0,pulse))
+    let saturation=1+0.18*beat
+    let ground=palette[0]
     let blobs=(0..<max(7,palette.count)).map { index in
-      let offset=Double(index)*2.3999632297
-      let x=0.5+0.43*sin(phase*(0.67+0.07*Double(index%4))+offset)
-      let y=0.5+0.42*cos(phase*(0.83+0.06*Double(index%3))+offset*1.36)
-      return (x:x,y:y,ink:palette[index%palette.count])
+      let i=Double(index)
+      let angle=phase*(0.75+i*0.13)+i*2.39996
+      let spread=coverage.isEmpty ? 1 : coverage[(index+1)%coverage.count]
+      let radius=(0.48+0.12*sin(angle*0.77))*spread
+      return (x:0.5+cos(angle)*0.52,y:0.5+sin(angle*1.19)*0.49,
+              inverseRadius:1/(radius*radius),ink:palette[(index+1)%palette.count])
     }
     var bytes=[UInt8](repeating:255,count:width*height*4)
     for y in 0..<height {
       let v=Double(y)/Double(height-1)
       for x in 0..<width {
         let u=Double(x)/Double(width-1)
-        let warpedX=u+0.11*sin(v*6.8+phase)+0.05*cos(u*9.3-v*5.2-phase)
-        let warpedY=v+0.10*cos(u*6.1-phase*0.8)
-        var r=0.0,g=0.0,b=0.0,total=0.0
+        var r=ground.r*0.10,g=ground.g*0.10,b=ground.b*0.10,total=0.10
         for blob in blobs {
-          let dx=warpedX-blob.x, dy=warpedY-blob.y
-          let proximity=1/(1+12*(dx*dx+dy*dy))
+          let dx=u-blob.x, dy=v-blob.y
+          let proximity=max(0,1-(dx*dx+dy*dy)*blob.inverseRadius)
           let weight=proximity*proximity
           r+=blob.ink.r*weight;g+=blob.ink.g*weight;b+=blob.ink.b*weight;total+=weight
         }
         let index=(y*width+x)*4
-        let gain=255*brightness/total
+        let gain=255*min(1,max(0,brightness))*(1+0.10*beat)/total
         let luminance=0.2126*r+0.7152*g+0.0722*b
         bytes[index]=UInt8(min(255,max(0,(luminance+(r-luminance)*saturation)*gain)))
         bytes[index+1]=UInt8(min(255,max(0,(luminance+(g-luminance)*saturation)*gain)))
