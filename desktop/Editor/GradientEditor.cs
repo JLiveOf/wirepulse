@@ -8,12 +8,13 @@ namespace WirePulse;
 
 public static class GradientEditor
 {
- public static Control Create(Window owner,Func<GradientSpec> get,Action<GradientSpec> set,Action? begin=null,string start="#ffffff",bool palette=false,Action<bool>? gradientState=null)
+ public static Control Create(Window owner,Func<GradientSpec> get,Action<GradientSpec> set,Action? begin=null,string start="#ffffff",bool palette=false,Action<bool>? gradientState=null,bool inline=false)
  {
   var spec=get();
   var points=spec.PointsFor(start).ToList();
   int selected=0;
   var rows=new StackPanel{Spacing=8};
+  if(inline)rows.Children.Add(new TextBlock{Text=L10n.Text("Gradiente")});
   var tools=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};
   var add=new Button{Content="+"};
   var remove=new Button{Content="−"};
@@ -55,7 +56,7 @@ public static class GradientEditor
   angle.ValueChanged+=(_,_)=>{if(!gesture)begin?.Invoke();spec=spec with{Angle=angle.Value};Update();};
   enabled.IsCheckedChanged+=(_,_)=>{begin?.Invoke();spec=spec with{Enabled=enabled.IsChecked==true};Update();Refresh();};
   Refresh();
-  return new Expander{Header=L10n.Text("Gradiente"),IsExpanded=palette,Content=rows,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+  return inline?rows:new Expander{Header=L10n.Text("Gradiente"),IsExpanded=palette,Content=rows,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
  }
 
  sealed class StopTrack(List<GradientPoint> points):Control

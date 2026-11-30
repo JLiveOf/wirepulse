@@ -544,7 +544,8 @@ struct EditorChrome: View {
   @ViewBuilder var properties: some View {
     if let item = model.item {
       VStack(alignment: .leading) {
-        DisclosureGroup(L10n.text("Propiedades generales")){
+        VStack(alignment:.leading,spacing:8) {
+        Text(L10n.text("Propiedades generales")).font(.headline)
         TextField(L10n.text("Nombre"), text: binding(item.name) { $0.name = $1 })
         Toggle(L10n.text("Visible"), isOn: binding(item.visible) { $0.visible = $1 })
         Toggle(L10n.text("Bloquear posición"), isOn: binding(item.locked) { $0.locked = $1 })
@@ -599,9 +600,12 @@ struct EditorChrome: View {
           }
         }
         }
+        Text(L10n.text("Opacidad"))
+        Slider(value: binding(item.opacity) { $0.opacity = $1 }, in: 0...1,onEditingChanged:gesture)
+        Text(L10n.text("Apariencia y comportamiento")).font(.headline)
         if item.kind == "text" {
           TextEditor(text: binding(item.text) { $0.text = $1 }).frame(height: 80)
-          ColorPropertyView(title:"Color",color:binding(item.color){$0.color=$1},gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},gesture:gesture)
+          ColorPropertyView(title:"Color",color:binding(item.color){$0.color=$1},gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},gesture:gesture,inlineGradient:true)
         }
         if item.kind == "text" || item.kind == "clock" {
           Picker(L10n.text("Fuente"), selection: binding(item.font) { $0.font = $1 }) {
@@ -617,7 +621,7 @@ struct EditorChrome: View {
           Text(L10n.text("Tamaño de texto (0 = automático)"))
           Slider(value:binding(item.textSize){$0.textSize=$1},in:0...512,step:1,onEditingChanged:gesture)
           ColorPropertyView(title:"Color del texto",color:binding(item.color){$0.color=$1},
-            gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},gesture:gesture)
+            gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},gesture:gesture,inlineGradient:true)
         }
         if item.kind == "background" {
           Picker(L10n.text("Tipo"),selection:binding(item.backgroundMode){$0.backgroundMode=$1}) {
@@ -640,7 +644,7 @@ struct EditorChrome: View {
           } else if item.backgroundMode == "custom" {
             GradientEditorView(
               gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},
-              start:"#361870",gesture:gesture,alwaysGradient:true)
+              start:"#361870",gesture:gesture,alwaysGradient:true,inline:true)
           }
           if ["cover","custom"].contains(item.backgroundMode) {
             Text(L10n.text("Brillo del gradiente"))
@@ -700,8 +704,6 @@ struct EditorChrome: View {
           Text(L10n.text("Velocidad de animación"));Slider(value:binding(item.textSpeed){$0.textSpeed=$1},in:0.1...5,step:0.1,onEditingChanged:gesture)
           Text(L10n.text("Distancia de animación"));Slider(value:binding(item.textDistance){$0.textDistance=$1},in:0...200,step:1,onEditingChanged:gesture)
         }
-        Text(L10n.text("Opacidad"))
-        Slider(value: binding(item.opacity) { $0.opacity = $1 }, in: 0...1,onEditingChanged:gesture)
       }
     } else {
       Text(L10n.text("Selecciona un objeto para editarlo."))
@@ -714,7 +716,7 @@ struct EditorChrome: View {
   @ViewBuilder func style(_ spec: ControlSpec) -> some View {
     switch spec.kind {
     case .color:
-      ColorPropertyView(title:spec.title,color:Binding(get:{if case .string(let value)=model.item?.style[spec.id]{return value};return model.draft.colors[spec.id] ?? "#ffffff"},set:{value in model.change{$0.style[spec.id] = .string(value)}}),gradient:Binding(get:{model.item?.gradients[spec.id] ?? GradientSpec()},set:{value in model.change{$0.gradients[spec.id]=value}}),gesture:gesture)
+      ColorPropertyView(title:spec.title,color:Binding(get:{if case .string(let value)=model.item?.style[spec.id]{return value};return model.draft.colors[spec.id] ?? "#ffffff"},set:{value in model.change{$0.style[spec.id] = .string(value)}}),gradient:Binding(get:{model.item?.gradients[spec.id] ?? GradientSpec()},set:{value in model.change{$0.gradients[spec.id]=value}}),gesture:gesture,inlineGradient:true)
     case .toggle:
       Toggle(L10n.text(spec.title),
         isOn: Binding(

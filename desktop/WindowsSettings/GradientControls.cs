@@ -11,7 +11,7 @@ namespace WirePulse.WindowsSettings;
 
 internal static class GradientControls
 {
- public static UIElement Create(JsonObject? initial,Func<XamlRoot?> root,Action<JsonObject,string?> set,Action<string> error,string start="#ffffff",bool palette=false,Action<bool>? gradientState=null)
+ public static UIElement Create(JsonObject? initial,Func<XamlRoot?> root,Action<JsonObject,string?> set,Action<string> error,string start="#ffffff",bool palette=false,Action<bool>? gradientState=null,bool inline=false)
  {
   var value=initial?.DeepClone().AsObject()??new JsonObject{["enabled"]=palette,["end"]="#007aff",["angle"]=0d};
   var points=(value["stops"] as JsonArray)?.OfType<JsonObject>().Select(p=>(Offset:p["offset"]!.GetValue<double>(),Ink:p["color"]!.GetValue<string>())).ToList()??[];
@@ -21,6 +21,7 @@ internal static class GradientControls
   string? gesture=null;
   bool dragging=false;
   var rows=new StackPanel{Spacing=8};
+  if(inline){rows.Name="ObjectGradientControls";rows.Children.Add(new TextBlock{Text=L10n.Text("Gradiente")});}
   var toggle=new ToggleSwitch{Header=L10n.Text("Activar gradiente"),IsOn=palette||value["enabled"]?.GetValue<bool>()==true};
   if(!palette)rows.Children.Add(toggle);
   var track=new Canvas{Height=28};
@@ -84,7 +85,7 @@ internal static class GradientControls
   angle.ValueChanged+=(_,_)=>{value["angle"]=angle.Value;Send();};
   toggle.Toggled+=(_,_)=>{value["enabled"]=toggle.IsOn;Send();};
   Refresh();
-  return new Expander{Header=L10n.Text("Gradiente"),IsExpanded=palette,Content=rows,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+  return inline?rows:new Expander{Header=L10n.Text("Gradiente"),IsExpanded=palette,Content=rows,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
  }
  static Color Parse(string value){
   var hex=value.TrimStart('#');

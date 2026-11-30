@@ -208,7 +208,11 @@ class Companion:
   if not palette:self.toggle(panel,'Activar gradiente',values.get('enabled',False),lambda v:update('enabled',v))
   self.pack(panel,track);self.pack(panel,tools)
   if not palette:self.number(panel,'Ángulo del gradiente',values.get('angle',0),-360,360,1,lambda v,g:update('angle',v))
-  exp=Gtk.Expander(label=self.t('Gradiente'));exp.add(panel);exp.set_expanded(palette);self.pack(box,exp);refresh()
+  if self.args.mode=='editor':
+   self.pack(box,self.label('Gradiente'));self.pack(box,panel)
+  else:
+   exp=Gtk.Expander(label=self.t('Gradiente'));exp.add(panel);exp.set_expanded(palette);self.pack(box,exp)
+  refresh()
  def chooser(self,title,save=False,patterns=None,folder=False):
   action=Gtk.FileChooserAction.SELECT_FOLDER if folder else Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN
   dialog=Gtk.FileChooserNative.new(self.t(title),self.window,action,self.t('Guardar' if save else 'Elegir…'),self.t('Cancelar'))
@@ -358,13 +362,14 @@ class Companion:
  def build_properties(self):
   self.clear(self.properties);item=self.state.get('selected');self.selected=self.state.get('selectedId')
   if not item:self.pack(self.properties,self.label('Selecciona un objeto'));self.properties.show_all();return
-  self.loading=True;kind=item['kind'];self.entry(self.properties,'Nombre',item.get('name',''),lambda v:self.property('name',v));self.toggle(self.properties,'Visible',item.get('visible',True),lambda v:self.property('visible',v))
+  self.loading=True;kind=item['kind'];self.pack(self.properties,self.label('Propiedades generales'));self.entry(self.properties,'Nombre',item.get('name',''),lambda v:self.property('name',v));self.toggle(self.properties,'Visible',item.get('visible',True),lambda v:self.property('visible',v))
   if kind!='background':
    self.toggle(self.properties,'Bloqueado',item.get('locked',False),lambda v:self.property('locked',v));self.toggle(self.properties,'Mantener proporciones',item.get('keepAspect',True),lambda v:self.property('keepAspect',v));actions=Gtk.Box(spacing=6)
    for title,direction in [('Invertir a la izquierda','left'),('Invertir a la derecha','right'),('Invertir arriba','up'),('Invertir abajo','down')]:self.pack(self.properties,self.button(title,lambda v=direction:self.command('editor-flip',key=v)))
    for title,op in [('Centrar','editor-center'),('Ajustar a pantalla','editor-fit')]:self.pack(actions,self.button(title,lambda v=op:self.command(v)))
    self.pack(self.properties,actions);self.number(self.properties,'Giro del objeto',item.get('rotation',0),-360,360,1,lambda v,g:self.property('rotation',v,g))
   self.number(self.properties,'Opacidad',item.get('opacity',1),0,1,.01,lambda v,g:self.property('opacity',v,g))
+  self.pack(self.properties,self.label('Apariencia y comportamiento'))
   if kind in ('image','widget'):self.pack(self.properties,self.label(pathlib.Path(item.get('asset','')).name,dim=True))
   if kind in ('text','clock'):
    if kind=='text':

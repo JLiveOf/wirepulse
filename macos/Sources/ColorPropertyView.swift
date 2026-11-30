@@ -6,6 +6,7 @@ struct GradientEditorView: View {
  let start: String
  var gesture: (Bool)->Void = {_ in}
  var alwaysGradient=false
+ var inline=false
  @State private var selected = 0
  private var points: [GradientPoint] {
   if let stops = gradient.stops, stops.count >= 2 {return stops}
@@ -18,9 +19,19 @@ struct GradientEditorView: View {
   gradient.stops = next
  }
  var body: some View {
-  DisclosureGroup(L10n.text("Gradiente")) {
+  if inline {
+   VStack(alignment:.leading,spacing:8) {
+    Text(L10n.text("Gradiente")).font(.headline)
+    controls
+   }
+  } else {
+   DisclosureGroup(L10n.text("Gradiente")) { controls }
+  }
+ }
+ @ViewBuilder private var controls:some View {
    if !alwaysGradient {Toggle(L10n.text("Activar gradiente"),isOn:$gradient.enabled)}
-   if gradient.enabled || alwaysGradient {
+   if gradient.enabled || alwaysGradient || inline {
+    VStack(alignment:.leading,spacing:8) {
     GeometryReader { geometry in
      let width = max(1,geometry.size.width-16)
      ZStack(alignment:.leading) {
@@ -49,8 +60,8 @@ struct GradientEditorView: View {
     }
     Text(L10n.text("Dirección del gradiente"))
     Slider(value:$gradient.angle,in:0...360,step:1,onEditingChanged:gesture)
+    }.disabled(!gradient.enabled && !alwaysGradient)
    }
-  }
  }
 }
 struct ColorPropertyView:View {
@@ -59,10 +70,11 @@ struct ColorPropertyView:View {
  @Binding var gradient:GradientSpec
  var supportsOpacity=true
  var gesture:(Bool)->Void={_ in}
+ var inlineGradient=false
  var body:some View{VStack(alignment:.leading){
   if gradient.enabled {Text(L10n.text(title))} else {
    ColorPicker(L10n.text(title),selection:Binding(get:{Color(nsColor:NSColor(hex:color))},set:{color=NSColor($0).hex}),supportsOpacity:supportsOpacity)
   }
-  GradientEditorView(gradient:$gradient,start:color,gesture:gesture)
+  GradientEditorView(gradient:$gradient,start:color,gesture:gesture,inline:inlineGradient)
  }}
 }
