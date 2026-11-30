@@ -373,7 +373,7 @@ final class EditorCanvasView: NSView {
       if hypot(knob.x-p.x,knob.y-p.y)<11 { handle = 8 }
     }
     if handle < 0 {
-      model.selected =
+      let selected =
         model.document.items.last {
           $0.visible && !$0.locked && !$0.isBackground
             && $0.rect(bounds.size).contains(
@@ -382,6 +382,7 @@ final class EditorCanvasView: NSView {
               ))
         }?
         .id
+      if model.selected != selected { model.selected = selected }
     }
     guard let item = model.item, !item.locked, !item.isBackground else {
       needsDisplay = true
@@ -391,7 +392,7 @@ final class EditorCanvasView: NSView {
     initial = item.rect(bounds.size)
     initialRotation = item.rotation
     dragging = true
-    model.checkpoint()
+    model.beginGesture()
     needsDisplay = true
   }
   override func mouseDragged(with event: NSEvent) {
@@ -488,6 +489,7 @@ final class EditorCanvasView: NSView {
   }
   override func mouseUp(with event: NSEvent) {
     dragging=false
+    model.endGesture()
     verticalGuide=nil;horizontalGuide=nil
     needsDisplay=true
   }
@@ -544,8 +546,7 @@ struct EditorChrome: View {
   }
   @ViewBuilder var properties: some View {
     if let item = model.item {
-      VStack(alignment: .leading) {
-        VStack(alignment:.leading,spacing:8) {
+      LazyVStack(alignment: .leading, spacing: 8) {
         Text(L10n.text("Propiedades generales")).font(.headline)
         TextField(L10n.text("Nombre"), text: binding(item.name) { $0.name = $1 })
         Toggle(L10n.text("Visible"), isOn: binding(item.visible) { $0.visible = $1 })
@@ -615,7 +616,6 @@ struct EditorChrome: View {
               Text($0).tag($0)
             }
           }
-        }
         }
         if item.kind == "lyrics" {
           Toggle(L10n.text("Ocultar si no se encuentra la letra"),isOn:binding(item.hideMissingLyrics){$0.hideMissingLyrics=$1})
@@ -766,8 +766,8 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     let root = NSView(frame: CGRect(origin: .zero, size: screen.frame.size))
     root.wantsLayer = true
     root.layer?.backgroundColor = config.color("backgroundcolor").cgColor
-    if !config.backgroundPath.isEmpty {
-      let media=BackgroundMedia(frame:root.bounds);media.load(config.backgroundPath);root.addSubview(media);previewBackground=media
+    if !model.draft.backgroundPath.isEmpty {
+      let media=BackgroundMedia(frame:root.bounds);media.load(model.draft.backgroundPath);root.addSubview(media);previewBackground=media
       let dim = NSView(frame: root.bounds)
       dim.wantsLayer = true
       dim.layer?.backgroundColor = NSColor.black.withAlphaComponent(config.n("dim") / 100).cgColor
@@ -779,9 +779,10 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     root.addSubview(scene)
     let canvas = EditorCanvasView(model)
     root.addSubview(canvas)
+    let frame = Self.editingControlsFrame(screen: screen.frame, safeTop: screen.safeAreaInsets.top)
     let chrome = EditorHostingView(
-      rootView: EditorChrome(model: model, finish: { [weak self] save in self?.finish(save) }, availableHeight: screen.visibleFrame.height))
-    chrome.frame = Self.controlsFrame(screen: screen.frame, visible: screen.visibleFrame)
+      rootView: EditorChrome(model: model, finish: { [weak self] save in self?.finish(save) }, availableHeight: frame.height))
+    chrome.frame = frame
     root.addSubview(chrome)
     subscription = model.objectWillChange.sink { [weak canvas] _ in
       DispatchQueue.main.async { canvas?.needsDisplay = true }
@@ -789,9 +790,8 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
   }
   func windowShouldClose(_ sender:NSWindow)->Bool{finish(false);return false}
   func windowWillClose(_ notification:Notification){if let previousPresentation{NSApp.presentationOptions=previousPresentation;self.previousPresentation=nil};previewScene?.pause(true);previewBackground?.suspend(true);if NSColorPanel.sharedColorPanelExists{NSColorPanel.shared.orderOut(nil)};onFinish?();onFinish=nil}
-  static func controlsFrame(screen: CGRect, visible: CGRect) -> CGRect {
-    let safe = screen.intersection(visible)
-    return safe.offsetBy(dx: -screen.minX, dy: -screen.minY)
+  static func editingControlsFrame(screen: CGRect, safeTop: CGFloat) -> CGRect {
+    CGRect(origin: .zero, size: CGSize(width: screen.width, height: screen.height - safeTop))
   }
   override var canBecomeKey: Bool { true }
   override var canBecomeMain: Bool { true }

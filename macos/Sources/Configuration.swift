@@ -97,7 +97,7 @@ final class Configuration: ObservableObject {
   topCentered=UserDefaults.standard.object(forKey:storagePrefix+"topCentered") as? Bool ?? template?.topCentered ?? true
   topMargin=UserDefaults.standard.object(forKey:storagePrefix+"topMargin") as? Double ?? template?.topMargin ?? 4.8
   ciderURL=UserDefaults.standard.string(forKey:"ciderURL") ?? "http://127.0.0.1:10767"
-  ciderToken=CiderReader.loadToken()
+  ciderToken = (persistent ? nil : template?.ciderToken) ?? CiderReader.loadToken()
   values = (template?.values ?? Self.defaults).merging(UserDefaults.standard.dictionary(forKey:storagePrefix+"values") as? [String:Double] ?? [:]) { _,new in new }
   gradients=UserDefaults.standard.data(forKey:storagePrefix+"gradients").flatMap{try? JSONDecoder().decode([String:GradientSpec].self,from:$0)} ?? template?.gradients ?? [:]
   colors = (template?.colors ?? ["backgroundcolor":"#000000","wirecolor":"#ff143c","accent":"#b226bf","bgcolor":"#ff143c","clockcolor":"#ffffff"]).merging(UserDefaults.standard.dictionary(forKey:storagePrefix+"colors") as? [String:String] ?? [:]) { _,new in new }
