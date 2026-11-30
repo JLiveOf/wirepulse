@@ -146,10 +146,9 @@ struct SceneDocument: Codable, Equatable {
       _, new in new
     }
     if kind == "lyrics" {
-      // Match the centered lyrics frame in the reference layout.
-      item.x=0.286;item.y=0.357
-      item.width=0.428;item.height=0.286
-      item.keepAspect=false
+      item.x=0.325;item.y=0.325
+      item.width=0.35;item.height=0.35
+      item.color=c.color("wirecolor").hex
       return item
     }
     let h =

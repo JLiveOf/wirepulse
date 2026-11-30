@@ -181,7 +181,7 @@ struct LyricMotion {
   let row=rows.lastIndex {$0.start<=elapsed} ?? 0
   guard row>0 else {return (row,0)}
   let remaining=row+1<rows.count ? rows[row+1].start-rows[row].start : 0.52
-  let duration=min(0.52,max(0.001,remaining))
+  let duration=min(0.42,max(0.001,remaining))
   let t=min(1,max(0,(elapsed-rows[row].start)/duration))
   let eased=t*t*(3-2*t)
   return (row,Double(row-1)+eased)
@@ -195,6 +195,8 @@ struct SceneLyricsView: View {
  @AppStorage("lrclibAppID") private var appID=""
  @State private var lyrics=SongLyrics()
  @State private var motion=LyricMotion(lines:[],duration:0)
+ @State private var loading=false
+ private var ink:AnyShapeStyle {(item.gradients["color"] ?? GradientSpec()).shape(NSColor(hex:item.color))}
  static let tokenInstructions="En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros."
 
  var body:some View {
@@ -203,49 +205,48 @@ struct SceneLyricsView: View {
     let size=item.textSize>0 ? item.textSize : max(8,min(geometry.size.height*0.155,geometry.size.width*0.075))
     let elapsed=media.elapsed()
     Group {
-     if lyrics.needsToken {
+     if !media.title.isEmpty && !["Cider","Spotify","Apple Music"].contains(media.provider) {
+      Text(L10n.text("La letra solo es compatible con Cider, Spotify y Apple Music"))
+     } else if loading {
+      Text(L10n.text("Buscando letra…"))
+     } else if lyrics.needsToken {
       Text(L10n.text(Self.tokenInstructions))
      } else if lyrics.instrumental {
       if !item.hideMissingLyrics {
-       gapDots(elapsed:elapsed,size:size)
-        .accessibilityLabel(L10n.text("Canción instrumental"))
+       Text(L10n.text("Canción instrumental"))
       }
      } else if lyrics.lines.isEmpty {
       if !item.hideMissingLyrics {Text(L10n.text("Letra no encontrada"))}
      } else if !lyrics.timed {
-      ScrollView {Text(lyrics.lines.map(\.text).joined(separator:"\n")).frame(maxWidth:.infinity)}
+      Text(lyrics.lines.map(\.text).joined(separator:"\n")).frame(maxWidth:geometry.size.width*0.94)
      } else {
       timedLines(elapsed:elapsed,size:size,viewport:geometry.size)
      }
     }
     .font(.system(size:size)).minimumScaleFactor(0.25).multilineTextAlignment(.center)
-    .foregroundStyle(Color(nsColor:NSColor(hex:item.color)))
+    .foregroundStyle(ink)
     .frame(maxWidth:.infinity,maxHeight:.infinity).clipped()
    }
   }.task(id:[media.provider,media.title,media.artist,media.album,config.ciderURL,config.ciderToken,appID]) {
+   loading = !media.title.isEmpty && ["Cider","Spotify","Apple Music"].contains(media.provider)
    lyrics=SongLyrics()
    motion=LyricMotion(lines:[],duration:0)
    let value=await LyricsService.shared.load(provider:media.provider,title:media.title,artist:media.artist,
     album:media.album,duration:media.duration,ciderURL:config.ciderURL,token:config.ciderToken,appID:appID)
    if !Task.isCancelled {
+    loading=false
     motion=LyricMotion(lines:value.lines,duration:media.duration)
     lyrics=value
    }
   }
  }
 
- private func highlighted(_ line:LyricLine,elapsed:Double,fallbackEnd:Double,glowOnly:Bool=false)->Text {
-  let ink=Color(nsColor:NSColor(hex:item.color))
+ private func highlighted(_ line:LyricLine,elapsed:Double,fallbackEnd:Double)->Text {
   var result=AttributedString()
   func append(_ value:Substring,opacity:Double=1) {
    guard !value.isEmpty else {return}
    var run=AttributedString(String(value))
-   run.foregroundColor=ink.opacity(glowOnly ? 0 : opacity)
-   result.append(run)
-  }
-  func appendGlow(_ value:Substring,opacity:Double) {
-   var run=AttributedString(String(value))
-   run.foregroundColor=ink.opacity(opacity)
+   run.foregroundColor=Color.white.opacity(opacity)
    result.append(run)
   }
   func sweep(_ value:Substring,from start:Double,to end:Double) {
@@ -258,13 +259,8 @@ struct SceneLyricsView: View {
    if cursor<value.endIndex {
     let next=value.index(after:cursor)
     let fraction=progress-Double(completed)
-    if glowOnly {
-     let edge=min(1,max(0,(elapsed-start)*12))
-     appendGlow(value[cursor..<next],opacity:edge*(0.2+0.55*fraction))
-    } else {
-     append(value[cursor..<next],opacity:0.42+0.58*fraction)
-    }
-    append(value[next...],opacity:0.42)
+    append(value[cursor..<next],opacity:0.45+0.55*fraction)
+    append(value[next...],opacity:0.45)
    }
   }
   if line.words.isEmpty {
@@ -309,23 +305,19 @@ struct SceneLyricsView: View {
      case .gap:
       gapDots(elapsed:elapsed,size:size)
      case .lyric(let line):
-      if distance<1 {
+      if index==position.row && !line.words.isEmpty {
        let next=index+1<motion.rows.count ? motion.rows[index+1].start : media.duration
-       highlighted(line,elapsed:elapsed,fallbackEnd:next)
-        .overlay {
-         if index==position.row && media.playing {
-          highlighted(line,elapsed:elapsed,fallbackEnd:next,glowOnly:true)
-           .blur(radius:max(1,size*0.065)).accessibilityHidden(true)
-         }
-        }
+       let label=highlighted(line,elapsed:elapsed,fallbackEnd:next)
+       label.hidden().overlay {Rectangle().fill(ink).mask(label)}
+        .accessibilityLabel(Text(line.text))
       } else {
        Text(line.text)
       }
      }
     }
     .fontWeight(.semibold).lineSpacing(size*0.10).lineLimit(2)
-    .scaleEffect(0.88+0.12*prominence)
-    .opacity(max(0,1-distance*0.43)*max(0,1-pow(distance/2.3,3)))
+    .scaleEffect(0.86+0.14*prominence)
+    .opacity(max(0,1-distance*0.53))
     .frame(width:viewport.width*0.94)
     .offset(y:(Double(index)-focus)*spacing)
    }

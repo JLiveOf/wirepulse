@@ -614,8 +614,10 @@ struct EditorChrome: View {
         }
         if item.kind == "lyrics" {
           Toggle(L10n.text("Ocultar si no se encuentra la letra"),isOn:binding(item.hideMissingLyrics){$0.hideMissingLyrics=$1})
-          ColorPicker(L10n.text("Color"),selection:Binding(get:{Color(nsColor:NSColor(hex:item.color))},
-            set:{color in model.change{$0.color=NSColor(color).hex}}))
+          Text(L10n.text("Tamaño de texto (0 = automático)"))
+          Slider(value:binding(item.textSize){$0.textSize=$1},in:0...512,step:1,onEditingChanged:gesture)
+          ColorPropertyView(title:"Color del texto",color:binding(item.color){$0.color=$1},
+            gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},gesture:gesture)
         }
         if item.kind == "background" {
           Picker(L10n.text("Tipo"),selection:binding(item.backgroundMode){$0.backgroundMode=$1}) {

@@ -370,7 +370,7 @@ class Companion:
    if kind=='text':
     self.pack(self.properties,self.label('Texto'));text=Gtk.TextView();text.set_wrap_mode(Gtk.WrapMode.WORD_CHAR);text.set_size_request(-1,90);buffer=text.get_buffer();buffer.set_text(item.get('text',''));gesture=uuid.uuid4().hex;buffer.connect('changed',lambda b:self.property('text',b.get_text(b.get_start_iter(),b.get_end_iter(),True),gesture));self.pack(self.properties,text)
    self.font(self.properties,'Fuente',item.get('font','System'),lambda v:self.property('font',v))
-   if kind in ('text','lyrics'):self.gradient_color(self.properties,'Color','color',item.get('color','#ffffff'),lambda v:self.property('color',v),item.get('gradients',{}).get('color'),lambda v:self.defer('editor-gradient',id=item['id'],key='color',value=v))
+   if kind=='text':self.gradient_color(self.properties,'Color','color',item.get('color','#ffffff'),lambda v:self.property('color',v),item.get('gradients',{}).get('color'),lambda v:self.defer('editor-gradient',id=item['id'],key='color',value=v))
   if kind=='text':
    self.number(self.properties,'Tamaño de texto (0 = automático)',item.get('textSize',0),0,512,1,lambda v,g:self.property('textSize',v,g));self.toggle(self.properties,'Negrita',item.get('textBold',False),lambda v:self.property('textBold',v));self.toggle(self.properties,'Cursiva',item.get('textItalic',False),lambda v:self.property('textItalic',v));self.choice(self.properties,'Alineación',['left','center','right'],item.get('textAlign','center'),lambda v:self.property('textAlign',v),['Izquierda','Centro','Derecha']);self.choice(self.properties,'Animación de texto',['none','float','pulse','typewriter','scroll'],item.get('textAnimation','none'),lambda v:self.property('textAnimation',v),['Sin animación','Flotar','Pulso','Máquina de escribir','Desplazar']);self.number(self.properties,'Velocidad de animación',item.get('textSpeed',1),.1,5,.1,lambda v,g:self.property('textSpeed',v,g));self.number(self.properties,'Recorrido de animación',item.get('textDistance',12),0,200,1,lambda v,g:self.property('textDistance',v,g))
   def choice(label,key,ids,labels):self.choice(self.properties,label,ids,item.get(key,ids[0]),lambda v:self.command('editor-property',True,id=item['id'],key=key,value=v),labels)
@@ -402,7 +402,7 @@ class Companion:
   if kind=='lyrics':
    self.toggle(self.properties,'Ocultar si no se encuentra la letra',item.get('hideMissingLyrics',False),lambda v:self.property('hideMissingLyrics',v))
    self.number(self.properties,'Tamaño de texto (0 = automático)',item.get('textSize',0),0,512,1,lambda v,g:self.property('textSize',v,g))
-   self.color(self.properties,'Color del texto',item.get('color','#ffffff'),lambda v:self.property('color',v))
+   self.gradient_color(self.properties,'Color del texto','color',item.get('color','#ffffff'),lambda v:self.property('color',v),item.get('gradients',{}).get('color'),lambda v:self.defer('editor-gradient',id=item['id'],key='color',value=v))
   group={'background':'Fondo animado','orb':'Orbe' ,'spectrum':'Espectro','card':'Tarjeta','clock':'Reloj','stars':'Fondo animado','mesh':'Fondo animado'}.get(kind)
   for spec in self.state.get('specs',[]):
    key=spec['key']
