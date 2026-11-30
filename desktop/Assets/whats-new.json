@@ -1,21 +1,9 @@
 {
-  "version": "5.0.0",
+  "version": "5.0.1",
   "features": [
     {
-      "title": "Paridad en Windows, Linux y macOS",
-      "description": "Importa y exporta diseños de escritorio entre Windows, Linux y macOS."
-    },
-    {
-      "title": "Splash integrada en el escritorio",
-      "description": "La animación de inicio ocurre sobre el fondo y restaura la escena al terminar."
-    },
-    {
-      "title": "Gradiente continuo y reactivo",
-      "description": "El fondo de portada se mezcla en tiempo real y sus colores se intensifican brevemente con el pulso del audio."
-    },
-    {
-      "title": "Respuesta de audio de WirePulse 4.5.1",
-      "description": "El espectro recupera la calibración estable y el orbe vuelve a pulsar con los graves suavizados."
+      "title": "Vídeos de fondo sin límite de tamaño",
+      "description": "Importa vídeos de fondo grandes en Windows, Linux y macOS."
     }
   ]
 }

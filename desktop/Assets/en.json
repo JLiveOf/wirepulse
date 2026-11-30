@@ -651,5 +651,7 @@
   "Respuesta de audio de WirePulse 4.5.1": "WirePulse 4.5.1 audio response",
   "El espectro recupera la calibración estable y el orbe vuelve a pulsar con los graves suavizados.": "The spectrum restores the stable calibration, and the orb pulses with smoothed bass again.",
   "Pulsos al ritmo de los BPM": "BPM-driven pulses",
-  "Los efectos visuales siguen un compás regular a partir del tempo recibido o estimado.": "Visual effects follow a regular beat based on reported or estimated tempo."
+  "Los efectos visuales siguen un compás regular a partir del tempo recibido o estimado.": "Visual effects follow a regular beat based on reported or estimated tempo.",
+  "Vídeos de fondo sin límite de tamaño": "Background videos without a size limit",
+  "Importa vídeos de fondo grandes en Windows, Linux y macOS.": "Import large background videos on Windows, Linux, and macOS."
 }

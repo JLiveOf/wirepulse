@@ -5,7 +5,6 @@ public static class AssetStore {
  public static string Root=>Path.Combine(Settings.Folder,"Assets");
  public static async Task<string> ImportMediaAsync(string path){
   if(!BackdropMedia.IsVideo(path))return await Task.Run(()=>Import(path));
-  if(!File.Exists(path)||new FileInfo(path).Length>2L*1024*1024*1024)throw new InvalidDataException("El vídeo debe ocupar como máximo 2 GB.");
   string folder=Path.Combine(Root,Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);string target=Path.Combine(folder,Path.GetFileName(path));
   try{await using var input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1024*1024,true);await using var output=new FileStream(target,FileMode.CreateNew,FileAccess.Write,FileShare.None,1024*1024,true);await input.CopyToAsync(output);return target;}catch{Directory.Delete(folder,true);throw;}
  }

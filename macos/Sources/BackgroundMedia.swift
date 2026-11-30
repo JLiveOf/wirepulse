@@ -3,6 +3,9 @@ import AVFoundation
 
 /// Retains image/GIF decoding and loops video through AVFoundation; no per-frame file reads.
 final class BackgroundMedia:NSView {
+ static func isVideo(_ url: URL) -> Bool {
+  ["mp4","m4v","mov","webm","avi","mkv"].contains(url.pathExtension.lowercased())
+ }
  private let image=NSImageView(),video=AVPlayerLayer(),shade=CALayer(),flash=CALayer()
  private var effectTimer:Timer?,dim=0.0,pulse=0.0
  private weak var audio:SpectrumAnalyzer?
@@ -16,7 +19,7 @@ final class BackgroundMedia:NSView {
  override func layout(){super.layout();video.frame=bounds;shade.frame=bounds;flash.frame=bounds;image.frame=Self.cover(image.image?.size ?? bounds.size,in:bounds)}
  func load(_ next:String){guard next != path else{return};path=next;queue?.pause();looper?.disableLooping();looper=nil;queue?.removeAllItems();queue=nil;video.player=nil;image.image=nil
   guard !next.isEmpty else{return}
-  if ["mp4","m4v","mov","webm","avi","mkv"].contains(URL(fileURLWithPath:next).pathExtension.lowercased()){let player=AVQueuePlayer();player.isMuted=true;let item=AVPlayerItem(url:URL(fileURLWithPath:next));looper=AVPlayerLooper(player:player,templateItem:item);queue=player;video.player=player;if !paused{player.play()}}
+  if Self.isVideo(URL(fileURLWithPath:next)){let player=AVQueuePlayer();player.isMuted=true;let item=AVPlayerItem(url:URL(fileURLWithPath:next));looper=AVPlayerLooper(player:player,templateItem:item);queue=player;video.player=player;if !paused{player.play()}}
   else{image.image=NSImage(contentsOfFile:next);image.animates = !paused;needsLayout=true;layoutSubtreeIfNeeded()}
  }
  func setEffects(dim:Double,pulse:Double,audio:SpectrumAnalyzer){

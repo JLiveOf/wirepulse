@@ -101,7 +101,7 @@ final class SceneEditorModel: ObservableObject {
     defer { window?.makeKeyAndOrderFront(nil) }
     guard panel.runModal() == .OK, let url = panel.url else {return}
     do {
-      let image = try SceneAssets.importAsset(url,widget:false)
+      let image = try SceneAssets.importAsset(url, widget: false, backgroundVideo: video)
       change { $0.asset = image.path }
     } catch {
       NSAlert(error:L10n.error(error)).runModal()
@@ -160,7 +160,7 @@ enum SceneAssets {
     return file.deletingLastPathComponent()
   }
 
-  static func importAsset(_ source: URL, widget: Bool) throws -> URL {
+  static func importAsset(_ source: URL, widget: Bool, backgroundVideo: Bool = false) throws -> URL {
     let fm = FileManager.default
     let folder = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
       .appendingPathComponent("WirePulse/Assets/" + UUID().uuidString, isDirectory: true)
@@ -201,7 +201,8 @@ enum SceneAssets {
         try validate(folder)
         return try entry(folder)
       }
-      guard (attrs[.size] as? NSNumber)?.intValue ?? 0 <= 128 * 1024 * 1024 else {
+      let isBackgroundVideo = backgroundVideo && BackgroundMedia.isVideo(source)
+      guard isBackgroundVideo || ((attrs[.size] as? NSNumber)?.intValue ?? 0) <= 128 * 1024 * 1024 else {
         throw failure("El archivo es demasiado grande.")
       }
       let dest = folder.appendingPathComponent(source.lastPathComponent)

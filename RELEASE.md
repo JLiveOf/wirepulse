@@ -1,4 +1,6 @@
-# WirePulse 5 Kaito
+# WirePulse 5.0.1 Kaito
+
+This hotfix removes the import size limit for background videos on Windows, Linux, and macOS. Video format support and the portable layout packaging limits still apply.
 
 Kaito expands the desktop editor with stereo spectrum modes, textured orbs, timed lyrics, animated artwork gradients, and photo or video backgrounds. The startup animation plays on the wallpaper and restores the scene when it ends. Portable layouts carry compatible scene objects and assets between systems.
 
