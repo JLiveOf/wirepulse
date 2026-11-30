@@ -50,8 +50,8 @@ final class SpectrumAnalyzer {
    starts[band+1]=boundary;ends[band+1]=end;boundary=end
   }
   for band in 0..<64 {
-   let low=band==0 ? 0:(Double(starts[band])-.5)*rate/Double(count)
-   let high=min(rate/2,(Double(ends[band])-.5)*rate/Double(count))
+   let low=band==0 ? 0:(Double(starts[band]) - 0.5)*rate/Double(count)
+   let high=min(rate/2,(Double(ends[band]) - 0.5)*rate/Double(count))
    ranges.append(low...high)
   }
   lock.lock();publishedBeat=BeatFrame();published=[Float](repeating:0,count:64);publishedLeft=published;publishedRight=published;publishedRate=rate;publishedSize=count;publishedRanges=ranges;peak=0;peakHz=0;lastSample=0;lock.unlock()
