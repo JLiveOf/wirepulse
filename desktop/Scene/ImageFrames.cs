@@ -21,6 +21,6 @@ public sealed class ImageFrames:IDisposable {
   }if(notify)FrameReady?.Invoke();
  }
  void Install(SKImage replacement,int frame){var old=image;bool retained=front>=0&&ReferenceEquals(cache[front],old);image=replacement;front=frame;if(old!=null&&!retained&&!ReferenceEquals(old,replacement))old.Dispose();}
- public void Draw(SKCanvas canvas,SKRect bounds,bool cover=false){lock(gate){if(image==null||disposed)return;if(cover){float scale=Math.Max(bounds.Width/Width,bounds.Height/Height),w=bounds.Width/scale,h=bounds.Height/scale;canvas.DrawImage(image,new SKRect((Width-w)/2,(Height-h)/2,(Width+w)/2,(Height+h)/2),bounds);}else canvas.DrawImage(image,bounds);}}
+ public void Draw(SKCanvas canvas,SKRect bounds,bool cover=false,SKPaint? paint=null){lock(gate){if(image==null||disposed)return;if(cover){float scale=Math.Max(bounds.Width/Width,bounds.Height/Height),w=bounds.Width/scale,h=bounds.Height/scale;canvas.DrawImage(image,new SKRect((Width-w)/2,(Height-h)/2,(Width+w)/2,(Height+h)/2),bounds,paint);}else canvas.DrawImage(image,bounds,paint);}}
  public void Dispose(){lock(decodeGate)lock(gate){if(disposed)return;disposed=true;if(front>=0&&!ReferenceEquals(cache[front],image))image?.Dispose();foreach(var entry in cache)entry?.Dispose();image=null;bitmap.Dispose();codec.Dispose();Interlocked.Add(ref cachedBytes,-reserved);reserved=0;}}
 }
