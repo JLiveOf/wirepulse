@@ -72,7 +72,7 @@ class Companion:
    for key,value in [('audio',s.get('audio','')),('media',s.get('media','')),('updates',s.get('updates',{}).get('status','')),('performance','\n'.join(f"{p['name']}: {p['fps']:.0f} FPS / {p['target']:.0f} · {p['drawMs']:.2f} ms · {p['backend']}" for p in s.get('performance',[]))),('tempo',f"{s.get('bpm',0):.0f} BPM" if s.get('bpm',0)>0 else ('Esperando un ritmo estable' if s.get('estimateBpm',True) else 'Estimación de BPM desactivada'))]:
     if key in self.widgets:self.widgets[key].set_text(self.t(value))
    if 'fft' in self.widgets:
-    rate=s.get('sampleRate',0);fft=s.get('fft',0);self.widgets['fft'].set_text(f"{self.t('Muestreo de captura')} {rate} Hz · {self.t('Rango del espectro')} 20–{rate//2} Hz · FFT {fft}" if rate and fft else self.t('Esperando el formato de captura'))
+    rate=s.get('sampleRate',0);fft=s.get('fft',0);self.widgets['fft'].set_text(f"64 bands · FFT {fft} · {rate} Hz · {rate/fft if fft else 0:.2f} Hz/bin" if self.language=='en' else f"64 bandas · FFT {fft} · {rate} Hz · {rate/fft if fft else 0:.2f} Hz/bin")
    if 'capture' in self.widgets:self.widgets['capture'].set_label(self.t('Detener captura' if s.get('audioRunning') else 'Activar audio del sistema'))
    if 'meters' in self.widgets:self.widgets['meters'].queue_draw()
   elif self.args.mode=='editor':

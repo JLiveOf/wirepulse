@@ -36,7 +36,7 @@ public sealed class VisualizerPainter : IDisposable
         lock (gate)
         {
             if (disposed) return; long start = Stopwatch.GetTimestamp(); double now = start / (double)Stopwatch.Frequency, dt = last == 0 ? 1 / 60d : Math.Clamp(now - last, 0, .1); last = now; double decay = Math.Pow(o.Smoothing, dt * 60);
-            for (int i = 0; i < 64; i++) { bool isBass = audio.High[i] > 20 && audio.Low[i] < 160; double input = audio.Age < .3 && !paused ? audio.Bands[i] : 0, v = Math.Clamp(Math.Max(0, input - o.Gate) * o.Sensitivity * (isBass ? o.Bass : 1), 0, 1); smooth[i] = o.Spectrum ? Spectrum.VisualLevel(smooth[i],v,dt,o.Smoothing) : v + (smooth[i] - v) * decay; if (smooth[i] < .0001) smooth[i] = 0; }
+            for (int i = 0; i < 64; i++) { bool isBass = audio.High[i] > 20 && audio.Low[i] < 160; double input = audio.Age < .3 && !paused ? audio.Bands[i] : 0, v = Math.Clamp(Math.Max(0, input - o.Gate) * o.Sensitivity * (isBass ? o.Bass : 1), 0, 1); smooth[i] = v + (smooth[i] - v) * decay; if (smooth[i] < .0001) smooth[i] = 0; }
             double beat=paused?0:audio.Beat;if(o.Space is{} background)space.Draw(canvas,width,height,now,dt,background,beat,audio.Bpm,paused,gpu,o.Profile=="Ligero");
             if (!paused) angle += dt * o.Rotation; if (o.Sphere) Orb(canvas, width, height, now, beat, o, gpu); if (o.Spectrum) Leds(canvas, width, height, dt, o);
             Statistics.Backend = GraphicsBackend.Description(gpu); Statistics.Record(Stopwatch.GetElapsedTime(start).TotalMilliseconds);

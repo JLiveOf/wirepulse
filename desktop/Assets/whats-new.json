@@ -1,13 +1,25 @@
 {
-  "version": "5.0.0-beta.9",
+  "version": "5.0.0-beta.10",
   "features": [
     {
-      "title": "Espectro según la captura",
-      "description": "El espectro usa la frecuencia de captura real y muestra el rango hasta su límite de Nyquist."
+      "title": "Paridad en Windows, Linux y macOS",
+      "description": "La misma escena, propiedades y efectos están disponibles en los tres sistemas."
     },
     {
-      "title": "Pulsos al ritmo de los BPM",
-      "description": "Los efectos visuales siguen un compás regular a partir del tempo recibido o estimado."
+      "title": "Splash integrada en el escritorio",
+      "description": "La animación de inicio ocurre sobre el fondo y restaura la escena al terminar."
+    },
+    {
+      "title": "Gradiente continuo y reactivo",
+      "description": "El fondo de portada se mezcla en tiempo real y sus colores se intensifican brevemente con el pulso del audio."
+    },
+    {
+      "title": "Pulso basado en sonido",
+      "description": "Cada objeto compatible puede elegir entre el tempo musical y la reacción directa al sonido."
+    },
+    {
+      "title": "Respuesta de audio de Kaito 6",
+      "description": "El espectro recupera las bandas, el FFT y el suavizado visual utilizados en la beta 6."
     }
   ]
 }

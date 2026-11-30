@@ -18,11 +18,11 @@ internal static class WindowsAudioTest {
    bool process=Program.Args.Contains("--process-loopback");
    using var mixClient=device.AudioClient;
    int outputRate=mixClient.MixFormat.SampleRate;
-   using var targeted=process?Task.Run(()=>AudioCapture.ProcessLoopback.Open(Environment.ProcessId,outputRate,CancellationToken.None)).GetAwaiter().GetResult():null;
+   using var targeted=process?Task.Run(()=>AudioCapture.ProcessLoopback.Open(Environment.ProcessId,CancellationToken.None)).GetAwaiter().GetResult():null;
    if(!process)capture.Start();output.Init(tone);output.Play();var watch=Stopwatch.StartNew();SpectrumFrame frame;
    do{Thread.Sleep(35);targeted?.Read(spectrum);frame=spectrum.Snapshot();}while(watch.Elapsed.TotalSeconds<3&&(frame.Frames<10||Math.Abs(frame.PeakHz-1000)>20));
    output.Stop();capture.Dispose();capture.Dispose();
-   valid=(!process||frame.SampleRate==outputRate)&&frame.Frames>=10&&Math.Abs(frame.PeakHz-1000)<20&&frame.Bands.Any(b=>b>0);
+   valid=frame.Frames>=10&&Math.Abs(frame.PeakHz-1000)<20&&frame.Bands.Any(b=>b>0);
    report=new{valid,rate=frame.SampleRate,fft=frame.FftSize,peakHz=frame.PeakHz,outputRate,nyquistHz=frame.SampleRate/2,frames=frame.Frames,elapsedSeconds=watch.Elapsed.TotalSeconds,status=capture.Status};
   }
   Write(report);return valid?0:1;

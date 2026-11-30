@@ -1,8 +1,9 @@
-# WirePulse 5.0.0-beta.9 · Hotfix de Kaito 8
+# WirePulse 5.0.0-beta.10 · Beta Kaito 10
 
-- **Espectro según la captura.** El espectro usa la frecuencia de captura real y muestra el rango hasta su límite de Nyquist.
-- En Windows, la escucha por aplicación adopta la frecuencia del dispositivo de salida detectado.
+- **Paridad multiplataforma.** Windows, Linux y macOS incluyen la misma escena, propiedades, efectos y formato de proyecto.
+- **Splash en el escritorio.** La animación ocurre dentro del fondo activo, oculta los elementos centrales y restaura la escena al terminar.
+- **Gradiente de portada líquido.** Los colores extraídos de la portada se mezclan continuamente y reaccionan al pulso.
+- **Pulso configurable por objeto.** Cada elemento compatible puede seguir el BPM o reaccionar directamente al sonido.
+- **Audio y espectro de Kaito 6.** Se restauran el agrupado de bandas, FFT, nivelado y suavizado visual de la beta 6 en los tres sistemas.
 
-- **Pulsos al ritmo de los BPM.** Los efectos visuales siguen un compás regular a partir del tempo recibido o estimado.
-
-Beta para Windows x64 y Linux x64.
+Beta para Windows x64, Linux x64 y macOS con Apple Silicon.

@@ -15,33 +15,13 @@ internal static class KaitoTest
                 pcm[sample * 2 + channel] = (float)(.8 * Math.Sin(sample * Math.Tau * 1000 / 48_000));
             spectrum.Push(pcm, pcm.Length, 2, 48_000);
             var frame = spectrum.Snapshot();
+            Require(frame.FftSize==8192&&frame.Low[0]==0&&Math.Abs(frame.High[^1]-24_000)<.001,
+                "Spectrum keeps the beta 6 FFT size and full frequency range");
             var active = frame.SelectChannel(channel == 0 ? "left" : "right");
             var silent = frame.SelectChannel(channel == 0 ? "right" : "left");
             Require(active.Bands.Max() > .3 && frame.Bands.Max() > .3 && silent.Bands.Max() < .005,
                 "Stereo selector isolates both channels");
         }
-
-        var pink=new Spectrum();
-        var random=new Random(6429);
-        var components=new double[14];
-        var noise=new float[4800];
-        var totals=new double[64];
-        for(int block=0;block<70;block++){
-            for(int i=0;i<noise.Length;i++){
-                int index=block*noise.Length+i+1;
-                int octave=Math.Min(components.Length-1,System.Numerics.BitOperations.TrailingZeroCount((uint)index));
-                components[octave]=random.NextDouble()*2-1;
-                noise[i]=(float)((components.Sum()+random.NextDouble()*2-1)*.04);
-            }
-            pink.Push(noise,noise.Length,1,48000);
-            var bands=pink.Snapshot().Bands;
-            if(block>=10)for(int i=0;i<bands.Length;i++)totals[i]+=bands[i]/60;
-        }
-        var regions=totals.Chunk(16).Select(part=>part.Average()).ToArray();
-        Console.WriteLine("Pink noise heights "+string.Join(" ",regions.Select(x=>x.ToString("0.000",System.Globalization.CultureInfo.InvariantCulture))));
-        Require(regions.Max()-regions.Min()<.08,"Pink-noise response is approximately flat between bass and treble");
-        Require(Spectrum.VisualLevel(0,1,1/60d,.5)>.8&&Spectrum.VisualLevel(1,0,1/60d,.5)>.8,
-            "Spectrum uses fast attack and slower decay");
 
         var bassDetector=new BeatTracker();
         var frequencies=Enumerable.Repeat(6000d,64).ToArray();frequencies[0]=80;
@@ -55,7 +35,7 @@ internal static class KaitoTest
         Require(isolated.Snapshot().Bpm==0,"Disabling BPM clears published tempo");
 
         var pulseClock=new TempoPulse();
-        var tempoFrame=pink.Snapshot() with{Age=0,Bpm=120,Beat=0};
+        var tempoFrame=new SpectrumFrame(new double[64],new double[64],Enumerable.Repeat(200d,64).ToArray(),48000,8192,0,1,0,Bpm:120);
         var idleTrack=new Track();
         var first=pulseClock.Read(idleTrack,tempoFrame,0);
         var offBeat=pulseClock.Read(idleTrack,tempoFrame with{Beat=1},.25);

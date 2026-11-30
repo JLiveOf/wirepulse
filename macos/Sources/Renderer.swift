@@ -113,10 +113,8 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   self.width=max(1,width);self.height=max(1,height);vertices.removeAll(keepingCapacity:true)
   let snapshot = analyzer.snapshot()
   let bands = snapshot.levels(channel:config.visualAudioChannel)
-  let frames = dt * 60
-  let attack = pow(Float(0.15), frames)
-  let decay = pow(Float(0.85), (1.5 - Float(config.n("smoothing"))) * frames)
-  for i in 0..<64{let input=snapshot.age<0.3 && !config.paused ? bands[i]:0;let v=min(1,max(0,input-Float(config.n("gate")))*Float(config.n("sensitivity"))*((snapshot.ranges.indices.contains(i) && snapshot.ranges[i].upperBound>20 && snapshot.ranges[i].lowerBound<160) ? Float(config.n("bass")):1));smooth[i] = v > smooth[i] ? v + (smooth[i] - v) * attack : max(v, smooth[i] * decay);if smooth[i]<0.0001{smooth[i]=0}}
+  let decay=pow(Float(config.n("smoothing")),dt*60)
+  for i in 0..<64{let input=snapshot.age<0.3 && !config.paused ? bands[i]:0;let v=min(1,max(0,input-Float(config.n("gate")))*Float(config.n("sensitivity"))*((snapshot.ranges.indices.contains(i) && snapshot.ranges[i].upperBound>20 && snapshot.ranges[i].lowerBound<160) ? Float(config.n("bass")):1));smooth[i]=v+(smooth[i]-v)*decay;if smooth[i]<0.0001{smooth[i]=0}}
   useGradient("backgroundcolor");if !transparent && config.backgroundPath.isEmpty && config.gradient("backgroundcolor").enabled{var color=config.color("backgroundcolor").rgba;color.w=1;rect(0,0,width,height,color)};useGradient("")
   if !config.backgroundPath.isEmpty{rect(0,0,width,height,SIMD4(0,0,0,Float(config.n("dim")/100)))}
   let rhythm=media?.visualPulse(snapshot,soundBased:config.visualSoundBasedPulse,channel:config.visualAudioChannel) ?? (bpm:snapshot.bpm,pulse:config.visualSoundBasedPulse ? snapshot.soundPulse(channel:config.visualAudioChannel):0)

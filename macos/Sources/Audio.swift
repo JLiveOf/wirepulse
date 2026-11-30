@@ -38,23 +38,20 @@ final class SpectrumAnalyzer {
  func configure(rate:Double){
   guard rate.isFinite,rate>=8000,rate<=768000,rate != self.rate else{return}
   if let fft=fft{vDSP_DFT_DestroySetup(fft)}
-  beatTracker=BeatTracker();self.rate=rate;count=4096;while Double(count)<rate/12 && count<65536{count *= 2}
+  beatTracker=BeatTracker();self.rate=rate;count=8192;while Double(count)<rate/6 && count<65536{count *= 2}
   fft=vDSP_DFT_zop_CreateSetup(nil,vDSP_Length(count),.FORWARD)!;cursor=0;hop=0;hopSize=max(1,Int(rate/60))
   left=[Float](repeating:0,count:count);right=left;window=left;real=left;imag=left;outReal=left;outImag=left;power=[Float](repeating:0,count:count/2+1)
   channelPower = [power,power]
   vDSP_hann_window(&window,vDSP_Length(count),Int32(vDSP_HANN_NORM));windowSum=window.reduce(0,+)
-  let maximum = rate / 2
-  let binWidth = rate / Double(count)
-  let firstBin = Int(ceil(20 / binWidth))
-  let lastBin = Int(floor(maximum / binWidth))
-  starts.removeAll(); ends.removeAll(); ranges.removeAll()
+  starts=[Int](repeating:0,count:64);ends=[Int](repeating:0,count:64);ranges.removeAll()
+  ends[0]=1;var boundary=1
+  for band in 0..<63 {
+   let end=band==62 ? count/2+1 : max(boundary+1,min(count/2+1-(62-band),Int(pow(Double(count/2+1),Double(band+1)/63).rounded())))
+   starts[band+1]=boundary;ends[band+1]=end;boundary=end
+  }
   for band in 0..<64 {
-   let low = 20 * pow(maximum / 20, Double(band) / 64)
-   let high = band == 63 ? maximum : 20 * pow(maximum / 20, Double(band + 1) / 64)
-   let first = min(lastBin, max(firstBin, Int((low / binWidth).rounded(.toNearestOrEven))))
-   let end = min(lastBin + 1, max(first + 1, Int((high / binWidth).rounded(.toNearestOrEven)) + 1))
-   starts.append(first)
-   ends.append(end)
+   let low=band==0 ? 0:(Double(starts[band])-.5)*rate/Double(count)
+   let high=min(rate/2,(Double(ends[band])-.5)*rate/Double(count))
    ranges.append(low...high)
   }
   lock.lock();publishedBeat=BeatFrame();published=[Float](repeating:0,count:64);publishedLeft=published;publishedRight=published;publishedRate=rate;publishedSize=count;publishedRanges=ranges;peak=0;peakHz=0;lastSample=0;lock.unlock()
@@ -94,13 +91,9 @@ final class SpectrumAnalyzer {
   var bins=[Float](repeating:0,count:64), leftBins=bins, rightBins=bins
   for band in 0..<64 {
    let binsInBand = starts[band]..<ends[band]
-   let range = ranges[band]
-   let center = sqrt(range.lowerBound * range.upperBound)
-   let tilt = 2.1 * log2(center / 500)
    func level(_ powers:[Float])->Float {
-    let peakPower = powers[binsInBand].max() ?? 0
-    let decibels = 10 * log10(max(1e-12, Double(peakPower))) + tilt
-    return Float(min(1, max(0, (decibels + 70) / 70)))
+    let average=Double(powers[binsInBand].reduce(0,+))/Double(max(1,binsInBand.count))
+    return Float(min(1,max(0,(20*log10(max(1e-7,sqrt(average)))+72)/60)))
    }
    bins[band] = level(power)
    leftBins[band] = level(channelPower[0])
@@ -199,7 +192,7 @@ final class SystemAudio: ObservableObject {
    },"Conectar analizador")
    try check(AudioDeviceStart(aggregate,proc),"Iniciar captura")
    guard current(token) else{stopDevice();return}
-   publish(token,true,"PCM Float32 · \(Int(rate)) Hz · análisis 20–\(Int(rate/2)) Hz")
+   publish(token,true,"PCM Float32 · \(Int(rate)) Hz · FFT \(analyzer.snapshot().fftSize)")
    let observedTap=tap
    let listener:AudioObjectPropertyListenerBlock={ [weak self] _,_ in
     self?.control.async{[weak self] in guard let self=self,self.current(token),self.tap==observedTap else{return};self.startDevice(token,processes:processes)}

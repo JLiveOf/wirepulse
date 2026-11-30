@@ -211,9 +211,9 @@ if CommandLine.arguments.contains("--self-test"){
    signal.withUnsafeBufferPointer{a.ingest($0.baseAddress!,frames:$0.count,channels:1,rate:rate)}
    let s=a.snapshot();precondition(abs(s.peakFrequencyHz-frequency)<=s.binWidthHz)
    precondition(s.maximumHz==rate/2 && s.peak>0.1 && s.ranges.count==64)
-   precondition(s.ranges.first!.lowerBound==20 && s.ranges.last!.upperBound==rate/2)
+   precondition(s.ranges.first!.lowerBound==0 && s.ranges.last!.upperBound==rate/2)
    for i in 1..<64{precondition(abs(s.ranges[i-1].upperBound-s.ranges[i].lowerBound)<0.000001)}
-   print("PASS \(Int(rate)) Hz: tone \(frequency) → \(s.peakFrequencyHz) Hz; full range 20–\(s.maximumHz), FFT \(s.fftSize)")
+   print("PASS beta 6 spectrum at \(Int(rate)) Hz: tone \(frequency) → \(s.peakFrequencyHz) Hz; FFT \(s.fftSize)")
   }
  }
  let a=SpectrumAnalyzer(),rate=48000.0,n=32768

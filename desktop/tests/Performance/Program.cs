@@ -29,7 +29,7 @@ foreach(var (width,height,centered) in new[]{(1920,1080,false),(1440,900,false),
 }
 var random=new Random(42);
 foreach(int rate in new[]{44100,48000,96000,192000}){
- // Compare the packed transform with independent mono transforms using the current calibration.
+ // Compare the packed transform with independent mono transforms using the beta 6 response.
  var signal=Enumerable.Range(0,rate).Select(_=>(float)(random.NextDouble()-.5)).ToArray();
  var left=new float[signal.Length/2];var right=new float[left.Length];var antiphase=new float[signal.Length];
  for(int i=0;i<left.Length;i++){left[i]=signal[i*2];right[i]=signal[i*2+1];antiphase[i*2]=left[i];antiphase[i*2+1]=-left[i];}

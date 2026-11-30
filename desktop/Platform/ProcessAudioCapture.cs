@@ -19,7 +19,7 @@ public sealed partial class AudioCapture
 
         using var devices = new MMDeviceEnumerator();
         ProcessLoopback? loopback = null;
-        int selected = 0, activeRate = 0;
+        int selected = 0;
         long inspect = 0;
         try
         {
@@ -31,7 +31,7 @@ public sealed partial class AudioCapture
                     if (now >= inspect)
                     {
                         inspect = now + Stopwatch.Frequency;
-                        var candidates = new List<(int Pid, string Name, int Priority, string Endpoint)>();
+                        var candidates = new List<(int Pid, string Name, int Priority)>();
                         var endpoints = devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
                         foreach (var endpoint in endpoints)
                         {
@@ -46,7 +46,7 @@ public sealed partial class AudioCapture
                                     {
                                         using var app = Process.GetProcessById((int)session.GetProcessID);
                                         string name = MusicApp(app.ProcessName);
-                                        if (name.Length > 0) candidates.Add((app.Id, name, Preference(name), endpoint.ID));
+                                        if (name.Length > 0) candidates.Add((app.Id, name, Preference(name)));
                                     }
                                     catch (ArgumentException) { }
                                 }
@@ -55,19 +55,12 @@ public sealed partial class AudioCapture
 
                         var next = candidates.OrderByDescending(x => x.Priority)
                             .ThenByDescending(x => x.Pid == selected).FirstOrDefault();
-                        int rate = 0;
-                        if (next.Pid != 0)
-                        {
-                            using var endpoint = devices.GetDevice(next.Endpoint);
-                            using var endpointClient = endpoint.AudioClient;
-                            rate = endpointClient.MixFormat.SampleRate;
-                        }
-                        if (selected != next.Pid || rate != activeRate || (next.Pid != 0 && loopback == null))
+                        if (selected != next.Pid || (next.Pid != 0 && loopback == null))
                         {
                             loopback?.Dispose(); loopback = null;
                             spectrum.Reset();
-                            selected = next.Pid; activeRate = rate;
-                            if (selected != 0) loopback = await ProcessLoopback.Open(selected, rate, stop.Token);
+                            selected = next.Pid;
+                            if (selected != 0) loopback = await ProcessLoopback.Open(selected, stop.Token);
                         }
                         Status = loopback == null ? "Esperando audio de una app de música" : $"Escuchando {next.Name}";
                     }
@@ -86,14 +79,15 @@ public sealed partial class AudioCapture
         finally { loopback?.Dispose(); }
     }
 
-    public sealed class ProcessLoopback(AudioClient client, int rate) : IDisposable
+    public sealed class ProcessLoopback(AudioClient client) : IDisposable
     {
-        const int Channels = 2;
+        const int Rate = 44100, Channels = 2;
+        short[] pcm = [];
         float[] samples = [];
         AudioCaptureClient? reader;
         bool started;
 
-        public static async Task<ProcessLoopback> Open(int process, int rate, CancellationToken token)
+        public static async Task<ProcessLoopback> Open(int process, CancellationToken token)
         {
             var callback = new Activation();
             var parameters = new ActivationParameters { Type = 1, Process = (uint)process };
@@ -107,12 +101,12 @@ public sealed partial class AudioCapture
                 Marshal.ThrowExceptionForHR(ActivateAudioInterfaceAsync("VAD\\Process_Loopback", ref iid,
                     ref variant, callback, out operation));
                 var native = await callback.Result.Task.ConfigureAwait(false);
-                var capture = new ProcessLoopback(new AudioClient((IAudioClient)native), rate);
+                var capture = new ProcessLoopback(new AudioClient((IAudioClient)native));
                 try
                 {
                     token.ThrowIfCancellationRequested();
-                    capture.client.Initialize(AudioClientShareMode.Shared, AudioClientStreamFlags.Loopback | AudioClientStreamFlags.AutoConvertPcm | AudioClientStreamFlags.SrcDefaultQuality,
-                        500_000, 0, WaveFormat.CreateIeeeFloatWaveFormat(rate, Channels), Guid.Empty);
+                    capture.client.Initialize(AudioClientShareMode.Shared, AudioClientStreamFlags.Loopback,
+                        500_000, 0, new WaveFormat(Rate, 16, Channels), Guid.Empty);
                     capture.reader = capture.client.AudioCaptureClient;
                     capture.client.Start();
                     capture.started = true;
@@ -139,10 +133,14 @@ public sealed partial class AudioCapture
                 try
                 {
                     int length = frames * Channels;
-                    if (samples.Length < length) samples = new float[length];
+                    if (samples.Length < length) { samples = new float[length]; pcm = new short[length]; }
                     if ((flags & AudioClientBufferFlags.Silent) != 0) Array.Clear(samples, 0, length);
-                    else Marshal.Copy(buffer, samples, 0, length);
-                    spectrum.Push(samples, length, Channels, rate);
+                    else
+                    {
+                        Marshal.Copy(buffer, pcm, 0, length);
+                        for (int i = 0; i < length; i++) samples[i] = pcm[i] / 32768f;
+                    }
+                    spectrum.Push(samples, length, Channels, Rate);
                 }
                 finally { reader.ReleaseBuffer(frames); }
             }

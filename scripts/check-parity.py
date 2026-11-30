@@ -36,3 +36,19 @@ assert set(constants['GROUPS'])==set(x['group'] for x in specs)|{'Inicio','Conex
 assert set(constants['ICONS'])==set(constants['GROUPS']), 'GTK category icon missing'
 assert any(isinstance(n,ast.List) and all(isinstance(v,ast.Constant) for v in n.elts) and [v.value for v in n.elts]==providers for n in ast.walk(gtk)), 'GTK media providers differ'
 print('PASS GTK categories, per-category icons and shared provider choices')
+
+editors={
+ 'Windows':(root/'desktop/WindowsSettings/NativeEditorShell.cs').read_text(encoding='utf8'),
+ 'Linux':(root/'desktop/LinuxUI/native.py').read_text(encoding='utf8'),
+ 'macOS':(root/'macos/Sources/Editor.swift').read_text(encoding='utf8'),
+}
+for platform,source in editors.items():
+ assert 'Pulso basado en sonido' in source and 'soundBasedPulse' in source, platform+' editor is missing per-object sound pulses'
+ assert all(label in source for label in ['Gradiente de portada','Gradiente personalizado','Foto/Video']), platform+' editor is missing background modes'
+print('PASS background modes and per-object pulse selection in all three editors')
+
+workflow=(root/'.github/workflows/release.yml').read_text(encoding='utf8')
+assert 'macos:\n    needs: version\n    runs-on:' in workflow, 'macOS must build for beta releases too'
+assert "platforms=('windows','linux','linux-deb','macos')" in (root/'scripts/build-info.py').read_text(), 'Build manifest must contain all platforms'
+assert "expected.remove(f'WirePulse-{version}-macOS-arm64.zip')" not in (root/'scripts/check-release.py').read_text(), 'Release validation must require macOS'
+print('PASS every beta requires Windows, Linux and macOS packages from one source revision')

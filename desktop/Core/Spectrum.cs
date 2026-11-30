@@ -16,15 +16,6 @@ public readonly record struct SpectrumFrame(double[] Bands, double[] Low, double
 /// One complex FFT packs two real channels; reconstruction preserves stereo power, including antiphase.
 public sealed class Spectrum
 {
-    internal const double MinFrequency=20, MinDb=-70, MaxDb=0, TiltStrength=2.1;
-    internal const double AttackFactor=.85, DecayFactor=.85;
-    internal static double VisualLevel(double previous,double target,double seconds,double smoothing)
-    {
-        double frames=seconds*60;
-        if(target>previous)return target+(previous-target)*Math.Pow(1-AttackFactor,frames);
-        double retained=previous*Math.Pow(Math.Pow(DecayFactor,.5+1-smoothing),frames);
-        return Math.Max(target,retained);
-    }
     volatile bool estimateBpm=true;
     public volatile bool BassPulses;
     public bool EstimateBpm { get=>estimateBpm; set=>estimateBpm=value; }
@@ -42,19 +33,13 @@ public sealed class Spectrum
     SpectrumFrame published = new(new double[64], new double[64], new double[64], 0, 0, 0, 0, 999);
     public void Configure(int sampleRate)
     {
-        if (rate == sampleRate) return; if (sampleRate < 8000 || sampleRate > 768000) throw new ArgumentOutOfRangeException(nameof(sampleRate)); rate = sampleRate;beat=new BeatTracker(); n = 4096; while (n < rate / 12d && n < 65536) n *= 2;
+        if (rate == sampleRate) return; if (sampleRate < 8000 || sampleRate > 768000) throw new ArgumentOutOfRangeException(nameof(sampleRate)); rate = sampleRate;beat=new BeatTracker(); n = 8192; while (n < rate / 6d && n < 65536) n *= 2;
         left = new double[n]; right = new double[n]; window = new double[n]; re = new double[n]; im = new double[n]; power = new double[n / 2 + 1]; leftPower = new double[power.Length]; rightPower = new double[power.Length]; reverse = new int[n]; cos = new double[n / 2]; sin = new double[n / 2]; sum = 0; int bits = System.Numerics.BitOperations.Log2((uint)n);
         for (int i = 0; i < n; i++) { window[i] = .5 - .5 * Math.Cos(2 * Math.PI * i / n); sum += window[i]; int x = i, r = 0; for (int j = 0; j < bits; j++) { r = (r << 1) | (x & 1); x >>= 1; } reverse[i] = r; }
         for (int i = 0; i < n / 2; i++) { double angle = -2 * Math.PI * i / n; cos[i] = Math.Cos(angle); sin[i] = Math.Sin(angle); }
-        cursor=hop=0;starts=new int[64];ends=new int[64];low=new double[64];high=new double[64];
-        double max=rate/2d, ratio=max/MinFrequency;
-        int first=Math.Max(1,(int)Math.Ceiling(MinFrequency*n/rate)),lastBin=(int)Math.Floor(max*n/rate);
-        for(int b=0;b<64;b++){
-            low[b]=MinFrequency*Math.Pow(ratio,b/64d);
-            high[b]=b==63?max:MinFrequency*Math.Pow(ratio,(b+1)/64d);
-            starts[b]=Math.Clamp((int)Math.Round(low[b]*n/rate),first,lastBin);
-            ends[b]=Math.Clamp((int)Math.Round(high[b]*n/rate)+1,starts[b]+1,lastBin+1);
-        }
+        cursor = hop = 0; starts = new int[64]; ends = new int[64]; ends[0] = 1; int boundary = 1;
+        for (int b = 0; b < 63; b++) { int end = b == 62 ? n / 2 + 1 : Math.Max(boundary + 1, Math.Min(n / 2 + 1 - (62 - b), (int)Math.Round(Math.Pow(n / 2 + 1, (b + 1) / 63d)))); starts[b + 1] = boundary; ends[b + 1] = end; boundary = end; }
+        low = new double[64]; high = new double[64]; for (int b = 0; b < 64; b++) { low[b] = b == 0 ? 0 : (starts[b] - .5) * rate / n; high[b] = Math.Min(rate / 2d, (ends[b] - .5) * rate / n); }
     }
     public void Push(float[] data, int samples, int channels, int sampleRate)
     {
@@ -76,16 +61,21 @@ public sealed class Spectrum
         var bands = new double[64];
         var leftBands = new double[64];
         var rightBands = new double[64];
-        static double Band(double power,double tilt) =>
-            Math.Clamp((10*Math.Log10(Math.Max(1e-12,power))+tilt-MinDb)/(MaxDb-MinDb),0,1);
-        for(int b=0;b<64;b++){
-            double mixed=0,l=0,r=0;
-            for(int k=starts[b];k<ends[b];k++){
-                mixed=Math.Max(mixed,power[k]);l=Math.Max(l,leftPower[k]);r=Math.Max(r,rightPower[k]);
+        static double Band(double power, int bins) =>
+            Math.Clamp((20 * Math.Log10(Math.Max(1e-7, Math.Sqrt(power / bins))) + 72) / 60, 0, 1);
+        for (int b = 0; b < 64; b++)
+        {
+            double mixed = 0, l = 0, r = 0;
+            for (int k = starts[b]; k < ends[b]; k++)
+            {
+                mixed += power[k];
+                l += leftPower[k];
+                r += rightPower[k];
             }
-            // Apply the compensation in dB so quiet treble is visible without pinning it to full height.
-            double tilt=TiltStrength*Math.Log2(Math.Sqrt(low[b]*high[b])/500);
-            bands[b]=Band(mixed,tilt);leftBands[b]=Band(l,tilt);rightBands[b]=Band(r,tilt);
+            int bins = ends[b] - starts[b];
+            bands[b] = Band(mixed, bins);
+            leftBands[b] = Band(l, bins);
+            rightBands[b] = Band(r, bins);
         }
         bool bassOnly=BassPulses;
         double energy=0;

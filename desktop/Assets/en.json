@@ -641,6 +641,13 @@
   "Rango del espectro": "Spectrum range",
   "Esperando el formato de captura": "Waiting for the capture format",
   "Pulso basado en sonido": "Sound-based pulse",
+  "Paridad en Windows, Linux y macOS": "Parity across Windows, Linux, and macOS",
+  "La misma escena, propiedades y efectos están disponibles en los tres sistemas.": "The same scene, properties, and effects are available on all three systems.",
+  "Splash integrada en el escritorio": "Splash integrated into the desktop",
+  "La animación de inicio ocurre sobre el fondo y restaura la escena al terminar.": "The startup animation runs over the wallpaper and restores the scene when it finishes.",
+  "Cada objeto compatible puede elegir entre el tempo musical y la reacción directa al sonido.": "Each compatible object can choose between the musical tempo and direct sound response.",
+  "Respuesta de audio de Kaito 6": "Kaito 6 audio response",
+  "El espectro recupera las bandas, el FFT y el suavizado visual utilizados en la beta 6.": "The spectrum restores the bands, FFT, and visual smoothing used in beta 6.",
   "Pulsos al ritmo de los BPM": "BPM-driven pulses",
   "Los efectos visuales siguen un compás regular a partir del tempo recibido o estimado.": "Visual effects follow a regular beat based on reported or estimated tempo."
 }

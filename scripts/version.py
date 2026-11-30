@@ -16,8 +16,7 @@ if '--check' in sys.argv:
  catalog=json.loads((root/'desktop/Assets/en.json').read_text(encoding='utf8'))
  assert all(x['title'] in catalog and x['description'] in catalog for x in notes['features']), 'Translate the release notes into English'
  assert '../VERSION' in ET.parse(project).findtext('.//Version'), 'Desktop project must read VERSION'
- if not desktop_beta: assert info['CFBundleShortVersionString']==version and info['CFBundleVersion']==version,'macOS version does not match VERSION'
+ assert info['CFBundleShortVersionString']==version and info['CFBundleVersion']==version,'macOS version does not match VERSION'
 else:
- if not desktop_beta:
-  info['CFBundleShortVersionString']=info['CFBundleVersion']=version;plist.write_bytes(plistlib.dumps(info,sort_keys=False))
+ info['CFBundleShortVersionString']=info['CFBundleVersion']=version;plist.write_bytes(plistlib.dumps(info,sort_keys=False))
 print(version)

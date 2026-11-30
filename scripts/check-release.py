@@ -5,8 +5,6 @@ root=pathlib.Path(__file__).resolve().parent.parent
 version=(root/'VERSION').read_text().strip();folder=pathlib.Path(sys.argv[1])
 expected={'BUILD-INFO.json',f'WirePulse-{version}-win-x64-Setup.exe',f'WirePulse-{version}-win-x64.zip',f'WirePulse-{version}-linux-x64.tar.gz',f'wirepulse_{version}_amd64.deb',f'WirePulse-{version}-macOS-arm64.zip'}
 platforms={'windows','linux','linux-deb','macos'}
-if '-beta.' in version:
- expected.remove(f'WirePulse-{version}-macOS-arm64.zip');platforms.remove('macos')
 actual={p.name for p in folder.iterdir() if p.is_file() and p.name!='SHA256SUMS.txt'}
 assert actual==expected,f'Incomplete or unexpected release contents: {actual^expected}'
 builds=json.loads((folder/'BUILD-INFO.json').read_text())
