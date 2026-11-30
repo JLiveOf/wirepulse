@@ -39,6 +39,29 @@ import MetalKit
 import ServiceManagement
 import ImageIO
 
+if let index=CommandLine.arguments.firstIndex(of:"--visual-layout"),index+1<CommandLine.arguments.count {
+ let app=NSApplication.shared
+ app.setActivationPolicy(.regular)
+ let directory=FileManager.default.temporaryDirectory.appendingPathComponent("wirepulse-visual-"+UUID().uuidString)
+ try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+ let config=Configuration(profile:UUID().uuidString,persistent:false)
+ let package=try LayoutPackage.load(URL(fileURLWithPath:CommandLine.arguments[index+1]),destination:directory)
+ package.apply(config)
+ let rect=CGRect(x:0,y:0,width:960,height:540)
+ let window=NSWindow(contentRect:rect,styleMask:[.titled,.closable],backing:.buffered,defer:false)
+ window.title="WirePulse visual QA"
+ let root=SceneRoot(frame:rect,config:config,audio:SystemAudio(),media:NowPlaying())
+ root.wantsLayer=true
+ root.layer?.backgroundColor=NSColor(hex:package.background.color).cgColor
+ window.contentView=root
+ window.center()
+ window.makeKeyAndOrderFront(nil)
+ app.activate(ignoringOtherApps:true)
+ RunLoop.current.run(until:Date().addingTimeInterval(60))
+ try? FileManager.default.removeItem(at:directory)
+ exit(0)
+}
+
 if let i=CommandLine.arguments.firstIndex(of:"--layout-self-test"),CommandLine.arguments.count>i+1{
  let fm=FileManager.default,temp=fm.temporaryDirectory.appendingPathComponent("wirepulse-layout-test-"+UUID().uuidString);try fm.createDirectory(at:temp,withIntermediateDirectories:true);defer{try? fm.removeItem(at:temp)}
  let package=try LayoutPackage.load(URL(fileURLWithPath:CommandLine.arguments[i+1]),destination:temp);let image=package.scene.items.first{$0.kind=="image"}!;precondition(image.x==0.125 && image.rotation==32 && fm.fileExists(atPath:image.asset));let widget=package.scene.items.first{$0.kind=="widget"}!;precondition(fm.fileExists(atPath:URL(fileURLWithPath:widget.asset).deletingLastPathComponent().appendingPathComponent("script.js").path));let config=Configuration(profile:UUID().uuidString,persistent:false);package.apply(config)

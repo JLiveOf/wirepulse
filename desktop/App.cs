@@ -23,6 +23,24 @@ public sealed partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime life)
         {
             life.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            if (Program.Option("--visual-layout") is string visualLayout)
+            {
+                var testSettings = new Settings("visual-layout-qa") { Ephemeral = true };
+                testSettings.Reset(false);
+                var directory = Directory.CreateTempSubdirectory("wirepulse-visual-");
+                LayoutPackage.Import(visualLayout, directory.FullName).Apply(testSettings);
+                var view = new WallpaperView(testSettings, spectrum, new MediaService(testSettings));
+                var window = new Window { Title = "WirePulse visual QA", Width = 960, Height = 540,
+                    CanResize = false, Content = view };
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+                var clock = Stopwatch.StartNew();
+                timer.Tick += (_, _) => view.Advance(clock.Elapsed.TotalSeconds);
+                window.Closed += (_, _) => { timer.Stop(); life.Shutdown(); };
+                window.Show();
+                timer.Start();
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
 #if WINDOWS
             if(Program.Args.Contains("--experience-self-test")){TestNativeExperience(life);base.OnFrameworkInitializationCompleted();return;}
             if(Program.Option("--windows-fps-test-output") is string fpsOutput){RunWindowsFrameLimitTest(life,fpsOutput);base.OnFrameworkInitializationCompleted();return;}
