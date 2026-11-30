@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Require every supported platform before any release becomes public."""
-import hashlib,pathlib,sys,tarfile,zipfile,json
+import hashlib,json,pathlib,subprocess,sys,tarfile,zipfile
 root=pathlib.Path(__file__).resolve().parent.parent
 version=(root/'VERSION').read_text().strip();folder=pathlib.Path(sys.argv[1])
 expected={'BUILD-INFO.json',f'WirePulse-{version}-win-x64-Setup.exe',f'WirePulse-{version}-win-x64.zip',f'WirePulse-{version}-linux-x64.tar.gz',f'wirepulse_{version}_amd64.deb',f'WirePulse-{version}-macOS-arm64.zip'}
@@ -40,7 +40,24 @@ for name in sorted(expected):
    assert any(x.name.endswith('/Assets/Welcome.wav') for x in t.getmembers()), 'Missing Linux welcome audio'
    assert json.load(t.extractfile(next(x for x in t.getmembers() if x.name.endswith('/Assets/build-info.json'))))==builds['linux'],'Linux source identity does not match manifest'
    exe=next(x for x in t.getmembers() if x.name.endswith('/WirePulse'));assert exe.mode&0o111,'Linux executable permission missing'
- elif name.endswith('.deb'):assert path.read_bytes()[:8]==b'!<arch>\n','Invalid Debian package'
+ elif name.endswith('.deb'):
+  for field,value in [('Package','wirepulse'),('Architecture','amd64'),('Version',version.replace('-beta.','~beta.'))]:
+   actual_value=subprocess.check_output(['dpkg-deb','--field',str(path),field],text=True).strip()
+   assert actual_value==value,f'Debian package {field}: expected {value}, got {actual_value}'
+  with subprocess.Popen(['dpkg-deb','--fsys-tarfile',str(path)],stdout=subprocess.PIPE) as archive:
+   with tarfile.open(fileobj=archive.stdout,mode='r|') as filesystem:
+    identity=None
+    executable=False
+    for member in filesystem:
+     name_in_package=member.name.removeprefix('./')
+     if name_in_package=='opt/wirepulse/Assets/build-info.json':
+      identity=json.load(filesystem.extractfile(member))
+     elif name_in_package=='opt/wirepulse/WirePulse':
+      executable=member.isfile() and bool(member.mode&0o111)
+   archive.stdout.read()
+   assert archive.wait()==0,'Invalid Debian filesystem archive'
+   assert identity==builds['linux-deb'],'Debian source identity does not match manifest'
+   assert executable,'Debian executable permission missing'
  elif name.endswith('.dmg'):
   with path.open('rb') as image:
    image.seek(-512,2)
