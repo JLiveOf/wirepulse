@@ -208,9 +208,9 @@ if CommandLine.arguments.contains("--scene-self-test"){
   LyricLine(start:0,end:1,text:"One",words:[]),
   LyricLine(start:1,end:2,text:"Two",words:[])
  ],duration:2)
- let onBeat=lyricsMotion.position(at:1,transition:0.18)
+ let onBeat=lyricsMotion.position(at:1)
  precondition(onBeat.row==1 && onBeat.focus==0,"Lyric selection must advance at the playback boundary")
- precondition(lyricsMotion.position(at:1.18,transition:0.18).focus>0.999,"Cider row animation exceeded its duration")
+ precondition(lyricsMotion.position(at:1.42).focus>0.999,"Lyric row transition exceeded the Windows duration")
  precondition(NowPlaying.playbackTime(position:12,duration:60,playing:true,sampledAt:20,now:20.5)==12.5)
  precondition(NowPlaying.playbackTime(position:12,duration:0,playing:true,sampledAt:20,now:20.5)==12.5)
  precondition(NowPlaying.playbackTime(position:12,duration:60,playing:false,sampledAt:20,now:20.5)==12)

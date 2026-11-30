@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 
@@ -177,14 +178,135 @@ struct LyricMotion {
   self.rows=rows
  }
 
- func position(at elapsed:Double,transition:Double=0.42)->(row:Int,focus:Double) {
+ func position(at elapsed:Double)->(row:Int,focus:Double) {
   let row=rows.lastIndex {$0.start<=elapsed} ?? 0
   guard row>0 else {return (row,0)}
   let remaining=row+1<rows.count ? rows[row+1].start-rows[row].start : 0.52
-  let duration=min(transition,max(0.001,remaining))
+  let duration=min(0.42,max(0.001,remaining))
   let t=min(1,max(0,(elapsed-rows[row].start)/duration))
-  let eased=t*t*(3-2*t)
+  let eased=1-pow(1-t,3)
   return (row,Double(row-1)+eased)
+ }
+}
+
+private final class LyricTextLayout {
+ struct Key: Hashable {
+  let text:String
+  let width:CGFloat
+  let height:CGFloat
+  let font:String
+  let size:Double
+  let italic:Bool
+  let alignment:String
+ }
+
+ private let storage:NSTextStorage
+ private let manager:NSLayoutManager
+ private let container:NSTextContainer
+ private let range:NSRange
+ private let origin:CGPoint
+
+ init(_ key:Key) {
+  let paragraph=NSMutableParagraphStyle()
+  paragraph.alignment=key.alignment=="left" ? .left : key.alignment=="right" ? .right : .center
+  paragraph.lineBreakMode = .byWordWrapping
+  let storage=NSTextStorage()
+  let manager=NSLayoutManager()
+  let container=NSTextContainer(containerSize:CGSize(width:key.width,height:CGFloat.greatestFiniteMagnitude))
+  container.lineFragmentPadding=0
+  manager.addTextContainer(container)
+  storage.addLayoutManager(manager)
+  func format(_ size:CGFloat)->CGRect {
+   var font=NSFont.systemFont(ofSize:size,weight:.semibold)
+   if key.font != "System",let custom=NSFont(name:key.font,size:size) {
+    font=NSFontManager.shared.convert(custom,toHaveTrait:.boldFontMask)
+   }
+   if key.italic {font=NSFontManager.shared.convert(font,toHaveTrait:.italicFontMask)}
+   storage.setAttributedString(NSAttributedString(string:key.text,attributes:[
+    .font:font,.paragraphStyle:paragraph,.foregroundColor:NSColor.white
+   ]))
+   manager.ensureLayout(for:container)
+   return manager.usedRect(for:container)
+  }
+  let used:CGRect
+  if key.size>0 {
+   used=format(key.size)
+  } else {
+   var low:CGFloat=0.25,high=max(low,min(120,key.height*0.92*0.74))
+   for _ in 0..<12 {
+    let candidate=(low+high)/2
+    let measured=format(candidate)
+    if measured.height<=key.height*0.92 && measured.width<=key.width+0.1 {low=candidate}
+    else {high=candidate}
+   }
+   used=format(low)
+  }
+  self.storage=storage
+  self.manager=manager
+  self.container=container
+  range=manager.glyphRange(for:container)
+  origin=CGPoint(x:0,y:(key.height-used.height)/2-used.minY)
+ }
+
+ func draw(_ context:CGContext,line:LyricLine,elapsed:Double?) {
+  NSGraphicsContext.saveGraphicsState()
+  NSGraphicsContext.current=NSGraphicsContext(cgContext:context,flipped:true)
+  defer { NSGraphicsContext.restoreGraphicsState() }
+  func paint() {manager.drawGlyphs(forGlyphRange:range,at:origin)}
+  guard let elapsed,let last=line.words.last,elapsed<last.end else {paint();return}
+  context.saveGState()
+  context.setAlpha(0.45)
+  paint()
+  context.restoreGState()
+
+  let text=line.text as NSString
+  var cursor=0,complete=0
+  for word in line.words {
+   let wordText=word.text.trimmingCharacters(in:.whitespacesAndNewlines)
+   guard !wordText.isEmpty else {continue}
+   let span=text.range(of:wordText,options:.caseInsensitive,range:NSRange(location:cursor,length:text.length-cursor))
+   guard span.location != NSNotFound else {continue}
+   cursor=NSMaxRange(span)
+   if elapsed>=word.end {complete=cursor;continue}
+   guard elapsed>word.start else {break}
+   complete=span.location
+   fill(span,progress:min(1,max(0,(elapsed-word.start)/(word.end-word.start))))
+   break
+  }
+  if complete>0 {fill(NSRange(location:0,length:complete),progress:1)}
+
+  func fill(_ characters:NSRange,progress:Double) {
+   let glyphs=manager.glyphRange(forCharacterRange:characters,actualCharacterRange:nil)
+   var rects:[CGRect]=[]
+   manager.enumerateEnclosingRects(forGlyphRange:glyphs,withinSelectedGlyphRange:NSRange(location:NSNotFound,length:0),in:container){ rect,_ in
+    rects.append(rect.offsetBy(dx:self.origin.x,dy:self.origin.y))
+   }
+   var remaining=rects.reduce(0){$0+$1.width}*progress
+   guard remaining>0 else {return}
+   let clip=CGMutablePath()
+   for rect in rects {
+    let width=min(rect.width,remaining)
+    if width<=0 {break}
+    clip.addRect(CGRect(x:rect.minX,y:rect.minY,width:width,height:rect.height))
+    remaining-=width
+   }
+   context.saveGState()
+   context.addPath(clip)
+   context.clip()
+   paint()
+   context.restoreGState()
+  }
+ }
+}
+
+private final class LyricLayoutCache {
+ private var layouts:[LyricTextLayout.Key:LyricTextLayout]=[:]
+ func layout(_ key:LyricTextLayout.Key)->LyricTextLayout {
+  if let layout=layouts[key] {return layout}
+  if layouts.count>=24 {layouts.removeAll(keepingCapacity:true)}
+  let layout=LyricTextLayout(key)
+  layouts[key]=layout
+  return layout
  }
 }
 
@@ -196,6 +318,7 @@ struct SceneLyricsView: View {
  @State private var lyrics=SongLyrics()
  @State private var motion=LyricMotion(lines:[],duration:0)
  @State private var loading=false
+ @State private var textLayouts=LyricLayoutCache()
  private var ink:AnyShapeStyle {(item.gradients["color"] ?? GradientSpec()).shape(NSColor(hex:item.color))}
  static let tokenInstructions="En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros."
 
@@ -220,7 +343,7 @@ struct SceneLyricsView: View {
      } else if !lyrics.timed {
       Text(lyrics.lines.map(\.text).joined(separator:"\n")).frame(maxWidth:geometry.size.width*0.94)
      } else {
-      timedLines(elapsed:elapsed,size:size,viewport:geometry.size)
+      timedLines(elapsed:elapsed,viewport:geometry.size)
      }
     }
     .font(.system(size:size)).minimumScaleFactor(0.25).multilineTextAlignment(.center)
@@ -241,91 +364,51 @@ struct SceneLyricsView: View {
   }
  }
 
- private func highlighted(_ line:LyricLine,elapsed:Double,fallbackEnd:Double)->Text {
-  var result=AttributedString()
-  func append(_ value:Substring,opacity:Double=1) {
-   guard !value.isEmpty else {return}
-   var run=AttributedString(String(value))
-   run.foregroundColor=Color.white.opacity(opacity)
-   result.append(run)
-  }
-  func sweep(_ value:Substring,from start:Double,to end:Double) {
-   guard !value.isEmpty else {return}
-   guard end.isFinite,end>start else {append(value);return}
-   let progress=min(1,max(0,(elapsed-start)/(end-start)))*Double(value.count)
-   let completed=Int(progress)
-   let cursor=value.index(value.startIndex,offsetBy:completed)
-   append(value[..<cursor])
-   if cursor<value.endIndex {
-    let next=value.index(after:cursor)
-    let fraction=progress-Double(completed)
-    append(value[cursor..<next],opacity:0.45+0.55*fraction)
-    append(value[next...],opacity:0.45)
-   }
-  }
-  if line.words.isEmpty {
-   sweep(line.text[...],from:line.start,to:line.end.isFinite ? line.end : fallbackEnd)
-  } else {
-   var cursor=line.text.startIndex
-   for word in line.words {
-    let value=word.text.trimmingCharacters(in:.whitespacesAndNewlines)
-    guard !value.isEmpty,let range=line.text.range(of:value,options:.caseInsensitive,range:cursor..<line.text.endIndex) else {continue}
-    append(line.text[cursor..<range.lowerBound])
-    sweep(line.text[range],from:word.start,to:word.end)
-    cursor=range.upperBound
-   }
-   append(line.text[cursor...])
-  }
-  return Text(result)
- }
-
- private func gapDots(elapsed:Double,size:Double)->some View {
-  let diameter=min(10,max(4,size*0.18))
-  return HStack(spacing:diameter*1.15) {
-   ForEach(0..<3) {dot in
-    let wave=(sin(elapsed*7-Double(dot)*0.95)+1)/2
-    Circle().frame(width:diameter,height:diameter)
-     .opacity(0.35+0.65*wave)
-     .scaleEffect(0.80+0.20*wave)
-   }
-  }.accessibilityHidden(true)
- }
-
- private func timedLines(elapsed:Double,size:Double,viewport:CGSize)->some View {
-  let position=motion.position(at:elapsed,transition:media.provider=="Cider" ? 0.18 : 0.42)
+ private func timedLines(elapsed:Double,viewport:CGSize)->some View {
+  let position=motion.position(at:elapsed)
   let focus=position.focus
-  let spacing=min(viewport.height*0.35,max(size*2.08,viewport.height*0.31))
-  let nearby=max(0,position.row-2)..<min(motion.rows.count,position.row+3)
+  let spacing=viewport.height/3
+  let nearby=max(0,position.row-2)..<min(motion.rows.count,position.row+2)
   return ZStack {
    ForEach(nearby,id:\.self) { index in
+    let row=motion.rows[index]
     let distance=abs(Double(index)-focus)
-    let immediate=index==position.row && media.provider=="Cider"
-    let prominence=immediate ? 1 : max(0,1-distance)
+    let emphasis=max(0,1-distance)
+    let fade=distance<=1 ? 0.47+0.53*emphasis : 0.47*max(0,2-distance)
     Group {
-     switch motion.rows[index].content {
+     switch row.content {
      case .gap:
-      gapDots(elapsed:elapsed,size:size)
+      let radius=min(11,max(2,spacing*0.047))
+      HStack(spacing:radius*1.2) {
+       ForEach(0..<3) { dot in
+        let wave=(1+sin(max(0,elapsed-row.start)*5.5-Double(dot)*1.2))/2
+        Circle().fill(ink).frame(width:radius*2,height:radius*2).opacity(0.48+0.52*wave*wave)
+       }
+      }.accessibilityHidden(true)
      case .lyric(let line):
-      if index==position.row && !line.words.isEmpty {
-       let next=index+1<motion.rows.count ? motion.rows[index+1].start : media.duration
-       let label=highlighted(line,elapsed:elapsed,fallbackEnd:next)
-       label.hidden().overlay {Rectangle().fill(ink).mask(label)}
-        .transaction { transaction in
-         transaction.animation=nil
-         transaction.disablesAnimations=true
+      let width=viewport.width*0.94
+      if width>0 && spacing>0 {
+       let layout=textLayouts.layout(.init(text:line.text,width:width,height:spacing,font:item.font,
+        size:item.textSize,italic:item.textItalic,alignment:item.textAlign))
+       Rectangle().fill(ink).mask {
+        Canvas { context,_ in
+         context.withCGContext {
+          layout.draw($0,line:line,elapsed:index==position.row ? elapsed:nil)
+         }
         }
+       }.frame(width:width,height:spacing)
         .accessibilityLabel(Text(line.text))
-      } else {
-       Text(line.text)
       }
      }
     }
-    .fontWeight(.semibold).lineSpacing(size*0.10).lineLimit(2)
-    .scaleEffect(0.86+0.14*prominence)
-    .opacity(immediate ? 1 : max(0,1-distance*0.53))
-    .frame(width:viewport.width*0.94)
+    .scaleEffect(0.86+0.14*emphasis)
+    .opacity(fade)
     .offset(y:(Double(index)-focus)*spacing)
    }
+  }
+  .transaction { transaction in
+   transaction.animation=nil
+   transaction.disablesAnimations=true
   }
   .frame(width:viewport.width,height:viewport.height)
   .clipped()
