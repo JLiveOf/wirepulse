@@ -51,9 +51,9 @@ actor LyricsService {
  private var retryAfter = Date.distantPast
  private var cache: [String:SongLyrics] = [:]
 
- func load(provider:String,title:String,artist:String,album:String,duration:Double,ciderURL:String,token:String,appID:String) async -> SongLyrics {
+ func load(provider:String,title:String,artist:String,album:String,duration:Double,ciderURL:String,token:String,appID:String,trackID:String) async -> SongLyrics {
   if provider == "Cider" {
-   return await cider(address:ciderURL,token:token)
+   return await cider(address:ciderURL,token:token,trackID:trackID)
   }
   guard ["Spotify","Apple Music"].contains(provider),!title.isEmpty,!artist.isEmpty else {return .init()}
   let key=[provider,title,artist,album,String(duration),appID].joined(separator:"\u{1f}")
@@ -122,21 +122,42 @@ actor LyricsService {
   return try? JSONSerialization.jsonObject(with:data)
  }
 
- private func cider(address:String,token:String) async -> SongLyrics {
+ func cider(address:String,token:String,trackID:String) async -> SongLyrics {
   guard !token.isEmpty else {return .init(needsToken:true)}
-  guard let host=URL(string:address),host.scheme=="http",
-        ["127.0.0.1","localhost","[::1]","::1"].contains(host.host ?? ""),
-        let url=URL(string:"/api/v2/lyrics/current?words=true",relativeTo:host) else {return .init()}
+  let allowed=CharacterSet.alphanumerics.union(CharacterSet(charactersIn:"-._~"))
+  guard !trackID.isEmpty,trackID != ".",trackID != "..",trackID != "current",
+        let encodedID=trackID.addingPercentEncoding(withAllowedCharacters:allowed),
+        let host=URL(string:address),host.scheme=="http",
+        ["127.0.0.1","localhost","[::1]","::1"].contains(host.host ?? "") else {return .init()}
   let session=URLSession(configuration:.ephemeral,delegate:CiderReader(),delegateQueue:nil)
   defer {session.finishTasksAndInvalidate()}
-  var request=URLRequest(url:url,timeoutInterval:5)
-  request.setValue(token,forHTTPHeaderField:"apptoken")
-  guard let (bytes,result)=try? await session.data(for:request),
-        let response=result as? HTTPURLResponse else {return .init()}
-  if [401,403].contains(response.statusCode) {return .init(needsToken:true)}
-  guard response.statusCode==200,bytes.count<1_000_000,
-        let object=(try? JSONSerialization.jsonObject(with:bytes)) as? [String:Any],
-        let data=object["data"] as? [String:Any] else {return .init()}
+  func fetch(_ suffix:String,timeout:TimeInterval) async -> (Int,[String:Any]?) {
+   guard !Task.isCancelled,
+         let url=URL(string:"/api/v2/lyrics/"+suffix+"?words=true",relativeTo:host) else {return (0,nil)}
+   var request=URLRequest(url:url,timeoutInterval:timeout)
+   request.setValue(token,forHTTPHeaderField:"apptoken")
+   guard let (bytes,result)=try? await session.data(for:request),
+         let response=result as? HTTPURLResponse else {return (0,nil)}
+   guard response.statusCode==200,bytes.count<1_000_000,
+         let object=(try? JSONSerialization.jsonObject(with:bytes)) as? [String:Any] else {
+    return (response.statusCode,nil)
+   }
+   return (response.statusCode,object["data"] as? [String:Any])
+  }
+
+  let (currentStatus,current)=await fetch("current",timeout:2)
+  if [401,403].contains(currentStatus) {return .init(needsToken:true)}
+  let data:[String:Any]
+  if let current,CiderReader.trackID(current["id"])==trackID,
+     current["instrumental"] as? Bool == true || (current["lines"] as? [Any])?.isEmpty == false {
+   data=current
+  } else {
+   let (status,result)=await fetch(encodedID,timeout:60)
+   if [401,403].contains(status) {return .init(needsToken:true)}
+   guard let result else {return .init()}
+   data=result
+  }
+  guard !Task.isCancelled else {return .init()}
   let timing=(data["source"] as? [String:Any])?["timingType"] as? String
   let lines=(data["lines"] as? [[String:Any]] ?? []).compactMap { line -> LyricLine? in
    guard line["empty"] as? Bool != true,line["isBackground"] as? Bool != true,
@@ -317,21 +338,26 @@ struct SceneLyricsView: View {
  @AppStorage("lrclibAppID") private var appID=""
  @State private var lyrics=SongLyrics()
  @State private var motion=LyricMotion(lines:[],duration:0)
- @State private var loading=false
+ @State private var loadedKey:[String]?
  @State private var textLayouts=LyricLayoutCache()
  private var ink:AnyShapeStyle {(item.gradients["color"] ?? GradientSpec()).shape(NSColor(hex:item.color))}
  static let tokenInstructions="En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros."
 
+ private var requestKey:[String] {
+  [media.provider,media.title,media.artist,media.album,media.ciderTrackID,config.ciderURL,config.ciderToken,appID]
+ }
+
  var body:some View {
-  GeometryReader { geometry in
+  let key=requestKey
+  return GeometryReader { geometry in
    TimelineView(.animation(paused:!media.playing)) { _ in
     let size=item.textSize>0 ? item.textSize : max(8,min(geometry.size.height*0.155,geometry.size.width*0.075))
     let elapsed=media.elapsed()
     Group {
      if !media.title.isEmpty && !["Cider","Spotify","Apple Music"].contains(media.provider) {
       Text(L10n.text("La letra solo es compatible con Cider, Spotify y Apple Music"))
-     } else if loading {
-      Text(L10n.text("Buscando letra…"))
+     } else if loadedKey != key {
+      if !media.title.isEmpty {Text(L10n.text("Buscando letra…"))}
      } else if lyrics.needsToken {
       Text(L10n.text(Self.tokenInstructions))
      } else if lyrics.instrumental {
@@ -350,16 +376,15 @@ struct SceneLyricsView: View {
     .foregroundStyle(ink)
     .frame(maxWidth:.infinity,maxHeight:.infinity).clipped()
    }
-  }.task(id:[media.provider,media.title,media.artist,media.album,config.ciderURL,config.ciderToken,appID]) {
-   loading = !media.title.isEmpty && ["Cider","Spotify","Apple Music"].contains(media.provider)
+  }.task(id:key) {
    lyrics=SongLyrics()
    motion=LyricMotion(lines:[],duration:0)
    let value=await LyricsService.shared.load(provider:media.provider,title:media.title,artist:media.artist,
-    album:media.album,duration:media.duration,ciderURL:config.ciderURL,token:config.ciderToken,appID:appID)
-   if !Task.isCancelled {
-    loading=false
+    album:media.album,duration:media.duration,ciderURL:config.ciderURL,token:config.ciderToken,appID:appID,trackID:media.ciderTrackID)
+   if !Task.isCancelled && key==requestKey {
     motion=LyricMotion(lines:value.lines,duration:media.duration)
     lyrics=value
+    loadedKey=key
    }
   }
  }

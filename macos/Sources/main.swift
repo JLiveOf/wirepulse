@@ -268,8 +268,21 @@ if CommandLine.arguments.contains("--music-artwork"){
 }
 if let i=CommandLine.arguments.firstIndex(of:"--cider-fixture-test"),CommandLine.arguments.count>i+1{
  let expectedIndex=CommandLine.arguments.firstIndex(of:"--expected-bpm"),expected=expectedIndex.flatMap{Double(CommandLine.arguments[$0+1])} ?? 0
- guard let info=CiderReader.read(address:CommandLine.arguments[i+1],token:"fixture-token"),info["provider"] as? String=="Cider",info["title"] as? String=="WirePulse fixture",info["position"] as? Double==12,info["bpm"] as? Double==expected else{fputs("Cider fixture failed\n",stderr);exit(1)}
+ guard let info=CiderReader.read(address:CommandLine.arguments[i+1],token:"fixture-token"),info["provider"] as? String=="Cider",info["title"] as? String=="WirePulse fixture",info["position"] as? Double==12,info["bpm"] as? Double==expected,info["ciderTrackID"] as? String=="fixture-song" else{fputs("Cider fixture failed\n",stderr);exit(1)}
  print("PASS Cider API metadata/state/time/artwork");exit(0)
+}
+if let i=CommandLine.arguments.firstIndex(of:"--cider-lyrics-test"),CommandLine.arguments.count>i+1{
+ let address=CommandLine.arguments[i+1]
+ Task.detached {
+  let service=LyricsService()
+  let first=await service.cider(address:address,token:"fixture-token",trackID:"first")
+  precondition(first.lines.map(\.text)==["First lyric"])
+  let next=await service.cider(address:address,token:"fixture-token",trackID:"second")
+  precondition(next.lines.map(\.text)==["Second lyric"] && next.lines.first?.words.count==1)
+  print("PASS Cider track changes discard stale current lyrics and load timings for the matching track")
+  exit(0)
+ }
+ dispatchMain()
 }
 if CommandLine.arguments.contains("--display-profile-test"){
  let key="test-"+UUID().uuidString,root=Configuration(),before=root.n("sphereX"),a=Configuration(profile:key,template:root)

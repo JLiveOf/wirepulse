@@ -6,6 +6,7 @@ final class NowPlaying:ObservableObject {
  @Published var title=""
  @Published var artist=""
  @Published var album=""
+ @Published private(set) var ciderTrackID=""
  @Published var playing=false
  @Published var duration=0.0
  @Published var position=0.0
@@ -27,7 +28,7 @@ final class NowPlaying:ObservableObject {
  func poll(source:String,ciderURL:String="http://127.0.0.1:10767",ciderToken:String=""){
   guard ["Ninguno","Apple Music","Spotify","Cider","Automático"].contains(source) else{return}
   activeSource=source
-  guard source != "Ninguno" else{playing=false;position=0;duration=0;updated=ProcessInfo.processInfo.systemUptime;bpm=0;title="";artist="";album="";identity="";provider="Audio del sistema";artwork=nil;artworkState="Sin fuente seleccionada";return}
+  guard source != "Ninguno" else{playing=false;position=0;duration=0;updated=ProcessInfo.processInfo.systemUptime;bpm=0;title="";artist="";album="";identity="";ciderTrackID="";provider="Audio del sistema";artwork=nil;artworkState="Sin fuente seleccionada";return}
   guard !busy else{return};busy=true
   let hadCider=provider=="Cider" && !title.isEmpty
   DispatchQueue.global(qos:.utility).async{[weak self] in
@@ -62,6 +63,8 @@ final class NowPlaying:ObservableObject {
     }
     let next=info["title"] as? String ?? "",artist=info["artist"] as? String ?? "",album=info["album"] as? String ?? "",pid=info["id"] as? String ?? ""
     let resolved=info["provider"] as? String ?? "Audio del sistema",isBrowser=info["kind"] as? String=="browser",spotify=resolved=="Spotify" && !isBrowser
+    let ciderTrackID=info["ciderTrackID"] as? String ?? ""
+    if self.ciderTrackID != ciderTrackID {self.ciderTrackID=ciderTrackID}
     self.provider=resolved;self.bpm=resolved=="Cider" ? info["bpm"] as? Double ?? 0:0
     let key=resolved+"|"+pid+"|"+next+"|"+artist+"|"+album,changed=key != self.identity
     self.title=next;self.artist=artist;self.album=album;self.duration=info["duration"] as? Double ?? 0;self.position=info["position"] as? Double ?? 0;self.playing=info["playing"] as? Bool ?? false;self.updated=info["positionSampledAt"] as? Double ?? ProcessInfo.processInfo.systemUptime;self.note=next.isEmpty ? "\(source) no tiene una canción activa.":"Leyendo \(resolved)"
