@@ -87,6 +87,8 @@ final class SceneEditorModel: ObservableObject {
     document.items.removeAll { $0.id == item.id }
     selected = nil
   }
+  func bringToFront(){guard let item=item,!item.isBackground else{return};checkpoint();document.items.removeAll{$0.id==item.id};document.items.append(item)}
+  func sendToBack(){guard let item=item,!item.isBackground else{return};checkpoint();document.items.removeAll{$0.id==item.id};document.items.insert(item,at:0)}
   func copyDesktopImage() {
     guard let screen = window?.screen,
           let url = NSWorkspace.shared.desktopImageURL(for:screen) else {return}
@@ -519,6 +521,13 @@ struct EditorChrome: View {
         VStack(alignment: .leading, spacing: 10) {
           Text(L10n.text("Objetos")).font(.title2.bold())
           Text(L10n.text("Arrastra ⠿ para ordenar · arriba queda delante")).font(.caption)
+          if let item=model.item, !item.isBackground {
+            HStack {
+              Button(L10n.text("Al fondo")) { model.sendToBack() }
+              Spacer()
+              Button(L10n.text("Al frente")) { model.bringToFront() }
+            }
+          }
           LayerTable(model:model).frame(height:180)
           ScrollView { properties }
         }.padding().frame(width: 290).frame(maxHeight: max(160, (availableHeight ?? model.size.height) - 120)).background(
@@ -530,7 +539,7 @@ struct EditorChrome: View {
         HStack {
           Menu(L10n.text("＋ Añadir")) {
             ForEach(SceneDocument.addableKinds, id: \.0) { kind in Button(L10n.text(kind.1)) { model.add(kind.0) } }
-          }
+          }.fixedSize(horizontal:true,vertical:false)
           Button(L10n.text("↶")) { model.history(true) }
           Button(L10n.text("↷")) { model.history(false) }
           Toggle(L10n.text("Magnetismo"), isOn: $model.snap).fixedSize()
@@ -556,27 +565,26 @@ struct EditorChrome: View {
         Text(L10n.text("Ángulo (°)"))
         Slider(value:binding(item.rotation){$0.rotation=$1},in: -180...180,step:1,onEditingChanged:gesture)
         Text(String(format:"%.0f°",item.rotation)).monospacedDigit()
-        HStack {
-          Button(L10n.text("↶ 90°")) { model.change { $0.rotation -= 90 } }
-          Button(L10n.text("↷ 90°")) { model.change { $0.rotation += 90 } }
-          Button(L10n.text("Sin giro")) { model.change { $0.rotation = 0 } }
-        }
-        HStack {
-          Button(L10n.text("Invertir a la izquierda")) { model.change { $0.flipX = true } }.disabled(item.flipX)
-          Button(L10n.text("Invertir a la derecha")) { model.change { $0.flipX = false } }
-        }
-        HStack {
-          Button(L10n.text("Invertir arriba")) { model.change { $0.flipY = true } }.disabled(item.flipY)
-          Button(L10n.text("Invertir abajo")) { model.change { $0.flipY = false } }
-        }
-        HStack {
-          Button(L10n.text("Centrar")) {
+        Grid(horizontalSpacing:4,verticalSpacing:4) {
+          GridRow {
+            Button("↶ 90°") { model.change { $0.rotation -= 90 } }
+            Button("↑") { model.change { $0.flipY = true } }.help(L10n.text("Invertir arriba"))
+            Button("↷ 90°") { model.change { $0.rotation += 90 } }
+          }
+          GridRow {
+            Button("←") { model.change { $0.flipX = true } }.help(L10n.text("Invertir a la izquierda"))
+            Button(L10n.text("Sin giro")) { model.change { $0.rotation = 0 } }
+            Button("→") { model.change { $0.flipX = false } }.help(L10n.text("Invertir a la derecha"))
+          }
+          GridRow {
+            Button(L10n.text("Centrar")) {
             model.change {
               $0.x = (1 - $0.width) / 2
               $0.y = (1 - $0.height) / 2
             }
-          }
-          Button(L10n.text("Encajar")) {
+            }
+            Button("↓") { model.change { $0.flipY = false } }.help(L10n.text("Invertir abajo"))
+            Button(L10n.text("Encajar")) {
             model.change {
               var r = $0.rect(model.size)
               let scale = min(
@@ -587,18 +595,7 @@ struct EditorChrome: View {
                 x: (model.size.width - r.width) / 2, y: (model.size.height - r.height) / 2)
               $0.setRect(r, model.size)
             }
-          }
-        }
-        HStack {
-          Button(L10n.text("Al frente")) {
-            model.checkpoint()
-            model.document.items.removeAll { $0.id == item.id }
-            model.document.items.append(item)
-          }
-          Button(L10n.text("Al fondo")) {
-            model.checkpoint()
-            model.document.items.removeAll { $0.id == item.id }
-            model.document.items.insert(item, at: 0)
+            }
           }
         }
         }
@@ -635,7 +632,6 @@ struct EditorChrome: View {
           }
           if item.mediaBackground {
             Button(L10n.text("Foto/Video")) {model.chooseLayerMedia(video:true)}
-            Button(L10n.text("Usar fondo actual del escritorio")) {model.copyDesktopImage()}
           }
           if item.mediaBackground || item.backgroundMode=="desktop" {
             Toggle(L10n.text("Pulso de brillo"),isOn:binding(item.mediaPulse){$0.mediaPulse=$1})
@@ -777,9 +773,9 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       root.addSubview(dim)
     }
     contentView = root
-    let scene = SceneRoot(frame: root.bounds, config: model.draft, audio: audio, media: media)
-    previewScene=scene
-    root.addSubview(scene)
+    let preview = NSView(frame: root.bounds)
+    preview.autoresizingMask = [.width, .height]
+    root.addSubview(preview)
     let canvas = EditorCanvasView(model)
     root.addSubview(canvas)
     let frame = Self.editingControlsFrame(screen: screen.frame, safeTop: screen.safeAreaInsets.top)
@@ -789,6 +785,14 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     root.addSubview(chrome)
     subscription = model.objectWillChange.sink { [weak canvas] _ in
       DispatchQueue.main.async { canvas?.needsDisplay = true }
+    }
+    // Let AppKit display the editor before building its potentially expensive scene.
+    DispatchQueue.main.async { [weak self, weak preview] in
+      guard let self, let preview, self.isVisible else { return }
+      let scene = SceneRoot(frame: preview.bounds, config: self.model.draft, audio: audio, media: media)
+      scene.autoresizingMask = [.width, .height]
+      self.previewScene = scene
+      preview.addSubview(scene)
     }
   }
   func windowShouldClose(_ sender:NSWindow)->Bool{finish(false);return false}

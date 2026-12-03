@@ -21,3 +21,10 @@ Console.WriteLine("PASS nonfinite/negative timestamps, paused clock and finite c
 using var baseline=new SKBitmap(640,360);using var referenceCanvas=new SKCanvas(baseline);using(var reference=new ImageFrames(fixture)){reference.Update(1.731,false);reference.Draw(referenceCanvas,new(0,0,640,360));}
 foreach(int fps in new[]{60,75,165,240}){using var animation=new ImageFrames(fixture);for(int i=0;i<fps;i++)animation.Update(1.731/fps,false);using var image=new SKBitmap(640,360);using var c=new SKCanvas(image);animation.Draw(c,new(0,0,640,360));if(!baseline.Bytes.AsSpan().SequenceEqual(image.Bytes))throw new Exception("GIF speed depends on refresh rate: "+fps);}
 Console.WriteLine("PASS GIF wall-clock equivalence at 60/75/165/240 FPS");
+using(var first=new ImageFrames(fixture,asynchronous:true))using(var second=new ImageFrames(fixture,asynchronous:true))using(var third=new ImageFrames(fixture,asynchronous:true)){
+ var animations=new[]{first,second,third};var clock=Stopwatch.StartNew();
+ for(int i=0;i<120;i++){foreach(var animation in animations)animation.Update(.041,false);await Task.Delay(8);}
+ var deadline=Stopwatch.StartNew();while(animations.Any(x=>x.DecodedFrames<2)&&deadline.Elapsed<TimeSpan.FromSeconds(5))await Task.Delay(20);
+ if(animations.Any(x=>x.DecodedFrames<2))throw new Exception("Three concurrent GIFs did not advance independently");
+ Console.WriteLine($"PASS three concurrent animated GIFs: {string.Join(',',animations.Select(x=>x.DecodedFrames))} decoded frames in {clock.Elapsed.TotalMilliseconds:F0} ms");
+}

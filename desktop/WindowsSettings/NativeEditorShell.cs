@@ -18,7 +18,7 @@ namespace WirePulse.WindowsSettings;
 
 // WinUI owns the visible editor controls; the rendering process owns the draft and history.
 sealed partial class NativeEditorShell {
- readonly Window panel=new(),toolbar=new();readonly Grid panelRoot=new();readonly StackPanel properties=new(){Spacing=14};
+ readonly Window panel=new(),toolbar=new();readonly Grid panelRoot=new();readonly StackPanel properties=new(){Spacing=14};readonly Grid orderActions=new(){ColumnSpacing=8};
  readonly ListView layers=new(){SelectionMode=ListViewSelectionMode.Single,CanReorderItems=true,CanDragItems=true,AllowDrop=true,MaxHeight=242};
  readonly InfoBar error=new(){IsOpen=false,IsClosable=true};readonly CommandBar commands=new(){IsDynamicOverflowEnabled=true,DefaultLabelPosition=CommandBarDefaultLabelPosition.Right};
  readonly DispatcherTimer poll=new(){Interval=TimeSpan.FromMilliseconds(150)},flush=new(){Interval=TimeSpan.FromMilliseconds(60)};
@@ -37,7 +37,11 @@ sealed partial class NativeEditorShell {
   panelRoot.RowDefinitions.Add(new(){Height=GridLength.Auto});panelRoot.RowDefinitions.Add(new(){Height=GridLength.Auto});panelRoot.RowDefinitions.Add(new(){Height=GridLength.Auto});panelRoot.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
   var header=new StackPanel{Spacing=6};var title=new TextBlock{Text=L10n.Text("Objetos"),FontSize=22,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold};header.Children.Add(title);header.Children.Add(Label("Arrastra para ordenar · arriba queda delante",true));
   title.PointerPressed+=(_,e)=>{if(e.GetCurrentPoint(title).Properties.IsLeftButtonPressed){ReleaseCapture();SendMessage(WindowNative.GetWindowHandle(panel),0xA1,new IntPtr(2),IntPtr.Zero);}};
-  panelRoot.Children.Add(header);Grid.SetRow(error,1);panelRoot.Children.Add(error);Grid.SetRow(layers,2);panelRoot.Children.Add(layers);
+  orderActions.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});orderActions.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+  var back=new Button{Content=L10n.Text("Al fondo")};back.Click+=async(_,_)=>await Send(Command("editor-back"));orderActions.Children.Add(back);
+  var front=new Button{Content=L10n.Text("Al frente")};front.Click+=async(_,_)=>await Send(Command("editor-front"));Grid.SetColumn(front,1);orderActions.Children.Add(front);
+  var layerBlock=new StackPanel{Spacing=8};layerBlock.Children.Add(orderActions);layerBlock.Children.Add(layers);
+  panelRoot.Children.Add(header);Grid.SetRow(error,1);panelRoot.Children.Add(error);Grid.SetRow(layerBlock,2);panelRoot.Children.Add(layerBlock);
   var scroll=new ScrollViewer{Content=properties,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};Grid.SetRow(scroll,3);panelRoot.Children.Add(scroll);panel.Content=panelRoot;
   toolbar.Content=new Border{Background=Brush("#242424"),CornerRadius=new CornerRadius(12),Padding=new Thickness(6),Child=commands,RequestedTheme=ElementTheme.Dark};
   layers.SelectionChanged+=async(_,_)=>{if(!updating&&layers.SelectedItem is ListViewItem row&&row.Tag is string id)await Send(Command("editor-select",id:id));};
@@ -86,6 +90,7 @@ sealed partial class NativeEditorShell {
     var padlock=new Button{Content=new FontIcon{Glyph=locked?"\uE72E":"\uE785",FontSize=14},Padding=new Thickness(8)};AutomationProperties.SetName(padlock,(locked?"Desbloquear ":"Bloquear ")+item["name"]!.GetValue<string>());padlock.Click+=async(_,e)=>{await Send(Command("editor-select",id:id));await Send(Command("editor-property","locked",JsonValue.Create(!locked),id));};Grid.SetColumn(padlock,2);row.Children.Add(padlock);layers.Items.Add(new ListViewItem{Content=row,Tag=id,HorizontalContentAlignment=HorizontalAlignment.Stretch});
    }}
    layers.SelectedItem=layers.Items.Cast<ListViewItem>().FirstOrDefault(x=>(string)x.Tag==next);
+   foreach(var button in orderActions.Children.OfType<Button>())button.IsEnabled=snapshot["selected"]?["kind"]?.GetValue<string>() is string selectedKind&&selectedKind!="background";
    int nextRevision=snapshot["revision"]!.GetValue<int>();if(next!=selected||nextRevision!=revision){selected=next;revision=nextRevision;BuildProperties();}
    if(undoButton!=null)undoButton.IsEnabled=snapshot["canUndo"]!.GetValue<bool>();if(redoButton!=null)redoButton.IsEnabled=snapshot["canRedo"]!.GetValue<bool>();if(snapButton!=null)snapButton.IsChecked=snapshot["snap"]!.GetValue<bool>();
   }finally{updating=false;}
@@ -124,7 +129,18 @@ sealed partial class NativeEditorShell {
   properties.Children.Add(Label("Propiedades generales"));
   TextInput("Nombre","name",item["name"]!.GetValue<string>());Toggle("Visible",item["visible"]!.GetValue<bool>(),"visible");if(kind!="background"){Toggle("Bloquear posición",item["locked"]!.GetValue<bool>(),"locked");Toggle("Mantener proporciones",item["keepAspect"]!.GetValue<bool>(),"keepAspect");
   Range("Ángulo (grados)","rotation",item["rotation"]!.GetValue<double>(),-360,360,1,false);
-  var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};foreach(var action in new[]{("Centrar","editor-center"),("Encajar","editor-fit")}){var button=new Button{Content=L10n.Text(action.Item1)};button.Click+=async(_,_)=>{await Drain();await Send(Command(action.Item2));};actions.Children.Add(button);}properties.Children.Add(actions);{var flips=new StackPanel{Spacing=6};foreach(var (label,direction) in new[]{("Invertir a la izquierda","left"),("Invertir a la derecha","right"),("Invertir arriba","up"),("Invertir abajo","down")}){var button=new Button{Content=L10n.Text(label)};button.Click+=async(_,_)=>{await Drain();await Send(Command("editor-flip",key:direction));};flips.Children.Add(button);}properties.Children.Add(flips);}}
+  var controls=new Grid{ColumnSpacing=6,RowSpacing=6};for(int c=0;c<3;c++)controls.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});for(int r=0;r<3;r++)controls.RowDefinitions.Add(new(){Height=GridLength.Auto});
+  void Control(string label,int row,int column,Func<Task> action,string? description=null){var button=new Button{Content=L10n.Text(label),HorizontalAlignment=HorizontalAlignment.Stretch};if(description!=null){AutomationProperties.SetName(button,L10n.Text(description));ToolTipService.SetToolTip(button,L10n.Text(description));}button.Click+=async(_,_)=>{await Drain();await action();};Grid.SetRow(button,row);Grid.SetColumn(button,column);controls.Children.Add(button);}
+  double angle=item["rotation"]!.GetValue<double>();
+  Control("↶ 90°",0,0,()=>Send(Command("editor-property","rotation",JsonValue.Create(angle-90))));
+  Control("↑",0,1,()=>Send(Command("editor-flip",key:"up")),"Invertir arriba");
+  Control("↷ 90°",0,2,()=>Send(Command("editor-property","rotation",JsonValue.Create(angle+90))));
+  Control("←",1,0,()=>Send(Command("editor-flip",key:"left")),"Invertir a la izquierda");
+  Control("→",1,2,()=>Send(Command("editor-flip",key:"right")),"Invertir a la derecha");
+  Control("Centrar",2,0,()=>Send(Command("editor-center")));
+  Control("↓",2,1,()=>Send(Command("editor-flip",key:"down")),"Invertir abajo");
+  Control("Encajar",2,2,()=>Send(Command("editor-fit")));
+  properties.Children.Add(controls);}
   Range("Opacidad","opacity",item["opacity"]!.GetValue<double>(),0,1,.01,false);
   properties.Children.Add(Label("Apariencia y comportamiento"));
   if(kind=="text"){TextInput("Texto","text",item["text"]!.GetValue<string>(),true);ColorInput("Color del texto","color",item["color"]!.GetValue<string>(),false);}
@@ -148,9 +164,6 @@ sealed partial class NativeEditorShell {
     var request=Command("editor-background-media",id:id);request["path"]=file.Path;await Drain();await Send(request);
    }catch(Exception e){Error(e.Message);}};
    properties.Children.Add(choose);
-   var desktop=new Button{Content=L10n.Text("Usar fondo actual del escritorio")};
-   desktop.Click+=async(_,_)=>{var request=Command("editor-background-media",id:id);request["desktop"]=true;await Drain();await Send(request);};
-   properties.Children.Add(desktop);
    if(path.Length>0){
     var clear=new Button{Content=L10n.Text("Quitar fondo")};
     clear.Click+=async(_,_)=>{var request=Command("editor-background-media",id:id);request["asset"]="";await Drain();await Send(request);};

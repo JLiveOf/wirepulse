@@ -5,8 +5,10 @@ namespace WirePulse;
 /// One sequential decoder per animation, immutable reusable frames, bounded shared cache budget.
 /// The UI never waits for animated decoding; it keeps the last complete frame when decoding is late.
 public sealed class ImageFrames:IDisposable {
- const long PerImageBudget=64L*1024*1024,GlobalBudget=128L*1024*1024;
- static long cachedBytes;static readonly SemaphoreSlim workers=new(Math.Clamp(Environment.ProcessorCount/4,1,2));
+ // Three animated desktop objects can otherwise evict each other's decoded
+ // loops and contend for only two workers on every repeat.
+ const long PerImageBudget=128L*1024*1024,GlobalBudget=384L*1024*1024;
+ static long cachedBytes;static readonly SemaphoreSlim workers=new(Math.Clamp(Environment.ProcessorCount/4,1,4));
  readonly SKCodec codec;readonly SKBitmap bitmap;readonly SKCodecFrameInfo[] frames;readonly long[] ends;readonly SKImage?[] cache;readonly object gate=new(),decodeGate=new();readonly bool asynchronous;
  SKImage? image;int front=-1,decoded=-1,wanted,working;double clock;bool disposed;long reserved;
  public int Width{get;}public int Height{get;}public bool Animated=>frames.Length>1;public long DecodedFrames{get;private set;}public long CacheHits{get;private set;}public double DecodeMilliseconds{get;private set;}public event Action? FrameReady;
