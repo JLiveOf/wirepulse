@@ -11,20 +11,20 @@ if CommandLine.arguments.contains("--welcome-self-test"){
  initialConfig.values["pausefullscreen"]=0
  initialConfig.values["pausemaximized"]=1
  let welcome=WelcomeController(audio:audio,startup:startup,config:initialConfig,playSound:false,onFinish:{closed=true});precondition(WelcomeController.active && !audio.requested && welcome.window.level == .floating)
- precondition(abs(welcome.window.frame.width-320)<1 && abs(welcome.window.frame.height-280)<1,"Splash must start compact")
- welcome.splash(playSound:false);welcome.showSetup();RunLoop.current.run(until:Date().addingTimeInterval(CommandLine.arguments.contains("--welcome-hold") ? 45:1.0))
+ precondition(abs(welcome.window.frame.width-620)<1 && abs(welcome.window.frame.height-640)<1,"Setup must open at its final size")
+ RunLoop.current.run(until:Date().addingTimeInterval(CommandLine.arguments.contains("--welcome-hold") ? 45:1.0))
  let choices=buttons(welcome.window.contentView!)
  precondition(choices.first{$0.title==L10n.text("Pausar con una app a pantalla completa")}?.state == .off)
  precondition(choices.first{$0.title==L10n.text("Pausar con una ventana maximizada")}?.state == .on)
  if let i=CommandLine.arguments.firstIndex(of:"--welcome-preview"),i+1<CommandLine.arguments.count,let view=welcome.window.contentView,let bitmap=view.bitmapImageRepForCachingDisplay(in:view.bounds){view.cacheDisplay(in:view.bounds,to:bitmap);try bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:CommandLine.arguments[i+1]))}
- precondition(abs(welcome.window.frame.width-620)<1 && abs(welcome.window.frame.height-640)<1,"Setup must resize the original splash window");welcome.window.close();precondition(closed && !WelcomeController.active && !audio.requested);var dailyClosed=false;let daily=WelcomeController(audio:audio,startup:startup,initialSetup:false,playSound:false,onFinish:{dailyClosed=true});RunLoop.current.run(until:Date().addingTimeInterval(sound.duration+0.4));precondition(dailyClosed && !daily.window.isVisible && !audio.requested,"Daily splash must close without setup or capture");var acknowledged=false,newsClosed=false;let news=WelcomeController(audio:audio,startup:startup,initialSetup:false,playSound:false,showNews:true,acknowledgeNews:{acknowledged=true},onFinish:{newsClosed=true});news.showSetup();RunLoop.current.run(until:Date().addingTimeInterval(CommandLine.arguments.contains("--news-hold") ? 45:1));precondition(news.phase=="news" && !audio.requested && !acknowledged)
+ welcome.window.close();precondition(closed && !WelcomeController.active && !audio.requested);var dailyClosed=false;let daily=WelcomeController(audio:audio,startup:startup,initialSetup:false,playSound:false,onFinish:{dailyClosed=true});precondition(dailyClosed && !daily.window.isVisible && !audio.requested,"A launch without setup or news must not open a window");var acknowledged=false,newsClosed=false;let news=WelcomeController(audio:audio,startup:startup,initialSetup:false,playSound:false,showNews:true,acknowledgeNews:{acknowledged=true},onFinish:{newsClosed=true});RunLoop.current.run(until:Date().addingTimeInterval(CommandLine.arguments.contains("--news-hold") ? 45:1));precondition(news.phase=="news" && !audio.requested && !acknowledged)
  func buttons(_ view:NSView)->[NSButton]{(view as? NSButton).map{[$0]} ?? view.subviews.flatMap{buttons($0)}}
  if let i=CommandLine.arguments.firstIndex(of:"--news-preview"),i+1<CommandLine.arguments.count,let view=news.window.contentView,let bitmap=view.bitmapImageRepForCachingDisplay(in:view.bounds){view.cacheDisplay(in:view.bounds,to:bitmap);try bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:CommandLine.arguments[i+1]))}
  let next=buttons(news.window.contentView!).first{$0.title==L10n.text("Continuar")}!;next.performClick(nil);precondition(acknowledged && newsClosed && news.newsAcknowledged && !audio.requested)
  var xClosed=false,xAcknowledged=false
  let xNews=WelcomeController(audio:audio,startup:startup,initialSetup:false,playSound:false,showNews:true,directNews:true,acknowledgeNews:{xAcknowledged=true},onFinish:{xClosed=true})
  precondition(xNews.window.level == .floating && !audio.requested);xNews.window.performClose(nil);precondition(xClosed && xAcknowledged && xNews.newsAcknowledged && !audio.requested)
- print("PASS native Liquid Glass/blur, compact splash, sound timing, same-window resize, daily launch and versioned welcome, splash transition, initial settings and cancellation without audio/login changes");exit(0)
+ print("PASS native Liquid Glass/blur, full-size setup and news windows, wallpaper-only splash flow, initial settings and cancellation without audio/login changes");exit(0)
 }
 if let index=CommandLine.arguments.firstIndex(of:"--record-release"),index+1<CommandLine.arguments.count{exit(UpdateManager.recordInstalledTag(CommandLine.arguments[index+1]))}
 if CommandLine.arguments.contains("--effects-self-test"){let index=CommandLine.arguments.firstIndex(of:"--effects-preview");let output=index.flatMap{$0+1<CommandLine.arguments.count ? CommandLine.arguments[$0+1]:nil};do{try testEffects(output:output);exit(0)}catch{fputs("\(error)\n",stderr);exit(1)}}
@@ -210,6 +210,34 @@ if CommandLine.arguments.contains("--editor-self-test"){
  orbConfig.scene!.items[0].x=0.9;orbConfig.scene!.items[0].rotation=90;orbRoot.refresh();precondition(orb.metal!.frame.width>orb.metal!.frame.height,"Offscreen rotated orb clipped before rotation")
  let retainedMetal=orb.metal!,retainedRenderer=orb.renderer!
  for i in 0..<40{orbConfig.scene!.items[0].style["wirecolor"] = .string(i%2==0 ? "#00ff00":"#ff143c");orbConfig.scene!.items[0].style["density"] = .number(Double(24+i));orbConfig.scene!.items[0].opacity=0.5;orbRoot.refresh();precondition(orb.metal === retainedMetal && orb.renderer === retainedRenderer,"Live properties recreated Metal renderer")}
+ let flipKinds=["background","orb","spectrum","card","clock","lyrics","image","text","widget","stars","mesh"]
+ for kind in flipKinds {
+  let fixture=SceneItem(kind:kind,x:0.2,y:0.2,width:0.4,height:0.4)
+  let flipConfig=source.preview();flipConfig.scene=SceneDocument(items:[fixture])
+  if kind=="image"{flipConfig.scene!.items[0].asset="desktop/tests/fixtures/disposal.gif"}
+  if kind=="widget"{flipConfig.scene!.items[0].asset="desktop/tests/fixtures/widget.html"}
+  let flipRoot=SceneRoot(frame:CGRect(origin:.zero,size:size),config:flipConfig,audio:SystemAudio(),media:NowPlaying())
+  guard let node=flipRoot.subviews.first as? SceneNode else{fatalError("Missing \(kind) scene node")}
+  let preview=CommandLine.arguments.firstIndex(of:"--flip-preview").flatMap{$0+1<CommandLine.arguments.count ? CommandLine.arguments[$0+1]:nil}
+  let previewWindow=kind=="card" && preview != nil ? NSWindow(contentRect:CGRect(origin:.zero,size:size),styleMask:.borderless,backing:.buffered,defer:false):nil
+  if let previewWindow{previewWindow.contentView=flipRoot;previewWindow.orderFront(nil)}
+  for (horizontal,vertical) in [(false,false),(true,false),(false,true),(true,true)] {
+   flipConfig.scene!.items[0].flipX=horizontal;flipConfig.scene!.items[0].flipY=vertical;flipRoot.refresh()
+   precondition(node.superview === flipRoot && !node.isHidden && node.frame.intersects(flipRoot.bounds),"\(kind) disappeared after flip")
+   if kind=="spectrum"{precondition(node.proxy.spectrumFlipX==horizontal && node.proxy.spectrumFlipY==vertical);continue}
+   let transform=CATransform3DGetAffineTransform(node.layer!.sublayerTransform)
+   for point in [CGPoint.zero,CGPoint(x:node.bounds.width,y:node.bounds.height)] {
+    let mapped=point.applying(transform)
+    precondition(mapped.x >= -0.01 && mapped.y >= -0.01 && mapped.x <= node.bounds.width+0.01 && mapped.y <= node.bounds.height+0.01,"\(kind) flip moved its content outside its bounds")
+   }
+   if kind=="card",let preview, (horizontal != vertical),let bitmap=flipRoot.bitmapImageRepForCachingDisplay(in:flipRoot.bounds) {
+    RunLoop.current.run(until:Date().addingTimeInterval(0.1));flipRoot.cacheDisplay(in:flipRoot.bounds,to:bitmap)
+    let direction=horizontal ? "left":"up";try! bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:preview+"-"+direction+".png"))
+   }
+  }
+  previewWindow?.close()
+ }
+ print("PASS four flip orientations across \(flipKinds.count) macOS object kinds")
  let layers=SceneEditorModel(source,size);layers.document.items=[SceneItem(id:"back",kind:"text"),SceneItem(id:"middle",kind:"text"),SceneItem(id:"front",kind:"text")];layers.reorder("back","middle",true);precondition(layers.document.items.map(\.id)==["middle","back","front"]);layers.history(true);precondition(layers.document.items.map(\.id)==["back","middle","front"])
  if let i=CommandLine.arguments.firstIndex(of:"--gif-fixture"),CommandLine.arguments.count>i+1{let path=CommandLine.arguments[i+1];let codec=CGImageSourceCreateWithURL(URL(fileURLWithPath:path) as CFURL,nil)!;precondition(CGImageSourceGetCount(codec)==3);let image=NSImage(contentsOfFile:path)!;let view=NSImageView();view.image=image;view.animates=true;view.imageScaling = .scaleAxesIndependently;precondition(view.animates && view.image != nil)}
  print("PASS native editor draft isolation, duplicate/undo/redo/save, mouse drag/resize, snapping, canvas hit testing and retained scene nodes");exit(0)

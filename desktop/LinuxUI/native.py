@@ -15,7 +15,7 @@ class Companion:
   self.window=Gtk.Window(title='WirePulse');self.window.set_icon_from_file(str(ROOT/'Assets/WirePulse.png'));self.window.set_default_size(880,650);self.window.connect('delete-event',self.close)
   self.box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0);self.window.add(self.box)
   if args.mode=='experience':
-   self.window.set_default_size(320,280);self.window.set_keep_above(True);self.window.set_resizable(False);self.window.set_decorated(False);self.header=Gtk.HeaderBar();self.header.set_show_close_button(False);brand=Gtk.Box(spacing=10);self.pack(brand,Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ROOT/'Assets/WirePulse.png'),32,32,True)));self.pack(brand,self.label('WirePulse',16));self.header.pack_start(brand);self.header.set_no_show_all(True);self.window.set_titlebar(self.header);self.header.hide()
+   self.window.set_default_size(620,640);self.window.set_keep_above(True);self.window.set_resizable(True);self.header=Gtk.HeaderBar();self.header.set_show_close_button(True);brand=Gtk.Box(spacing=10);self.pack(brand,Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ROOT/'Assets/WirePulse.png'),32,32,True)));self.pack(brand,self.label('WirePulse',16));self.header.pack_start(brand);self.window.set_titlebar(self.header)
   self.window.set_position(Gtk.WindowPosition.CENTER);self.rpc('get' if args.mode!='editor' else 'editor-get',self.loaded)
   GLib.timeout_add(50,self.flush);GLib.timeout_add(250,self.poll);GLib.timeout_add(250,self.focus)
  def t(self,text):return self.catalog.get(str(text),str(text)) if self.language=='en' else str(text)
@@ -93,8 +93,8 @@ class Companion:
   self.window.show_all();self.fit_window();self.window.present()
   if self.args.test_output:GLib.timeout_add(600,self.smoke)
  def fit_window(self):
-  screen=self.window.get_screen();area=screen.get_monitor_workarea(screen.get_monitor_at_window(self.window.get_window()))
-  width,height=self.window.get_size();self.window.resize(min(width,max(300,area.width-32)),min(height,max(260,area.height-64)))
+  screen=self.window.get_screen();native=self.window.get_window();monitor=screen.get_monitor_at_window(native) if native else screen.get_primary_monitor();area=screen.get_monitor_workarea(max(0,monitor))
+  width,height=(620,640) if self.args.mode=='experience' and self.expanded else self.window.get_size();self.window.resize(min(width,max(300,area.width-32)),min(height,max(260,area.height-64)))
   if self.args.mode!='editor':self.window.move(area.x+max(0,(area.width-min(width,area.width-32))//2),area.y+max(0,(area.height-min(height,area.height-64))//2))
  def clear(self,box):
   for child in box.get_children():box.remove(child)
@@ -439,20 +439,10 @@ class Companion:
   if key=='Escape':self.cancel_editor();return True
   return False
  def build_experience(self):
-  self.clear(self.box);self.fixed=Gtk.Fixed();self.pack(self.box,self.fixed,True);self.splash_logo=Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(ROOT/'Assets/WirePulse.png'),112,112,True));self.splash_name=self.label('WirePulse',30);self.reveal=Gtk.Revealer();self.reveal.set_transition_type(Gtk.RevealerTransitionType.SLIDE_RIGHT);self.reveal.set_transition_duration(int(self.state.get('duration',6.136)*1000));self.reveal.add(self.splash_name);self.fixed.put(self.splash_logo,104,42);self.fixed.put(self.reveal,86,174)
-  if self.state.get('update'):self.experience_page('update');return
-  if self.state.get('direct'):self.experience_page('setup' if self.state.get('setup') else 'news');return
-  self.rpc('start');self.started=time.monotonic();self.reveal.set_reveal_child(True)
-  def intro():
-   if self.finished:return False
-   elapsed=time.monotonic()-self.started;self.splash_name.set_opacity(min(1,elapsed/max(.1,self.state.get('duration',6.136)/2)))
-   if elapsed>=self.state.get('duration',6.136)+.2:
-    if self.state.get('setup'):self.experience_page('setup')
-    elif self.state.get('news'):self.experience_page('news')
-    else:self.destroy()
-    return False
-   return True
-  GLib.timeout_add(16,intro)
+  if self.state.get('update'):self.experience_page('update')
+  elif self.state.get('setup'):self.experience_page('setup')
+  elif self.state.get('news'):self.experience_page('news')
+  else:self.destroy()
  def experience_page(self,phase):
   self.phase=phase
   def content():
@@ -477,13 +467,7 @@ class Companion:
     self.pack(actions,self.button('Actualizar',lambda:self.command('install')));self.pack(actions,self.button('Omitir esta versión',lambda:self.rpc('skip',lambda _:self.destroy())));self.pack(actions,self.button('No me vuelvas a preguntar',lambda:self.rpc('never',lambda _:self.destroy())));self.pack(body,actions)
    self.box.show_all();self.fit_window()
    if phase!='update':self.rpc('expanded')
-  if self.expanded:content();return
-  self.reveal.set_transition_duration(0);self.reveal.set_reveal_child(True);self.splash_name.set_opacity(1);start=time.monotonic()
-  def expand():
-   p=min(1,(time.monotonic()-start)/.8);e=1-(1-p)**3;w,h=int(320+300*e),int(280+360*e);screen=self.window.get_screen();area=screen.get_monitor_workarea(screen.get_monitor_at_window(self.window.get_window()));self.window.resize(min(w,area.width-32),min(h,area.height-64));self.window.move(area.x+(area.width-min(w,area.width-32))//2,area.y+(area.height-min(h,area.height-64))//2);self.fixed.move(self.splash_logo,int(104-76*e),int(42-18*e));self.fixed.move(self.reveal,int(86-2*e),int(174-143*e))
-   if p>=1:content();return False
-   return True
-  GLib.timeout_add(16,expand)
+  content()
  def footer(self,body,action):
   line=Gtk.Box(spacing=10);mute=self.button('Silenciar música',lambda:self.rpc('mute',lambda s:mute.set_label(self.t('Activar música' if s.get('muted') else 'Silenciar música'))));self.pack(line,mute);finish=self.button('Continuar',action);finish.get_style_context().add_class('suggested-action');line.pack_end(finish,False,False,0);self.pack(body,line)
  def finish(self,ack=False):
@@ -528,7 +512,8 @@ class Companion:
   try:
    if self.args.mode=='settings':
     for group in GROUPS:self.group=group;self.build_page()
-    expected={s['key'] for s in self.state['specs'] if s['key'] not in LAYOUT};assert self.covered==expected,(self.covered,expected);assert set(ICONS)==set(GROUPS)
+    scene=bool(self.target().get('scene'))
+    expected={s['key'] for s in self.state['specs'] if s['key'] not in LAYOUT and (not scene or s['group'] in ('Audio','Fondo','Rendimiento'))};assert self.covered==expected,(self.covered,expected);assert set(ICONS)==set(GROUPS)
     self.group='Audio';self.build_page()
     def descendants(w):
      yield w
@@ -573,7 +558,6 @@ class Companion:
     def save():
      report={'valid':True,'nativeProperties':True,'reorder':True,'undoRedo':True,'rotation':True,'gradient':True,'gif':True,'lock':True,'snap':True,'propertiesToggle':True};pathlib.Path(self.args.test_output+'-editor.json').write_text(json.dumps(report));self.command('editor-save')
     step([('editor-add',{'kind':'text'})],after_text);return False
-   if self.phase=='intro':return True
    if not self.expanded:return True
    assert self.window.get_titlebar()!=None and self.window.get_decorated()
    assert self.window.get_window().get_state() & Gdk.WindowState.ABOVE,'Welcome is not above normal windows'

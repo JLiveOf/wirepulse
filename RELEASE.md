@@ -1,9 +1,13 @@
-# WirePulse 5.1.0 Kaito
+# WirePulse 5.2.0 Kaito
 
-- The macOS editor does less work when opening and switching objects. Its toolbar sits at the bottom of the display in editing mode.
-- macOS uses the Windows lyric sweep and row style. Cider timing drives the highlight and stale lyrics are discarded on track changes.
-- New installs and resets use a shared layout with two spectrum displays, the music card, a clock, lyrics, and an orb over the system wallpaper.
-- Setup and Performance settings offer separate switches for maximized windows and fullscreen apps on all three platforms.
+WirePulse 5.2 refines the shared editor and desktop experience on Windows, Linux and macOS.
+
+- The startup animation plays on the wallpaper. Setup and release notes open directly at their final size, without the former expanding splash window.
+- The macOS editor opens and changes objects with less work. Flipping the music card and other objects keeps their contents within the object's bounds; the editing toolbar aligns with the hidden Dock.
+- The Windows settings window closes when entering the desktop editor. Background media controls are clearer, and multiple GIFs play more smoothly.
+- Editor transform and layer controls are arranged consistently. Linux has a horizontal editor toolbar and a standard-size application-menu icon.
+- Bundled setup and release-note audio has been normalized. Automated playback coverage now includes 15 GIFs running concurrently at normal speed.
+- The shared first-run layout, Cider lyric synchronization and separate pause switches for maximized and fullscreen apps remain available on all platforms.
 
 The Windows app uses WinUI 3 and supports native Direct3D and Direct2D visualization paths. macOS uses SwiftUI, AppKit, Metal, and Core Audio. Linux uses native GTK controls and PulseAudio-compatible capture, including PipeWire systems with its PulseAudio compatibility service.
 
@@ -17,4 +21,4 @@ Use the SHA-256 manifest to verify your download. See the repository documentati
 
 ## Known limitations
 
-On Linux, the animated desktop background requires a compatible X11 session or XWayland. Pure Wayland sessions cannot host the animated background in this release. The macOS downloads target Apple Silicon.
+On Linux, the animated desktop background requires a compatible X11 session or XWayland. Pure Wayland sessions cannot host the animated background in this release. Linux Mint desktop icons may appear beneath the wallpaper layer. The macOS downloads target Apple Silicon. Acoustic sound pressure depends on the user's output device and volume calibration; the bundled audio was checked digitally, not certified at a physical dB SPL level.

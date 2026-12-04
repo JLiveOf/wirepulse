@@ -329,10 +329,7 @@ final class SceneNode: NSView {
     let spectrum = next.kind == "spectrum"
     proxy.spectrumFlipX = spectrum && next.flipX
     proxy.spectrumFlipY = spectrum && next.flipY
-    if item?.kind != next.kind || item?.flipX != next.flipX || item?.flipY != next.flipY {
-      layer?.sublayerTransform = CATransform3DMakeScale(
-        !spectrum && next.flipX ? -1 : 1, !spectrum && next.flipY ? -1 : 1, 1)
-    }
+    updateMirroring(next)
     if alphaValue != next.opacity{alphaValue = next.opacity}
     let renderKind = next.renderingKind
     let signature = renderKind + "|" + next.orbMode + "|" + (next.carriesAsset ? next.asset : "")
@@ -437,8 +434,18 @@ final class SceneNode: NSView {
     configureGeometry()
   }
   private var previousRotation=Double.nan
+  private func updateMirroring(_ item:SceneItem){
+    let horizontal=item.kind != "spectrum" && item.flipX
+    let vertical=item.kind != "spectrum" && item.flipY
+    let affine=CGAffineTransform(translationX:horizontal ? bounds.width:0,y:vertical ? bounds.height:0)
+      .scaledBy(x:horizontal ? -1:1,y:vertical ? -1:1)
+    CATransaction.begin();CATransaction.setDisableActions(true)
+    layer?.sublayerTransform=CATransform3DMakeAffineTransform(affine)
+    CATransaction.commit()
+  }
   private func configureGeometry() {
     guard let item = item, bounds.size != previousSize || frame != previousFrame || item.rotation != previousRotation else { return }
+    updateMirroring(item)
     previousRotation=item.rotation
     previousFrame = frame
     previousSize = bounds.size

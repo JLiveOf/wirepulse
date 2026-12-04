@@ -40,8 +40,11 @@ else:
   deb_version=version.replace('-beta.','~beta.')
   (control/'control').write_text(f'Package: wirepulse\nVersion: {deb_version}\nArchitecture: amd64\nMaintainer: JLiveOf <noreply@github.com>\nDepends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, librsvg2-common, ffmpeg, pulseaudio-utils, playerctl, libx11-6, libxfixes3, libice6, libsm6, libfontconfig1, libwebkit2gtk-4.1-0, libfreetype6, libgl1\nSection: graphics\nPriority: optional\nDescription: Audio-reactive desktop wallpaper\n Shared WirePulse renderer with system audio capture and media metadata.\n')
   launch=package/'usr/share/applications';launch.mkdir(parents=True,exist_ok=True)
-  (launch/'wirepulse.desktop').write_text('[Desktop Entry]\nType=Application\nName=WirePulse\nComment=Audio-reactive desktop wallpaper\nExec=/opt/wirepulse/WirePulse\nIcon=wirepulse\nTerminal=false\nCategories=AudioVideo;Graphics;\nStartupNotify=false\n')
-  icons=package/'usr/share/icons/hicolor/1024x1024/apps';icons.mkdir(parents=True,exist_ok=True);shutil.copy2(root/'Assets/WirePulse.png',icons/'wirepulse.png')
+  (launch/'wirepulse.desktop').write_text('[Desktop Entry]\nType=Application\nName=WirePulse\nComment=Audio-reactive desktop wallpaper\nExec=/opt/wirepulse/WirePulse\nIcon=wirepulse\nTerminal=false\nCategories=AudioVideo;Graphics;\nStartupNotify=false\nStartupWMClass=WirePulse\n')
+  for size in (256,1024):
+   icons=package/f'usr/share/icons/hicolor/{size}x{size}/apps';icons.mkdir(parents=True,exist_ok=True)
+   source=root.parent/'macos/Resources/WirePulse.iconset/icon_256x256.png' if size==256 else root/'Assets/WirePulse.png'
+   shutil.copy2(source,icons/'wirepulse.png')
   subprocess.run(['dpkg-deb','--build','--root-owner-group',str(package),str(output/f'wirepulse_{version}_amd64.deb')],check=True)
   shutil.rmtree(package)
 shutil.rmtree(stage)

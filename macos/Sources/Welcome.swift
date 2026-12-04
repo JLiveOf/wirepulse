@@ -22,25 +22,23 @@ final class WelcomeController:NSObject,NSWindowDelegate {
  private(set) var newsAcknowledged=false
  var finished:Bool{completed}
  private var finishing=false
- private var expanded=false,fadeOnly=false,musicButton:NSButton?
+ private var expanded=false,musicButton:NSButton?
  private let acknowledgeNews:()->Void
- private var timer:Timer?,player:AVAudioPlayer?,permissionStatus:NSTextField?,setup=false,completed=false,transitionStart:Double?,introStart=0.0,introDuration=6.136
- private let introNameWidth=("WirePulse" as NSString).size(withAttributes:[.font:NSFont.systemFont(ofSize:30,weight:.bold)]).width
- private var center=NSPoint.zero
+ private var timer:Timer?,player:AVAudioPlayer?,permissionStatus:NSTextField?,setup=false,completed=false
  private var startToggle:NSButton?,updatesToggle:NSButton?,splashToggle:NSButton?,fullscreenToggle:NSButton?,maximizedToggle:NSButton?,channel:NSPopUpButton?,errorLabel:NSTextField?
  init(audio:SystemAudio,startup:StartupManager,config:Configuration?=nil,initialSetup:Bool=true,playSound:Bool=true,showNews:Bool=false,directNews:Bool=false,skipIntro:Bool=false,acknowledgeNews:@escaping()->Void={UserDefaults.standard.set(UpdateManager.newsIdentity,forKey:WelcomeController.newsKey)},onFinish:@escaping()->Void){
   self.audio=audio;self.startup=startup;self.config=config;self.initialSetup=initialSetup;self.onFinish=onFinish;self.showNews=showNews;self.audioEnabled=playSound;self.acknowledgeNews=acknowledgeNews
-  window=NSWindow(contentRect:NSRect(x:0,y:0,width:320,height:280),styleMask:[.titled,.closable,.fullSizeContentView],backing:.buffered,defer:false)
+  window=NSWindow(contentRect:NSRect(x:0,y:0,width:620,height:640),styleMask:[.titled,.closable,.fullSizeContentView],backing:.buffered,defer:false)
   super.init();Self.active=true;window.appearance=NSAppearance(named:.darkAqua);window.title="WirePulse";window.titleVisibility = .hidden;window.titlebarAppearsTransparent=true;window.isOpaque=false;window.backgroundColor = .clear;window.isMovableByWindowBackground=true;window.isReleasedWhenClosed=false;window.delegate=self;window.level = .floating;window.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
   window.standardWindowButton(.closeButton)?.isHidden=true;window.standardWindowButton(.miniaturizeButton)?.isHidden=true;window.standardWindowButton(.zoomButton)?.isHidden=true
   // Resolve the native class at runtime so older build SDKs and macOS 14/15 remain supported.
   let backdrop:NSView
-  if #available(macOS 26.0,*),let type=NSClassFromString("NSGlassEffectView") as? NSView.Type{let glass=type.init(frame:NSRect(x:0,y:0,width:320,height:280));glass.setValue(root,forKey:"contentView");glass.setValue(0,forKey:"cornerRadius");glass.setValue(0,forKey:"style");glass.setValue(NSColor.black.withAlphaComponent(0.55),forKey:"tintColor");backdrop=glass}
-  else{let blur=NSVisualEffectView(frame:NSRect(x:0,y:0,width:320,height:280));blur.material = .hudWindow;blur.blendingMode = .behindWindow;blur.state = .active;blur.addSubview(root);backdrop=blur}
+  if #available(macOS 26.0,*),let type=NSClassFromString("NSGlassEffectView") as? NSView.Type{let glass=type.init(frame:NSRect(x:0,y:0,width:620,height:640));glass.setValue(root,forKey:"contentView");glass.setValue(0,forKey:"cornerRadius");glass.setValue(0,forKey:"style");glass.setValue(NSColor.black.withAlphaComponent(0.55),forKey:"tintColor");backdrop=glass}
+  else{let blur=NSVisualEffectView(frame:NSRect(x:0,y:0,width:620,height:640));blur.material = .hudWindow;blur.blendingMode = .behindWindow;blur.state = .active;blur.addSubview(root);backdrop=blur}
   window.contentView=backdrop;root.frame=backdrop.bounds;root.autoresizingMask=[.width,.height];root.wantsLayer=true;root.layer?.backgroundColor=NSColor.black.withAlphaComponent(0.32).cgColor
-  logo.image=NSImage(named:NSImage.applicationIconName);logo.imageScaling = .scaleProportionallyUpOrDown;root.addSubview(logo);name.isBezeled=false;name.drawsBackground=false;name.isEditable=false;name.textColor = .white;root.addSubview(name)
+  logo.image=NSImage(named:NSImage.applicationIconName);logo.imageScaling = .scaleProportionallyUpOrDown;logo.frame=NSRect(x:28,y:572,width:42,height:42);root.addSubview(logo);name.isBezeled=false;name.drawsBackground=false;name.isEditable=false;name.textColor = .white;name.font = .systemFont(ofSize:22,weight:.bold);name.frame=NSRect(x:84,y:567,width:190,height:42);name.reveal=1;root.addSubview(name)
   form.orientation = .vertical;form.alignment = .leading;form.spacing=10;form.frame=NSRect(x:36,y:28,width:548,height:500);root.addSubview(form)
-  window.center();center=NSPoint(x:window.frame.midX,y:window.frame.midY);NSApp.activate(ignoringOtherApps:true);window.makeKeyAndOrderFront(nil);if directNews{showNewsPage()}else if skipIntro{showSetup()}else{splash(playSound:playSound)}
+  window.center();if !initialSetup && !showNews{window.close()}else{if directNews{showNewsPage()}else{showSetup()};NSApp.activate(ignoringOtherApps:true);window.makeKeyAndOrderFront(nil)}
  }
  private func label(_ text:String,_ size:CGFloat=14)->NSTextField{let field=NSTextField(wrappingLabelWithString:L10n.text(text));field.font = .systemFont(ofSize:size);field.textColor = .white;field.preferredMaxLayoutWidth=548;return field}
  private func button(_ title:String,_ action:Selector)->NSButton{let b=NSButton(title:L10n.text(title),target:self,action:action);b.bezelStyle = .rounded;return b}
@@ -48,21 +46,6 @@ final class WelcomeController:NSObject,NSWindowDelegate {
  @objc private func requestAudio(){audio.start()}
  @objc private func openPermissions(){if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture"){NSWorkspace.shared.open(url)}}
  private func refreshPermission(){permissionStatus?.stringValue=L10n.text(audio.running ? "Audio del sistema preparado.":audio.status)}
- func splash(playSound:Bool=true){timer?.invalidate();player?.stop();clearForm();form.isHidden=true;setup=false;phase="intro";transitionStart=nil;name.reveal=0;layout(0)
-  if let url=Bundle.main.url(forResource:"Welcome",withExtension:"wav"){do{let sound=try AVAudioPlayer(contentsOf:url);introDuration=sound.duration;if playSound{player=sound;sound.prepareToPlay();sound.play()}}catch{NSLog("Welcome audio: %@",error.localizedDescription)}}
-  introStart=ProcessInfo.processInfo.systemUptime;timer=Timer.scheduledTimer(withTimeInterval:1.0/60,repeats:true){[weak self] _ in self?.animate()}
- }
- private func animate(){let now=ProcessInfo.processInfo.systemUptime
-  if let start=transitionStart{let progress=max(0,min(1,(now-start)/0.8)),eased=1-pow(1-progress,3);if !fadeOnly{layout(eased)};form.alphaValue=max(0,min(1,(eased-0.25)/0.75));if progress>=1{transitionStart=nil;timer?.invalidate();if phase=="setup"{timer=Timer.scheduledTimer(withTimeInterval:0.5,repeats:true){[weak self] _ in self?.refreshPermission()}}};return}
-  guard phase=="intro" else{return}
-  name.reveal=CGFloat(max(0,min(1,(now-introStart)/introDuration)))
-  if now-introStart>=introDuration+0.15 && (player?.isPlaying != true || now-introStart>=introDuration+4){showSetup()}
- }
- private func layout(_ fraction:Double){let t=CGFloat(fraction),w=320+300*t,h=280+360*t
-  window.setFrame(NSRect(x:center.x-w/2,y:center.y-h/2,width:w,height:h),display:true)
-  let size=112-70*t;logo.frame=NSRect(x:104-76*t,y:h-(42-18*t)-size,width:size,height:size)
-  name.font = .systemFont(ofSize:30-8*t,weight:.bold);name.alignment = .left;let initialX=(320-introNameWidth)/2;name.frame=NSRect(x:initialX+(84-initialX)*t,y:h-(174-143*t)-42,width:190,height:42)
- }
  func showSetup(){guard phase=="intro" else{return};if !initialSetup{if showNews{showNewsPage()}else{window.close()};return};setup=true;phase="setup";clearForm();form.spacing=10
   form.addArrangedSubview(label("Vamos a preparar tu escritorio",23))
   form.addArrangedSubview(label("Activa el permiso de audio para que el fondo reaccione a tu música. Puedes continuar sin activarlo."))
@@ -82,7 +65,7 @@ final class WelcomeController:NSObject,NSWindowDelegate {
  @objc private func save(){let desired=startToggle?.state == .on;if desired != startup.enabled{startup.setEnabled(desired)};guard startup.enabled==desired else{errorLabel?.stringValue=L10n.text(startup.note);return};UpdateManager.shared.configure(channel:channel?.indexOfSelectedItem==1 ? "beta":"stable",automatic:updatesToggle?.state == .on);guard UpdateManager.shared.lastSaveSucceeded else{errorLabel?.stringValue=UpdateManager.shared.status;return};config?.values["pausefullscreen"]=fullscreenToggle?.state == .on ? 1:0;config?.values["pausemaximized"]=maximizedToggle?.state == .on ? 1:0;Self.showOnStartup=splashToggle?.state == .on;UserDefaults.standard.set(UpdateManager.installed,forKey:Self.versionKey);UserDefaults.standard.set(true,forKey:"hasLaunched");UserDefaults.standard.set(true,forKey:"startupPrompted");completed=true;if showNews{showNewsPage()}else{finishWithEffect()}}
  @objc private func toggleMusic(){music.muted.toggle();musicButton?.title=L10n.text(music.muted ? "Activar música":"Silenciar música")}
  private func footer(_ finish:NSButton)->NSStackView{let mute=button(music.muted ? "Activar música":"Silenciar música",#selector(toggleMusic));musicButton=mute;let row=NSStackView(views:[mute,finish]);row.orientation = .horizontal;row.spacing=12;return row}
- private func expand(){player?.stop();player=nil;if audioEnabled{music.start()};form.isHidden=false;form.alphaValue=0;name.reveal=1;window.standardWindowButton(.closeButton)?.isHidden=false;fadeOnly=expanded;if !expanded{center=NSPoint(x:window.frame.midX,y:window.frame.midY);expanded=true};transitionStart=ProcessInfo.processInfo.systemUptime;timer?.invalidate();timer=Timer.scheduledTimer(withTimeInterval:1.0/60,repeats:true){[weak self] _ in self?.animate()}}
+ private func expand(){if audioEnabled{music.start()};form.isHidden=false;form.alphaValue=1;window.standardWindowButton(.closeButton)?.isHidden=false;expanded=true;timer?.invalidate();if phase=="setup"{timer=Timer.scheduledTimer(withTimeInterval:0.5,repeats:true){[weak self] _ in self?.refreshPermission()}}}
  func showNewsPage(){guard phase != "news" else{return};phase="news";clearForm();permissionStatus=nil;form.spacing=18
   let title=label("Novedades de\nWirePulse",32);title.font = .systemFont(ofSize:32,weight:.bold);title.alignment = .center;title.widthAnchor.constraint(equalToConstant:548).isActive=true;form.addArrangedSubview(title)
   let version=label(UpdateManager.installed,13);version.textColor=NSColor(calibratedRed:1,green:0.65,blue:0.75,alpha:1);version.alignment = .center;version.widthAnchor.constraint(equalToConstant:548).isActive=true;form.addArrangedSubview(version)

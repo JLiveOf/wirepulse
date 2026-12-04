@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.2.0 · Kaito
+
+- Removed the old expanding splash window on Windows, Linux and macOS. The startup animation now runs on the wallpaper; setup and release notes open at their final size.
+- Fixed macOS object mirroring so flipping the music card or other scene objects keeps their content inside the object's bounds.
+- Reduced macOS editor work when switching to lyrics and aligned the editing toolbar with the hidden Dock.
+- Fixed the Windows settings-to-editor handoff, GIF playback performance and background media controls.
+- Reordered editor transform and layer controls across platforms, improved the Linux GTK toolbar, and added a standard-size Linux launcher icon.
+- Normalized bundled UI audio assets and added a 15-concurrent-GIF playback regression test.
+
 ## 5.1.0 · Kaito
 
 - The macOS editor does less work when opening and switching objects. Its toolbar sits at the bottom of the display in editing mode.
