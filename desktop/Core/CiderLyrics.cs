@@ -73,7 +73,7 @@ public sealed partial class MediaService
     {
         if (result.Instrumental) return new("", L10n.Text("Canción instrumental"), "", true);
         if (result.Lines.Length == 0) return new("", L10n.Text("Letra no encontrada"), "", true);
-        if (!result.Timed) return new("", string.Join("\\n", result.Lines.Select(l => l.Text)), "");
+        if (!result.Timed) return new("", L10n.Text("Estos lyrics no tienen seguimiento"), "");
 
         double elapsed = track.Elapsed;
         var lines = result.Lines;

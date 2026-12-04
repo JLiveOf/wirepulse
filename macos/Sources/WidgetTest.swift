@@ -45,9 +45,12 @@ func testNativeWidget(path: String) -> Int32 {
           else { return }
           diagnostic = "pixel=\(color.redComponent),\(color.greenComponent),\(color.blueComponent)"
           if color.redComponent < 0.25 && color.greenComponent > 0.45 && color.blueComponent > 0.7 {
-            print("PASS native WebKit widget load, live audio event and rendered pixels")
             busy = true
             checkingAlpha = true
+            // WKWebView snapshots can flatten alpha on hosted CI desktops. A
+            // contrasting under-page color still verifies that transparent HTML
+            // exposes WebKit's backing instead of an opaque page fill.
+            widget.underPageBackgroundColor = .magenta
             widget.evaluateJavaScript(
               "document.documentElement.style.background='transparent';document.body.style.background='transparent';"
             ) { _, _ in
@@ -59,12 +62,16 @@ func testNativeWidget(path: String) -> Int32 {
                 guard let data = image?.tiffRepresentation,
                   let bitmap = NSBitmapImageRep(data: data), let corner = bitmap.colorAt(x: 2, y: 2)
                 else { return }
-                if corner.alphaComponent < 0.05 {
+                let rgba = corner.usingColorSpace(.sRGB) ?? corner
+                if rgba.redComponent > 0.7 && rgba.greenComponent < 0.3
+                  && rgba.blueComponent > 0.7 {
                   code = 0
-                  print("PASS native WebKit preserves transparent pixels")
+                  print("PASS native WebKit widget load, live audio event and rendered pixels")
+                  print("PASS native WebKit renders transparent HTML over its under-page color")
                 } else {
-                  diagnostic = "Transparent HTML became opaque"
+                  diagnostic = "Transparent HTML hid under-page color: RGBA=\(rgba.redComponent),\(rgba.greenComponent),\(rgba.blueComponent),\(rgba.alphaComponent)"
                 }
+                widget.underPageBackgroundColor = .clear
               }
             }
           }
@@ -83,7 +90,7 @@ func testNativeWidget(path: String) -> Int32 {
   widget.suspend(false)
   window.orderOut(nil)
   widget.stopLoading()
-  if !done {
+  if !done || code != 0 {
     fputs(
       "Native WebKit widget integration failed: \(diagnostic), URL=\(widget.url?.absoluteString ?? "none"), loading=\(widget.isLoading)\n",
       stderr)

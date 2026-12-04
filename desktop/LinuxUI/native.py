@@ -235,7 +235,9 @@ class Companion:
    row=Gtk.ListBoxRow();line=Gtk.Box(spacing=10);line.set_margin_start(12);line.set_margin_end(12);line.set_margin_top(12);line.set_margin_bottom(12);icon=Gtk.Image.new_from_icon_name(ICONS[title],Gtk.IconSize.MENU);self.pack(line,icon);self.pack(line,self.label(title));row.add(line);row.group=title;sidebar.add(row)
   self.pack(split,sidebar);self.pack(split,Gtk.Separator(orientation=Gtk.Orientation.VERTICAL));right=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0);self.pack(split,right,True)
   header=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10);header.set_border_width(16);self.pack(right,header)
-  self.toggle(header,'Ajustar cada pantalla por separado',self.state.get('independent',False),lambda v:self.command('property',True,key='IndependentDisplays',value=v,**{'global':True}))
+  screen_tools=Gtk.Box(spacing=8);self.pack(header,screen_tools)
+  self.toggle(screen_tools,'Ajustar cada pantalla por separado',self.state.get('independent',False),lambda v:self.command('property',True,key='IndependentDisplays',value=v,**{'global':True}))
+  for importing,title in [(True,'Importar layout…'),(False,'Exportar layout…')]:self.pack(screen_tools,self.button(title,lambda v=importing:self.transfer(v)))
   displays=list(self.state.get('displays',{}))
   if self.state.get('independent') and displays:
    if self.profile not in displays:self.profile=displays[0]
@@ -255,9 +257,7 @@ class Companion:
   if self.group in empty:
    self.group='Audio';self.settings_sidebar.select_row(self.settings_sidebar.get_row_at_index(0));return
   group=self.group
-  self.pack(self.page,self.label(group,24));tools=self.section(self.page,'Escritorio');self.pack(tools,self.button('Editar escritorio…',lambda:self.command('edit'), 'document-edit'));line=Gtk.Box(spacing=8)
-  for importing,title in [(True,'Importar layout…'),(False,'Exportar layout…')]:self.pack(line,self.button(title,lambda v=importing:self.transfer(v)))
-  self.pack(tools,line);self.pack(tools,self.label('Mueve, redimensiona y añade objetos con el ratón. Las guías se pueden desactivar.',dim=True))
+  self.pack(self.page,self.label(group,24));tools=self.section(self.page,'Escritorio');self.pack(tools,self.button('Editar escritorio…',lambda:self.command('edit'), 'document-edit'));self.pack(tools,self.label('Mueve, redimensiona y añade objetos con el ratón. Las guías se pueden desactivar.',dim=True))
   if group in ('Orbe','Espectro','Tarjeta','Reloj','Fondo animado'):
    self.pack(self.page,self.button('Mover, redimensionar o añadir objetos…',lambda:self.command('edit')))
   if group=='Audio':

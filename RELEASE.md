@@ -6,6 +6,7 @@ WirePulse 5.2 refines the shared editor and desktop experience on Windows, Linux
 - The macOS editor opens and changes objects with less work. Flipping the music card and other objects keeps their contents within the object's bounds; the editing toolbar aligns with the hidden Dock.
 - The Windows settings window closes when entering the desktop editor. Background media controls are clearer, and multiple GIFs play more smoothly.
 - Editor transform and layer controls are arranged consistently. Linux has a horizontal editor toolbar and a standard-size application-menu icon.
+- Layout import and export sit beside the separate-display control on every platform. Lyrics without line timing show a clear synchronization notice instead of shrinking the entire text into the desktop element.
 - Bundled setup and release-note audio has been normalized. Automated playback coverage now includes 15 GIFs running concurrently at normal speed.
 - The shared first-run layout, Cider lyric synchronization and separate pause switches for maximized and fullscreen apps remain available on all platforms.
 

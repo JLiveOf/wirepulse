@@ -367,7 +367,7 @@ struct SceneLyricsView: View {
      } else if lyrics.lines.isEmpty {
       if !item.hideMissingLyrics {Text(L10n.text("Letra no encontrada"))}
      } else if !lyrics.timed {
-      Text(lyrics.lines.map(\.text).joined(separator:"\n")).frame(maxWidth:geometry.size.width*0.94)
+      Text(L10n.text("Estos lyrics no tienen seguimiento"))
      } else {
       timedLines(elapsed:elapsed,viewport:geometry.size)
      }

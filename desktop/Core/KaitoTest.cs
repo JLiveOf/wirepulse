@@ -93,6 +93,10 @@ internal static class KaitoTest
             { Current: "Second", Previous: "First", Next: "Third", Credit: "LRCLIB" } &&
             MediaService.DisplayLyrics(spotify with { Position = 10 }, song).Gap,
             "Spotify matches LRCLIB synchronized lyrics without an API key");
+        var plain = new MediaService.LyricResult([new(0, 0, "Entire unsynchronized lyric", [])], false, false);
+        Require(MediaService.DisplayLyrics(spotify, plain) is
+            { Current: "Estos lyrics no tienen seguimiento", Previous: "", Next: "", HasContext: false },
+            "Unsynchronized lyrics show a concise status instead of their full text");
         using var wrongDuration = new HttpClient(new LrclibFixture(
             """{"trackName":"Rock & Roll","artistName":"The Artist","duration":150,"plainLyrics":"Wrong version"}""",
             "fixture-app"));

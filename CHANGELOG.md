@@ -8,6 +8,7 @@
 - Fixed the Windows settings-to-editor handoff, GIF playback performance and background media controls.
 - Reordered editor transform and layer controls across platforms, improved the Linux GTK toolbar, and added a standard-size Linux launcher icon.
 - Normalized bundled UI audio assets and added a 15-concurrent-GIF playback regression test.
+- Moved layout import/export next to separate-display settings and replaced untimed lyric lists with a clear synchronization notice on all platforms.
 
 ## 5.1.0 · Kaito
 
