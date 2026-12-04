@@ -95,7 +95,8 @@ internal static class KaitoTest
             "Spotify matches LRCLIB synchronized lyrics without an API key");
         var plain = new MediaService.LyricResult([new(0, 0, "Entire unsynchronized lyric", [])], false, false);
         Require(MediaService.DisplayLyrics(spotify, plain) is
-            { Current: "Estos lyrics no tienen seguimiento", Previous: "", Next: "", HasContext: false },
+            { Previous: "", Next: "", HasContext: false } display &&
+            display.Current == L10n.Text("Estos lyrics no tienen seguimiento"),
             "Unsynchronized lyrics show a concise status instead of their full text");
         using var wrongDuration = new HttpClient(new LrclibFixture(
             """{"trackName":"Rock & Roll","artistName":"The Artist","duration":150,"plainLyrics":"Wrong version"}""",
