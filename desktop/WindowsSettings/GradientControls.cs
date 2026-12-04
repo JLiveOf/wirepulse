@@ -35,7 +35,7 @@ internal static class GradientControls
   ToolTipService.SetToolTip(add,L10n.Text("Añadir punto de color"));
   ToolTipService.SetToolTip(remove,L10n.Text("Eliminar punto de color"));
   tools.Children.Add(add);tools.Children.Add(remove);tools.Children.Add(color);rows.Children.Add(tools);
-  var angle=new Slider{Minimum=0,Maximum=360,StepFrequency=1,Value=((value["angle"]?.GetValue<double>()??0)+360)%360};
+  var angle=new WheelSafeSlider{Minimum=0,Maximum=360,StepFrequency=1,Value=((value["angle"]?.GetValue<double>()??0)+360)%360};
   if(!palette){rows.Children.Add(new TextBlock{Text=L10n.Text("Dirección del gradiente")});rows.Children.Add(angle);}
   double X(double offset)=>padding+offset*Math.Max(1,surface.ActualWidth-2*padding);
   double Offset(double x)=>Math.Clamp((x-padding)/Math.Max(1,surface.ActualWidth-2*padding),0,1);

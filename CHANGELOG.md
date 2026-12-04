@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.2.1 · Kaito
+
+- Fixed Linux Mint Cinnamon stacking so Nemo desktop icons remain visible above the animated wallpaper without cutouts.
+- Aligned the separate-display switch in native Linux settings and prevented mouse-wheel changes on sliders in the platform editors and settings.
+- Updated GitHub Actions to Node 24 compatible action versions and removed platform API and obsolete screenshot encoder warnings.
+
 ## 5.2.0 · Kaito
 
 - Removed the old expanding splash window on Windows, Linux and macOS. The startup animation now runs on the wallpaper; setup and release notes open at their final size.

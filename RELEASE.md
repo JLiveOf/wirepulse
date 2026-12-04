@@ -1,6 +1,13 @@
-# WirePulse 5.2.0 Kaito
+# WirePulse 5.2.1 Kaito
 
-WirePulse 5.2 refines the shared editor and desktop experience on Windows, Linux and macOS.
+WirePulse 5.2.1 is a maintenance update for Windows, Linux and macOS.
+
+- Linux Mint Cinnamon now keeps Nemo desktop icons above the animated wallpaper without clipping or cutting out the background.
+- The separate-display switch in Linux settings has a consistent height and layout.
+- Sliders in platform settings and editors ignore the mouse wheel while remaining adjustable by dragging and keyboard.
+- GitHub Actions use Node 24 compatible action versions. Platform API guards and obsolete screenshot encoding calls no longer produce build warnings.
+
+The 5.2 improvements remain available:
 
 - The startup animation plays on the wallpaper. Setup and release notes open directly at their final size, without the former expanding splash window.
 - The macOS editor opens and changes objects with less work. Flipping the music card and other objects keeps their contents within the object's bounds; the editing toolbar aligns with the hidden Dock.
@@ -22,4 +29,4 @@ Use the SHA-256 manifest to verify your download. See the repository documentati
 
 ## Known limitations
 
-On Linux, the animated desktop background requires a compatible X11 session or XWayland. Pure Wayland sessions cannot host the animated background in this release. Linux Mint desktop icons may appear beneath the wallpaper layer. The macOS downloads target Apple Silicon. Acoustic sound pressure depends on the user's output device and volume calibration; the bundled audio was checked digitally, not certified at a physical dB SPL level.
+On Linux, the animated desktop background requires a compatible X11 session or XWayland. Pure Wayland sessions cannot host the animated background in this release. The macOS downloads target Apple Silicon. Acoustic sound pressure depends on the user's output device and volume calibration; the bundled audio was checked digitally, not certified at a physical dB SPL level.

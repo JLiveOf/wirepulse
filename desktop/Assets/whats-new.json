@@ -1,21 +1,17 @@
 {
-  "version": "5.2.0",
+  "version": "5.2.1",
   "features": [
     {
-      "title": "Editor de macOS más fluido",
-      "description": "Abre el editor y cambia de objeto con menos trabajo. La barra se alinea al borde inferior cuando se oculta el Dock."
+      "title": "Iconos visibles en Linux Mint",
+      "description": "El fondo animado queda detrás de los iconos de Nemo, sin recortes."
     },
     {
-      "title": "Letras de Cider sincronizadas",
-      "description": "El barrido en macOS sigue las marcas de cada palabra y carga la letra de la canción correcta al cambiar de pista."
+      "title": "Controles de ajustes corregidos",
+      "description": "El interruptor de pantallas se alinea con los demás y los deslizadores ignoran la rueda del ratón."
     },
     {
-      "title": "Nuevo diseño predeterminado",
-      "description": "El diseño inicial incluye dos espectros, reloj, tarjeta, letras y orbe sobre el fondo del sistema."
-    },
-    {
-      "title": "Pausas desde la configuración inicial",
-      "description": "Elige por separado si WirePulse pausa el fondo con ventanas maximizadas o apps a pantalla completa."
+      "title": "Compilaciones más limpias",
+      "description": "Actualizadas las acciones de GitHub y eliminados avisos de compatibilidad y métodos obsoletos."
     }
   ]
 }

@@ -62,7 +62,7 @@ public sealed class SettingsWindow : Window
         foreach (var spec in target.Specs.Where(x => x.Group == group && x.Key is not ("backgroundimage" or "dim") && !EditorWindow.LayoutKeys.Contains(x.Key) && (target.Scene==null || group is "Audio" or "Fondo" or "Rendimiento")))
         {
             if (spec.Kind is "toggle" or "bool") Toggle(spec.Title, target.On(spec.Key), b => target.Set(spec.Key, b));
-            else if (spec.Kind == "slider") { var caption = new TextBlock { Text = $"{L10n.Text(spec.Title)}: {target.N(spec.Key):0.###}" }; content.Children.Add(caption); var slider = new Slider { Minimum = spec.Min, Maximum = spec.Max, Value = target.N(spec.Key), TickFrequency = spec.Step, IsSnapToTickEnabled = true }; slider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) { caption.Text = $"{L10n.Text(spec.Title)}: {slider.Value:0.###}"; target.Set(spec.Key, slider.Value); } }; content.Children.Add(slider); }
+            else if (spec.Kind == "slider") { var caption = new TextBlock { Text = $"{L10n.Text(spec.Title)}: {target.N(spec.Key):0.###}" }; content.Children.Add(caption); var slider = new WheelSafeSlider { Minimum = spec.Min, Maximum = spec.Max, Value = target.N(spec.Key), TickFrequency = spec.Step, IsSnapToTickEnabled = true }; slider.PropertyChanged += (_, e) => { if (e.Property == Slider.ValueProperty) { caption.Text = $"{L10n.Text(spec.Title)}: {slider.Value:0.###}"; target.Set(spec.Key, slider.Value); } }; content.Children.Add(slider); }
             else if(spec.Kind=="color"){
                 var solid=new StackPanel{Spacing=4};
                 solid.Children.Add(new TextBlock{Text=L10n.Text(spec.Title)});

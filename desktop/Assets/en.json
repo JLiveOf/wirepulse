@@ -663,5 +663,11 @@
   "Nuevo diseño predeterminado": "New default layout",
   "El diseño inicial incluye dos espectros, reloj, tarjeta, letras y orbe sobre el fondo del sistema.": "The initial layout includes two spectrum displays, a clock, a music card, lyrics, and an orb over the system wallpaper.",
   "Pausas desde la configuración inicial": "Pause options during initial setup",
-  "Elige por separado si WirePulse pausa el fondo con ventanas maximizadas o apps a pantalla completa.": "Choose separately whether WirePulse pauses for maximized windows or fullscreen apps."
+  "Elige por separado si WirePulse pausa el fondo con ventanas maximizadas o apps a pantalla completa.": "Choose separately whether WirePulse pauses for maximized windows or fullscreen apps.",
+  "Iconos visibles en Linux Mint": "Mint desktop icons visible",
+  "El fondo animado queda detrás de los iconos de Nemo, sin recortes.": "The animated wallpaper stays behind Nemo desktop icons without cutouts.",
+  "Controles de ajustes corregidos": "Settings controls corrected",
+  "El interruptor de pantallas se alinea con los demás y los deslizadores ignoran la rueda del ratón.": "The separate-display switch aligns with other controls, and sliders ignore the mouse wheel.",
+  "Compilaciones más limpias": "Cleaner builds",
+  "Actualizadas las acciones de GitHub y eliminados avisos de compatibilidad y métodos obsoletos.": "Updated GitHub Actions and removed platform compatibility and obsolete API warnings."
 }

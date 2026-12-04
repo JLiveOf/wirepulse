@@ -93,7 +93,7 @@ class Companion:
   self.window.show_all();self.fit_window();self.window.present()
   if self.args.test_output:GLib.timeout_add(600,self.smoke)
  def fit_window(self):
-  screen=self.window.get_screen();native=self.window.get_window();monitor=screen.get_monitor_at_window(native) if native else screen.get_primary_monitor();area=screen.get_monitor_workarea(max(0,monitor))
+  display=self.window.get_display();native=self.window.get_window();monitor=display.get_monitor_at_window(native) if native else display.get_primary_monitor();area=monitor.get_workarea()
   width,height=(620,640) if self.args.mode=='experience' and self.expanded else self.window.get_size();self.window.resize(min(width,max(300,area.width-32)),min(height,max(260,area.height-64)))
   if self.args.mode!='editor':self.window.move(area.x+max(0,(area.width-min(width,area.width-32))//2),area.y+max(0,(area.height-min(height,area.height-64))//2))
  def clear(self,box):
@@ -127,6 +127,7 @@ class Companion:
   w.connect('focus-out-event',commit);w.connect('activate',commit);self.row(box,title,w);return w
  def number(self,box,title,value,lo,hi,step,change):
   group=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5);self.pack(group,self.label(title));row=Gtk.Box(spacing=8);adjustment=Gtk.Adjustment(value=min(hi,max(lo,float(value or 0))),lower=lo,upper=hi,step_increment=step,page_increment=max(step,(hi-lo)/10));scale=Gtk.Scale(orientation=Gtk.Orientation.HORIZONTAL,adjustment=adjustment);scale.set_draw_value(False);scale.set_hexpand(True);spin=Gtk.SpinButton(adjustment=adjustment,climb_rate=step,digits=3 if step<.01 else 2 if step<1 else 0);spin.set_width_chars(6);self.pack(row,scale,True);self.pack(row,spin);self.pack(group,row);self.pack(box,group);gesture=[uuid.uuid4().hex]
+  for control in (scale,spin):control.connect('scroll-event',lambda *_:True)
   def begin(*_):gesture[0]=uuid.uuid4().hex;return False
   scale.connect('button-press-event',begin);spin.connect('focus-in-event',begin);adjustment.connect('value-changed',lambda a:change(a.get_value(),gesture[0]) if not self.loading else None);return scale
  def rgba(self,text):
@@ -236,8 +237,11 @@ class Companion:
   self.pack(split,sidebar);self.pack(split,Gtk.Separator(orientation=Gtk.Orientation.VERTICAL));right=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0);self.pack(split,right,True)
   header=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10);header.set_border_width(16);self.pack(right,header)
   screen_tools=Gtk.Box(spacing=8);self.pack(header,screen_tools)
-  self.toggle(screen_tools,'Ajustar cada pantalla por separado',self.state.get('independent',False),lambda v:self.command('property',True,key='IndependentDisplays',value=v,**{'global':True}))
-  for importing,title in [(True,'Importar layout…'),(False,'Exportar layout…')]:self.pack(screen_tools,self.button(title,lambda v=importing:self.transfer(v)))
+  display_group=Gtk.Box(spacing=8);self.pack(screen_tools,display_group,True)
+  display_label=self.label('Ajustar cada pantalla por separado');display_label.set_line_wrap(False);display_label.set_ellipsize(Pango.EllipsizeMode.END);self.pack(display_group,display_label,True)
+  display_switch=Gtk.Switch();display_switch.set_valign(Gtk.Align.CENTER);display_switch.set_active(bool(self.state.get('independent',False)));display_switch.connect('notify::active',lambda *_:self.command('property',True,key='IndependentDisplays',value=display_switch.get_active(),**{'global':True}) if not self.loading else None);self.pack(display_group,display_switch)
+  for importing,title in [(True,'Importar'),(False,'Exportar')]:
+   button=self.button(title,lambda v=importing:self.transfer(v));button.set_tooltip_text(self.t(title+' layout…'));self.pack(screen_tools,button)
   displays=list(self.state.get('displays',{}))
   if self.state.get('independent') and displays:
    if self.profile not in displays:self.profile=displays[0]
