@@ -13,8 +13,8 @@ jobs:
       run:
         working-directory: desktop
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
       - name: Build Windows and exercise native editor, graphics, audio and video
@@ -33,7 +33,7 @@ jobs:
           python packaging/package.py win-x64 $version
           if($LASTEXITCODE -ne 0){throw 'Packaging failed'}
           ./packaging/windows/test-installer.ps1 -Installer "packages/WirePulse-$version-win-x64-Setup.exe" -Version $version
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         with:
           name: windows-hotfix-packages
           path: desktop/packages/*
@@ -43,7 +43,7 @@ jobs:
         shell: pwsh
         run: |
           if(Test-Path "$env:TEMP/WirePulse-settings-error.txt"){Copy-Item "$env:TEMP/WirePulse-settings-error.txt" test-results/experience-native-error.txt}
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: windows-hotfix-validation

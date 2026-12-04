@@ -13,8 +13,8 @@ jobs:
       run:
         working-directory: desktop
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
       - name: Build renderer and native companion
@@ -34,7 +34,7 @@ jobs:
           if test -f /etc/apt/apt-security-mirrors.txt; then echo https://security.ubuntu.com/ubuntu | sudo tee /etc/apt/apt-security-mirrors.txt; fi
           sudo apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 update -qq
           sudo apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 install -y --no-install-recommends ffmpeg cinnamon nemo pulseaudio pulseaudio-utils playerctl xvfb xdotool imagemagick python3-dbus python3-gi python3-gi-cairo python3-pil librsvg2-common gir1.2-gtk-3.0 libxfixes3 libice6 libsm6 libfontconfig1 libwebkit2gtk-4.1-0
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v4
         with:
           repository: linuxmint/mint-themes
           ref: ed8abc6901491c2971505b483428b5c7f30707ff
@@ -55,11 +55,11 @@ jobs:
           python3 packaging/package.py linux-x64 "$(cat ../VERSION)"
           dpkg-deb --info packages/*.deb
           dpkg-deb --contents packages/*.deb | grep 'LinuxUI/native.py'
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         with:
           name: linux-hotfix-packages
           path: desktop/packages/*
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: linux-hotfix-validation
@@ -71,8 +71,8 @@ jobs:
       run:
         working-directory: desktop
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
       - name: Shared settings and editor protocol remains compatible with WinUI
@@ -82,7 +82,7 @@ jobs:
           $p=Start-Process ./publish/WirePulse.exe -ArgumentList '--experience-self-test' -Wait -PassThru -RedirectStandardOutput test-results/experience.log -RedirectStandardError test-results/experience.err
           if($p.ExitCode -ne 0){Get-Content test-results/experience.err;throw 'Native Windows experience regression'}
           if(!(Select-String -Path test-results/experience.log -Pattern 'PASS WinUI' -Quiet)){throw 'Native experience test did not complete'}
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: linux-hotfix-windows-regression

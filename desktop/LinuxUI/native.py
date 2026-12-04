@@ -93,7 +93,7 @@ class Companion:
   self.window.show_all();self.fit_window();self.window.present()
   if self.args.test_output:GLib.timeout_add(600,self.smoke)
  def fit_window(self):
-  display=self.window.get_display();native=self.window.get_window();monitor=display.get_monitor_at_window(native) if native else display.get_primary_monitor();area=monitor.get_workarea()
+  screen=self.window.get_screen();native=self.window.get_window();monitor=screen.get_monitor_at_window(native) if native else screen.get_primary_monitor();area=screen.get_monitor_workarea(max(0,monitor))
   width,height=(620,640) if self.args.mode=='experience' and self.expanded else self.window.get_size();self.window.resize(min(width,max(300,area.width-32)),min(height,max(260,area.height-64)))
   if self.args.mode!='editor':self.window.move(area.x+max(0,(area.width-min(width,area.width-32))//2),area.y+max(0,(area.height-min(height,area.height-64))//2))
  def clear(self,box):

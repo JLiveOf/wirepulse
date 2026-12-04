@@ -19,8 +19,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
       - name: Build Windows renderer and native WinUI; run hardware-aware checks
@@ -72,7 +72,7 @@ jobs:
           $notes | Set-Content windows-stable-notes.md -Encoding utf8
           gh release create $env:RELEASE_TAG packages/*.exe packages/*.zip packages/SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "WirePulse $version · Tulipan · Windows estable" --latest=false --notes-file windows-stable-notes.md
           if($LASTEXITCODE -ne 0){throw 'Windows stable publication failed'}
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: windows-stable-validation

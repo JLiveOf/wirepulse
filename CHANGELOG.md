@@ -4,7 +4,6 @@
 
 - Fixed Linux Mint Cinnamon stacking so Nemo desktop icons remain visible above the animated wallpaper without cutouts.
 - Aligned the separate-display switch in native Linux settings and prevented mouse-wheel changes on sliders in the platform editors and settings.
-- Updated GitHub Actions to Node 24 compatible action versions and removed platform API and obsolete screenshot encoder warnings.
 
 ## 5.2.0 · Kaito
 

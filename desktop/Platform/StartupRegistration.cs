@@ -7,8 +7,8 @@ public sealed class StartupRegistration
 {
     const string ValueName = "WirePulse"; readonly bool windows; readonly string executable, folder, registryPath;
     public StartupRegistration(string? executable = null, string? folder = null, string? registryPath = null, bool? windows = null) { this.windows = windows ?? OperatingSystem.IsWindows(); this.executable = executable ?? Environment.ProcessPath ?? throw new InvalidOperationException("No se encuentra el ejecutable"); this.folder = folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "autostart"); this.registryPath = registryPath ?? @"Software\Microsoft\Windows\CurrentVersion\Run"; }
-    public bool PriorityEnabled => windows && OperatingSystem.IsWindows() && WindowsStartupTask.Enabled(registryPath);
-    public void SetPriority(bool priority) { if (!windows || !OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(); if (priority) { WindowsStartupTask.Register(executable, registryPath); using var key = Registry.CurrentUser.OpenSubKey(registryPath, true); key?.DeleteValue(ValueName, false); } else { SetEnabled(true); } }
+    public bool PriorityEnabled => windows && WindowsStartupTask.Enabled(registryPath);
+    public void SetPriority(bool priority) { if (!windows) throw new PlatformNotSupportedException(); if (priority) { WindowsStartupTask.Register(executable, registryPath); using var key = Registry.CurrentUser.OpenSubKey(registryPath, true); key?.DeleteValue(ValueName, false); } else { SetEnabled(true); } }
     public bool Enabled { get { if (windows) { if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(); using var key = Registry.CurrentUser.OpenSubKey(registryPath); return (key?.GetValue(ValueName) is string value && value.Contains("--autostart", StringComparison.Ordinal)) || PriorityEnabled; } var path = Path.Combine(folder, "wirepulse.desktop"); if (!File.Exists(path)) return false; var entry = File.ReadAllText(path); return entry.Contains("X-WirePulse-Managed=true") && !entry.Contains("Hidden=true") && !entry.Contains("X-GNOME-Autostart-enabled=false"); } }
     public void SetEnabled(bool enabled)
     {
@@ -17,7 +17,7 @@ public sealed class StartupRegistration
     }
     public void RemoveOwned()
     {
-        if (!windows || !OperatingSystem.IsWindows()) return;
+        if (!windows) return;
         if (WindowsStartupTask.OwnedBy(executable, registryPath)) WindowsStartupTask.Remove(registryPath);
         using var key=Registry.CurrentUser.OpenSubKey(registryPath, true);
         if (string.Equals(key?.GetValue(ValueName) as string, WindowsCommand(executable), StringComparison.OrdinalIgnoreCase)) key?.DeleteValue(ValueName, false);

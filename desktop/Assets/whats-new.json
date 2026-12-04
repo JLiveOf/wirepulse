@@ -8,10 +8,6 @@
     {
       "title": "Controles de ajustes corregidos",
       "description": "El interruptor de pantallas se alinea con los demás y los deslizadores ignoran la rueda del ratón."
-    },
-    {
-      "title": "Compilaciones más limpias",
-      "description": "Actualizadas las acciones de GitHub y eliminados avisos de compatibilidad y métodos obsoletos."
     }
   ]
 }
