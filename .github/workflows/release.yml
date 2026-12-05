@@ -239,7 +239,12 @@ jobs:
           ln -s /Applications dmg-root/Applications
           image="packages/WirePulse-$VERSION-macOS-arm64.dmg"
           hdiutil create -volname WirePulse -srcfolder dmg-root -format UDZO "$image"
-          hdiutil verify "$image"
+          verified=false
+          for attempt in 1 2 3 4 5; do
+            if hdiutil verify "$image"; then verified=true; break; fi
+            sleep 3
+          done
+          test "$verified" = true
           mount=$(mktemp -d)
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image"
           trap 'hdiutil detach "$mount"' EXIT
