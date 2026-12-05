@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.2.3 · Kaito
+
+- Simplified Settings to Audio, Third-party connections, Performance, and Startup across Windows, Linux, and macOS.
+- Moved the music provider control into the music-card editor and added font selection for lyrics objects.
+- Grouped desktop editing with layout import and export; removed the BPM estimation switches from Audio settings.
+- Fixed a Cinnamon X11 error-handler recursion that could crash WirePulse when placing the wallpaper behind desktop icons.
+
 ## 5.2.2 · Kaito
 
 - Fixed Linux Mint Cinnamon stacking so Nemo desktop icons remain visible above the animated wallpaper without cutouts.

@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 final class SceneEditorModel: ObservableObject {
-  let original: Configuration, draft: Configuration, size: CGSize
+  let original: Configuration, draft: Configuration, mediaConfiguration: Configuration, size: CGSize
   weak var window: NSWindow?
   @Published var selected: String?
   @Published var snap: Bool
@@ -21,8 +21,9 @@ final class SceneEditorModel: ObservableObject {
     }
   }
   var item: SceneItem? { document.items.first { $0.id == selected } }
-  init(_ config: Configuration, _ size: CGSize) {
+  init(_ config: Configuration, _ size: CGSize, mediaConfiguration: Configuration? = nil) {
     original = config
+    self.mediaConfiguration = mediaConfiguration ?? config
     draft = config.preview()
     self.size = size
     snap = config.editorSnap
@@ -606,12 +607,17 @@ struct EditorChrome: View {
           TextEditor(text: binding(item.text) { $0.text = $1 }).frame(height: 80)
           ColorPropertyView(title:"Color",color:binding(item.color){$0.color=$1},gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},gesture:gesture,inlineGradient:true)
         }
-        if item.kind == "text" || item.kind == "clock" {
+        if item.kind == "text" || item.kind == "clock" || item.kind == "lyrics" {
           Picker(L10n.text("Fuente"), selection: binding(item.font) { $0.font = $1 }) {
             Text(L10n.text("Sistema")).tag("System")
             ForEach(Self.fonts, id: \.self) {
               Text($0).tag($0)
             }
+          }
+        }
+        if item.kind == "card" {
+          Picker(L10n.text("Leer metadatos de"), selection: Binding(get:{model.mediaConfiguration.mediaSource},set:{model.mediaConfiguration.mediaSource=$0;model.draft.mediaSource=$0})) {
+            ForEach(["Automático","Ninguno","Apple Music","Spotify","Cider"], id: \.self) { source in Text(L10n.text(source)).tag(source) }
           }
         }
         if item.kind == "lyrics" {
@@ -752,8 +758,8 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     NSApp.presentationOptions = options.subtracting([.autoHideDock,.autoHideMenuBar])
       .union([.hideDock,.hideMenuBar])
   }
-  init(screen: NSScreen, config: Configuration, audio: SystemAudio, media: NowPlaying) {
-    model = SceneEditorModel(config, screen.frame.size)
+  init(screen: NSScreen, config: Configuration, mediaConfiguration: Configuration? = nil, audio: SystemAudio, media: NowPlaying) {
+    model = SceneEditorModel(config, screen.frame.size, mediaConfiguration: mediaConfiguration)
     initial = model.document
     super.init(
       contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)

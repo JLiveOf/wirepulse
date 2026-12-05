@@ -1,6 +1,10 @@
-# WirePulse 5.2.2 Kaito
+# WirePulse 5.2.3 Kaito
 
-WirePulse 5.2.2 is a maintenance update for Windows, Linux and macOS.
+WirePulse 5.2.3 is a settings and stability update for Windows, Linux and macOS.
+
+- Settings now show Audio, Third-party connections, Performance, and Startup. Music provider selection lives in the music-card editor, and lyrics objects have a font picker.
+- Desktop editing, layout import, and layout export are grouped together. Audio settings no longer show the BPM estimation switches.
+- Fixed a Cinnamon X11 error-handler recursion that could crash WirePulse while positioning its wallpaper behind desktop icons.
 
 - Linux Mint Cinnamon now keeps Nemo desktop icons above the animated wallpaper without clipping or cutting out the background.
 - The separate-display switch in Linux settings has a consistent height and layout.

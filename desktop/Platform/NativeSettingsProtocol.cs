@@ -13,7 +13,7 @@ public sealed partial class App {
   Avalonia.Size wallSize()=>walls.FirstOrDefault(w=>ReferenceEquals(w.View.Configuration,target))?.View.Bounds.Size??walls.FirstOrDefault()?.View.Bounds.Size??new Avalonia.Size(1920,1080);
   switch(op){
    case "gtk-test-welcome":if(Program.Option("--gtk-ui-test-output")==null)throw new InvalidOperationException("Solo para pruebas");Dispatcher.UIThread.Post(()=>ShowNativeExperience(true,true));break;
-   case "gtk-test-finish":{var output=Program.Option("--gtk-ui-test-output")??throw new InvalidOperationException("Solo para pruebas");if(settings.Scene?.Items.Any(i=>i.Kind=="text")!=true||settings.Scene.Items.Any(i=>i.Kind=="image")!=true)throw new InvalidOperationException("El editor no guardó sus objetos");File.WriteAllText(output,request["value"]!.ToJsonString());DispatcherTimer.RunOnce(()=>(ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown(),TimeSpan.FromMilliseconds(500));break;}
+   case "gtk-test-finish":{var output=Program.Option("--gtk-ui-test-output")??throw new InvalidOperationException("Solo para pruebas");if(!new[]{settings}.Concat(available.Values).Any(p=>p.Scene?.Items.Any(i=>i.Kind=="text")==true&&p.Scene.Items.Any(i=>i.Kind=="image")))throw new InvalidOperationException("El editor no guardó sus objetos");File.WriteAllText(output,request["value"]!.ToJsonString());DispatcherTimer.RunOnce(()=>(ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown(),TimeSpan.FromMilliseconds(500));break;}
    case "language":L10n.SetPreference(request["value"]!.GetValue<string>());break;
    case "show-news":Dispatcher.UIThread.Post(ShowReleaseNotes);break;
    case "update-channel":UpdateService.Current.Configure(channel:request["value"]!.GetValue<string>());break;

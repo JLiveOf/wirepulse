@@ -6,7 +6,7 @@ gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, Gdk, GLib, Pango, GdkPixbuf
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ICONS={'Audio':'audio-volume-high-symbolic','Fondo':'image-x-generic-symbolic','Fondo animado':'starred-symbolic','Orbe':'web-browser-symbolic','Espectro':'view-sort-ascending-symbolic','Tarjeta':'audio-x-generic-symbolic','Conexiones de terceros':'network-workgroup-symbolic','Reloj':'preferences-system-time-symbolic','Rendimiento':'preferences-system-symbolic','Inicio':'system-shutdown-symbolic'}
-GROUPS = ['Audio','Fondo','Fondo animado','Orbe','Espectro','Tarjeta','Conexiones de terceros','Reloj','Rendimiento','Inicio']
+GROUPS = ['Audio','Conexiones de terceros','Rendimiento','Inicio']
 LAYOUT = {'sphereX','sphereY','radius','spectrumX','spectrumY','spectrumWidth','spectrumHeight','cardX','cardY','cardscale','clockX','clockY','clocksize'}
 MEDIA = ['*.png','*.jpg','*.jpeg','*.webp','*.bmp','*.gif','*.mp4','*.m4v','*.mov','*.wmv','*.avi','*.webm','*.mkv']
 class Companion:
@@ -241,6 +241,7 @@ class Companion:
   display_group=Gtk.Box(spacing=8);self.pack(screen_tools,display_group,True)
   display_label=self.label('Ajustar cada pantalla por separado');display_label.set_line_wrap(False);display_label.set_ellipsize(Pango.EllipsizeMode.END);self.pack(display_group,display_label,True)
   display_switch=Gtk.Switch();display_switch.set_valign(Gtk.Align.CENTER);display_switch.set_active(bool(self.state.get('independent',False)));display_switch.connect('notify::active',lambda *_:self.command('property',True,key='IndependentDisplays',value=display_switch.get_active(),**{'global':True}) if not self.loading else None);self.pack(display_group,display_switch)
+  self.pack(screen_tools,self.button('Editar escritorio…',lambda:self.command('edit'), 'document-edit'))
   for importing,title in [(True,'Importar'),(False,'Exportar')]:
    button=self.button(title,lambda v=importing:self.transfer(v));button.set_tooltip_text(self.t(title+' layout…'));self.pack(screen_tools,button)
   displays=list(self.state.get('displays',{}))
@@ -262,17 +263,15 @@ class Companion:
   if self.group in empty:
    self.group='Audio';self.settings_sidebar.select_row(self.settings_sidebar.get_row_at_index(0));return
   group=self.group
-  self.pack(self.page,self.label(group,24));tools=self.section(self.page,'Escritorio');self.pack(tools,self.button('Editar escritorio…',lambda:self.command('edit'), 'document-edit'));self.pack(tools,self.label('Mueve, redimensiona y añade objetos con el ratón. Las guías se pueden desactivar.',dim=True))
+  self.pack(self.page,self.label(group,24))
   if group in ('Orbe','Espectro','Tarjeta','Reloj','Fondo animado'):
    self.pack(self.page,self.button('Mover, redimensionar o añadir objetos…',lambda:self.command('edit')))
   if group=='Audio':
-   area=self.section(self.page,'Audio del sistema');self.toggle(area,'Centrar la escucha en la app de música',self.state.get('focusMusicAudio',False),lambda v:self.command('property',key='FocusMusicAudio',value=v,**{'global':True}));self.toggle(area,'Estimación de BPM',self.state.get('estimateBpm',True),lambda v:self.command('property',key='EstimateBpm',value=v,**{'global':True}));self.toggle(area,'Estimar BPM con los graves',self.state.get('bassPulses',False),lambda v:self.command('property',key='BassPulses',value=v,**{'global':True}));self.widgets['capture']=self.pack(area,self.button('Detener captura' if self.state.get('audioRunning') else 'Activar audio del sistema',lambda:self.command('audio')));self.widgets['audio']=self.pack(area,self.label(self.state.get('audio','')));self.widgets['fft']=self.pack(area,self.label('',dim=True));self.widgets['tempo']=self.pack(area,self.label('',dim=True));self.pack(area,self.label('Analiza el sonido que reproducen las aplicaciones, en memoria. No usa el micrófono ni guarda grabaciones.',dim=True));meter=Gtk.DrawingArea();meter.set_size_request(-1,54);meter.connect('draw',self.draw_meters);self.widgets['meters']=meter;self.pack(area,meter)
+   area=self.section(self.page,'Audio del sistema');self.toggle(area,'Centrar la escucha en la app de música',self.state.get('focusMusicAudio',False),lambda v:self.command('property',key='FocusMusicAudio',value=v,**{'global':True}));self.widgets['capture']=self.pack(area,self.button('Detener captura' if self.state.get('audioRunning') else 'Activar audio del sistema',lambda:self.command('audio')));self.widgets['audio']=self.pack(area,self.label(self.state.get('audio','')));self.widgets['fft']=self.pack(area,self.label('',dim=True));self.widgets['tempo']=self.pack(area,self.label('',dim=True));self.pack(area,self.label('Analiza el sonido que reproducen las aplicaciones, en memoria. No usa el micrófono ni guarda grabaciones.',dim=True));meter=Gtk.DrawingArea();meter.set_size_request(-1,54);meter.connect('draw',self.draw_meters);self.widgets['meters']=meter;self.pack(area,meter)
   if group=='Inicio':
    area=self.section(self.page,'Bienvenida');self.pack(area,self.button('¿Qué hay de nuevo?',lambda:self.command('show-news')));self.toggle(area,'Mostrar la splash en cada inicio',self.state.get('showSplash',False),lambda v:self.command('show-splash',value=v))
    area=self.section(self.page,'Actualizaciones');self.toggle(area,'Comprobar al iniciar',self.state.get('updates',{}).get('automatic',True),lambda v:self.command('update-automatic',value=v));self.choice(area,'Canal de actualizaciones',['stable','beta'],self.state.get('updates',{}).get('channel','stable'),lambda v:self.command('update-channel',value=v),['Estable','Beta (prereleases)']);self.pack(area,self.button('Comprobar ahora',lambda:self.command('update-check')));self.widgets['updates']=self.pack(area,self.label(self.state.get('updates',{}).get('status',''),dim=True))
    area=self.section(self.page,'Inicio de sesión');self.choice(area,'Idioma',['system','es','en'],self.state.get('languagePreference','system'),lambda v:self.command('language',value=v),['Idioma del sistema','Español','Inglés']);self.pack(area,self.label('Reinicia WirePulse para aplicar el idioma.',dim=True));self.toggle(area,'Abrir WirePulse al iniciar sesión',self.state.get('startup',False),lambda v:self.command('startup',value=v))
-  if group=='Tarjeta':
-   area=self.section(self.page,'Canción actual');self.choice(area,'Proveedor de música',['Automático','Ninguno','Apple Music','Spotify','Cider'],self.state.get('mediaSource','Automático'),lambda v:self.command('property',key='MediaSource',value=v,**{'global':True}))
   if group=='Conexiones de terceros':
    area=self.section(self.page,'Cider');self.pack(area,self.label('Cider es una aplicación de terceros. WirePulse no está afiliado a Cider ni a Apple.',dim=True));self.pack(area,self.label('En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros.',dim=True));self.entry(area,'Dirección local de Cider',self.state.get('ciderUrl',''),lambda v:self.command('property',key='CiderUrl',value=v,**{'global':True}));self.entry(area,'Token de Cider',self.state.get('ciderToken',''),lambda v:self.command('property',key='CiderToken',value=v,**{'global':True}),True);self.widgets['media']=self.pack(area,self.label(self.state.get('media',''),dim=True))
    spotify=self.section(self.page,'LRCLIB');self.pack(spotify,self.label('LRCLIB funciona sin clave. Si quieres un ID opcional, crea una aplicación de cliente en lrclib.net/developers y pega su ID público aquí.',dim=True));self.entry(spotify,'ID público de LRCLIB (opcional)',self.state.get('lrclibAppId',''),lambda v:self.command('property',key='LrclibAppId',value=v,**{'global':True}))
@@ -377,7 +376,7 @@ class Companion:
   self.number(self.properties,'Opacidad',item.get('opacity',1),0,1,.01,lambda v,g:self.property('opacity',v,g))
   self.pack(self.properties,self.label('Apariencia y comportamiento'))
   if kind in ('image','widget'):self.pack(self.properties,self.label(pathlib.Path(item.get('asset','')).name,dim=True))
-  if kind in ('text','clock'):
+  if kind in ('text','clock','lyrics'):
    if kind=='text':
     self.pack(self.properties,self.label('Texto'));text=Gtk.TextView();text.set_wrap_mode(Gtk.WrapMode.WORD_CHAR);text.set_size_request(-1,90);buffer=text.get_buffer();buffer.set_text(item.get('text',''));gesture=uuid.uuid4().hex;buffer.connect('changed',lambda b:self.property('text',b.get_text(b.get_start_iter(),b.get_end_iter(),True),gesture));self.pack(self.properties,text)
    self.font(self.properties,'Fuente',item.get('font','System'),lambda v:self.property('font',v))
@@ -385,6 +384,7 @@ class Companion:
   if kind=='text':
    self.number(self.properties,'Tamaño de texto (0 = automático)',item.get('textSize',0),0,512,1,lambda v,g:self.property('textSize',v,g));self.toggle(self.properties,'Negrita',item.get('textBold',False),lambda v:self.property('textBold',v));self.toggle(self.properties,'Cursiva',item.get('textItalic',False),lambda v:self.property('textItalic',v));self.choice(self.properties,'Alineación',['left','center','right'],item.get('textAlign','center'),lambda v:self.property('textAlign',v),['Izquierda','Centro','Derecha']);self.choice(self.properties,'Animación de texto',['none','float','pulse','typewriter','scroll'],item.get('textAnimation','none'),lambda v:self.property('textAnimation',v),['Sin animación','Flotar','Pulso','Máquina de escribir','Desplazar']);self.number(self.properties,'Velocidad de animación',item.get('textSpeed',1),.1,5,.1,lambda v,g:self.property('textSpeed',v,g));self.number(self.properties,'Recorrido de animación',item.get('textDistance',12),0,200,1,lambda v,g:self.property('textDistance',v,g))
   def choice(label,key,ids,labels):self.choice(self.properties,label,ids,item.get(key,ids[0]),lambda v:self.command('editor-property',True,id=item['id'],key=key,value=v),labels)
+  if kind=='card':self.choice(self.properties,'Leer metadatos de',['Automático','Ninguno','Apple Music','Spotify','Cider'],self.state.get('mediaSource','Automático'),lambda v:self.command('editor-media-source',True,id=item['id'],value=v))
   if kind=='background':choice('Tipo de fondo','backgroundMode',['stars','mesh','cover','custom','media','desktop'],['Estrellas','Malla','Gradiente de portada','Gradiente personalizado','Foto/Video','Fondo del sistema'])
   if kind=='background' and item.get('backgroundMode')=='media':
    path=item.get('asset','');self.pack(self.properties,self.label(pathlib.Path(path).name if path else 'Sin archivo',dim=True))
@@ -518,7 +518,7 @@ class Companion:
    if self.args.mode=='settings':
     for group in GROUPS:self.group=group;self.build_page()
     scene=bool(self.target().get('scene'))
-    expected={s['key'] for s in self.state['specs'] if s['key'] not in LAYOUT and (not scene or s['group'] in ('Audio','Fondo','Rendimiento'))};assert self.covered==expected,(self.covered,expected);assert set(ICONS)==set(GROUPS)
+    expected={s['key'] for s in self.state['specs'] if s['key'] not in LAYOUT and s['group'] in GROUPS and (not scene or s['group'] in ('Audio','Rendimiento'))};assert self.covered==expected,(self.covered,expected);assert set(GROUPS).issubset(ICONS)
     self.group='Audio';self.build_page()
     def descendants(w):
      yield w

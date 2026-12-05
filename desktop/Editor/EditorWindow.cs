@@ -63,7 +63,7 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
   if(item.Kind=="text")Text("Texto",item.Text,x=>item.Text=x,true);
   var textSolid=ColorDialog.Button(this,item.Color,x=>{Checkpoint();item.Color=x;Changed();});
   if(item.Kind=="text")properties.Children.Add(textSolid);
-  if(item.Kind is "text" or "clock"){Label("Fuente");var fonts=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=new[]{"System"}.Concat(FontManager.Current.SystemFonts.Select(x=>x.Name)).Distinct().OrderBy(x=>x),SelectedItem=item.Font,HorizontalAlignment=HorizontalAlignment.Stretch};fonts.SelectionChanged+=(_,_)=>{Checkpoint();item.Font=fonts.SelectedItem?.ToString()??"System";Changed();};properties.Children.Add(fonts);}
+  if(item.Kind is "text" or "clock" or "lyrics"){Label("Fuente");var fonts=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=new[]{"System"}.Concat(FontManager.Current.SystemFonts.Select(x=>x.Name)).Distinct().OrderBy(x=>x),SelectedItem=item.Font,HorizontalAlignment=HorizontalAlignment.Stretch};fonts.SelectionChanged+=(_,_)=>{Checkpoint();item.Font=fonts.SelectedItem?.ToString()??"System";Changed();};properties.Children.Add(fonts);}
   Range("Opacidad",item.Opacity,0,1,.01,x=>item.Opacity=x);
   Label("Apariencia y comportamiento");
   if(item.IsBackground)Choice("Tipo de fondo",["stars","mesh","cover","custom","media","desktop"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado","Foto/Video","Fondo del sistema"],item.BackgroundMode,v=>item.BackgroundMode=v);
@@ -91,6 +91,7 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
    Range("Intensidad del pulso",item.MediaPulseIntensity,0,100,1,v=>item.MediaPulseIntensity=v);
   }
   if(item is {IsBackground:true,BackgroundMode:"custom"})properties.Children.Add(GradientEditor.Create(this,()=>item.Gradients.GetValueOrDefault("color")??new(true),g=>{item.Gradients["color"]=g;Changed();},Checkpoint,"#361870",true,inline:true));
+  if(item.Kind=="card"){Label("Leer metadatos de");var sources=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=new[]{"Automático","Ninguno","Apple Music","Spotify","Cider"},SelectedItem=original.MediaSource,HorizontalAlignment=HorizontalAlignment.Stretch};sources.SelectionChanged+=(_,_)=>{original.MediaSource=sources.SelectedItem?.ToString()??"Automático";original.Save();draft.MediaSource=original.MediaSource;};properties.Children.Add(sources);}
   if(item.Kind=="lyrics"){
    Toggle("Ocultar si no se encuentra la letra",item.HideMissingLyrics,v=>item.HideMissingLyrics=v);
    Range("Tamaño de texto (0 = automático)",item.TextSize,0,512,1,v=>item.TextSize=v);

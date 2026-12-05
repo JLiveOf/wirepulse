@@ -11,24 +11,21 @@ struct SettingsView:View {
  @State var selected="Audio"
  @State var languagePreference=L10n.preference
  @AppStorage("showSplashOnStartup") var showSplashOnStartup=false
- var groups:[String] {
-  let common=["Audio","Fondo","Conexiones de terceros","Rendimiento","Inicio"]
-  return config.scene == nil ? Array(common.prefix(2))+["Fondo animado","Orbe","Espectro","Tarjeta","Reloj"]+Array(common.dropFirst(2)) : common
- }
+ var groups:[String] {["Audio","Conexiones de terceros","Rendimiento","Inicio"]}
  var body:some View{
   NavigationSplitView{
    List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power","Conexiones de terceros":"link"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(225)
   } detail: {
    Form{
-    Section{Button(L10n.text("Editar escritorio…")){edit(config)};Text(L10n.text("Mueve, redimensiona y añade objetos con el ratón. Las guías se pueden desactivar.")).font(.caption).foregroundStyle(.secondary)}
+
     if selected=="Inicio"{Section(L10n.text("Bienvenida")){Button(L10n.text("¿Qué hay de nuevo?")){NotificationCenter.default.post(name:Notification.Name("WirePulse.showNews"),object:nil)};Toggle(L10n.text("Mostrar la splash en cada inicio"),isOn:$showSplashOnStartup)};UpdateSettingsView();Section(L10n.text("Inicio de sesión")){Picker(L10n.text("Idioma"),selection:$languagePreference){Text(L10n.text("Idioma del sistema")).tag("system");Text("Español").tag("es");Text("English").tag("en")}.onChange(of:languagePreference){_,value in L10n.setPreference(value)};Text(L10n.text("Reinicia WirePulse para aplicar el idioma.")).font(.caption);Toggle(L10n.text("Abrir WirePulse al iniciar sesión"),isOn:Binding(get:{startup.enabled},set:{startup.setEnabled($0)}));Text(L10n.text(startup.note)).font(.caption).foregroundStyle(.secondary);Button(L10n.text("Gestionar ítems de inicio")){SMAppService.openSystemSettingsLoginItems()}}}
     if selected=="Fondo animado" && config.scene==nil{Section(L10n.text("Material")){Picker(L10n.text("Tipo"),selection:Binding(get:{Int(config.n("bgstyle"))},set:{config.values["bgstyle"]=Double($0)})){Text(L10n.text("Estrellas")).tag(0);Text(L10n.text("Malla")).tag(1)};TimelineView(.periodic(from:.now,by:1)){_ in let snapshot=audio.analyzer.snapshot(),ciderBpm=media.tempoBpm,bpm=ciderBpm>0 ? ciderBpm:(snapshot.age<2 ? snapshot.bpm:0);Text(L10n.text(bpm>0 ? "\(Int(bpm.rounded())) BPM"+(ciderBpm>0 ? " · Cider":" estimados"):"Esperando un ritmo estable")).font(.caption).foregroundStyle(.secondary)};Text(L10n.text("Sin sonido mantiene la velocidad base. Los beats aceleran el desplazamiento; los BPM se estiman a partir del audio.")).font(.caption).foregroundStyle(.secondary)}}
     if selected=="Reloj" && config.scene==nil{Section(L10n.text("Fuente")){Picker(L10n.text("Fuente del reloj"),selection:$config.clockFont){Text(L10n.text("Sistema")).tag("System");ForEach(EditorChrome.fonts,id:\.self){font in Text(font).tag(font)}}}}
     if selected=="Audio"{
      Section(L10n.text("Audio del sistema")){
       Toggle(L10n.text("Centrar la escucha en la app de música"),isOn:$audio.focusMusic)
-      Toggle(L10n.text("Estimación de BPM"),isOn:$audio.estimateBpm)
-      Toggle(L10n.text("Centrar pulsos en bajos"),isOn:$audio.bassPulses)
+
+
       Text(L10n.text(audio.status)).textSelection(.enabled)
       TimelineView(.periodic(from:.now,by:1)){_ in let s=audio.analyzer.snapshot();Text(L10n.text("64 bandas · FFT \(s.fftSize) · \(String(format:"%.2f",s.binWidthHz)) Hz/bin")).font(.caption).foregroundStyle(.secondary)}
       Text(L10n.text("El límite superior es la mitad del muestreo capturado (Nyquist). No cambia la calidad de reproducción ni aumenta la resolución del archivo lossless.")).font(.caption).foregroundStyle(.secondary)
@@ -38,7 +35,7 @@ struct SettingsView:View {
      }
     }
     if selected=="Conexiones de terceros"{Section(L10n.text("Canción actual")){
-     Picker(L10n.text("Leer metadatos de"),selection:Binding(get:{(playback ?? config).mediaSource},set:{(playback ?? config).mediaSource=$0})){Text(L10n.text("Automático")).tag("Automático");Text(L10n.text("Ninguno")).tag("Ninguno");Text(L10n.text("Apple Music")).tag("Apple Music");Text(L10n.text("Spotify")).tag("Spotify");Text(L10n.text("Cider")).tag("Cider")}
+
      TextField(L10n.text("Dirección local de Cider"),text:Binding(get:{(playback ?? config).ciderURL},set:{(playback ?? config).ciderURL=$0}))
      SecureField("Token de la API de Cider",text:Binding(get:{(playback ?? config).ciderToken},set:{(playback ?? config).ciderToken=$0}))
      Text(L10n.text(SceneLyricsView.tokenInstructions)).font(.caption).foregroundStyle(.secondary)
@@ -78,5 +75,5 @@ struct DisplaySettingsView:View{
  var edit:(Configuration)->Void = {_ in}
  @State private var selected=""
  var activeConfig:Configuration{root.independentDisplays ? (profiles[selected] ?? profiles[NSScreen.screens.first.map{displayKey($0)} ?? ""] ?? root):root}
- var body:some View{VStack(spacing:0){VStack{HStack{Toggle(L10n.text("Ajustar cada pantalla por separado"),isOn:$root.independentDisplays);Spacer();Button(L10n.text("Importar layout…")){activeConfig.transferLayout(importing:true)};Button(L10n.text("Exportar layout…")){activeConfig.transferLayout(importing:false)}}.disabled(activeConfig.layoutTransferRunning);if root.independentDisplays{Picker(L10n.text("Pantalla"),selection:$selected){ForEach(NSScreen.screens,id:\.self){screen in Text(screen.localizedName).tag(displayKey(screen))}}.frame(maxWidth:300)}}.padding();Divider();SettingsView(config:activeConfig,audio:audio,media:media,startup:startup,playback:root,edit:edit)}.frame(minWidth:820,minHeight:700).onAppear{if selected.isEmpty{selected=NSScreen.screens.first.map{displayKey($0)} ?? ""}}}
+ var body:some View{VStack(spacing:0){VStack{HStack{Toggle(L10n.text("Ajustar cada pantalla por separado"),isOn:$root.independentDisplays);Spacer();Button(L10n.text("Editar escritorio…")){edit(activeConfig)};Button(L10n.text("Importar layout…")){activeConfig.transferLayout(importing:true)};Button(L10n.text("Exportar layout…")){activeConfig.transferLayout(importing:false)}}.disabled(activeConfig.layoutTransferRunning);if root.independentDisplays{Picker(L10n.text("Pantalla"),selection:$selected){ForEach(NSScreen.screens,id:\.self){screen in Text(screen.localizedName).tag(displayKey(screen))}}.frame(maxWidth:300)}}.padding();Divider();SettingsView(config:activeConfig,audio:audio,media:media,startup:startup,playback:root,edit:edit)}.frame(minWidth:820,minHeight:700).onAppear{if selected.isEmpty{selected=NSScreen.screens.first.map{displayKey($0)} ?? ""}}}
 }
