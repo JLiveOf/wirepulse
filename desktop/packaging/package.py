@@ -23,6 +23,7 @@ from notices import collect
 collect(root,stage/'ThirdPartyNotices')
 if rid.startswith('win'):
  (stage/'WirePulse-SafeMode.cmd').write_text('@echo off\r\nstart "" "%~dp0WirePulse.exe" --renderer "CPU (compatibilidad)"\r\n',encoding='ascii')
+ shutil.copy2(root/'packaging/windows/install-shell.ps1',stage/'install-shell.ps1')
  with zipfile.ZipFile(output/(name+'.zip'),'w',zipfile.ZIP_DEFLATED) as archive:
   for path in sorted(stage.rglob('*')):
    if path.is_file():archive.write(path,path.relative_to(output))
@@ -41,6 +42,8 @@ else:
   (control/'control').write_text(f'Package: wirepulse\nVersion: {deb_version}\nArchitecture: amd64\nMaintainer: JLiveOf <noreply@github.com>\nDepends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, librsvg2-common, ffmpeg, pulseaudio-utils, playerctl, libx11-6, libxfixes3, libice6, libsm6, libfontconfig1, libwebkit2gtk-4.1-0, libfreetype6, libgl1\nSection: graphics\nPriority: optional\nDescription: Audio-reactive desktop wallpaper\n Shared WirePulse renderer with system audio capture and media metadata.\n')
   launch=package/'usr/share/applications';launch.mkdir(parents=True,exist_ok=True)
   (launch/'wirepulse.desktop').write_text('[Desktop Entry]\nType=Application\nName=WirePulse\nComment=Audio-reactive desktop wallpaper\nExec=/opt/wirepulse/WirePulse\nIcon=wirepulse\nTerminal=false\nCategories=AudioVideo;Graphics;\nStartupNotify=false\nStartupWMClass=WirePulse\n')
+  nemo=package/'usr/share/nemo/actions';nemo.mkdir(parents=True,exist_ok=True)
+  shutil.copy2(root/'packaging/linux/wirepulse-edit.nemo_action',nemo/'wirepulse-edit.nemo_action')
   for size in (256,1024):
    icons=package/f'usr/share/icons/hicolor/{size}x{size}/apps';icons.mkdir(parents=True,exist_ok=True)
    source=root.parent/'macos/Resources/WirePulse.iconset/icon_256x256.png' if size==256 else root/'Assets/WirePulse.png'

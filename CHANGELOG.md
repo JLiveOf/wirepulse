@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.2.4 · Kaito
+
+- Add a Windows 11 desktop context command with optional signed shell package installation; retain the classic desktop menu command.
+- Add a Nemo desktop action on Linux Mint and a Finder Sync desktop action on macOS.
+- GNOME desktops without a desktop-icon extension need their extension to provide a desktop context menu.
+
 ## 5.2.3 · Kaito
 
 - Simplified Settings to Audio, Third-party connections, Performance, and Startup across Windows, Linux, and macOS.

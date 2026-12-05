@@ -1,0 +1,11 @@
+[Nemo Action]
+Name=Edit desktop with WirePulse
+Name[es]=Editar escritorio con WirePulse
+Comment=Open the WirePulse desktop editor
+Comment[es]=Abrir el editor de escritorio de WirePulse
+Exec=/opt/wirepulse/WirePulse --edit-desktop
+Icon-Name=wirepulse
+Selection=none
+Extensions=any;
+Conditions=desktop;
+Terminal=false

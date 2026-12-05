@@ -78,9 +78,11 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
  private var surfaces=[WallpaperSurface](),item:NSStatusItem!,settingsWindow:NSWindow?,timer:Timer?,subscriptions=Set<AnyCancellable>(),observers=[NSObjectProtocol](),resumeAudio=false,displayProfiles=[String:Configuration](),lastIndependent=false,sessionSuspended=false
  private var coverageTimer:Timer?
  private var sliderWheelMonitor:Any?
+ private var finderEditObserver:NSObjectProtocol?
  private var splashStarted:Double?
  private var splashSound:AVAudioPlayer?
  func applicationDidFinishLaunching(_ notification:Notification){
+  finderEditObserver=DistributedNotificationCenter.default().addObserver(forName:Notification.Name("dev.wirepulse.macos.editDesktop"),object:"WirePulse",queue:.main){[weak self] _ in self?.editDesktop()}
   sliderWheelMonitor=NSEvent.addLocalMonitorForEvents(matching:.scrollWheel){event in
    guard let window=event.window,let content=window.contentView else{return event}
    var target:NSView?=content.hitTest(content.convert(event.locationInWindow,from:nil))
@@ -121,6 +123,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
    }
   } else if !diagnostic {presentWelcome()}
   if !initialSetup || diagnostic{DispatchQueue.main.asyncAfter(deadline:.now()+0.8){[weak self] in self?.audio.start()}}
+  if CommandLine.arguments.contains("--edit-desktop") { DispatchQueue.main.asyncAfter(deadline:.now()+0.3){[weak self] in self?.editDesktop()} }
 
  }
  private func rebuild(){if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}}}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)}))}}
@@ -137,7 +140,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
  @objc func toggleAnimation(){config.paused.toggle();for profile in displayProfiles.values{profile.paused=config.paused}}
  @objc func restartAudio(){audio.start()}
  @objc func quit(){NSApp.terminate(nil)}
- func applicationWillTerminate(_ notification:Notification){if let sliderWheelMonitor{NSEvent.removeMonitor(sliderWheelMonitor)};audio.stop();for s in surfaces{s.close()};timer?.invalidate();coverageTimer?.invalidate();for observer in observers{NotificationCenter.default.removeObserver(observer);NSWorkspace.shared.notificationCenter.removeObserver(observer)}}
+ func applicationWillTerminate(_ notification:Notification){if let finderEditObserver{DistributedNotificationCenter.default().removeObserver(finderEditObserver)};if let sliderWheelMonitor{NSEvent.removeMonitor(sliderWheelMonitor)};audio.stop();for s in surfaces{s.close()};timer?.invalidate();coverageTimer?.invalidate();for observer in observers{NotificationCenter.default.removeObserver(observer);NSWorkspace.shared.notificationCenter.removeObserver(observer)}}
  private func writeStatus(){let snapshot=audio.analyzer.snapshot();let folder=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("WirePulse",isDirectory:true)
   let status:[String:Any]=["pid":ProcessInfo.processInfo.processIdentifier,"executablePath":currentExecutableURL()?.path ?? "unavailable","version":Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "development","nativeRenderer":"Metal","audioBackend":"Core Audio process tap","audioRunning":audio.running,"mediaSource":config.mediaSource,"detectedProvider":media.provider,"hasArtwork":media.artwork != nil,"artworkStatus":media.artworkState,"backgroundColor":config.colors["backgroundcolor"] ?? "","spectrumY":config.n("spectrumY"),"spectrumHeight":config.n("spectrumHeight"),"audioStatus":audio.status,"beat":snapshot.beat,"bpm":snapshot.bpm,"beatConfidence":snapshot.beatConfidence,"fftFrames":snapshot.frames,"sampleRate":snapshot.sampleRate,"fftSize":snapshot.fftSize,"binWidthHz":snapshot.binWidthHz,"maximumHz":snapshot.maximumHz,"peakFrequencyHz":snapshot.peakFrequencyHz,"lastAudioAge":snapshot.age,"peakBand":snapshot.peak,"screenCount":surfaces.count,"layerDrag":LayerTable.dragStatus,"renderedFrames":surfaces.map{$0.frameCount},"displays":surfaces.map{["name":$0.screen.localizedName,"refreshHz":$0.screen.maximumFramesPerSecond,"renderedFps":$0.fps,"suspensionReason":$0.suspensionReason] as [String:Any]},"timestamp":Date().timeIntervalSince1970]
   do{try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true);try JSONSerialization.data(withJSONObject:status,options:[.prettyPrinted,.sortedKeys]).write(to:folder.appendingPathComponent("status.json"),options:.atomic)}catch{}

@@ -3,6 +3,8 @@ set -euo pipefail
 project_dir=${0:A:h}
 app_dir="${WIREPULSE_OUTPUT_DIR:-$project_dir/dist}/WirePulse.app"
 mkdir -p "$app_dir/Contents/MacOS" "$app_dir/Contents/Resources"
+extension_dir="$app_dir/Contents/PlugIns/WirePulseFinder.appex"
+mkdir -p "$extension_dir/Contents/MacOS"
 python3 "$project_dir/../scripts/build-info.py" "$app_dir/Contents/Resources/build-info.json"
 cp "$project_dir/Resources/Info.plist" "$app_dir/Contents/Info.plist"
 cp -R "$project_dir/Resources/en.lproj" "$project_dir/Resources/es.lproj" "$app_dir/Contents/Resources/"
@@ -17,4 +19,10 @@ xcrun swiftc "${WIREPULSE_SWIFT_OPT:--O}" -swift-version 5 -target arm64-apple-m
  "$project_dir"/Sources/*.swift \
  -framework AppKit -framework SwiftUI -framework MetalKit -framework CoreAudio -framework Accelerate -framework ServiceManagement -framework WebKit -framework AVFoundation \
  -o "$app_dir/Contents/MacOS/WirePulse"
+/usr/bin/sed "s/@VERSION@/$(cat "$project_dir/../VERSION")/g" "$project_dir/FinderExtension/Info.plist" > "$extension_dir/Contents/Info.plist"
+xcrun swiftc "${WIREPULSE_SWIFT_OPT:--O}" -swift-version 5 -target arm64-apple-macos14.2 \
+ -module-name WirePulseFinder -emit-library -Xlinker -bundle \
+ "$project_dir/FinderExtension/FinderExtension.swift" -framework AppKit -framework FinderSync \
+ -o "$extension_dir/Contents/MacOS/WirePulseFinder"
+/usr/bin/codesign --force --sign - --identifier dev.wirepulse.macos.finder "$extension_dir"
 /usr/bin/codesign --force --sign - --identifier dev.wirepulse.macos "$app_dir"

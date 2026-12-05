@@ -38,6 +38,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 spanish.EditDesktopMenu=Editar escritorio con WirePulse
 english.EditDesktopMenu=Edit desktop with WirePulse
+spanish.ModernDesktopMenu=Mostrar Editar escritorio en Extensiones de aplicaciones (Windows 11; requiere permiso de administrador)
+english.ModernDesktopMenu=Show Edit desktop in App extensions (Windows 11; requires administrator approval)
 
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\DesktopBackground\Shell\WirePulse.Edit"; ValueType: string; ValueName: "MUIVerb"; ValueData: "{cm:EditDesktopMenu}"; Flags: uninsdeletekey
@@ -46,6 +48,7 @@ Root: HKCU; Subkey: "Software\Classes\DesktopBackground\Shell\WirePulse.Edit\com
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "modernmenu"; Description: "{cm:ModernDesktopMenu}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked; Check: IsWindows11
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -57,6 +60,7 @@ Name: "{autodesktop}\WirePulse"; Filename: "{app}\WirePulse.exe"; WorkingDir: "{
 
 [Run]
 Filename: "{app}\WirePulse.exe"; Description: "{cm:LaunchProgram,WirePulse}"; Flags: nowait postinstall skipifsilent
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-shell.ps1"""; Flags: postinstall waituntilterminated skipifsilent; Tasks: modernmenu
 
 [UninstallRun]
 Filename: "{app}\WirePulse.exe"; Parameters: "--cleanup-owned-autostart"; Flags: runhidden waituntilterminated; RunOnceId: "DisableWirePulseStartup"
@@ -65,6 +69,13 @@ Filename: "{app}\WirePulse.exe"; Parameters: "--cleanup-owned-autostart"; Flags:
 function ApplicationMutex(Param: String): String;
 begin
   Result := 'Local\WirePulse-' + Uppercase(Copy(GetSHA256OfString(UTF8Encode(GetUserNameString)), 1, 12));
+end;
+
+function IsWindows11: Boolean;
+var Version: TWindowsVersion;
+begin
+  GetWindowsVersionEx(Version);
+  Result := Version.Build >= 26100;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

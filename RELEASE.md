@@ -1,6 +1,13 @@
-# WirePulse 5.2.3 Kaito
+# WirePulse 5.2.4 Kaito
 
-WirePulse 5.2.3 is a settings and stability update for Windows, Linux and macOS.
+WirePulse 5.2.4 adds desktop context-menu access to the editor on Windows, Linux Mint and macOS.
+
+- Windows keeps its classic desktop menu command. On Windows 11 build 26100 or later, the installer offers an optional signed shell extension for the modern App extensions menu. Enabling it requires administrator approval to trust the bundled signing certificate.
+- Linux Mint's Nemo desktop menu offers Edit desktop with WirePulse from the installed Debian package.
+- macOS bundles a Finder Sync extension for the Desktop folder. Enable WirePulse Desktop in System Settings > General > Login Items & Extensions > File Providers if macOS does not enable it automatically.
+- GNOME desktops without a desktop-icon extension do not provide a desktop context menu for applications to extend.
+
+WirePulse 5.2.3 was a settings and stability update for Windows, Linux and macOS.
 
 - Settings now show Audio, Third-party connections, Performance, and Startup. Music provider selection lives in the music-card editor, and lyrics objects have a font picker.
 - Desktop editing, layout import, and layout export are grouped together. Audio settings no longer show the BPM estimation switches.

@@ -9,6 +9,10 @@ try {
  & $Dotnet publish WindowsSettings/WirePulse.Settings.csproj -c Release -o publish/WindowsSettings -p:DebugType=None -p:DebugSymbols=false
  if($LASTEXITCODE -ne 0){throw 'WinUI settings build failed'}
  if(!(Test-Path publish/WindowsSettings/WirePulse.Settings.pri)){throw 'WinUI resource index was not published'}
+ if((Get-Content ../VERSION -Raw).Trim() -match '^\d+\.\d+\.\d+$'){
+  & ./packaging/windows/build-shell.ps1 -PublishDir publish -Version (Get-Content ../VERSION -Raw).Trim()
+  if($LASTEXITCODE -ne 0){throw 'Windows 11 shell package build failed'}
+ }
  # Redistribute notices from the exact restored WinUI dependencies as well as the renderer.
  foreach($dependencySet in @(@{Assets="obj/project.assets.json";Name="Renderer"},@{Assets="WindowsSettings/obj/project.assets.json";Name="WindowsSettings"})){
  $assets=Get-Content $dependencySet.Assets -Raw | ConvertFrom-Json
