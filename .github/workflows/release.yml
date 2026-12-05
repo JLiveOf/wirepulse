@@ -17,7 +17,7 @@ jobs:
       number: ${{ steps.version.outputs.number }}
       desktop_beta: ${{ steps.version.outputs.desktop_beta }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: version
         shell: bash
         run: |
@@ -36,13 +36,13 @@ jobs:
     if: needs.version.outputs.desktop_beta == 'true'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
       - run: python scripts/build-info.py desktop/Assets/build-info.json
       - run: dotnet publish desktop/WirePulse.csproj -c Release -f net10.0 -r linux-x64 --self-contained true -o desktop/publish -p:DebugType=None -p:DebugSymbols=false
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: kaito-linux-build
           path: desktop/publish/
@@ -65,15 +65,15 @@ jobs:
       run:
         working-directory: desktop
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
       - name: Embed build identity
         run: python ../scripts/build-info.py Assets/build-info.json
       - run: dotnet publish -c Release -f ${{ matrix.framework }} -r ${{ matrix.rid }} --self-contained true -o publish -p:DebugType=None -p:DebugSymbols=false
         if: runner.os != 'Windows' && needs.version.outputs.desktop_beta != 'true'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         if: runner.os == 'Linux' && needs.version.outputs.desktop_beta == 'true'
         with:
           name: kaito-linux-build
@@ -102,7 +102,7 @@ jobs:
       - name: Compare spectrum amplitudes with WirePulse 4.5.1
         shell: bash
         run: ./publish/WirePulse${{ matrix.rid == 'win-x64' && '.exe' || '' }} --spectrum-reference tests/fixtures/stable-spectrum-4.5.1.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: layout-roundtrip-${{ matrix.rid }}
           path: desktop/layout-roundtrip.wirepulse
@@ -127,7 +127,7 @@ jobs:
         run: ./publish/WirePulse.exe --widget-smoke-test tests/fixtures/widget.html --widget-output widget.png
       - name: CPU renderer benchmarks, stereo equivalence and allocations
         run: dotnet run --project tests/Performance -c Release -- test-results/performance.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: performance-${{ matrix.rid }}
           path: desktop/test-results/performance*
@@ -155,7 +155,7 @@ jobs:
         run: |
           ./tests/windows-renderers.ps1
           ./tests/windows-displays.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always() && runner.os == 'Windows'
         with:
           name: windows-renderers
@@ -179,12 +179,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./packaging/windows/test-installer.ps1 -Installer packages/WirePulse-${{ needs.version.outputs.number }}-win-x64-Setup.exe -Version ${{ needs.version.outputs.number }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: release-${{ matrix.rid }}
           path: desktop/packages/*
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always() && runner.os == 'Linux'
         with:
           name: linux-integration-results
@@ -193,7 +193,7 @@ jobs:
     needs: version
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build native Apple silicon app
         run: |
           test "$(uname -m)" = arm64
@@ -247,12 +247,12 @@ jobs:
           cmp "$mount/WirePulse.app/Contents/MacOS/WirePulse" macos/dist/WirePulse.app/Contents/MacOS/WirePulse
           cmp "$mount/WirePulse.app/Contents/Resources/build-info.json" macos/dist/WirePulse.app/Contents/Resources/build-info.json
           test "$(readlink "$mount/Applications")" = /Applications
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: release-macOS-arm64
           path: packages/*
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: layout-roundtrip-macos
           path: layout-roundtrip-macos.wirepulse
@@ -261,12 +261,12 @@ jobs:
     if: always() && needs.desktop.result == 'success' && needs.macos.result == 'success'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: layout-roundtrip-*
           path: layouts
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: release-linux-x64
           path: linux-package
@@ -284,8 +284,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: release-*
           merge-multiple: true

@@ -94,7 +94,7 @@ class Companion:
   self.window.show_all();self.fit_window();self.window.present()
   if self.args.test_output:GLib.timeout_add(600,self.smoke)
  def fit_window(self):
-  screen=self.window.get_screen();native=self.window.get_window();monitor=screen.get_monitor_at_window(native) if native else screen.get_primary_monitor();area=screen.get_monitor_workarea(max(0,monitor))
+  display=self.window.get_display();native=self.window.get_window();monitor=display.get_monitor_at_window(native) if native else display.get_primary_monitor();area=monitor.get_workarea()
   width,height=(620,640) if self.args.mode=='experience' and self.expanded else self.window.get_size();self.window.resize(min(width,max(300,area.width-32)),min(height,max(260,area.height-64)))
   if self.args.mode!='editor':self.window.move(area.x+max(0,(area.width-min(width,area.width-32))//2),area.y+max(0,(area.height-min(height,area.height-64))//2))
  def clear(self,box):
@@ -137,7 +137,7 @@ class Companion:
   elif not c.parse(text):c.parse('#ffffff')
   return c
  def color(self,box,title,value,change):
-  w=Gtk.ColorButton();w.set_title(self.t(title));w.set_use_alpha(True);w.set_rgba(self.rgba(value))
+  w=Gtk.ColorButton();w.set_title(self.t(title));Gtk.ColorChooser.set_use_alpha(w,True);w.set_rgba(self.rgba(value))
   def selected(*_):
    c=w.get_rgba();r,g,b,a=[round(x*255) for x in (c.red,c.green,c.blue,c.alpha)];change(('#%02x%02x%02x'%(r,g,b)) if a==255 else ('#%02x%02x%02x%02x'%(a,r,g,b)))
   w.connect('color-set',selected);self.row(box,title,w);return w
@@ -154,7 +154,7 @@ class Companion:
   panel=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8)
   track=Gtk.DrawingArea();track.set_size_request(-1,28);track.set_hexpand(True)
   tools=Gtk.Box(spacing=6);add=Gtk.Button(label='+');remove=Gtk.Button(label='−');color=Gtk.ColorButton()
-  color.set_title(self.t('Elegir color'));color.set_use_alpha(True)
+  color.set_title(self.t('Elegir color'));Gtk.ColorChooser.set_use_alpha(color,True)
   add.set_tooltip_text(self.t('Añadir punto de color'));remove.set_tooltip_text(self.t('Eliminar punto de color'))
   for widget in (add,remove,color):tools.add(widget)
   def refresh():
@@ -299,7 +299,7 @@ class Companion:
   path=self.chooser('Importar layout' if importing else 'Exportar layout',save=not importing,patterns=['*.wirepulse','*.zip'])
   if path:self.command('layout-import' if importing else 'layout-export',True,value=path)
  def font(self,box,title,value,change):
-  w=Gtk.FontButton();w.set_use_font(False);w.set_font_name('Sans 12' if value=='System' else value+' 12');w.connect('font-set',lambda *_:change(w.get_font_desc().get_family()));self.row(box,title,w)
+   w=Gtk.FontButton();w.set_use_font(False);Gtk.FontChooser.set_font_desc(w,Pango.FontDescription('Sans 12' if value=='System' else value+' 12'));w.connect('font-set',lambda *_:change(w.get_font_desc().get_family()));self.row(box,title,w)
  def build_editor(self):
   self.window.set_title(self.t('Editar escritorio'));self.window.set_type_hint(Gdk.WindowTypeHint.UTILITY);self.window.set_skip_taskbar_hint(True);self.window.set_keep_above(True);self.window.set_default_size(350,600);self.clear(self.box)
   header=Gtk.HeaderBar();header.set_title(self.t('Propiedades'));header.set_show_close_button(True);self.window.set_titlebar(header)
@@ -317,7 +317,7 @@ class Companion:
   snap=Gtk.CheckButton(label=self.t('Magnetismo'));snap.set_active(self.state.get('snap',True));snap.connect('toggled',lambda w:self.command('editor-snap',value=w.get_active()));bar.pack_start(snap,False,False,0);bar.pack_start(self.button('Propiedades',self.toggle_properties),False,False,0);bar.pack_start(self.button('Cancelar',self.cancel_editor),False,False,0);save=self.button('Guardar diseño',lambda:self.command('editor-save'));save.get_style_context().add_class('suggested-action');bar.pack_start(save,False,False,0)
   self.window.connect('size-allocate',lambda *_:self.place_inspector());self.window.connect('key-press-event',self.editor_key);self.toolbar.connect('key-press-event',self.editor_key);self.toolbar.connect('size-allocate',lambda *_:self.place_toolbar());self.toolbar.show_all();self.update_layers();self.build_properties();self.position_editor()
  def position_editor(self):
-  s=self.state.get('screen',{});screen=self.window.get_screen();monitor=screen.get_monitor_at_point(int(s.get('x',0)),int(s.get('y',0)));area=screen.get_monitor_workarea(monitor)
+  s=self.state.get('screen',{});display=self.window.get_display();monitor=display.get_monitor_at_point(int(s.get('x',0)),int(s.get('y',0)));area=monitor.get_workarea()
   self.window.resize(min(350,area.width-32),max(260,min(650,area.height-110)));self.editor_area=area;self.window.move(area.x+max(8,area.width-366),area.y+12);self.toolbar.get_preferred_size();self.toolbar.resize(min(850,area.width-32),64);self.toolbar.move(area.x+max(8,(area.width-min(850,area.width-32))//2),area.y+area.height-84)
   try:
    gi.require_version('GdkX11','3.0');from gi.repository import GdkX11
@@ -330,7 +330,7 @@ class Companion:
   area=self.editor_area;w=self.window.get_window().get_width();x,y=area.x+max(8,area.width-w-12),area.y+12
   if self.window.get_position()!=(x,y):self.window.move(x,y)
  def place_toolbar(self):
-  screen=self.toolbar.get_screen();s=self.state.get('screen',{});area=screen.get_monitor_workarea(screen.get_monitor_at_point(int(s.get('x',0)),int(s.get('y',0))));w,h=self.toolbar.get_size();self.toolbar.move(area.x+max(8,(area.width-w)//2),area.y+max(8,area.height-h-12))
+  display=self.toolbar.get_display();s=self.state.get('screen',{});area=display.get_monitor_at_point(int(s.get('x',0)),int(s.get('y',0))).get_workarea();w,h=self.toolbar.get_size();self.toolbar.move(area.x+max(8,(area.width-w)//2),area.y+max(8,area.height-h-12))
  def toggle_properties(self):
   self.editor_hidden=not self.editor_hidden
   if self.editor_hidden:self.window.hide()

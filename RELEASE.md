@@ -5,6 +5,7 @@ WirePulse 5.2.2 is a maintenance update for Windows, Linux and macOS.
 - Linux Mint Cinnamon now keeps Nemo desktop icons above the animated wallpaper without clipping or cutting out the background.
 - The separate-display switch in Linux settings has a consistent height and layout.
 - Sliders in platform settings and editors ignore the mouse wheel while remaining adjustable by dragging and keyboard.
+- GitHub Actions now use Node 24 compatible actions. Platform-specific APIs, screenshot encoding, and GTK controls use supported calls.
 
 The 5.2 improvements remain available:
 
