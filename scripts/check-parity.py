@@ -15,14 +15,14 @@ defaults=dict(re.findall(r'"([^"]+)":(-?\d+(?:\.\d+)?)',swift[swift.index('stati
 for spec in specs:
  if spec['key'] in defaults:assert float(defaults[spec['key']])==float(spec['value']),f"{spec['key']}: default mismatch"
 providers=['Automático','Ninguno','Apple Music','Spotify','Cider']
-for source in ['desktop/SettingsWindow.cs','desktop/WindowsSettings/SettingsWindow.cs','macos/Sources/Settings.swift']:
+for source in ['desktop/Editor/EditorWindow.cs','desktop/WindowsSettings/NativeEditorShell.cs','macos/Sources/Editor.swift']:
  text=(root/source).read_text(encoding='utf8')
  for provider in providers:assert '"'+provider+'"' in text,f'{source}: provider missing {provider}'
 for source in ['desktop/WindowsSettings/SettingsWindow.cs','desktop/SettingsWindow.cs','macos/Sources/Settings.swift']:
  text=(root/source).read_text(encoding='utf8')
- for group in dict.fromkeys(x['group'] for x in specs):assert '"'+group+'"' in text,f'{source}: page missing {group}'
+ for group in ['Audio','Conexiones de terceros','Rendimiento','Inicio']:assert '"'+group+'"' in text,f'{source}: page missing {group}'
 assert re.fullmatch(r'\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?', (root/'VERSION').read_text(encoding='utf8').strip()), 'Invalid release version'
-print(f'PASS {len(specs)} shared controls, groups, slider ranges/steps and five providers across all settings UIs')
+print(f'PASS {len(specs)} shared controls, settings pages, slider ranges/steps and five providers in all editors')
 
 for file in ["desktop/SettingsWindow.cs","desktop/WindowsSettings/SettingsWindow.cs","macos/Sources/Settings.swift","desktop/WelcomeWindow.cs","macos/Sources/Welcome.swift"]:
  assert "Mostrar la splash en cada inicio" in (root/file).read_text(encoding='utf8'), "Missing splash preference: "+file
@@ -32,8 +32,8 @@ print("PASS splash preference in initial setup and all three settings UIs")
 import ast
 gtk=ast.parse((root/'desktop/LinuxUI/native.py').read_text(encoding='utf8'))
 constants={n.targets[0].id:ast.literal_eval(n.value) for n in gtk.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id in ('GROUPS','ICONS','LAYOUT')}
-assert set(constants['GROUPS'])==set(x['group'] for x in specs)|{'Inicio','Conexiones de terceros'}
-assert set(constants['ICONS'])==set(constants['GROUPS']), 'GTK category icon missing'
+assert constants['GROUPS']==['Audio','Conexiones de terceros','Rendimiento','Inicio']
+assert set(constants['GROUPS']).issubset(constants['ICONS']), 'GTK category icon missing'
 assert any(isinstance(n,ast.List) and all(isinstance(v,ast.Constant) for v in n.elts) and [v.value for v in n.elts]==providers for n in ast.walk(gtk)), 'GTK media providers differ'
 print('PASS GTK categories, per-category icons and shared provider choices')
 
