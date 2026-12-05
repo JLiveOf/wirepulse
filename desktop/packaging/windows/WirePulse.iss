@@ -63,6 +63,7 @@ Filename: "{app}\WirePulse.exe"; Description: "{cm:LaunchProgram,WirePulse}"; Fl
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-shell.ps1"""; Flags: postinstall waituntilterminated skipifsilent; Tasks: modernmenu
 
 [UninstallRun]
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-shell.ps1"" -Uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveWirePulseShell"
 Filename: "{app}\WirePulse.exe"; Parameters: "--cleanup-owned-autostart"; Flags: runhidden waituntilterminated; RunOnceId: "DisableWirePulseStartup"
 
 [Code]
