@@ -11,7 +11,7 @@ LAYOUT = {'sphereX','sphereY','radius','spectrumX','spectrumY','spectrumWidth','
 MEDIA = ['*.png','*.jpg','*.jpeg','*.webp','*.bmp','*.gif','*.mp4','*.m4v','*.mov','*.wmv','*.avi','*.webm','*.mkv']
 class Companion:
  def __init__(self,args):
-  self.args=args;self.owner_pid=os.getppid();self.state={};self.language='es';self.catalog=json.loads((ROOT/'Assets/en.json').read_text());self.covered=set();self.inflight=0;self.pool=concurrent.futures.ThreadPoolExecutor(max_workers=1);self.busy=False;self.pending={};self.widgets={};self.profile='';self.group='Audio';self.selected=None;self.item_ids=[];self.finished=False;self.finishing=False;self.loading=False;self.phase='intro';self.started=time.monotonic();self.expanding=False;self.expanded=False;self.editor_hidden=False;self.focus_stamp=None
+  self.args=args;self.owner_pid=os.getppid();self.state={};self.language='es';self.catalog=json.loads((ROOT/'Assets/en.json').read_text());self.covered=set();self.inflight=0;self.pool=concurrent.futures.ThreadPoolExecutor(max_workers=1);self.busy=False;self.pending={};self.widgets={};self.profile='';self.group='Audio';self.selected=None;self.item_ids=[];self.finished=False;self.finishing=False;self.test_finishing=False;self.loading=False;self.phase='intro';self.started=time.monotonic();self.expanding=False;self.expanded=False;self.editor_hidden=False;self.focus_stamp=None
   self.window=Gtk.Window(title='WirePulse');self.window.set_icon_from_file(str(ROOT/'Assets/WirePulse.png'));self.window.set_default_size(880,650);self.window.connect('delete-event',self.close)
   self.box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0);self.window.add(self.box)
   if args.mode=='experience':
@@ -60,6 +60,7 @@ class Companion:
  def poll(self):
   if os.getppid()!=self.owner_pid:self.destroy();return False
   if self.finished:return False
+  if self.test_finishing:return True
   if self.busy or self.inflight:return True
   self.busy=True
   def received(s):self.busy=False;self.apply(s)
@@ -580,7 +581,7 @@ class Companion:
   try:
    path=pathlib.Path(self.args.test_output+'-experience.json')
    if not path.exists():return True
-   experience=json.loads(path.read_text());assert experience['valid'];self.rpc('gtk-test-finish',None,value={'valid':True,'gtk':Gtk.get_major_version(),'controls':sorted(self.covered),'editor':self.smoke_editor,'welcome':experience});return False
+   experience=json.loads(path.read_text());assert experience['valid'];self.test_finishing=True;self.rpc('gtk-test-finish',lambda _:self.destroy(),value={'valid':True,'gtk':Gtk.get_major_version(),'controls':sorted(self.covered),'editor':self.smoke_editor,'welcome':experience});return False
   except Exception as e:self.error(str(e));return False
 
 def main():

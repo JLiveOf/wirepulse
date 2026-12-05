@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.2.1 · Kaito
+## 5.2.2 · Kaito
 
 - Fixed Linux Mint Cinnamon stacking so Nemo desktop icons remain visible above the animated wallpaper without cutouts.
 - Aligned the separate-display switch in native Linux settings and prevented mouse-wheel changes on sliders in the platform editors and settings.

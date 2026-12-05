@@ -1,6 +1,6 @@
-# WirePulse 5.2.1 Kaito
+# WirePulse 5.2.2 Kaito
 
-WirePulse 5.2.1 is a maintenance update for Windows, Linux and macOS.
+WirePulse 5.2.2 is a maintenance update for Windows, Linux and macOS.
 
 - Linux Mint Cinnamon now keeps Nemo desktop icons above the animated wallpaper without clipping or cutting out the background.
 - The separate-display switch in Linux settings has a consistent height and layout.
