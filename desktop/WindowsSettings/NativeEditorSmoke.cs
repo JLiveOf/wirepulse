@@ -46,7 +46,15 @@ sealed partial class NativeEditorShell {
    var bold=Controls<ToggleSwitch>(panelRoot).Single(c=>c.Header?.ToString()==L10n.Text("Negrita"));bold.IsOn=true;
    var animation=Controls<ComboBox>(panelRoot).Single(c=>c.ItemsSource is string[] names&&names.Contains("Máquina de escribir"));animation.SelectedItem="Máquina de escribir";await Task.Delay(120);await Drain();Apply(await Request(Command("editor-get")));
    Trace("Checking inline inspector");if(Controls<Expander>(panelRoot).Any())throw new Exception("Object settings must be visible without expanding controls");
-   var gradient=Controls<ToggleSwitch>(panelRoot).Single(c=>c.Header?.ToString()==L10n.Text("Activar gradiente"));gradient.IsOn=true;var gradientBox=Controls<StackPanel>(panelRoot).Single(c=>c.Name=="ObjectGradientControls");Controls<Slider>(gradientBox).Single().Value=90;await Task.Delay(120);await Drain();Apply(await Request(Command("editor-get")));
+   var gradient=Controls<ToggleSwitch>(panelRoot).Single(c=>c.Header?.ToString()==L10n.Text("Activar gradiente"));gradient.IsOn=true;var gradientBox=Controls<StackPanel>(panelRoot).Single(c=>c.Name=="ObjectGradientControls");Controls<Slider>(gradientBox).Single(c=>Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(c)==L10n.Text("Dirección del gradiente")).Value=90;
+   await Task.Delay(120);await Drain();
+   Controls<ToggleSwitch>(gradientBox).Single(c=>c.Header?.ToString()==L10n.Text("Animar gradiente")).IsOn=true;
+   Controls<ToggleSwitch>(gradientBox).Single(c=>c.Header?.ToString()==L10n.Text("Desplazamiento lineal")).IsOn=true;
+   Controls<Slider>(gradientBox).Single(c=>Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(c)==L10n.Text("Velocidad de animación")).Value=2;
+   await Task.Delay(120);await Drain();Apply(await Request(Command("editor-get")));
+   var motion=state["selected"]!["gradients"]!["color"]!;
+   if(motion["animated"]?.GetValue<bool>()!=true||motion["linearMotion"]?.GetValue<bool>()!=true||motion["speed"]?.GetValue<double>()!=2)
+    throw new Exception("Native gradient motion controls did not reach the renderer");
    if(state["selected"]!["textSize"]!.GetValue<double>()!=37||state["selected"]!["textBold"]!.GetValue<bool>()!=true||state["selected"]!["textAnimation"]!.GetValue<string>()!="typewriter"||state["selected"]!["gradients"]!["color"]!["enabled"]!.GetValue<bool>()!=true||state["selected"]!["gradients"]!["color"]!["angle"]!.GetValue<double>()!=90)throw new Exception("Native text formatting, animation or gradient controls did not reach the renderer");Pass("Native text formatting, animation and live gradient controls");Trace("Text snapshot begin");await SnapshotPanel(output+".text.png");Trace("Text snapshot end");await Send(Command("editor-select",id:orbId));
    await SnapshotPanel(output+".png");Pass("Native color, range and opacity controls render correctly");
   }catch(Exception ex){failure=ex.ToString();}

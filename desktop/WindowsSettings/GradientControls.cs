@@ -41,6 +41,8 @@ internal static class GradientControls
   var linear=new ToggleSwitch{Header=L10n.Text("Desplazamiento lineal"),IsOn=value["linearMotion"]?.GetValue<bool>()??false};
   var reverse=new ToggleSwitch{Header=L10n.Text("Invertir animación"),IsOn=value["reverse"]?.GetValue<bool>()??false};
   var speed=new WheelSafeSlider{Minimum=.1,Maximum=3,StepFrequency=.1,Value=value["speed"]?.GetValue<double>()??1};
+  Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(angle,L10n.Text("Dirección del gradiente"));
+  Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(speed,L10n.Text("Velocidad de animación"));
   if(!palette){rows.Children.Add(animate);rows.Children.Add(linear);rows.Children.Add(reverse);rows.Children.Add(new TextBlock{Text=L10n.Text("Velocidad de animación")});rows.Children.Add(speed);}
   animate.Toggled+=(_,_)=>{value["animated"]=animate.IsOn;Send();};
   linear.Toggled+=(_,_)=>{value["linearMotion"]=linear.IsOn;Send();};

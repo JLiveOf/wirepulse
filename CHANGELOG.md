@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.2.6 · Kaito
+## 5.2.7 · Kaito
 
 - Animate optional object gradients with rotation or linear drift, with adjustable speed and reverse direction.
 - Adjust animation speed on artwork and custom gradient backgrounds.
