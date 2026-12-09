@@ -1,0 +1,73 @@
+name: Publish Windows GIF hotfix
+on:
+  push:
+    branches: [hotfix/windows-5.2.5-gif]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-hotfix-5.2.5
+  cancel-in-progress: false
+jobs:
+  windows:
+    if: github.ref == 'refs/heads/hotfix/windows-5.2.5-gif'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build Windows and exercise native editor, graphics, audio and video
+        shell: pwsh
+        run: ./build-windows.ps1 -Test
+      - name: Native splash and system caption regression
+        shell: pwsh
+        run: |
+          $p=Start-Process ./publish/WirePulse.exe -ArgumentList '--experience-self-test' -Wait -PassThru -RedirectStandardOutput test-results/experience.log -RedirectStandardError test-results/experience.err
+          if($p.ExitCode -ne 0){Get-Content test-results/experience.err;Get-Content "$env:TEMP/WirePulse-settings-error.txt" -ErrorAction SilentlyContinue;throw 'Native experience test failed'}
+          if(!(Select-String -Path test-results/experience.log -Pattern 'PASS WinUI' -Quiet)){throw 'Native experience test did not complete'}
+      - name: Verify GIF rendering and playback
+        run: dotnet run --project tests/GifPerformance -c Release
+      - name: Package and validate installer
+        shell: pwsh
+        run: |
+          $version=(Get-Content ../VERSION -Raw).Trim()
+          python packaging/package.py win-x64 $version
+          if($LASTEXITCODE -ne 0){throw 'Packaging failed'}
+          ./packaging/windows/test-installer.ps1 -Installer "packages/WirePulse-$version-win-x64-Setup.exe" -Version $version
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-hotfix-packages
+          path: desktop/packages/*
+          if-no-files-found: error
+      - name: Collect native window diagnostics
+        if: always()
+        shell: pwsh
+        run: |
+          if(Test-Path "$env:TEMP/WirePulse-settings-error.txt"){Copy-Item "$env:TEMP/WirePulse-settings-error.txt" test-results/experience-native-error.txt}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: windows-hotfix-validation
+          path: |
+            desktop/test-results/
+          if-no-files-found: warn
+  publish:
+    needs: windows
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-hotfix-packages
+          path: packages
+      - name: Publish only Windows downloads and refreshed manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/publish-windows-gif-hotfix.py packages
