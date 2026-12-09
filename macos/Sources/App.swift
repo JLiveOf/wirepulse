@@ -41,9 +41,9 @@ background.layer?.backgroundColor=config.gradient("backgroundcolor").enabled ? N
   if imagePath != config.backgroundPath{imagePath=config.backgroundPath;background.load(imagePath)}
   suspend(suspended)
  }
- func showSplash(start:Double) {
+ func showSplash(start:Double,caption:String?=nil) {
   guard desktopSplash == nil, let root=window.contentView else {return}
-  let splash=DesktopSplashView(frame:root.bounds,start:start) { [weak self] in
+  let splash=DesktopSplashView(frame:root.bounds,start:start,caption:caption) { [weak self] in
    guard let self=self else {return}
    self.desktopSplash?.removeFromSuperview();self.desktopSplash=nil
    self.splashLegacyScene?.removeFromSuperview();self.splashLegacyScene=nil
@@ -129,15 +129,16 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   let initialSetup=WelcomeController.needsSetup()
   let needsNews=WelcomeController.needsNews(UpdateManager.newsIdentity)
   let presentWelcome = { [weak self] in
-   guard let self, initialSetup || needsNews else{return};self.welcome=WelcomeController(audio:self.audio,startup:self.startup,config:self.config,initialSetup:initialSetup,showNews:needsNews,skipIntro:true,onFinish:{[weak self] in let finished=self?.welcome?.finished==true;self?.welcome=nil;if self?.audio.requested==false{self?.audio.start()};if finished{Task{await UpdateManager.shared.check()}}})
+   guard let self, initialSetup || needsNews else{return};self.welcome=WelcomeController(audio:self.audio,startup:self.startup,config:self.config,initialSetup:initialSetup,showNews:needsNews,skipIntro:true,onLayoutChoice:initialSetup ? {[weak self] clean,tour in
+    guard let self else{return}
+    if tour{self.openEditor(self.config,tutorial:true,clean:clean)}
+    else if let layout=SceneDocument.startingLayout(clean:clean){self.config.scene=layout;self.config.backgroundPath=""}
+   }:nil,onFinish:{[weak self] in let finished=self?.welcome?.finished==true;self?.welcome=nil;if self?.audio.requested==false{self?.audio.start()};if finished{Task{await UpdateManager.shared.check()}}})
   }
   if !diagnostic && !surfaces.isEmpty && (initialSetup || WelcomeController.showOnStartup) {
    let start=ProcessInfo.processInfo.systemUptime
    splashStarted=start
-   if let url=Bundle.main.url(forResource:"Welcome",withExtension:"wav") {
-    splashSound=try? AVAudioPlayer(contentsOf:url)
-    splashSound?.play()
-   }
+   playSplashSound()
    surfaces.forEach{$0.showSplash(start:start)}
    DispatchQueue.main.asyncAfter(deadline:.now()+6.2){[weak self] in
     self?.splashStarted=nil;self?.splashSound=nil
@@ -148,16 +149,33 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   if CommandLine.arguments.contains("--edit-desktop") { DispatchQueue.main.asyncAfter(deadline:.now()+0.3){[weak self] in self?.editDesktop()} }
 
  }
- private func rebuild(){displayGeometry=currentDisplayGeometry();if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}}}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target,clean in self?.openEditor(target,tutorial:true,clean:clean)}))}}
+ private func playSplashSound(){
+  guard let url=Bundle.main.url(forResource:"Welcome",withExtension:"wav") else{return}
+  splashSound=try? AVAudioPlayer(contentsOf:url)
+  splashSound?.play()
+ }
+ private func rebuild(){displayGeometry=currentDisplayGeometry();if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}}}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target in self?.showTutorialGuide(target)}))}}
  private func profileFor(_ screen:NSScreen)->Configuration{let key=displayKey(screen);if let p=displayProfiles[key]{return p};let p=Configuration(profile:key,template:config);displayProfiles[key]=p;p.objectWillChange.sink{[weak self] _ in DispatchQueue.main.async{guard let self=self else{return};for surface in self.surfaces{surface.update(config:surface.config)}}}.store(in:&subscriptions);return p}
  func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool{showSettings();return true}
  @objc func showSettings(){
   if let welcome=welcome{NSApp.activate(ignoringOtherApps:true);welcome.window.makeKeyAndOrderFront(nil);return}
-  if settingsWindow==nil{let window=NSWindow(contentRect:NSRect(x:0,y:0,width:820,height:680),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false);window.title=L10n.text("WirePulse · Kaito · Ajustes");window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target,clean in self?.openEditor(target,tutorial:true,clean:clean)}));window.center();window.isReleasedWhenClosed=false;settingsWindow=window}
+  if settingsWindow==nil{let window=NSWindow(contentRect:NSRect(x:0,y:0,width:820,height:680),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false);window.title=L10n.text("WirePulse · Kaito · Ajustes");window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target in self?.showTutorialGuide(target)}));window.center();window.isReleasedWhenClosed=false;settingsWindow=window}
   NSApp.activate(ignoringOtherApps:true);settingsWindow?.makeKeyAndOrderFront(nil)
  }
+ private func showTutorialGuide(_ target:Configuration){
+  if let welcome{welcome.window.makeKeyAndOrderFront(nil);return}
+  welcome=WelcomeController(audio:audio,startup:startup,initialSetup:false,startWithLayout:true,onLayoutChoice:{[weak self] clean,tour in
+   if tour{self?.openEditor(target,tutorial:true,clean:clean)}
+  },onFinish:{[weak self] in self?.welcome=nil})
+ }
  @objc func editDesktop(){openEditor(config.independentDisplays ? profileFor(NSScreen.main ?? NSScreen.screens[0]):config)}
- func openEditor(_ target:Configuration,tutorial:Bool=false,clean:Bool=false){if welcome != nil{showSettings();return};if let editor=editorWindow,editor.isVisible{editor.makeKeyAndOrderFront(nil);return};let screen=NSScreen.screens.first{config.independentDisplays && displayProfiles[displayKey($0)] === target} ?? NSScreen.main ?? NSScreen.screens[0];surfaces.first(where:{displayKey($0.screen)==displayKey(screen)})?.suspend(true);let editor=SceneEditorWindow(screen:screen,config:target,mediaConfiguration:config,audio:audio,media:media,tutorial:tutorial,clean:clean);editorWindow=editor;updateSuspensions();editor.onFinish={[weak self] in self?.editorWindow=nil;self?.updateSuspensions()};NSApp.activate(ignoringOtherApps:true);editor.makeKeyAndOrderFront(nil);editor.enterEditingPresentation()}
+ func openEditor(_ target:Configuration,tutorial:Bool=false,clean:Bool=false){if welcome != nil{showSettings();return};if let editor=editorWindow,editor.isVisible{editor.makeKeyAndOrderFront(nil);return};let screen=NSScreen.screens.first{config.independentDisplays && displayProfiles[displayKey($0)] === target} ?? NSScreen.main ?? NSScreen.screens[0];surfaces.first(where:{displayKey($0.screen)==displayKey(screen)})?.suspend(true);let editor=SceneEditorWindow(screen:screen,config:target,mediaConfiguration:config,audio:audio,media:media,tutorial:tutorial,clean:clean);editorWindow=editor;updateSuspensions();editor.onFinish={[weak self] in self?.editorWindow=nil;self?.updateSuspensions()};editor.onTutorialCompleted={[weak self] in
+  guard let self,let surface=self.surfaces.first(where:{displayKey($0.screen)==displayKey(screen)}) else{return}
+  self.playSplashSound()
+  let player=self.splashSound
+  surface.showSplash(start:ProcessInfo.processInfo.systemUptime,caption:L10n.text("Buen trabajo, disfruta de WirePulse"))
+  DispatchQueue.main.asyncAfter(deadline:.now()+6.2){[weak self] in if self?.splashSound === player{self?.splashSound=nil}}
+ };NSApp.activate(ignoringOtherApps:true);editor.makeKeyAndOrderFront(nil);editor.enterEditingPresentation()}
  private func updateSuspensions(){let windows=(CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]]) ?? [];for surface in surfaces{let editing=editorWindow?.screen.map{displayKey($0)==displayKey(surface.screen)} ?? false;surface.suspensionReason=sessionSuspended ? "sesión suspendida":editing ? "editor de escritorio":DisplayPolicy.reason(screen:surface.screen,config:surface.config,windows:windows);surface.suspend(!surface.suspensionReason.isEmpty)}}
  @objc func toggleAnimation(){config.paused.toggle();for profile in displayProfiles.values{profile.paused=config.paused}}
  @objc func restartAudio(){audio.start()}

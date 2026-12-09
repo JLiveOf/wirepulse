@@ -10,11 +10,19 @@ internal sealed class DesktopSplash : Control, IDisposable
 {
     readonly Bitmap logo = new(Path.Combine(AppContext.BaseDirectory,"Assets","WirePulse.png"));
     double elapsed;
-    public DesktopSplash() => IsHitTestVisible=false;
+    readonly string caption;
+    public DesktopSplash(string? caption=null)
+    {
+        this.caption=caption??"WirePulse";
+        IsMessage=caption!=null;
+        IsHitTestVisible=false;
+    }
+    internal bool IsMessage{get;}
 
-    internal static Rect Area(Size viewport)
+    internal static Rect Area(Size viewport,bool message=false)
     {
         double logoSize=Math.Min(148,Math.Min(viewport.Width,viewport.Height)*.22);
+        if(message){double width=Math.Min(viewport.Width*.9,900);return new Rect((viewport.Width-width)/2,(viewport.Height-logoSize)/2,width,logoSize);}
         return new Rect((viewport.Width-logoSize*2.5)/2,(viewport.Height-logoSize*1.8)/2,logoSize*2.5,logoSize*1.8);
     }
 
@@ -22,16 +30,19 @@ internal sealed class DesktopSplash : Control, IDisposable
 
     public override void Render(DrawingContext canvas)
     {
-        var area=Area(Bounds.Size);
+        var area=Area(Bounds.Size,IsMessage);
         if(area.Width<1)return;
         double size=area.Width/2.5;
         double reveal=Math.Clamp(elapsed/(WelcomeWindow.IntroDuration*.5),0,1);
         double opacity=Math.Clamp(elapsed/.32,0,1)*Math.Clamp((WelcomeWindow.IntroDuration-elapsed)/.35,0,1);
         using var fade=canvas.PushOpacity(opacity);
-        canvas.DrawImage(logo,new Rect(area.Center.X-size/2,area.Y+size*.04,size,size));
-        var title=new FormattedText("WirePulse",CultureInfo.InvariantCulture,FlowDirection.LeftToRight,
-            new Typeface("Inter",FontStyle.Normal,FontWeight.Bold),size*.325,Brushes.White);
-        var pos=new Point(area.Center.X-title.Width/2,area.Y+size*1.24);
+        if(!IsMessage)canvas.DrawImage(logo,new Rect(area.Center.X-size/2,area.Y+size*.04,size,size));
+        var face=new Typeface("Inter",FontStyle.Normal,FontWeight.Bold);
+        double fontSize=IsMessage?Math.Min(48,area.Width*.07):size*.325;
+        var title=new FormattedText(caption,CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,face,fontSize,Brushes.White);
+        if(IsMessage&&title.Width>area.Width)
+            title=new FormattedText(caption,CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,face,fontSize*area.Width/title.Width,Brushes.White);
+        var pos=new Point(area.Center.X-title.Width/2,IsMessage?area.Center.Y-title.Height/2:area.Y+size*1.24);
         if(reveal>=1){canvas.DrawText(title,pos);return;}
         if(reveal<=0)return;
         double edge=reveal*1.4-.2;

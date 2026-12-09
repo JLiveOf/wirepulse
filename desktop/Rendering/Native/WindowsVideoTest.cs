@@ -13,6 +13,7 @@ internal static class WindowsVideoTest {
   if(Program.Args.Contains("--mov-fallback")){RunMov(life);return;}
   if(Program.Args.Contains("--stress-disposal")){RunLifecycle(life);return;}
   string path=Program.Option("--background-fixture")??throw new ArgumentException("Missing --background-fixture");
+  if(Program.Args.Contains("--reset-video-test")){RunReset(life,path);return;}
   var player=new NativeVideoControl(Path.GetFullPath(path));
   var window=new Window{Title="WirePulse · prueba de vídeo Windows",Width=960,Height=540,Content=player,ShowActivated=false};
   var watch=new Stopwatch();var startup=Stopwatch.StartNew();bool startupFailed=false;long requests=0,pauseStart=-1,pauseEnd=-1;double cpuStart=Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds;
@@ -35,6 +36,28 @@ internal static class WindowsVideoTest {
    window.Close();life.Shutdown(valid?0:1);
   };
   life.Exit+=(_,_)=>{timer.Stop();player.Dispose();};window.Show();timer.Start();
+ }
+ static void RunReset(IClassicDesktopStyleApplicationLifetime life,string fixture){
+  string folder=Directory.CreateTempSubdirectory("wirepulse-video-reset-").FullName;
+  string file=Path.Combine(folder,Path.GetFileName(fixture));File.Copy(fixture,file);
+  var player=new NativeVideoControl(file);
+  var window=new Window{Title="WirePulse video reset test",Width=640,Height=360,Content=player,ShowActivated=false};
+  var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(20)};
+  var elapsed=Stopwatch.StartNew();
+  timer.Tick+=async(_,_)=>{
+   player.Advance(elapsed.Elapsed.TotalSeconds,false);
+   if(player.DecodedFrames==0&&elapsed.Elapsed.TotalSeconds<25)return;
+   timer.Stop();
+   long frames=player.DecodedFrames;
+   window.Close();player.Dispose();
+   string? error=null;
+   try{await Task.Run(()=>App.RemoveResetFolder(folder));}
+   catch(Exception failure){error=failure.Message;}
+   bool valid=frames>0&&!Directory.Exists(folder);
+   File.WriteAllText(Program.Option("--probe-output")??"video-reset.json",JsonSerializer.Serialize(new{valid,frames,error}));
+   life.Shutdown(valid?0:1);
+  };
+  window.Show();timer.Start();
  }
  static void RunMov(IClassicDesktopStyleApplicationLifetime life)
  {

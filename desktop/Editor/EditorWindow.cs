@@ -15,8 +15,7 @@ public sealed partial class EditorWindow:Window {
  readonly Settings original,draft;readonly WallpaperView preview;readonly EditorCanvas canvas;readonly ListBox objects=new(){MinHeight=120,MaxHeight=230};readonly StackPanel properties=new(){Spacing=10};readonly Border inspector;readonly Stack<string> undo=[],redo=[];readonly string initial;string? dragBefore;bool updating,finished;string? layerDrag;Border? dropIndicator;bool previewActive=true;readonly FramePacer previewPacer=new();double previewHz,lastHzRead;PixelRect previewScreen;
  SceneDocument Document=>draft.Scene!;SceneItem? Selected=>Document.Items.FirstOrDefault(x=>x.Id==canvas.SelectedId);
  public EditorWindow(Settings settings,Spectrum spectrum,MediaService media,PixelRect screen,double scaling,string display,string? selected=null,bool tutorial=false,bool clean=false){tutorialActive=tutorial;original=settings;previewScreen=screen;draft=settings.Preview();var viewport=new Size(screen.Width/scaling,screen.Height/scaling);if(tutorial){
-    draft.Scene=SceneDocument.CreateDefault();
-    if(clean)draft.Scene.Items.RemoveAll(item=>item.Kind is not ("background" or "spectrum"));
+    draft.Scene=SceneDocument.StartingLayout(clean);
     draft.Values["backgroundimage"]=JsonValue.Create("");
   }else draft.Scene??=SceneDocument.Migrate(settings,viewport);initial=Snapshot();Title=L10n.Text("WirePulse · Editar escritorio · ")+display;WindowDecorations=WindowDecorations.None;ShowInTaskbar=false;Topmost=true;CanResize=false;Position=screen.Position;Width=viewport.Width;Height=viewport.Height;Background=Brushes.Black;
   windowsScreen=screen;windowsScaling=scaling;windowsOriginalSnapshot=JsonSerializer.Serialize(original.Scene);useWindowsEditor=OperatingSystem.IsWindows()?File.Exists(Path.Combine(AppContext.BaseDirectory,"WindowsSettings","WirePulse.Settings.exe")):OperatingSystem.IsLinux()&&LinuxSettingsHost.Available;Topmost=OperatingSystem.IsWindows();
@@ -28,9 +27,14 @@ inspector.IsVisible=!useWindowsEditor;
 dock.IsVisible=!useWindowsEditor;
 if(tutorial&&!useWindowsEditor){
   var hint=new TextBlock{TextWrapping=TextWrapping.Wrap,Width=286};
-  void UpdateHint()=>hint.Text=L10n.Text(TutorialHasOrb?TutorialSave:TutorialAdd);
+  var orbProperties=new Button{Content=L10n.Text("Ver propiedades del orbe"),IsVisible=false};
+  orbProperties.Click+=(_,_)=>{if(TutorialOrb is {} orb){inspector.IsVisible=true;Select(orb.Id);}};
+  void UpdateHint(){
+   orbProperties.IsVisible=TutorialHasOrb;
+   hint.Text=L10n.Text(TutorialHasOrb?"En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.":TutorialAdd);
+  }
   UpdateHint();
-  var guide=new StackPanel{Spacing=8,Children={new TextBlock{Text=L10n.Text("Añade tu primer orbe"),FontSize=21,FontWeight=FontWeight.Bold},hint}};
+  var guide=new StackPanel{Spacing=8,Children={new TextBlock{Text=L10n.Text("Añade tu primer orbe"),FontSize=21,FontWeight=FontWeight.Bold},hint,orbProperties}};
   var card=new Border{Margin=new Thickness(18),Padding=new Thickness(16),CornerRadius=new CornerRadius(14),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Background=new SolidColorBrush(Color.Parse("#f21a202b")),Child=guide};
   Button(guide,"Cerrar guía",()=>card.IsVisible=false);
   root.Children.Add(card);
@@ -189,6 +193,6 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
  void Keys(object? sender,KeyEventArgs e){if(e.Source is Avalonia.Visual source&&(source is TextBox or NumericUpDown||Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(source).Any(x=>x is TextBox or NumericUpDown)))return;bool control=e.KeyModifiers.HasFlag(KeyModifiers.Control);
 if(useWindowsEditor&&e.Key==Key.Escape){windowsCloseRequested=true;e.Handled=true;return;}
 if(e.Key==Key.Escape){Finish(false);e.Handled=true;return;}if(control&&e.Key==Key.S){Finish(true);e.Handled=true;}else if(control&&e.Key==Key.D){Duplicate();e.Handled=true;}else if(control&&e.Key==Key.Z){History(undo,redo);e.Handled=true;}else if(control&&e.Key==Key.Y){History(redo,undo);e.Handled=true;}else if(e.Key is Key.Delete or Key.Back){Delete();e.Handled=true;}else if(Selected is{Locked:false} item&&e.Key is Key.Left or Key.Right or Key.Up or Key.Down){Checkpoint();double step=e.KeyModifiers.HasFlag(KeyModifiers.Shift)?10:1;var delta=e.Key switch{Key.Left=>new Vector(-step,0),Key.Right=>new Vector(step,0),Key.Up=>new Vector(0,-step),_=>new Vector(0,step)};item.SetBounds(item.Bounds(canvas.Bounds.Size).Translate(delta),canvas.Bounds.Size);Changed();e.Handled=true;}}
- async void Finish(bool save){if(finished)return;if(!save&&initial!=Snapshot()){var confirm=new Window{Title=L10n.Text("Descartar cambios"),Width=360,Height=170,WindowStartupLocation=WindowStartupLocation.CenterOwner,CanResize=false};var p=new StackPanel{Margin=new Thickness(20),Spacing=12};p.Children.Add(new TextBlock{Text=L10n.Text("¿Descartar los cambios de este diseño?"),TextWrapping=TextWrapping.Wrap});var buttons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};Button(buttons,"Seguir editando",()=>confirm.Close(false));Button(buttons,"Descartar",()=>confirm.Close(true));p.Children.Add(buttons);confirm.Content=p;if(!await confirm.ShowDialog<bool>(this))return;}finished=true;if(save){original.Scene=Document.Clone();original.Values["backgroundimage"]=JsonValue.Create("");original.EditorSnap=canvas.Snapping;original.Save();}Close();}
+ async void Finish(bool save){if(finished)return;if(!save&&initial!=Snapshot()){var confirm=new Window{Title=L10n.Text("Descartar cambios"),Width=360,Height=170,WindowStartupLocation=WindowStartupLocation.CenterOwner,CanResize=false};var p=new StackPanel{Margin=new Thickness(20),Spacing=12};p.Children.Add(new TextBlock{Text=L10n.Text("¿Descartar los cambios de este diseño?"),TextWrapping=TextWrapping.Wrap});var buttons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};Button(buttons,"Seguir editando",()=>confirm.Close(false));Button(buttons,"Descartar",()=>confirm.Close(true));p.Children.Add(buttons);confirm.Content=p;if(!await confirm.ShowDialog<bool>(this))return;}finished=true;if(save){original.Scene=Document.Clone();original.Values["backgroundimage"]=JsonValue.Create("");original.EditorSnap=canvas.Snapping;original.Save();TutorialCompleted=TutorialHasOrb;}Close();}
  async Task Message(string title,string message){var dialog=new Window{Title=L10n.Text(title),Width=440,Height=200,WindowStartupLocation=WindowStartupLocation.CenterOwner};var p=new StackPanel{Margin=new Thickness(20),Spacing=14};p.Children.Add(new TextBlock{Text=L10n.Text(message),TextWrapping=TextWrapping.Wrap});Button(p,"Aceptar",()=>dialog.Close());dialog.Content=p;await dialog.ShowDialog(this);}
 }

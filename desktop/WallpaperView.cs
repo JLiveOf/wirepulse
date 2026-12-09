@@ -14,11 +14,11 @@ public sealed class WallpaperView : Panel, IDisposable
     SceneItem? sceneVisual;
     DesktopSplash? splash;
     public bool SplashActive=>splash!=null;
-    public void SetDesktopSplash(double? elapsed)
+    public void SetDesktopSplash(double? elapsed,string? caption=null)
     {
         if(elapsed.HasValue)
         {
-            if(splash==null){splash=new();Children.Insert(Children.IndexOf(presentation),splash);UpdateScene();}
+            if(splash==null){splash=new(caption);Children.Insert(Children.IndexOf(presentation),splash);UpdateScene();}
             splash.Advance(elapsed.Value);
         }
         else if(splash!=null){Children.Remove(splash);splash.Dispose();splash=null;UpdateScene();}animation.InvalidateVisual();card.InvalidateVisual();clock.InvalidateVisual();
@@ -27,7 +27,7 @@ public sealed class WallpaperView : Panel, IDisposable
     {
         if(splash==null)return options;
         double w=Bounds.Width,h=Bounds.Height,rad=h*options.Radius/100*(1+options.Pulse);
-        var center=DesktopSplash.Area(Bounds.Size);
+        var center=DesktopSplash.Area(Bounds.Size,splash.IsMessage);
         var orb=new Rect(w*options.X/100-rad,h*options.Y/100-rad,2*rad,2*rad);
         var spectrum=new Rect(w*options.SpectrumX/100,h*options.SpectrumY/100,w*options.SpectrumW/100,h*options.SpectrumH/100);
         return options with{Sphere=options.Sphere&&!orb.Intersects(center),Spectrum=options.Spectrum&&!spectrum.Intersects(center)};
@@ -98,7 +98,7 @@ public sealed class WallpaperView : Panel, IDisposable
 #endif
     }
     void ConfigurationChanged() { if (disposed) return; options = ReadVisualOptions();if(!transparent)mediaBackdrop.SetSource(settings.Scene==null?settings.Text("backgroundimage"):"");dimmer.InvalidateVisual();UpdateScene(); textCache.Clear();clockText=null;clock.InvalidateVisual(); backdrop.InvalidateVisual(); animation.InvalidateVisual(); card.InvalidateVisual(); }
-    void UpdateScene(){bool active=settings.Scene!=null;animation.IsVisible=card.IsVisible=clock.IsVisible=!active;if(active){if(sceneLayer==null){sceneLayer=new SceneLayer(settings,spectrum,media);Children.Insert(Children.IndexOf((Control?)splash??presentation),sceneLayer);}else sceneLayer.Refresh();sceneLayer.SplashVisibility(splash!=null);}else if(sceneLayer!=null){Children.Remove(sceneLayer);sceneLayer.Dispose();sceneLayer=null;}UpdateNative();}
+    void UpdateScene(){bool active=settings.Scene!=null;animation.IsVisible=card.IsVisible=clock.IsVisible=!active;if(active){if(sceneLayer==null){sceneLayer=new SceneLayer(settings,spectrum,media);Children.Insert(Children.IndexOf((Control?)splash??presentation),sceneLayer);}else sceneLayer.Refresh();sceneLayer.SplashVisibility(splash!=null,splash?.IsMessage==true);}else if(sceneLayer!=null){Children.Remove(sceneLayer);sceneLayer.Dispose();sceneLayer=null;}UpdateNative();}
     void UpdateNative(){
 #if WINDOWS
         if(native!=null){native.IsVisible=settings.Scene==null&&!RequiresSkia;animation.IsVisible=settings.Scene==null&&(!native.Ready || RequiresSkia);}
@@ -145,7 +145,7 @@ public sealed class WallpaperView : Panel, IDisposable
         double y = Math.Clamp(Bounds.Height * settings.N("clockY") / 100 - clockText.Height / 2, 0,
             Math.Max(0, Bounds.Height - clockText.Height));
         var origin = new Point(x, y);
-        if (splash != null && new Rect(x, y, clockText.Width, clockText.Height).Intersects(DesktopSplash.Area(Bounds.Size))) return;
+        if (splash != null && new Rect(x, y, clockText.Width, clockText.Height).Intersects(DesktopSplash.Area(Bounds.Size,splash.IsMessage))) return;
 
         if (blink)
         {
@@ -178,7 +178,7 @@ public sealed class WallpaperView : Panel, IDisposable
         double lineY=h*.76,lineW=Math.Max(1,w-pad*2),progress=t.Duration>0?Math.Clamp(t.Elapsed/t.Duration,0,1):0,lineH=Math.Max(2,h*.025);c.DrawRectangle(Brush("#44ffffff"),null,new Rect(pad,lineY,lineW,lineH),2,2);if(progress>0)c.DrawRectangle(settings.Gradient("accent").Brush(settings.Text("accent"),new Size(w,h)),null,new Rect(pad,lineY,lineW*progress,lineH),2,2);string Stamp(double a)=>$"{(int)Math.Max(0,a)/60}:{(int)Math.Max(0,a)%60:00}";Text(c,Stamp(t.Elapsed),pad,lineY+lineH+3,lineW/2,font,Brush("#99ffffff"));Text(c,t.Duration>0?"−"+Stamp(t.Duration-t.Elapsed):"—",pad+lineW/2,lineY+lineH+3,lineW/2,font,Brush("#99ffffff"),right:true);
     }
     void CardLegacy(DrawingContext c,double w,double h,bool local){
-        var t = media.Current; var scale = settings.N("cardscale"); double width = Math.Min(850, Math.Max(260, w * .44)) * scale, height = Math.Max(130, h * .21) * scale, x = settings.TopCentered ? (w - width) / 2 : w * settings.N("cardX") / 100, y = settings.TopCentered ? h * settings.TopMargin / 100 : h - h * settings.N("cardY") / 100 - height, pad = Math.Max(12, w * .015 * scale), art = Math.Max(46, h * .10 * scale);if(local){x=0;y=0;} if(splash!=null&&new Rect(x,y,width,height).Intersects(DesktopSplash.Area(Bounds.Size)))return; c.DrawRectangle(Brush("#ee1d2024"), new Pen(Brush("#55ffffff"), 1), new Rect(x, y, width, height), h * .033 * scale, h * .033 * scale);
+        var t = media.Current; var scale = settings.N("cardscale"); double width = Math.Min(850, Math.Max(260, w * .44)) * scale, height = Math.Max(130, h * .21) * scale, x = settings.TopCentered ? (w - width) / 2 : w * settings.N("cardX") / 100, y = settings.TopCentered ? h * settings.TopMargin / 100 : h - h * settings.N("cardY") / 100 - height, pad = Math.Max(12, w * .015 * scale), art = Math.Max(46, h * .10 * scale);if(local){x=0;y=0;} if(splash!=null&&new Rect(x,y,width,height).Intersects(DesktopSplash.Area(Bounds.Size,splash.IsMessage)))return; c.DrawRectangle(Brush("#ee1d2024"), new Pen(Brush("#55ffffff"), 1), new Rect(x, y, width, height), h * .033 * scale, h * .033 * scale);
         UpdateArtwork(t); var imageRect = new Rect(x + pad, y + pad, art, art); if (cover != null) { using (c.PushClip(new RoundedRect(imageRect, art * .2))) DrawCover(c, cover, imageRect); } else { c.DrawRectangle(Brush("#554a3d50"), null, imageRect, art * .2, art * .2); Text(c, "♫", imageRect.X + art * .3, imageRect.Y + art * .1, art, art * .5); }
         double textX = x + pad + art + pad, gap = pad, tagWidth = Math.Min(width * .34, Math.Max(50, ProviderWidth(t.Provider, Math.Max(9, h * .016 * scale)) + 18)); Text(c, t.Title.Length > 0 ? t.Title : L10n.Text("Audio del sistema"), textX, y + pad, width - (textX - x) - tagWidth - pad * 2, Math.Max(13, h * .027 * scale), bold: true); Text(c, t.Artist.Length > 0 ? t.Artist : "WirePulse", textX, y + pad + h * .033 * scale, width - (textX - x) - tagWidth - pad * 2, Math.Max(11, h * .0225 * scale), Brush("#ccffffff")); Text(c, t.Album, textX, y + pad + h * .063 * scale, width - (textX - x) - pad, Math.Max(10, h * .019 * scale), Brush("#99ffffff")); ProviderTag(c,t.Provider=="Audio del sistema"?L10n.Text(t.Provider):t.Provider,new Rect(x+width-pad-tagWidth,y+pad+art*.3,tagWidth,Math.Max(20,h*.028*scale)),Math.Max(9,h*.016*scale));
         double lineY = y + height - pad - Math.Max(13, h * .019 * scale) - 12, lineW = width - pad * 2; var progress = t.Duration > 0 ? t.Elapsed / t.Duration : 0; c.DrawRectangle(Brush("#44ffffff"), null, new Rect(x + pad, lineY, lineW, 4 * scale), 2, 2); if (progress > 0) c.DrawRectangle(settings.Gradient("accent").Brush(settings.Text("accent"),new Size(w,h)), null, new Rect(x + pad, lineY, lineW * progress, 4 * scale), 2, 2); string Stamp(double a) => $"{(int)Math.Max(0, a) / 60}:{(int)Math.Max(0, a) % 60:00}"; Text(c, Stamp(t.Elapsed), x + pad, lineY + 8, lineW / 2, Math.Max(10, h * .019 * scale), Brush("#99ffffff")); Text(c, t.Duration > 0 ? "−" + Stamp(t.Duration - t.Elapsed) : "—", x + pad + lineW / 2, lineY + 8, lineW / 2, Math.Max(10, h * .019 * scale), Brush("#99ffffff"), right:true);

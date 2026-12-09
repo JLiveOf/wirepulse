@@ -9,11 +9,12 @@ namespace WirePulse;
 
 public sealed partial class EditorWindow {
  internal const string TutorialAdd="Abre «Añadir» en la barra inferior y elige «Orbe».";
- internal const string TutorialSave="Arrastra el orbe para colocarlo y pulsa «Guardar diseño».";
  readonly bool tutorialActive;
  readonly HashSet<string> tutorialOrbIds=[];
  Action? tutorialChanged;
- bool TutorialHasOrb=>Document.Items.Any(item=>tutorialOrbIds.Contains(item.Id));
+ SceneItem? TutorialOrb=>Document.Items.LastOrDefault(item=>tutorialOrbIds.Contains(item.Id));
+ bool TutorialHasOrb=>TutorialOrb!=null;
+ internal bool TutorialCompleted{get;private set;}
  void TrackTutorialOrb(SceneItem item){if(tutorialActive&&item.Kind=="orb")tutorialOrbIds.Add(item.Id);}
  bool useWindowsEditor,windowsCloseRequested;int windowsInspectorRevision;PixelRect windowsScreen;double windowsScaling;string? windowsGesture;string windowsOriginalSnapshot="";
  readonly FramePacer windowsPreviewPacer=new();bool windowsPreviewActive=true;double windowsPreviewHz,windowsPreviewRead;
@@ -38,6 +39,7 @@ public sealed partial class EditorWindow {
    case "editor-get":break;
    case "editor-media-source":{if(item?.Kind!="card")throw new ArgumentException("Selecciona la tarjeta musical");string source=request["value"]!.GetValue<string>();if(source is not ("Automático" or "Ninguno" or "Apple Music" or "Spotify" or "Cider"))throw new ArgumentException("Proveedor desconocido");original.MediaSource=source;original.Save();draft.MediaSource=source;break;}
    case "editor-test-focus":if(Program.Option("--winui-editor-test-output")==null)throw new InvalidOperationException("Solo para pruebas");Activate();break;
+   case "editor-tutorial-orb":if(TutorialOrb is {} orb){canvas.SelectedId=orb.Id;RefreshList();Inspector();canvas.InvalidateVisual();}break;
    case "editor-select":canvas.SelectedId=id;RefreshList();Inspector();canvas.InvalidateVisual();windowsGesture=null;break;
    case "editor-gradient":{if(item==null)throw new InvalidOperationException("Selecciona un objeto");string key=request["key"]!.GetValue<string>();if(key!="color"&&!draft.Specs.Any(s=>s.Key==key&&s.Kind=="color"))throw new ArgumentException("Propiedad desconocida");var gradient=request["value"]!.Deserialize<GradientSpec>(WindowsJson)?.Clean()??new();WindowsCheckpoint(request);item.Gradients[key]=gradient;Changed();break;}
    case "editor-style":{
@@ -106,7 +108,7 @@ public sealed partial class EditorWindow {
     var added=SceneDocument.New(kind,canvas.Bounds.Size,draft);if(asset!=null){added.Asset=asset;added.Name=Path.GetFileNameWithoutExtension(asset);if(kind=="image"){using var image=new ImageFrames(asset);added.Height=Math.Min(1,added.Width*canvas.Bounds.Width*image.Height/image.Width/canvas.Bounds.Height);added.Width=added.Height*canvas.Bounds.Height*image.Width/image.Height/canvas.Bounds.Width;}}
     Checkpoint();if(added.IsBackground)Document.Items.Insert(0,added);else Document.Items.Add(added);canvas.SelectedId=added.Id;TrackTutorialOrb(added);Changed(true);Inspector();break;
    }
-   case "editor-save":finished=true;original.Scene=Document.Clone();original.Values["backgroundimage"]=JsonValue.Create("");original.EditorSnap=canvas.Snapping;original.Save();Close();break;
+   case "editor-save":finished=true;original.Scene=Document.Clone();original.Values["backgroundimage"]=JsonValue.Create("");original.EditorSnap=canvas.Snapping;original.Save();TutorialCompleted=TutorialHasOrb;Close();break;
    case "editor-discard":finished=true;Close();break;
    case "editor-continue":windowsCloseRequested=false;break;
    default:throw new ArgumentException("Acción del editor desconocida");

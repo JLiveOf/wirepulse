@@ -30,21 +30,55 @@ public sealed partial class App {
   }
  }
 
- internal void ResetEverything()
+ bool resettingEverything;
+
+ internal async Task ResetEverything()
  {
-  if(editor!=null||welcome!=null||welcomePending)
+  if(resettingEverything||editor!=null||welcome!=null||welcomePending)
    throw new InvalidOperationException(L10n.Text("Guarda o cancela el editor antes de restablecer WirePulse."));
-  var registration=new StartupRegistration();
-  if(OperatingSystem.IsWindows())registration.RemoveOwned();
-  else if(registration.Enabled)registration.SetEnabled(false);
+
   var folder=Path.GetFullPath(Settings.Folder);
   var expected=Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"WirePulse"));
   if(!string.Equals(folder,expected,StringComparison.Ordinal))throw new IOException("Unexpected WirePulse settings path.");
-  if(Directory.Exists(folder))Directory.Delete(folder,recursive:true);
+
+  resettingEverything=true;
+  try{
+   CloseWalls();
+   await Task.Run(()=>RemoveResetFolder(folder));
+  }catch{
+   resettingEverything=false;
+   CreateWalls();
+   throw;
+  }
+
   settings.Ephemeral=true;
-  foreach(var profile in available.Values)profile.Ephemeral=true;
+  foreach(var profile in profiles.Values)profile.Ephemeral=true;
+  try{
+   var registration=new StartupRegistration();
+   if(OperatingSystem.IsWindows())registration.RemoveOwned();
+   else if(registration.Enabled)registration.SetEnabled(false);
+  }catch(Exception error){System.Diagnostics.Trace.WriteLine(error);}
   Program.RestartRequested=true;
   DispatcherTimer.RunOnce(()=>(ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown(),TimeSpan.FromMilliseconds(250));
+ }
+
+ internal static async Task RemoveResetFolder(string folder)
+ {
+  // Native video disposal drains its last GPU frame asynchronously. Retry from a worker
+  // so the UI dispatcher can finish shutdown and Media Foundation can release the file.
+  for(int attempt=0;;attempt++){
+   try{
+    if(Directory.Exists(folder))Directory.Delete(folder,recursive:true);
+    return;
+   }catch(IOException error) when(OperatingSystem.IsWindows() && (error.HResult & 0xFFFF) is 32 or 33 && attempt<30){
+    await Task.Delay(100).ConfigureAwait(false);
+   }
+  }
+ }
+
+ async Task<JsonNode> ResetEverythingRequest(){
+  await ResetEverything();
+  return new JsonObject{["restarting"]=true};
  }
 
  JsonNode WindowsSettingsRequest(JsonObject request){
@@ -82,9 +116,9 @@ public sealed partial class App {
    case "layout-snapshot":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de exportar.");return JsonSerializer.SerializeToNode(LayoutPackage.Create(target,wallSize()),LayoutPackage.Json)!;
    case "layout-apply":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de importar.");request["layout"]!.Deserialize<LayoutPackage>(LayoutPackage.Json)!.Apply(target);break;
    case "edit":ShowEditor(target,null);break;
+   case "tutorial-guide":if(!ShowNativeExperience(false,false,target))ShowFallbackGuide(target);break;
    case "tutorial":ShowEditor(target,null,true,request["value"]?.GetValue<bool>()==true);break;
    case "reset-preferences":ResetSettingsOnly(request["category"]?.GetValue<string>());break;
-   case "reset-complete":ResetEverything();break;
    case "startup-priority":new StartupRegistration().SetPriority(request["value"]!.GetValue<bool>());settings.StartupAsked=true;settings.Save();break;
    case "startup":new StartupRegistration().SetEnabled(request["value"]!.GetValue<bool>());settings.StartupAsked=true;settings.Save();break;
    case "pause":settings.Paused=request["value"]!.GetValue<bool>();foreach(var p in profiles.Values)p.Paused=settings.Paused;break;

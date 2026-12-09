@@ -73,6 +73,28 @@ public sealed partial class App : Application
     void OfferPendingUpdate(){if(welcomePending||welcome!=null||pendingUpdate==null||updatePrompt!=null||editor!=null||ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime life||life.Windows.OfType<StartupPrompt>().Any(w=>w.IsVisible))return;var release=pendingUpdate;pendingUpdate=null;
 if(ShowNativeUpdate(release))return;
 updatePrompt=new UpdatePrompt(release,()=>life.Shutdown());updatePrompt.Closed+=(_,_)=>updatePrompt=null;updatePrompt.Show();}
+    void ShowTutorialCompletion(PixelRect screen)
+    {
+        if(quitting||splashTimer!=null)return;
+        var view=walls.FirstOrDefault(w=>w.Bounds==screen)?.View;
+        if(view==null)return;
+        string caption=L10n.Text("Buen trabajo, disfruta de WirePulse");
+        var elapsed=Stopwatch.StartNew();
+        splashSound=new();splashSound.Play();
+        view.SetDesktopSplash(0,caption);
+        splashTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(16)};
+        splashTimer.Tick+=(_,_)=>{
+            if(walls.Any(w=>ReferenceEquals(w.View,view))&&elapsed.Elapsed.TotalSeconds<WelcomeWindow.IntroDuration)
+            {
+                view.SetDesktopSplash(elapsed.Elapsed.TotalSeconds,caption);
+                return;
+            }
+            splashTimer.Stop();splashTimer=null;splashSound?.Dispose();splashSound=null;
+            if(walls.Any(w=>ReferenceEquals(w.View,view)))view.SetDesktopSplash(null);
+        };
+        splashTimer.Start();
+    }
+
     void QueueWelcome(bool initialSetup,bool news)
     {
         welcomePending=true;
@@ -97,9 +119,19 @@ updatePrompt=new UpdatePrompt(release,()=>life.Shutdown());updatePrompt.Closed+=
         if(ShowNativeExperience(false,true))return;
         welcome=new WelcomeWindow(false,false,true,"stable",(_,_,_,_,_,_)=>null,initialSetup:false,showNews:true,skipIntro:true);welcome.Closed+=(_,_)=>welcome=null;welcome.Show();welcome.ShowNews(false);welcome.Activate();
     }
+    internal void ShowFallbackGuide(Settings target){
+        if(welcome!=null){welcome.Activate();return;}
+        var guide=new WelcomeWindow(false,false,true,"stable",(_,_,_,_,_,_)=>null,
+            initialSetup:false,preferences:welcomeState,startWithLayout:true,
+            onLayoutChoice:(clean,tour)=>Dispatcher.UIThread.Post(()=>CompleteLayoutChoice(target,clean,tour,false)));
+        welcome=guide;
+        guide.Closed+=(_,_)=>welcome=null;
+        guide.Show();
+        guide.Activate();
+    }
     void ShowWelcome(bool initialSetup=true){
         if(ShowNativeExperience(initialSetup,welcomeState.NeedsNews(UpdateService.NewsIdentity)))return;
-bool showingNews=welcomeState.NeedsNews(UpdateService.NewsIdentity);var registration=new StartupRegistration();welcome=new WelcomeWindow(registration.Enabled,registration.PriorityEnabled,UpdateService.Current.Preferences.Automatic,UpdateService.Current.Preferences.Channel,(enabled,priority,automatic,channel,pauseFullscreen,pauseMaximized)=>{try{if(enabled&&priority)registration.SetPriority(true);else registration.SetEnabled(enabled);UpdateService.Current.Configure(channel:channel,automatic:automatic);settings.SuspendFullscreen=pauseFullscreen;settings.SuspendMaximized=pauseMaximized;settings.StartupAsked=true;settings.Save();return null;}catch(Exception e){return "No se pudieron guardar los ajustes iniciales: "+e.Message;}},initialSetup:initialSetup,showOnStartup:welcomeState.ShowOnStartup,saveSplash:value=>{welcomeState.ShowOnStartup=value;welcomeState.Complete(UpdateService.InstalledVersion);},showNews:showingNews,acknowledgeNews:()=>welcomeState.CompleteNews(UpdateService.NewsIdentity),skipIntro:true,pauseFullscreen:settings.SuspendFullscreen,pauseMaximized:settings.SuspendMaximized);welcome.Closed+=(_,_)=>{bool done=welcome?.Configured==true;welcome=null;if(done){_=UpdateService.Current.CheckAsync();}else if(!initialSetup&&!showingNews&&!Program.Args.Contains("--no-settings")&&!Program.Args.Contains("--autostart"))ShowSettings();OfferPendingUpdate();};welcome.Show();welcome.Activate();}
+bool showingNews=welcomeState.NeedsNews(UpdateService.NewsIdentity);var registration=new StartupRegistration();welcome=new WelcomeWindow(registration.Enabled,registration.PriorityEnabled,UpdateService.Current.Preferences.Automatic,UpdateService.Current.Preferences.Channel,(enabled,priority,automatic,channel,pauseFullscreen,pauseMaximized)=>{try{if(enabled&&priority)registration.SetPriority(true);else registration.SetEnabled(enabled);UpdateService.Current.Configure(channel:channel,automatic:automatic);settings.SuspendFullscreen=pauseFullscreen;settings.SuspendMaximized=pauseMaximized;settings.StartupAsked=true;settings.Save();return null;}catch(Exception e){return "No se pudieron guardar los ajustes iniciales: "+e.Message;}},initialSetup:initialSetup,showOnStartup:welcomeState.ShowOnStartup,saveSplash:value=>{welcomeState.ShowOnStartup=value;welcomeState.Complete(UpdateService.InstalledVersion);},showNews:showingNews,acknowledgeNews:()=>welcomeState.CompleteNews(UpdateService.NewsIdentity),skipIntro:true,pauseFullscreen:settings.SuspendFullscreen,pauseMaximized:settings.SuspendMaximized,preferences:welcomeState,onLayoutChoice:initialSetup?(clean,tour)=>Dispatcher.UIThread.Post(()=>CompleteLayoutChoice(settings,clean,tour,true)):null);welcome.Closed+=(_,_)=>{bool done=welcome?.Configured==true;welcome=null;if(done){_=UpdateService.Current.CheckAsync();}else if(!initialSetup&&!showingNews&&!Program.Args.Contains("--no-settings")&&!Program.Args.Contains("--autostart"))ShowSettings();OfferPendingUpdate();};welcome.Show();welcome.Activate();}
     void ShowSettings() {if(OperatingSystem.IsLinux()&&ShowLinuxSettings())return; if(welcomePending)return; if(welcome!=null){welcome.Activate();return;}
 #if WINDOWS
         if(ShowWindowsSettings())return;
@@ -111,7 +143,7 @@ bool showingNews=welcomeState.NeedsNews(UpdateService.NewsIdentity);var registra
         pendingDesktopEditor=false;ShowEditor(settings,null);
     }
     void ShowEditor(Settings target,string? selected) => ShowEditor(target,selected,false);
-    internal void ShowEditor(Settings target,string? selected,bool tutorial,bool clean=false) { if(welcomePending)return; if(welcome!=null){welcome.Activate();return;} if(settings.IndependentDisplays&&ReferenceEquals(target,settings))target=walls.FirstOrDefault()?.View.Configuration??target; if(editor!=null){editor.Activate();return;}var wall=walls.FirstOrDefault(w=>ReferenceEquals(w.View.Configuration,target))??walls.FirstOrDefault();if(wall==null||screenProbe==null)return;var screen=screenProbe.Screens.All.FirstOrDefault(s=>s.Bounds==wall.Bounds);if(screen==null)return;editor=new EditorWindow(target,spectrum,media,wall.Bounds,screen.Scaling,wall.Name,selected,tutorial,clean);editor.Closed+=(_,_)=>{editor=null;Maintain(null,EventArgs.Empty);};editor.Show();editor.Activate();
+    internal void ShowEditor(Settings target,string? selected,bool tutorial,bool clean=false) { if(resettingEverything||welcomePending)return; if(welcome!=null){welcome.Activate();return;} if(settings.IndependentDisplays&&ReferenceEquals(target,settings))target=walls.FirstOrDefault()?.View.Configuration??target; if(editor!=null){editor.Activate();return;}var wall=walls.FirstOrDefault(w=>ReferenceEquals(w.View.Configuration,target))??walls.FirstOrDefault();if(wall==null||screenProbe==null)return;var screen=screenProbe.Screens.All.FirstOrDefault(s=>s.Bounds==wall.Bounds);if(screen==null)return;editor=new EditorWindow(target,spectrum,media,wall.Bounds,screen.Scaling,wall.Name,selected,tutorial,clean);var editing=editor;editor.Closed+=(_,_)=>{editor=null;Maintain(null,EventArgs.Empty);if(editing.TutorialCompleted)ShowTutorialCompletion(editing.EditingScreen);};editor.Show();editor.Activate();
 Maintain(null,EventArgs.Empty);
 if(editor.WindowsEditorEnabled){
 #if WINDOWS
@@ -121,12 +153,16 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
 #endif
 }
 }
+    void CloseWalls()
+    {
+        foreach(var wall in walls){wall.Active=false;wall.Window.Close();wall.View.Dispose();}
+        walls.Clear();
+    }
     void CreateWalls()
     {
-        if (rebuilding || quitting || screenProbe == null) return; rebuilding = true; try
+        if (rebuilding || quitting || resettingEverything || screenProbe == null) return; rebuilding = true; try
         {
-            foreach (var old in walls) { old.Active = false; old.Window.Close(); old.View.Dispose(); }
-            walls.Clear(); available.Clear(); int index = 0;
+            CloseWalls(); available.Clear(); int index = 0;
             foreach (var screen in screenProbe.Screens.All)
             {
                 string key = screen.DisplayName ?? ("Pantalla " + (++index)); if (available.ContainsKey(key)) key += " " + (++index); if (!profiles.TryGetValue(key, out var profile)) { profile = new Settings(key, settings); profiles[key] = profile; }
@@ -140,7 +176,7 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
     }
     void Schedule(Surface surface) { if (surface.Scheduled || surface.Covered || !surface.Active) return; surface.Scheduled = true; surface.Window.RequestAnimationFrame(time => { surface.Scheduled = false; if (!surface.Active || surface.Covered || quitting) return; var s = surface.View.Configuration; double target = s.On("unlimitedfps") ? surface.Hz : Math.Min(surface.Hz, Math.Clamp(s.N("fps"), 15, 360)); if (s.RenderProfile == "Ligero") target = Math.Min(target, 60); if (s.Paused) target = Math.Min(target, 15); if (s.Scene==null && !surface.View.HasAnimatedMedia && !s.On("sphere") && !s.On("spectrum") && !s.On("bgshow")) target = 4; surface.Target = target; surface.View.SetFrameLimit(target); double now=Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency; if (surface.Pacer.Due(now, target)){surface.Updates.Record(0);surface.View.Advance(now);} Schedule(surface); }); }
     async void Maintain(object? sender, EventArgs e)
-    {OfferPendingUpdate();
+    {if(resettingEverything)return;OfferPendingUpdate();
         DesktopHost.ReconcileCinnamonDesktop();
         MaintainNativeExperience();
         if(pendingDesktopEditor&&!quitting&&!welcomePending&&welcome==null)RequestDesktopEditor();

@@ -154,6 +154,11 @@ enum SceneValue: Codable, Equatable {
   }
 }
 struct SceneDocument: Codable, Equatable {
+  static func startingLayout(clean:Bool)->SceneDocument? {
+    guard var layout=createDefault() else{return nil}
+    if clean{layout.items.removeAll{!$0.isBackground && $0.kind != "spectrum"}}
+    return layout
+  }
   static func createDefault()->SceneDocument? {
     guard let url=Bundle.main.url(forResource:"default-scene",withExtension:"json"),
           let data=try? Data(contentsOf:url) else {return nil}

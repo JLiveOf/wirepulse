@@ -11,7 +11,10 @@ final class SceneEditorModel: ObservableObject {
   @Published var inspector = true
   @Published var tutorial = false
   private var tutorialOrbs = Set<String>()
-  var tutorialHasOrb:Bool{document.items.contains{tutorialOrbs.contains($0.id)}}
+  var tutorialOrb:SceneItem?{document.items.last{tutorialOrbs.contains($0.id)}}
+  var tutorialHasOrb:Bool{tutorialOrb != nil}
+  @Published var tutorialPropertiesRequest=0
+  func showTutorialProperties(){if let orb=tutorialOrb{selected=orb.id;inspector=true;tutorialPropertiesRequest+=1}}
   private var undo = [SceneDocument](), redo = [SceneDocument]()
   private var gestureBefore:SceneDocument?
   func beginGesture(){if gestureBefore==nil{gestureBefore=document}}
@@ -519,15 +522,38 @@ final class EditorCanvasView: NSView {
     needsDisplay = true
   }
 }
+private struct EditorHitAreas: PreferenceKey {
+  static let defaultValue: [CGRect] = []
+  static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+    value.append(contentsOf: nextValue())
+  }
+}
+
+private final class EditorHitRegions {
+  var areas: [CGRect] = []
+}
+
+private extension View {
+  func editorInteractiveArea() -> some View {
+    contentShape(Rectangle()).background {
+      GeometryReader { geometry in
+        Color.clear.preference(key:EditorHitAreas.self,value:[geometry.frame(in:.named("editor-chrome"))])
+      }.allowsHitTesting(false)
+    }
+  }
+}
+
 struct EditorChrome: View {
   static let fonts=NSFontManager.shared.availableFontFamilies.sorted()
   @ObservedObject var model: SceneEditorModel
   let finish: (Bool) -> Void
   var availableHeight: CGFloat? = nil
+  @State private var tutorialReadyToSave=false
+  fileprivate let hitRegions=EditorHitRegions()
   var body: some View {
     ZStack(alignment: .topTrailing) {
       if model.tutorial {
-        tutorialCard.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(18)
+        tutorialCard.editorInteractiveArea().frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(18)
       }
       if model.inspector {
         VStack(alignment: .leading, spacing: 10) {
@@ -541,10 +567,15 @@ struct EditorChrome: View {
             }
           }
           LayerTable(model:model).frame(height:180)
-          ScrollView { properties }
+          ScrollViewReader{scroll in
+            ScrollView{properties}
+              .onChange(of:model.tutorialPropertiesRequest){_,_ in
+                DispatchQueue.main.async{withAnimation{scroll.scrollTo("orb-type",anchor:.top)}}
+              }
+          }
         }.padding().frame(width: 290).frame(maxHeight: max(160, (availableHeight ?? model.size.height) - 120)).background(
           .regularMaterial, in: RoundedRectangle(cornerRadius: 14)
-        ).padding()
+        ).editorInteractiveArea().padding()
       }
       VStack {
         Spacer()
@@ -561,20 +592,30 @@ struct EditorChrome: View {
           Button(L10n.text("Propiedades")) { model.inspector.toggle() }
           Button(L10n.text("Cancelar")) { finish(false) }
           Button(L10n.text("Guardar diseño")) { finish(true) }.buttonStyle(.borderedProminent)
-        }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14)).padding()
+        }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14)).editorInteractiveArea().padding()
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
+    }.coordinateSpace(name:"editor-chrome")
+      .onPreferenceChange(EditorHitAreas.self){hitRegions.areas=$0}
+      .onChange(of:model.tutorialHasOrb){_,hasOrb in if !hasOrb{tutorialReadyToSave=false}}
   }
   private var tutorialCard:some View {
-    let save=model.tutorialHasOrb
-    let asset=save ? "tutorial-mac-save":"tutorial-mac-add"
+    let personalize=model.tutorialHasOrb && !tutorialReadyToSave
+    let asset=personalize ? "tutorial-mac-orb":model.tutorialHasOrb ? "tutorial-mac-save":"tutorial-mac-add"
+    let title=personalize ? "Personaliza el orbe":model.tutorialHasOrb ? "Guardar diseño":"Añade tu primer orbe"
+    let hint=personalize ? "En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.":model.tutorialHasOrb ? "Arrastra el orbe para colocarlo y pulsa «Guardar diseño».":"Abre «Añadir» en la barra inferior y elige «Orbe»."
     return VStack(alignment:.leading,spacing:9){
-      Text(L10n.text("Añade tu primer orbe")).font(.title2.bold())
+      Text(L10n.text(title)).font(.title2.bold())
       if let url=Bundle.main.url(forResource:asset,withExtension:"png"),let image=NSImage(contentsOf:url){
         Image(nsImage:image).resizable().scaledToFit().frame(maxHeight:94)
           .clipShape(RoundedRectangle(cornerRadius:8))
       }
-      Text(L10n.text(save ? "Arrastra el orbe para colocarlo y pulsa «Guardar diseño».":"Abre «Añadir» en la barra inferior y elige «Orbe».")).fixedSize(horizontal:false,vertical:true)
+      Text(L10n.text(hint)).fixedSize(horizontal:false,vertical:true)
+      if personalize {
+        Button(L10n.text("Ver propiedades del orbe")){model.showTutorialProperties()}
+        Button(L10n.text("Siguiente")){tutorialReadyToSave=true}
+      } else if model.tutorialHasOrb {
+        Text(L10n.text("Si algo no va como debería, usa «Reportar un error en GitHub» en Ajustes → Inicio. Se agradece mucho la información que puedas aportar.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+      }
       Button(L10n.text("Cerrar guía")){model.tutorial=false}
     }.padding(16).frame(width:300,alignment:.leading)
       .background(.regularMaterial,in:RoundedRectangle(cornerRadius:14))
@@ -689,7 +730,7 @@ struct EditorChrome: View {
           Picker(L10n.text("Tipo de orbe"),selection:binding(item.orbMode){$0.orbMode=$1}) {
             Text(L10n.text("Original")).tag("original")
             Text(L10n.text("Orbe con imagen")).tag("image")
-          }
+          }.id("orb-type")
           if item.imageOrb {
             Button(L10n.text("Añadir imagen o GIF")) { model.chooseLayerMedia() }
           }
@@ -777,6 +818,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
   let model: SceneEditorModel
   var subscription: AnyCancellable?
   var onFinish:(()->Void)?
+  var onTutorialCompleted:(()->Void)?
   private let initial: SceneDocument
   private var previousPresentation: NSApplication.PresentationOptions?
   func enterEditingPresentation() {
@@ -789,8 +831,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
   init(screen: NSScreen, config: Configuration, mediaConfiguration: Configuration? = nil, audio: SystemAudio, media: NowPlaying, tutorial:Bool=false,clean:Bool=false) {
     model = SceneEditorModel(config, screen.frame.size, mediaConfiguration: mediaConfiguration)
     if tutorial {
-      var layout=SceneDocument.createDefault() ?? SceneDocument(items:model.document.items.filter{$0.kind != "orb"})
-      if clean{layout.items.removeAll{!$0.isBackground && $0.kind != "spectrum"}}
+      let layout=SceneDocument.startingLayout(clean:clean) ?? SceneDocument(items:model.document.items.filter{$0.kind != "orb"})
       model.document=layout
       model.draft.backgroundPath=""
       model.selected=nil
@@ -852,17 +893,19 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       alert.addButton(withTitle: L10n.text("Descartar"))
       if alert.runModal() != .alertSecondButtonReturn { return }
     }
+    let completedTutorial=save && model.tutorialHasOrb
     if save { model.save() }
     orderOut(nil)
     close()
+    if completedTutorial{onTutorialCompleted?()}
   }
 }
 
 final class EditorHostingView: NSHostingView<EditorChrome> {
   override func hitTest(_ point: NSPoint) -> NSView? {
-    let p = convert(point, from: superview)
-    let right = rootView.model.inspector && p.x > bounds.width - 330
-    let bottom = isFlipped ? p.y > bounds.height - 90 : p.y < 90
-    return right || bottom ? (super.hitTest(point) ?? self) : nil
+    let local=convert(point,from:superview)
+    let swiftPoint=CGPoint(x:local.x-bounds.minX,y:isFlipped ? local.y-bounds.minY:bounds.maxY-local.y)
+    guard rootView.hitRegions.areas.contains(where:{$0.contains(swiftPoint)}) else{return nil}
+    return super.hitTest(point) ?? self
   }
 }

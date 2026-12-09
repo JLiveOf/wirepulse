@@ -270,7 +270,7 @@ class Companion:
   if group=='Audio':
    area=self.section(self.page,'Audio del sistema');self.toggle(area,'Centrar la escucha en la app de música',self.state.get('focusMusicAudio',False),lambda v:self.command('property',key='FocusMusicAudio',value=v,**{'global':True}));self.widgets['capture']=self.pack(area,self.button('Detener captura' if self.state.get('audioRunning') else 'Activar audio del sistema',lambda:self.command('audio')));self.widgets['audio']=self.pack(area,self.label(self.state.get('audio','')));self.widgets['fft']=self.pack(area,self.label('',dim=True));self.widgets['tempo']=self.pack(area,self.label('',dim=True));self.pack(area,self.label('Analiza el sonido que reproducen las aplicaciones, en memoria. No usa el micrófono ni guarda grabaciones.',dim=True));meter=Gtk.DrawingArea();meter.set_size_request(-1,54);meter.connect('draw',self.draw_meters);meter.add_tick_callback(self.tick_meters);self.widgets['meters']=meter;self.pack(area,meter)
   if group=='Inicio':
-   area=self.section(self.page,'Bienvenida');self.pack(area,self.button("Guía de personalización",self.choose_tutorial_layout));self.pack(area,self.button('¿Qué hay de nuevo?',lambda:self.command('show-news')));self.toggle(area,'Mostrar la splash en cada inicio',self.state.get('showSplash',False),lambda v:self.command('show-splash',value=v))
+   area=self.section(self.page,'Bienvenida');self.pack(area,self.button("Guía de personalización",lambda:self.command('tutorial-guide')));self.pack(area,self.button('¿Qué hay de nuevo?',lambda:self.command('show-news')));self.toggle(area,'Mostrar la splash en cada inicio',self.state.get('showSplash',False),lambda v:self.command('show-splash',value=v))
    area=self.section(self.page,'Actualizaciones');self.toggle(area,'Comprobar al iniciar',self.state.get('updates',{}).get('automatic',True),lambda v:self.command('update-automatic',value=v));self.choice(area,'Canal de actualizaciones',['stable','beta'],self.state.get('updates',{}).get('channel','stable'),lambda v:self.command('update-channel',value=v),['Estable','Beta (prereleases)']);self.pack(area,self.button('Comprobar ahora',lambda:self.command('update-check')));self.widgets['updates']=self.pack(area,self.label(self.state.get('updates',{}).get('status',''),dim=True))
    area=self.section(self.page,'Inicio de sesión');self.choice(area,'Idioma',['system','es','en'],self.state.get('languagePreference','system'),lambda v:self.command('language',value=v),['Idioma del sistema','Español','Inglés']);self.pack(area,self.label('Reinicia WirePulse para aplicar el idioma.',dim=True));self.toggle(area,'Abrir WirePulse al iniciar sesión',self.state.get('startup',False),lambda v:self.command('startup',value=v))
   if group=='Conexiones de terceros':
@@ -337,14 +337,6 @@ class Companion:
   bands=self.meter_bands() or (0,)*64;color=area.get_style_context().get_color(Gtk.StateFlags.SELECTED);cr.set_source_rgba(color.red,color.green,color.blue,1);w=area.get_allocated_width()/64;h=area.get_allocated_height()
   for i,value in enumerate(bands):height=max(2,min(h,float(value)*h));cr.rectangle(i*w,h-height,max(1,w-2),height)
   cr.fill();return False
- def choose_tutorial_layout(self):
-  dialog=Gtk.MessageDialog(transient_for=self.window,modal=True,message_type=Gtk.MessageType.QUESTION,buttons=Gtk.ButtonsType.NONE,text=self.t("Guía de personalización"))
-  dialog.format_secondary_text(self.t("Elige el diseño con el que quieres empezar. El escritorio actual se conserva hasta que guardes."))
-  dialog.add_button(self.t("Cancelar"),Gtk.ResponseType.CANCEL)
-  dialog.add_button(self.t("Limpiar escritorio"),1)
-  dialog.add_button(self.t("Usar diseño predeterminado"),2)
-  response=dialog.run();dialog.destroy()
-  if response in (1,2):self.command("tutorial",value=response==1)
  def transfer(self,importing):
   path=self.chooser('Importar layout' if importing else 'Exportar layout',save=not importing,patterns=['*.wirepulse','*.zip'])
   if path:self.command('layout-import' if importing else 'layout-export',True,value=path)
@@ -356,13 +348,16 @@ class Companion:
   scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC);self.pack(self.box,scroll,True);panel=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12);panel.set_border_width(14);scroll.add(panel)
   self.tutorial_card=Gtk.Frame()
   lesson=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8);lesson.set_border_width(10)
-  lesson.pack_start(self.label("Añade tu primer orbe",18),False,False,0)
+  self.tutorial_title=self.label("",18);lesson.pack_start(self.tutorial_title,False,False,0)
   self.tutorial_image=Gtk.Image()
   if (ROOT/'Assets/tutorial-linux-add.png').exists():lesson.pack_start(self.tutorial_image,False,False,0)
   self.tutorial_hint=self.label("");lesson.pack_start(self.tutorial_hint,False,False,0)
+  self.tutorial_properties=self.button("Ver propiedades del orbe",self.show_tutorial_properties);lesson.pack_start(self.tutorial_properties,False,False,0)
+  self.tutorial_next=self.button("Siguiente",self.next_tutorial_step);lesson.pack_start(self.tutorial_next,False,False,0)
+  self.tutorial_report=self.label("Si algo no va como debería, usa «Reportar un error en GitHub» en Ajustes → Inicio. Se agradece mucho la información que puedas aportar.",dim=True);lesson.pack_start(self.tutorial_report,False,False,0)
   lesson.pack_start(self.button("Cerrar guía",self.dismiss_tutorial),False,False,0)
   self.tutorial_card.add(lesson);self.tutorial_card.set_no_show_all(True);lesson.show_all();self.pack(panel,self.tutorial_card)
-  self.tutorial_stage=None;self.tutorial_dismissed=False
+  self.tutorial_stage=None;self.tutorial_dismissed=False;self.tutorial_ready=False
   self.pack(panel,self.label('Objetos',18));self.pack(panel,self.label('Arrastra ⠿ para ordenar capas · arriba queda delante',dim=True));self.layer_model=Gtk.ListStore(str,str,bool,bool);self.layers=Gtk.TreeView(model=self.layer_model);self.layers.set_headers_visible(False);text_cell=Gtk.CellRendererText(ellipsize=Pango.EllipsizeMode.END,width_chars=16,max_width_chars=22);name_column=Gtk.TreeViewColumn('',text_cell,text=1);name_column.set_expand(True);self.layers.append_column(name_column);self.layer_buttons={}
   for key,icons in [('locked',('changes-prevent-symbolic','changes-allow-symbolic')),('visible',('view-conceal-symbolic','view-reveal-symbolic'))]:
    cell=Gtk.CellRendererPixbuf();column=Gtk.TreeViewColumn(self.t('Bloqueado' if key=='locked' else 'Visible'),cell);column.set_fixed_width(28);column.set_sizing(Gtk.TreeViewColumnSizing.FIXED);column.set_cell_data_func(cell,lambda col,renderer,model,it,data,k=key,choices=icons:renderer.set_property('icon-name',choices[bool(model[it][2 if k=='locked' else 3])]),None);self.layers.append_column(column);self.layer_buttons[column]=key
@@ -378,8 +373,16 @@ class Companion:
  def dismiss_tutorial(self):
   self.tutorial_dismissed=True
   self.update_tutorial()
+ def show_tutorial_properties(self):
+  self.command("editor-tutorial-orb",True)
+  self.editor_hidden=False;self.window.present()
+ def next_tutorial_step(self):
+  self.tutorial_ready=True
+  self.update_tutorial()
  def update_tutorial(self):
   stage=0 if self.tutorial_dismissed else self.state.get('tutorial',0)
+  if stage<2:self.tutorial_ready=False
+  if stage==2 and self.tutorial_ready:stage=3
   if stage==self.tutorial_stage:return
   self.tutorial_stage=stage
   style=self.tutorial_add.get_style_context()
@@ -387,8 +390,12 @@ class Companion:
   else:style.remove_class('suggested-action')
   self.tutorial_card.set_visible(bool(stage))
   if not stage:return
-  self.tutorial_hint.set_text(self.t("Abre «Añadir» en la barra inferior y elige «Orbe»." if stage==1 else "Arrastra el orbe para colocarlo y pulsa «Guardar diseño»."))
-  path=ROOT/'Assets'/('tutorial-linux-add.png' if stage==1 else 'tutorial-linux-save.png')
+  self.tutorial_title.set_text(self.t({1:"Añade tu primer orbe",2:"Personaliza el orbe",3:"Guardar diseño"}[stage]))
+  self.tutorial_hint.set_text(self.t({1:"Abre «Añadir» en la barra inferior y elige «Orbe».",2:"En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.",3:"Arrastra el orbe para colocarlo y pulsa «Guardar diseño»."}[stage]))
+  self.tutorial_report.set_visible(stage==3)
+  self.tutorial_properties.set_visible(stage==2);self.tutorial_next.set_visible(stage==2)
+  path=ROOT/'Assets'/({1:'tutorial-linux-add.png',2:'tutorial-linux-orb.png',3:'tutorial-linux-save.png'}[stage])
+  self.tutorial_image.set_visible(path.exists())
   if path.exists():self.tutorial_image.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path),280,84,True))
  def position_editor(self):
   s=self.state.get('screen',{});display=self.window.get_display();monitor=display.get_monitor_at_point(int(s.get('x',0)),int(s.get('y',0)));area=monitor.get_workarea()
@@ -521,13 +528,19 @@ class Companion:
  def build_experience(self):
   if self.state.get('update'):self.experience_page('update')
   elif self.state.get('setup'):self.experience_page('setup')
+  elif self.state.get('layout'):self.experience_page('layout')
   elif self.state.get('news'):self.experience_page('news')
   else:self.destroy()
  def experience_page(self,phase):
   self.phase=phase
   def content():
-   self.clear(self.box);self.header.set_show_close_button(True);self.header.set_no_show_all(False);self.header.show_all();self.window.set_decorated(True)
-   scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC);self.pack(self.box,scroll,True);body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=18);body.set_border_width(24);scroll.add(body);self.expanded=True
+   self.header.set_show_close_button(True);self.header.set_no_show_all(False);self.header.show_all();self.window.set_decorated(True)
+   if not hasattr(self,'experience_stack'):
+    self.clear(self.box)
+    self.experience_stack=Gtk.Stack(transition_type=Gtk.StackTransitionType.OVER_UP,transition_duration=250)
+    self.experience_stack.connect('notify::transition-running',self.prune_experience_pages)
+    self.pack(self.box,self.experience_stack,True)
+   scroll=Gtk.ScrolledWindow();scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC);body=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=18);body.set_border_width(24);scroll.add(body);self.expanded=True
    if phase=='setup':
     self.pack(body,self.label('Vamos a preparar tu escritorio',24));choices={}
     for key,title in [('startup','Abrir WirePulse al iniciar sesión'),('automatic','Comprobar actualizaciones automáticamente'),('splash','Mostrar la splash en cada inicio'),('pauseFullscreen','Pausar con una app a pantalla completa'),('pauseMaximized','Pausar con una ventana maximizada')]:choices[key]=self.toggle(body,title,self.state.get(key,key.startswith('pause')),lambda v:None)
@@ -535,25 +548,67 @@ class Companion:
      assert choices['pauseFullscreen'].get_active()==self.state['pauseFullscreen']
      assert choices['pauseMaximized'].get_active()==self.state['pauseMaximized']
     channel=self.choice(body,'Canal de actualizaciones',['stable','beta'],self.state.get('channel','stable'),lambda v:None,['Estable','Beta (prereleases)'])
-    def save():self.rpc('save',lambda s:(setattr(self,'state',s),self.experience_page('news') if s.get('news') else self.finish()),**{k:w.get_active() for k,w in choices.items()},priority=False,channel=channel.get_active_id())
+    def save():self.rpc('save',lambda s:(setattr(self,'state',s),self.experience_page('news') if s.get('news') else self.experience_page('layout') if s.get('layout') else self.finish()),**{k:w.get_active() for k,w in choices.items()},priority=False,channel=channel.get_active_id())
     self.footer(body,save)
    elif phase=='news':
     title=self.label('Novedades de\nWirePulse',32);title.set_justify(Gtk.Justification.CENTER);title.set_xalign(.5);self.pack(body,title);version=self.label(self.state.get('version',''));version.set_xalign(.5);self.pack(body,version)
     for note in self.state.get('notes',[]):
      row=Gtk.Box(spacing=16);icon={'music':'audio-x-generic-symbolic','update':'view-refresh-symbolic'}.get(note.get('icon'),'starred-symbolic');image=Gtk.Image.new_from_icon_name(icon,Gtk.IconSize.DIALOG);image.set_valign(Gtk.Align.START);self.pack(row,image);copy=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=6);self.pack(copy,self.label(note['title'],18));self.pack(copy,self.label(note['description']));self.pack(row,copy,True);self.pack(body,row)
-    self.footer(body,lambda:self.finish(True))
+    self.footer(body,self.continue_news)
+   elif phase=='layout':
+    self.pack(body,self.label("¿Cómo empezamos?",29))
+    options=Gtk.Box(spacing=16,homogeneous=True);self.pack(body,options)
+    for clean in (False,True):
+     name="Limpio" if clean else "Por defecto"
+     button=Gtk.Button();button.get_accessible().set_name(self.t(name))
+     tile=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8);tile.set_border_width(7)
+     photo=ROOT/'Assets'/('onboarding-clean.png' if clean else 'onboarding-default.png')
+     if photo.exists():self.pack(tile,Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(photo),225,125,True)))
+     self.pack(tile,self.label(name,19))
+     self.pack(tile,self.label("Tu fondo, dos espectros y espacio para añadir lo que quieras." if clean else "La plantilla de WirePulse. Puedes cambiarla más adelante.",dim=True))
+     button.add(tile);button.connect('clicked',lambda _,value=clean:self.offer_tour(value));options.pack_start(button,True,True,0)
+    self.footer(body,None)
+   elif phase=='tour':
+    title=self.label("¿Quieres aprender a usar WirePulse?",29);title.set_xalign(.5);self.pack(body,title)
+    emoji=self.label('🤔',96);emoji.set_xalign(.5);self.pack(body,emoji)
+    actions=Gtk.Box(spacing=10,homogeneous=True);self.pack(body,actions)
+    start=self.button("Sí, hazme un tour",lambda:self.finish_layout(True));start.get_style_context().add_class('suggested-action')
+    actions.pack_start(start,True,True,0);actions.pack_start(self.button("Nah, ya lo descubro yo",lambda:self.finish_layout(False)),True,True,0)
+    self.footer(body,lambda:self.experience_page('layout'),"Atrás")
    else:
     self.pack(body,self.label('Hay una nueva versión de WirePulse.',24));self.pack(body,self.label(self.state.get('version','')+' → '+self.state.get('update','')));self.widgets['status']=self.pack(body,self.label(self.state.get('status','')));self.widgets['progress']=self.pack(body,Gtk.ProgressBar());actions=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12);self.widgets['actions']=actions
     self.pack(actions,self.button('Actualizar',lambda:self.command('install')));self.pack(actions,self.button('Omitir esta versión',lambda:self.rpc('skip',lambda _:self.destroy())));self.pack(actions,self.button('No me vuelvas a preguntar',lambda:self.rpc('never',lambda _:self.destroy())));self.pack(body,actions)
-   self.box.show_all();self.fit_window()
+   scroll.show_all()
+   self.experience_stack.add(scroll);self.experience_stack.set_visible_child(scroll)
+   self.box.show_all();self.fit_window();self.prune_experience_pages(self.experience_stack)
    if phase!='update':self.rpc('expanded',news=phase=='news')
   content()
- def footer(self,body,action):
+ def prune_experience_pages(self,stack,*_):
+  if stack.get_transition_running():return
+  active=stack.get_visible_child()
+  for page in stack.get_children():
+   if page!=active:stack.remove(page)
+ def offer_tour(self,clean):
+  self.clean_layout=clean
+  self.experience_page('tour')
+ def finish_layout(self,tour):
+  self.rpc('layout-finish',lambda _:self.finish(),clean=self.clean_layout,tour=tour)
+ def continue_news(self):
+  if self.state.get('layout'):
+   self.rpc('ack',lambda state:(setattr(self,'state',state),self.experience_page('layout')))
+  else:self.finish(True)
+ def footer(self,body,action,title='Continuar'):
   news=self.phase=='news'
-  key,on,off=("newsMuted","Activar canción de What's New","Silenciar canción de What's New") if news else ("muted","Activar música","Silenciar música")
+  key,on,off=("newsMuted","Activar canción de What's New","Silenciar canción de What's New") if news else ("muted","Activar canción de inicio","Silenciar canción de inicio")
   def label(state):return on if state.get(key) else off
-  def change():self.rpc('mute-news' if news else 'mute',lambda state:mute.set_label(self.t(label(state))))
-  line=Gtk.Box(spacing=10);mute=self.button(label(self.state),change);self.pack(line,mute);finish=self.button('Continuar',action);finish.get_style_context().add_class('suggested-action');line.pack_end(finish,False,False,0);self.pack(body,line)
+  def updated(state):
+   self.state=state
+   mute.set_label(self.t(label(state)))
+  def change():self.rpc('mute-news' if news else 'mute',updated)
+  line=Gtk.Box(spacing=10);mute=self.button(label(self.state),change);self.pack(line,mute)
+  if action is not None:
+   finish=self.button(title,action);finish.get_style_context().add_class('suggested-action');line.pack_end(finish,False,False,0)
+  self.pack(body,line)
  def finish(self,ack=False):
   if self.finishing:return
   self.finishing=True;self.box.set_sensitive(False)

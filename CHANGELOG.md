@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.2.10 · Kaito
+
+- Add illustrated layout choices and an optional tutorial invitation, with upward transitions across platforms.
+- Play the splash sound with the tutorial completion message, and keep macOS editor panels from passing clicks to desktop objects.
+- Release the active background video before deleting imported assets during full reset.
+
 ## 5.2.9 · Kaito
 
 - Add an interactive desktop guide with two starting layouts and instructions for adding and saving an orb.

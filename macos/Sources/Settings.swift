@@ -7,8 +7,7 @@ struct SettingsView:View {
  @ObservedObject var startup:StartupManager
  var playback:Configuration?=nil
  var edit:(Configuration)->Void = {_ in}
- var tutorial:(Configuration,Bool)->Void = {_,_ in}
- @State private var choosingTutorialLayout=false
+ var tutorial:(Configuration)->Void = {_ in}
  @AppStorage("lrclibAppID") private var lrclibAppID=""
  @State var selected="Audio"
  @State private var resetAction: String?
@@ -25,12 +24,7 @@ struct SettingsView:View {
   } detail: {
    Form{
 
-    if selected=="Inicio"{Section(L10n.text("Bienvenida")){Button(L10n.text("Guía de personalización")){choosingTutorialLayout=true}
-      .confirmationDialog(L10n.text("Guía de personalización"),isPresented:$choosingTutorialLayout,titleVisibility:.visible){
-        Button(L10n.text("Limpiar escritorio")){tutorial(config,true)}
-        Button(L10n.text("Usar diseño predeterminado")){tutorial(config,false)}
-        Button(L10n.text("Cancelar"),role:.cancel){}
-      } message:{Text(L10n.text("Elige el diseño con el que quieres empezar. El escritorio actual se conserva hasta que guardes."))};Button(L10n.text("¿Qué hay de nuevo?")){NotificationCenter.default.post(name:Notification.Name("WirePulse.showNews"),object:nil)};Toggle(L10n.text("Mostrar la splash en cada inicio"),isOn:$showSplashOnStartup)};UpdateSettingsView();Section(L10n.text("Inicio de sesión")){Picker(L10n.text("Idioma"),selection:$languagePreference){Text(L10n.text("Idioma del sistema")).tag("system");Text("Español").tag("es");Text("English").tag("en")}.onChange(of:languagePreference){_,value in L10n.setPreference(value)};Text(L10n.text("Reinicia WirePulse para aplicar el idioma.")).font(.caption);Toggle(L10n.text("Abrir WirePulse al iniciar sesión"),isOn:Binding(get:{startup.enabled},set:{startup.setEnabled($0)}));Text(L10n.text(startup.note)).font(.caption).foregroundStyle(.secondary);Button(L10n.text("Gestionar ítems de inicio")){SMAppService.openSystemSettingsLoginItems()}}}
+    if selected=="Inicio"{Section(L10n.text("Bienvenida")){Button(L10n.text("Guía de personalización")){tutorial(config)};Button(L10n.text("¿Qué hay de nuevo?")){NotificationCenter.default.post(name:Notification.Name("WirePulse.showNews"),object:nil)};Toggle(L10n.text("Mostrar la splash en cada inicio"),isOn:$showSplashOnStartup)};UpdateSettingsView();Section(L10n.text("Inicio de sesión")){Picker(L10n.text("Idioma"),selection:$languagePreference){Text(L10n.text("Idioma del sistema")).tag("system");Text("Español").tag("es");Text("English").tag("en")}.onChange(of:languagePreference){_,value in L10n.setPreference(value)};Text(L10n.text("Reinicia WirePulse para aplicar el idioma.")).font(.caption);Toggle(L10n.text("Abrir WirePulse al iniciar sesión"),isOn:Binding(get:{startup.enabled},set:{startup.setEnabled($0)}));Text(L10n.text(startup.note)).font(.caption).foregroundStyle(.secondary);Button(L10n.text("Gestionar ítems de inicio")){SMAppService.openSystemSettingsLoginItems()}}}
     if selected=="Fondo animado" && config.scene==nil{Section(L10n.text("Material")){Picker(L10n.text("Tipo"),selection:Binding(get:{Int(config.n("bgstyle"))},set:{config.values["bgstyle"]=Double($0)})){Text(L10n.text("Estrellas")).tag(0);Text(L10n.text("Malla")).tag(1)};TimelineView(.periodic(from:.now,by:1)){_ in let snapshot=audio.analyzer.snapshot(),ciderBpm=media.tempoBpm,bpm=ciderBpm>0 ? ciderBpm:(snapshot.age<2 ? snapshot.bpm:0);Text(L10n.text(bpm>0 ? "\(Int(bpm.rounded())) BPM"+(ciderBpm>0 ? " · Cider":" estimados"):"Esperando un ritmo estable")).font(.caption).foregroundStyle(.secondary)};Text(L10n.text("Sin sonido mantiene la velocidad base. Los beats aceleran el desplazamiento; los BPM se estiman a partir del audio.")).font(.caption).foregroundStyle(.secondary)}}
     if selected=="Reloj" && config.scene==nil{Section(L10n.text("Fuente")){Picker(L10n.text("Fuente del reloj"),selection:$config.clockFont){Text(L10n.text("Sistema")).tag("System");ForEach(EditorChrome.fonts,id:\.self){font in Text(font).tag(font)}}}}
     if selected=="Audio"{
@@ -125,7 +119,7 @@ func displayKey(_ screen:NSScreen)->String{let id=(screen.deviceDescription[NSDe
 struct DisplaySettingsView:View{
  @ObservedObject var root:Configuration;@ObservedObject var audio:SystemAudio;@ObservedObject var media:NowPlaying;let profiles:[String:Configuration];@ObservedObject var startup:StartupManager
  var edit:(Configuration)->Void = {_ in}
- var tutorial:(Configuration,Bool)->Void = {_,_ in}
+ var tutorial:(Configuration)->Void = {_ in}
  @State private var selected=""
  var activeConfig:Configuration{root.independentDisplays ? (profiles[selected] ?? profiles[NSScreen.screens.first.map{displayKey($0)} ?? ""] ?? root):root}
  var body:some View{VStack(spacing:0){VStack{HStack{Toggle(L10n.text("Ajustar cada pantalla por separado"),isOn:$root.independentDisplays);Spacer();Button(L10n.text("Editar escritorio…")){edit(activeConfig)};Button(L10n.text("Importar layout…")){activeConfig.transferLayout(importing:true)};Button(L10n.text("Exportar layout…")){activeConfig.transferLayout(importing:false)}}.disabled(activeConfig.layoutTransferRunning);if root.independentDisplays{Picker(L10n.text("Pantalla"),selection:$selected){ForEach(NSScreen.screens,id:\.self){screen in Text(screen.localizedName).tag(displayKey(screen))}}.frame(maxWidth:300)}}.padding();Divider();SettingsView(config:activeConfig,audio:audio,media:media,startup:startup,playback:root,edit:edit,tutorial:tutorial)}.frame(minWidth:820,minHeight:700).onAppear{if selected.isEmpty{selected=NSScreen.screens.first.map{displayKey($0)} ?? ""}}}

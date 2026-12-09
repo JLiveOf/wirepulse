@@ -14,9 +14,10 @@ public sealed class SceneLayer:Panel,IDisposable {
  public SceneLayer(Settings settings,Spectrum spectrum,MediaService media){this.settings=settings;this.spectrum=spectrum;this.media=media;ClipToBounds=true;counter=new Counter(stats);Children.Add(counter);Refresh();}
  public void Refresh(){var items=settings.Scene?.Items??[];var ids=items.Select(x=>x.Id).ToHashSet();foreach(var id in nodes.Keys.Where(x=>!ids.Contains(x)).ToArray()){Children.Remove(nodes[id]);nodes[id].Dispose();nodes.Remove(id);}int index=0;foreach(var item in items.OrderBy(x=>!x.IsBackground)){if(!nodes.TryGetValue(item.Id,out var node)){node=new SceneNode(item,settings,spectrum,media);nodes[item.Id]=node;}else node.Update(item);node.IsVisible=Shown(item,Bounds.Size);node.Opacity=item.Kind=="image"&&item.Opacity>0 ? 1 : item is { Kind: "orb", OrbMode: "image", Asset.Length: > 0 } && item.Opacity>0 ? 1 : item.Opacity;node.RenderTransformOrigin=RelativePoint.Center;var transform=new MatrixTransform(Matrix.CreateScale(!item.IsBackground&&item.FlipX?-1:1,!item.IsBackground&&item.FlipY?-1:1)*Matrix.CreateRotation(item.IsBackground?0:item.Rotation*Math.PI/180));if(node.RenderTransform?.Value!=transform.Value)node.RenderTransform=transform;if(!Children.Contains(node))Children.Insert(index,node);else if(Children.IndexOf(node)!=index)Children.Move(Children.IndexOf(node),index);node.Suspend(suspended||!item.Visible||item.Opacity<=0);index++;}InvalidateArrange();}
  bool Shown(SceneItem item,Size size)=>item.Visible&&(!splash||item.IsBackground||
-     !SceneGeometry.WorldBounds(item.Bounds(size),item.Rotation).Intersects(DesktopSplash.Area(size)));
- public void SplashVisibility(bool active){
-  if(splash==active)return;splash=active;
+     !SceneGeometry.WorldBounds(item.Bounds(size),item.Rotation).Intersects(DesktopSplash.Area(size,splashMessage)));
+ bool splashMessage;
+ public void SplashVisibility(bool active,bool message=false){
+  if(splash==active&&splashMessage==message)return;splash=active;splashMessage=message;
   foreach(var item in settings.Scene?.Items??[])if(nodes.TryGetValue(item.Id,out var node))node.IsVisible=Shown(item,Bounds.Size);
  }
  protected override Size ArrangeOverride(Size finalSize){foreach(var item in settings.Scene?.Items??[]){if(nodes.TryGetValue(item.Id,out var node)){node.IsVisible=Shown(item,finalSize);var r=item.Bounds(finalSize);node.Place(r,finalSize);node.Arrange(r);}}counter.Arrange(new Rect(finalSize));return finalSize;}

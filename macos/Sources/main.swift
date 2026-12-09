@@ -24,6 +24,25 @@ if CommandLine.arguments.contains("--welcome-self-test"){
  var xClosed=false,xAcknowledged=false
  let xNews=WelcomeController(audio:audio,startup:startup,initialSetup:false,playSound:false,showNews:true,directNews:true,acknowledgeNews:{xAcknowledged=true},onFinish:{xClosed=true})
  precondition(xNews.window.level == .floating && !audio.requested);xNews.window.performClose(nil);precondition(xClosed && xAcknowledged && xNews.newsAcknowledged && !audio.requested)
+ var guideDecision:(Bool,Bool)?
+ let guide=WelcomeController(audio:audio,startup:startup,initialSetup:false,playSound:false,startWithLayout:true,onLayoutChoice:{clean,tour in guideDecision=(clean,tour)},onFinish:{})
+ precondition(guide.phase=="layout")
+ func captureGuide(_ flag:String)throws{
+  guard let i=CommandLine.arguments.firstIndex(of:flag),i+1<CommandLine.arguments.count,
+        let view=guide.window.contentView,let bitmap=view.bitmapImageRepForCachingDisplay(in:view.bounds) else{return}
+  view.layoutSubtreeIfNeeded();view.cacheDisplay(in:view.bounds,to:bitmap)
+  try bitmap.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:CommandLine.arguments[i+1]))
+ }
+ try captureGuide("--layout-preview")
+ buttons(guide.window.contentView!).first{$0.title==L10n.text("Por defecto")}!.performClick(nil)
+ precondition(guide.phase=="tour")
+ try captureGuide("--tour-preview")
+ buttons(guide.window.contentView!).first{$0.title==L10n.text("Atrás")}!.performClick(nil)
+ precondition(guide.phase=="layout")
+ buttons(guide.window.contentView!).first{$0.title==L10n.text("Limpio")}!.performClick(nil)
+ buttons(guide.window.contentView!).first{$0.title==L10n.text("Sí, hazme un tour")}!.performClick(nil)
+ precondition(guideDecision?.0==true && guideDecision?.1==true && !guide.window.isVisible)
+ print("PASS native layout picker, Back and tutorial handoff")
  print("PASS native Liquid Glass/blur, full-size setup and news windows, wallpaper-only splash flow, initial settings and cancellation without audio/login changes");exit(0)
 }
 if let index=CommandLine.arguments.firstIndex(of:"--record-release"),index+1<CommandLine.arguments.count{exit(UpdateManager.recordInstalledTag(CommandLine.arguments[index+1]))}
@@ -176,6 +195,11 @@ if let i=CommandLine.arguments.firstIndex(of:"--widget-self-test"),i+1<CommandLi
 if let i=CommandLine.arguments.firstIndex(of:"--editor-preview"),CommandLine.arguments.count>i+1{
  _=NSApplication.shared;NSApp.setActivationPolicy(.accessory)
  let config=Configuration(profile:"editor-preview-"+UUID().uuidString,persistent:false),window=SceneEditorWindow(screen:NSScreen.main ?? NSScreen.screens[0],config:config,audio:SystemAudio(),media:NowPlaying());window.makeKeyAndOrderFront(nil)
+ if CommandLine.arguments.contains("--preview-orb-properties"){
+  window.model.tutorial=true
+  window.model.add("orb")
+  Timer.scheduledTimer(withTimeInterval:0.6,repeats:false){_ in window.model.showTutorialProperties()}
+ }
  let previewDelay=CommandLine.arguments.firstIndex(of:"--preview-duration").flatMap{$0+1<CommandLine.arguments.count ? Double(CommandLine.arguments[$0+1]):nil} ?? 3
  Timer.scheduledTimer(withTimeInterval:min(300,max(3,previewDelay)),repeats:false){_ in if let view=window.contentView,let rep=view.bitmapImageRepForCachingDisplay(in:view.bounds){view.cacheDisplay(in:view.bounds,to:rep);try? rep.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:CommandLine.arguments[i+1]))};window.orderOut(nil);exit(0)};NSApp.run();exit(0)
 }
@@ -191,7 +215,18 @@ if CommandLine.arguments.contains("--editor-self-test"){
  canvas.mouseDown(with:pointer(.leftMouseDown,CGPoint(x:160,y:110)));canvas.mouseUp(with:pointer(.leftMouseUp,CGPoint(x:160,y:110)))
  precondition(model.document==beforeClick,"Selecting an object changed its layout")
  canvas.mouseDown(with:pointer(.leftMouseDown,CGPoint(x:160,y:110)));canvas.mouseDragged(with:pointer(.leftMouseDragged,CGPoint(x:235,y:150)));canvas.mouseUp(with:pointer(.leftMouseUp,CGPoint(x:235,y:150)));precondition(abs(model.item!.x-0.175)<0.001 && abs(model.item!.y-1.0/6)<0.001,"Native pointer did not move original text");let r=model.item!.rect(size);canvas.mouseDown(with:pointer(.leftMouseDown,CGPoint(x:r.maxX,y:r.maxY)));canvas.mouseDragged(with:pointer(.leftMouseDragged,CGPoint(x:r.maxX+40,y:r.maxY+24)));canvas.mouseUp(with:pointer(.leftMouseUp,CGPoint(x:r.maxX+40,y:r.maxY+24)));precondition(abs(model.item!.width-0.24)<0.001)
- let chrome=EditorHostingView(rootView:EditorChrome(model:model){_ in});chrome.frame=CGRect(origin:.zero,size:size);precondition(chrome.hitTest(CGPoint(x:400,y:300))==nil,"Chrome blocks canvas");precondition(chrome.hitTest(CGPoint(x:990,y:300)) != nil,"Layer list grip falls through to canvas");precondition(abs(canvas.nearest([397,497,597],[0,500,1000])-3)<0.001)
+ let hitWindow=NSWindow(contentRect:CGRect(origin:.zero,size:size),styleMask:.borderless,backing:.buffered,defer:false)
+ let hitRoot=NSView(frame:CGRect(origin:.zero,size:size));hitWindow.contentView=hitRoot
+ let chrome=EditorHostingView(rootView:EditorChrome(model:model){_ in});chrome.frame=hitRoot.bounds;hitRoot.addSubview(chrome)
+ model.tutorial=true;hitWindow.orderFront(nil)
+ RunLoop.current.run(until:Date().addingTimeInterval(0.3));hitRoot.layoutSubtreeIfNeeded()
+ precondition(chrome.hitTest(CGPoint(x:400,y:300))==nil,"Chrome blocks canvas")
+ precondition(chrome.hitTest(CGPoint(x:950,y:300)) != nil,"Inspector background falls through to canvas")
+ precondition(chrome.hitTest(CGPoint(x:42,y:550)) != nil,"Tutorial falls through to canvas")
+ model.tutorial=false
+ RunLoop.current.run(until:Date().addingTimeInterval(0.2))
+ precondition(chrome.hitTest(CGPoint(x:42,y:550))==nil,"Dismissed tutorial still blocks the canvas")
+ hitWindow.orderOut(nil);precondition(abs(canvas.nearest([397,497,597],[0,500,1000])-3)<0.001)
  let root=SceneRoot(frame:CGRect(origin:.zero,size:size),config:model.draft,audio:SystemAudio(),media:NowPlaying());root.refresh();precondition(root.subviews.count==2);let originalNodes=root.subviews;model.update{$0.x=0.3};root.refresh();precondition(root.subviews[0] === originalNodes[0] && root.subviews[1] === originalNodes[1],"Dragging recreated views")
  model.update{$0.rotation=90};root.refresh();let rotatedNode=root.subviews.first!,r0=model.item!.rect(size),tip=rotatedNode.convert(CGPoint(x:rotatedNode.bounds.maxX,y:rotatedNode.bounds.midY),to:root)
  precondition(abs(tip.x-r0.midX)<0.01 && abs(tip.y-(r0.midY+r0.width/2))<0.01,"Native object rotation disagrees with editor handles")
@@ -244,7 +279,7 @@ if CommandLine.arguments.contains("--editor-self-test"){
 }
 if CommandLine.arguments.contains("--scene-self-test"){
  let defaults=SceneDocument.createDefault()
- precondition(defaults?.items.map(\.kind)==["background","spectrum","card","clock","lyrics","spectrum","orb"])
+ precondition(defaults?.items.map(\.kind)==["background","spectrum","card","clock","lyrics","spectrum"])
  precondition(defaults?.items.first?.backgroundMode=="desktop")
  precondition(defaults?.items.allSatisfy{$0.asset.isEmpty && $0.style["backgroundimage"]==nil}==true)
  print("PASS shared default layout and system wallpaper mode")

@@ -33,6 +33,31 @@ void WelcomeClick(WelcomeWindow owner,string text){owner.GetVisualDescendants().
 var newsFolder=Path.Combine(Path.GetTempPath(),"wirepulse-news-test-"+Guid.NewGuid());var newsState=new WelcomeState(Path.Combine(newsFolder,"welcome.json"));if(!newsState.NeedsSetup()||!newsState.NeedsNews("4.4.0")||newsState.NeedsSetup(true))throw new Exception("Fresh or legacy setup detection failed");int setupSaved=0;
 var firstRun=new WelcomeWindow(false,false,true,"stable",(_,_,_,_,_,_)=>{setupSaved++;return null;},playSound:false,showNews:true,saveSplash:b=>{newsState.ShowOnStartup=b;newsState.Complete("4.4.0");},acknowledgeNews:()=>newsState.CompleteNews("4.4.0"));firstRun.Show();Avalonia.Threading.Dispatcher.UIThread.RunJobs();firstRun.ShowSetup(false);if(firstRun.Phase!=WelcomePhase.Setup)throw new Exception("Fresh setup was skipped");WelcomeClick(firstRun,"Continuar");if(!firstRun.IsVisible||firstRun.Phase!=WelcomePhase.News||setupSaved!=1||newsState.NeedsSetup()||!newsState.NeedsNews("4.4.0"))throw new Exception("Setup did not continue into unacknowledged release notes");WelcomeClick(firstRun,"Continuar");if(firstRun.IsVisible||!firstRun.NewsAcknowledged||newsState.NeedsNews("4.4.0")||!newsState.NeedsNews("4.4.1"))throw new Exception("News acknowledgement is not version-specific");
 var updateNews=new WelcomeWindow(false,false,false,"beta",(_,_,_,_,_,_)=>throw new Exception("Update repeated setup"),playSound:false,initialSetup:false,showNews:true,acknowledgeNews:()=>newsState.CompleteNews("4.4.1"),preferences:newsState);updateNews.Show();Avalonia.Threading.Dispatcher.UIThread.RunJobs();if(updateNews.Phase!=WelcomePhase.News||updateNews.Width!=620||updateNews.Height!=640)throw new Exception("Update did not open directly at full size");if(snapshots){using var shot=new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(620,640));shot.Render(updateNews);shot.Save("whats-new.png", new Avalonia.Media.Imaging.PngBitmapEncoderOptions());}WelcomeClick(updateNews,"Silenciar canción de What's New");if(!new WelcomeState(Path.Combine(newsFolder,"welcome.json")).NewsMusicMuted)throw new Exception("News mute was not persisted");WelcomeClick(updateNews,"Activar canción de What's New");if(newsState.NewsMusicMuted)throw new Exception("News unmute was not persisted");WelcomeClick(updateNews,"Continuar");if(newsState.NeedsNews("4.4.1"))throw new Exception("Update notes were not acknowledged");Directory.Delete(newsFolder,true);
+var guidePreferences=new WelcomeState(Path.Combine(newsFolder,"guide.json"));
+(bool Clean,bool Tour)? guideDecision=null;
+var guide=new WelcomeWindow(false,false,false,"stable",(_,_,_,_,_,_)=>null,
+ playSound:false,initialSetup:false,preferences:guidePreferences,startWithLayout:true,
+ onLayoutChoice:(clean,tour)=>guideDecision=(clean,tour));
+guide.Show();Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+if(guide.Phase!=WelcomePhase.Layout)throw new Exception("Guide did not open on the layout choices");
+WelcomeClick(guide,"Silenciar canción de inicio");
+void PickLayout(string name){
+ var tile=guide.GetVisualDescendants().OfType<Button>().Single(
+  button=>Avalonia.Automation.AutomationProperties.GetName(button)==L10n.Text(name));
+ tile.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+ Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+}
+PickLayout("Por defecto");
+if(guide.Phase!=WelcomePhase.Tour)throw new Exception("The first layout did not open the tour choice");
+WelcomeClick(guide,"Atrás");
+if(guide.Phase!=WelcomePhase.Layout)throw new Exception("Back did not return to the layout choice");
+PickLayout("Limpio");
+WelcomeClick(guide,"Activar canción de inicio");
+WelcomeClick(guide,"Sí, hazme un tour");
+if(guideDecision!=(true,true)||guide.IsVisible||guidePreferences.SetupMusicMuted||guidePreferences.NewsMusicMuted)
+ throw new Exception("Guide choice or song preference did not survive navigation");
+Directory.Delete(newsFolder,true);
+Console.WriteLine("PASS layout choice, Back, startup song preference and tutorial handoff");
 var sequence=new MusicSequence([1,2,3,4],[5,6,7,8]);var samples=new byte[40];sequence.Read(samples,0,11);sequence.Read(samples,11,29);for(int i=0;i<samples.Length;i++)if(samples[i]!=(i<4?i+1:5+(i-4)%4))throw new Exception("Intro/loop boundary added a gap or replayed the intro");sequence.Muted=true;sequence.Read(samples,0,3);if(samples.Take(3).Any(x=>x!=0))throw new Exception("Music mute failed");sequence.Muted=false;sequence.Read(samples,0,1);if(samples[0]!=8)throw new Exception("Unmuting restarted music");
 foreach(string part in new[]{"intro","loop"}){var pcm=MusicSequence.Load(Path.Combine(AppContext.BaseDirectory,"Assets","Setup-"+part+".wav"));if(pcm.rate!=48000||pcm.channels!=2||pcm.pcm.Length!=32*48000*4)throw new Exception("Welcome music asset format or duration changed");}
 if(WhatsNewContent.Current.Features.Length is <1 or >8||WhatsNewContent.Current.Version!=UpdateService.BuildVersion)throw new Exception("Wrong bundled release notes");Console.WriteLine("PASS fresh setup → news, direct update news, acknowledgement, mute and uninterrupted intro/loop PCM");
@@ -69,7 +94,8 @@ splashSettings.Scene=new SceneDocument{Items=[
  new SceneItem{Kind="background",BackgroundMode="custom"},
  new SceneItem{Kind="text",Name="Center",X=.35,Y=.33,Width=.3,Height=.34},
  new SceneItem{Kind="text",Name="Side",X=.01,Y=.01,Width=.1,Height=.1},
- new SceneItem{Kind="text",Name="Hidden",Visible=false}]};
+ new SceneItem{Kind="text",Name="Hidden",Visible=false},
+ new SceneItem{Kind="orb",Name="Edge of message",X=.78,Y=.43,Width=.1,Height=.1}]};
 using(var splashView=new WallpaperView(splashSettings,new Spectrum(),new MediaService(root))){
  var host=new Window{Width=800,Height=600,Content=splashView};host.Show();Avalonia.Threading.Dispatcher.UIThread.RunJobs();
  var layer=splashView.GetVisualDescendants().OfType<SceneLayer>().Single();var nodes=layer.Children.OfType<SceneNode>().ToArray();
@@ -78,6 +104,12 @@ using(var splashView=new WallpaperView(splashSettings,new Spectrum(),new MediaSe
   throw new Exception("Desktop intro did not isolate the center or preserve the background");
  splashView.SetDesktopSplash(null);
  if(splashView.SplashActive||!nodes[1].IsVisible||nodes[3].IsVisible)throw new Exception("Desktop intro did not restore object state");
+ splashView.SetDesktopSplash(2,L10n.Text("Buen trabajo, disfruta de WirePulse"));
+ if(!nodes[0].IsVisible||nodes[1].IsVisible||!nodes[2].IsVisible||nodes[3].IsVisible||nodes[4].IsVisible)
+  throw new Exception("Tutorial message did not hide the objects in its wider center area");
+ splashView.SetDesktopSplash(null);
+ if(!nodes[1].IsVisible||nodes[3].IsVisible||!nodes[4].IsVisible)
+  throw new Exception("Tutorial message did not restore object visibility");
  host.Close();
 }
 Console.WriteLine("PASS desktop splash preserves background, peripheral and hidden object state");

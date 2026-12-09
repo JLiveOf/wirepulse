@@ -61,6 +61,11 @@ public sealed class SceneItem {
 }
 public sealed class SceneDocument {
  public int Version{get;set;}=1;public List<SceneItem> Items{get;set;}=[];
+ public static SceneDocument StartingLayout(bool clean){
+  var layout=CreateDefault();
+  if(clean)layout.Items.RemoveAll(item=>item.Kind is not ("background" or "spectrum"));
+  return layout;
+ }
  public static SceneDocument CreateDefault(){
   using var data=typeof(SceneDocument).Assembly.GetManifestResourceStream("WirePulse.Assets.default-scene.json")
    ?? throw new InvalidOperationException("Missing default scene.");

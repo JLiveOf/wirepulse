@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 namespace WirePulse;
 internal interface INativeUiHost:IDisposable {bool Alive{get;}bool Show(bool experience=false);void Terminate();}
-internal sealed class LinuxSettingsHost(Func<JsonObject,JsonNode> handle):INativeUiHost {
+internal sealed class LinuxSettingsHost(Func<JsonObject,JsonNode> handle,Func<Task<JsonNode>>? reset=null):INativeUiHost {
  static readonly Lazy<bool> gtk=new(()=>{try{if(!File.Exists("/usr/bin/python3"))return false;var start=new ProcessStartInfo("/usr/bin/python3"){UseShellExecute=false,RedirectStandardError=true,RedirectStandardOutput=true};start.ArgumentList.Add("-c");start.ArgumentList.Add("import gi,cairo;gi.require_foreign('cairo');gi.require_version('Gtk','3.0');from gi.repository import Gtk");using var process=Process.Start(start)!;if(!process.WaitForExit(2000)){process.Kill(true);return false;}return process.ExitCode==0;}catch{return false;}});
  public static bool Available=>File.Exists(Path.Combine(AppContext.BaseDirectory,"LinuxUI","native.py"))&&gtk.Value;
  readonly string folder=Path.Combine(Path.GetTempPath(),"wirepulse-ui-"+Guid.NewGuid().ToString("N"));readonly CancellationTokenSource stop=new();Socket? listener;Process? process,editor;Task? server;
@@ -26,7 +26,9 @@ internal sealed class LinuxSettingsHost(Func<JsonObject,JsonNode> handle):INativ
       if(request["desktop"]?.GetValue<bool>()==true)request["asset"]=await DesktopWallpaper.ImportAsync();
       else if(request["path"] is JsonValue mediaPath)request["asset"]=await AssetStore.ImportMediaAsync(mediaPath.GetValue<string>());
     }if(op is "editor-add" or "editor-texture" && request["path"] is JsonValue path){request["asset"]=await Task.Run(()=>AssetStore.Import(path.GetValue<string>(),request["kind"]?.GetValue<string>()=="widget"));}
-    reply=await Dispatcher.UIThread.InvokeAsync(()=>handle(request));
+    reply=request["op"]?.GetValue<string>()=="reset-complete"&&reset!=null
+     ? await Dispatcher.UIThread.InvokeAsync(reset)
+     : await Dispatcher.UIThread.InvokeAsync(()=>handle(request));
    }catch(Exception e){reply=new JsonObject{["error"]=e.Message};}await writer.WriteLineAsync(reply.ToJsonString());
   }catch(OperationCanceledException){break;}catch(ObjectDisposedException){break;}catch(Exception e){Trace.WriteLine(e);}}}
  public void Terminate(){foreach(var child in new[]{process,editor})try{if(child is{HasExited:false})child.Kill(true);}catch(InvalidOperationException){}Dispose();}
@@ -34,7 +36,7 @@ internal sealed class LinuxSettingsHost(Func<JsonObject,JsonNode> handle):INativ
 }
 public sealed partial class App {
  LinuxSettingsHost? linuxSettings;
- LinuxSettingsHost LinuxHost(){if(linuxSettings==null){linuxSettings=new(WindowsSettingsRequest);if(ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime life)life.Exit+=(_,_)=>linuxSettings.Dispose();}return linuxSettings;}
+ LinuxSettingsHost LinuxHost(){if(linuxSettings==null){linuxSettings=new(WindowsSettingsRequest,ResetEverythingRequest);if(ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime life)life.Exit+=(_,_)=>linuxSettings.Dispose();}return linuxSettings;}
  bool ShowLinuxSettings(){if(welcomePending||welcome!=null)return false;return LinuxHost().Show();}
  void ShowLinuxEditor()=>LinuxHost().ShowEditor();
 }

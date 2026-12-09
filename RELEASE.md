@@ -1,10 +1,15 @@
-# WirePulse 5.2.9 Kaito
+# WirePulse 5.2.10 Kaito
 
 - Open the interactive guide in Settings → Startup. Choose the default layout or start with two spectra, then follow the editor as you add and position an orb.
 - Keep the system wallpaper in both tutorial layouts. Existing layouts are preserved until you save the tutorial draft.
 - Keep the What’s New song muted across updates.
 - Draw the settings audio meter at the display’s refresh rate. Windows settings now transitions upward when switching categories.
 - Improve Apple Music capture and lyrics on Windows, support MOV backgrounds through the video decoder, and add settings reset and issue reporting controls.
+
+- Choose a starter layout from illustrated cards, then take or skip the guided tour. Startup pages slide up as you move between them.
+- Follow the orb’s customization controls, get help with reporting issues, and finish with the desktop splash animation and sound.
+- Keep pointer input within the macOS tutorial and properties panels so clicks reach their controls.
+- Fix full reset when a video background is playing.
 
 ## Installation
 

@@ -20,7 +20,7 @@ namespace WirePulse.WindowsSettings;
 sealed partial class NativeEditorShell {
  readonly Window panel=new(),toolbar=new();readonly Grid panelRoot=new();readonly StackPanel properties=new(){Spacing=14};readonly Grid orderActions=new(){ColumnSpacing=8};
  readonly ListView layers=new(){SelectionMode=ListViewSelectionMode.Single,CanReorderItems=true,CanDragItems=true,AllowDrop=true,MaxHeight=242};
- readonly StackPanel tutorial=new(){Spacing=7};readonly TextBlock tutorialHint=Label("");readonly Image tutorialImage=new(){Height=85,Stretch=Stretch.Uniform};AppBarButton? tutorialAdd,tutorialSave;int tutorialStep;bool tutorialDismissed;
+ readonly StackPanel tutorial=new(){Spacing=7};readonly TextBlock tutorialHint=Label(""),tutorialTitle=Label(""),tutorialReport=Label("Si algo no va como debería, usa «Reportar un error en GitHub» en Ajustes → Inicio. Se agradece mucho la información que puedas aportar.",true);readonly Image tutorialImage=new(){Height=85,Stretch=Stretch.Uniform};readonly Button tutorialProperties=new(),tutorialNext=new();AppBarButton? tutorialAdd,tutorialSave;ComboBox? orbModePicker;int tutorialStep,liveTutorialStep;bool tutorialDismissed,tutorialReadyToSave;
  readonly InfoBar error=new(){IsOpen=false,IsClosable=true};readonly CommandBar commands=new(){IsDynamicOverflowEnabled=true,DefaultLabelPosition=CommandBarDefaultLabelPosition.Right};
  readonly DispatcherTimer poll=new(){Interval=TimeSpan.FromMilliseconds(150)},flush=new(){Interval=TimeSpan.FromMilliseconds(60)};
  readonly SemaphoreSlim transport=new(1);readonly Dictionary<string,JsonObject> pending=[];readonly string pipe;readonly string[] args;
@@ -42,8 +42,10 @@ sealed partial class NativeEditorShell {
   var back=new Button{Content=L10n.Text("Al fondo")};back.Click+=async(_,_)=>await Send(Command("editor-back"));orderActions.Children.Add(back);
   var front=new Button{Content=L10n.Text("Al frente")};front.Click+=async(_,_)=>await Send(Command("editor-front"));Grid.SetColumn(front,1);orderActions.Children.Add(front);
   var layerBlock=new StackPanel{Spacing=8};
-  var tutorialTitle=Label("Añade tu primer orbe");tutorialTitle.FontSize=20;tutorialTitle.FontWeight=Microsoft.UI.Text.FontWeights.SemiBold;
-  tutorial.Children.Add(tutorialTitle);tutorial.Children.Add(tutorialImage);tutorial.Children.Add(tutorialHint);
+  tutorialTitle.FontSize=20;tutorialTitle.FontWeight=Microsoft.UI.Text.FontWeights.SemiBold;
+  tutorial.Children.Add(tutorialTitle);tutorial.Children.Add(tutorialImage);tutorial.Children.Add(tutorialHint);tutorial.Children.Add(tutorialReport);
+  tutorialProperties.Content=L10n.Text("Ver propiedades del orbe");tutorialProperties.Click+=async(_,_)=>{await Send(Command("editor-tutorial-orb"));ShowProperties();orbModePicker?.StartBringIntoView();orbModePicker?.Focus(FocusState.Programmatic);};tutorial.Children.Add(tutorialProperties);
+  tutorialNext.Content=L10n.Text("Siguiente");tutorialNext.Click+=(_,_)=>{tutorialReadyToSave=true;UpdateTutorial(liveTutorialStep);};tutorial.Children.Add(tutorialNext);
   var dismiss=new Button{Content=L10n.Text("Cerrar guía")};dismiss.Click+=(_,_)=>{tutorialDismissed=true;UpdateTutorial(0);};tutorial.Children.Add(dismiss);
   layerBlock.Children.Add(new Border{Padding=new Thickness(10),CornerRadius=new CornerRadius(8),Background=Brush("#202C3A"),Child=tutorial,Visibility=Visibility.Collapsed});
   layerBlock.Children.Add(orderActions);layerBlock.Children.Add(layers);
@@ -105,16 +107,24 @@ sealed partial class NativeEditorShell {
  }
  AppBarButton Action(string label,string glyph,Func<Task> action){var button=new AppBarButton{Label=L10n.Text(label),Icon=new FontIcon{Glyph=glyph},IsCompact=false};button.Click+=async(_,_)=>{await Drain();await action();};commands.PrimaryCommands.Add(button);return button;}
  void UpdateTutorial(int step){
+  liveTutorialStep=step;
+  if(step<2)tutorialReadyToSave=false;
   if(tutorialDismissed)step=0;
+  if(step==2&&tutorialReadyToSave)step=3;
   if(step==tutorialStep)return;
   tutorialStep=step;
   ((Border)tutorial.Parent).Visibility=step==0?Visibility.Collapsed:Visibility.Visible;
   if(tutorialAdd!=null)tutorialAdd.Background=step==1?Brush("#007AFF"):null;
-  if(tutorialSave!=null)AutomationProperties.SetHelpText(tutorialSave,step==2?L10n.Text("Arrastra el orbe para colocarlo y pulsa «Guardar diseño»."):"");
+  if(tutorialSave!=null)AutomationProperties.SetHelpText(tutorialSave,step==3?L10n.Text("Arrastra el orbe para colocarlo y pulsa «Guardar diseño»."):"");
   if(step==0)return;
-  tutorialHint.Text=L10n.Text(step==1?"Abre «Añadir» en la barra inferior y elige «Orbe».":"Arrastra el orbe para colocarlo y pulsa «Guardar diseño».");
-  var asset=IOPath.GetFullPath(IOPath.Combine(AppContext.BaseDirectory,"..","Assets",step==1?"tutorial-win-add.png":"tutorial-win-save.png"));
-  if(File.Exists(asset))tutorialImage.Source=new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(asset));
+  tutorialTitle.Text=L10n.Text(step switch{1=>"Añade tu primer orbe",2=>"Personaliza el orbe",_=>"Guardar diseño"});
+  tutorialHint.Text=L10n.Text(step switch{1=>"Abre «Añadir» en la barra inferior y elige «Orbe».",2=>"En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.",_=>"Arrastra el orbe para colocarlo y pulsa «Guardar diseño»."});
+  tutorialReport.Visibility=step==3?Visibility.Visible:Visibility.Collapsed;
+  tutorialNext.Visibility=tutorialProperties.Visibility=step==2?Visibility.Visible:Visibility.Collapsed;
+  string photo=step switch{1=>"tutorial-win-add.png",2=>"tutorial-win-orb.png",_=>"tutorial-win-save.png"};
+  var asset=IOPath.GetFullPath(IOPath.Combine(AppContext.BaseDirectory,"..","Assets",photo));
+  tutorialImage.Visibility=File.Exists(asset)?Visibility.Visible:Visibility.Collapsed;
+  tutorialImage.Source=tutorialImage.Visibility==Visibility.Visible?new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(asset)):null;
  }
  void BuildToolbar(){
   commands.PrimaryCommands.Clear();var add=new AppBarButton{Label=L10n.Text("Añadir"),Icon=new SymbolIcon(Symbol.Add)};var menu=new MenuFlyout();foreach(var pair in state["kinds"]!.AsObject()){string kind=pair.Key;var item=new MenuFlyoutItem{Text=L10n.Text(pair.Value!.GetValue<string>())};item.Click+=async(_,_)=>await Add(kind);menu.Items.Add(item);}var folder=new MenuFlyoutItem{Text=L10n.Text("Widget desde carpeta…")};folder.Click+=async(_,_)=>await Add("widget",true);menu.Items.Add(folder);add.Flyout=menu;commands.PrimaryCommands.Add(add);tutorialAdd=add;
@@ -143,7 +153,7 @@ sealed partial class NativeEditorShell {
   var swatch=new Border{Width=38,Height=20,CornerRadius=new CornerRadius(6),Background=Brush(color)};var button=new Button{Content=swatch};AutomationProperties.SetName(button,L10n.Text(title));button.Click+=async(_,_)=>{try{var picker=new ColorPicker{Color=ParseColor(color),IsAlphaEnabled=true,IsMoreButtonVisible=false};var dialog=new ContentDialog{Title=L10n.Text(title),Content=picker,PrimaryButtonText=L10n.Text("Aplicar"),CloseButtonText=L10n.Text("Cancelar"),DefaultButton=ContentDialogButton.Primary,XamlRoot=panelRoot.XamlRoot};string id=selected;if(await dialog.ShowAsync()==ContentDialogResult.Primary){var c=picker.Color;color=$"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";swatch.Background=Brush(color);await Send(Command(style?"editor-style":"editor-property",key,JsonValue.Create(color),id));}}catch(Exception ex){Error(ex.Message);}};Grid.SetColumn(button,1);grid.Children.Add(button);properties.Children.Add(grid);if(allowGradient)properties.Children.Add(GradientControls.Create(state["selected"]?["gradients"]?[key]?.AsObject(),()=>panelRoot.XamlRoot,(g,gesture)=>Queue("editor-gradient",key,g,gesture??Guid.NewGuid().ToString("N"),targetId),Error,color,gradientState:on=>grid.Visibility=on?Visibility.Collapsed:Visibility.Visible,inline:true));
  }
  void BuildProperties(){
-  properties.Children.Clear();if(state["selected"] is not JsonObject item){properties.Children.Add(Label("Selecciona un objeto para editarlo. Arrastra sus bordes para cambiar el tamaño.",true));return;}
+  orbModePicker=null;properties.Children.Clear();if(state["selected"] is not JsonObject item){properties.Children.Add(Label("Selecciona un objeto para editarlo. Arrastra sus bordes para cambiar el tamaño.",true));return;}
   string kind=item["kind"]!.GetValue<string>();
   properties.Children.Add(Label("Propiedades generales"));
   var restore = new Button { Content = L10n.Text("Restaurar diales") };
@@ -167,7 +177,7 @@ sealed partial class NativeEditorShell {
   properties.Children.Add(Label("Apariencia y comportamiento"));
   if(kind=="text"){TextInput("Texto","text",item["text"]!.GetValue<string>(),true);ColorInput("Color del texto","color",item["color"]!.GetValue<string>(),false);}
   if(kind is "text" or "clock" or "lyrics"){properties.Children.Add(Label("Fuente"));using var fonts=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts");var names=new[]{"System","Segoe UI","Arial","Consolas"}.Concat(fonts?.GetValueNames().Select(x=>x.Replace(" (TrueType)","").Replace(" (OpenType)",""))??[]).Distinct().Order().ToArray();var picker=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=names,SelectedItem=item["font"]!.GetValue<string>(),HorizontalAlignment=HorizontalAlignment.Stretch};picker.SelectionChanged+=async(_,_)=>{if(!updating&&picker.SelectedItem is string font)await Send(Command("editor-property","font",JsonValue.Create(font)));};properties.Children.Add(picker);}
-  void Choice(string label,string key,string[] ids,string[] names){properties.Children.Add(Label(label));var choice=new ComboBox{ItemsSource=names,ItemTemplate=LocalizedChoices.Template,SelectedIndex=Array.IndexOf(ids,item[key]?.GetValue<string>()??ids[0]),HorizontalAlignment=HorizontalAlignment.Stretch};choice.SelectionChanged+=async(_,_)=>{if(!updating&&choice.SelectedIndex>=0)await Send(Command("editor-property",key,JsonValue.Create(ids[choice.SelectedIndex])));};properties.Children.Add(choice);}
+  void Choice(string label,string key,string[] ids,string[] names){properties.Children.Add(Label(label));var choice=new ComboBox{ItemsSource=names,ItemTemplate=LocalizedChoices.Template,SelectedIndex=Array.IndexOf(ids,item[key]?.GetValue<string>()??ids[0]),HorizontalAlignment=HorizontalAlignment.Stretch};choice.SelectionChanged+=async(_,_)=>{if(!updating&&choice.SelectedIndex>=0)await Send(Command("editor-property",key,JsonValue.Create(ids[choice.SelectedIndex])));};properties.Children.Add(choice);if(key=="orbMode")orbModePicker=choice;}
   if(kind=="card"){properties.Children.Add(Label("Leer metadatos de"));var sources=new[]{"Automático","Ninguno","Apple Music","Spotify","Cider"};var source=new ComboBox{ItemsSource=sources,ItemTemplate=LocalizedChoices.Template,SelectedItem=state["mediaSource"]?.GetValue<string>()??"Automático",HorizontalAlignment=HorizontalAlignment.Stretch};source.SelectionChanged+=async(_,_)=>{if(!updating&&source.SelectedItem is string value)await Send(Command("editor-media-source",value:JsonValue.Create(value)));};properties.Children.Add(source);}
   if(kind=="background")Choice("Tipo de fondo","backgroundMode",["stars","mesh","cover","custom","media","desktop"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado","Foto/Video","Fondo del sistema"]);
   if(kind=="background"&&item["backgroundMode"]?.GetValue<string>()=="custom"){

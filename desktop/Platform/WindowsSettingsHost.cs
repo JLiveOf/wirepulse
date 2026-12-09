@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 namespace WirePulse;
 
 // The WinUI window has its own dispatcher. Only this renderer owns and saves settings.
-internal sealed partial class WindowsSettingsHost(Func<JsonObject,JsonNode> handle):INativeUiHost {
+internal sealed partial class WindowsSettingsHost(Func<JsonObject,JsonNode> handle,Func<Task<JsonNode>>? reset=null):INativeUiHost {
  readonly string pipe="WirePulse-Settings-"+Guid.NewGuid().ToString("N");readonly CancellationTokenSource stop=new();Process? process;Task? serverTask;
  [DllImport("user32.dll")]static extern bool ShowWindow(IntPtr hwnd,int command);
  [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr hwnd);
@@ -28,7 +28,9 @@ internal sealed partial class WindowsSettingsHost(Func<JsonObject,JsonNode> hand
   try{if(request["op"]?.GetValue<string>()=="layout-export"){var get=new JsonObject{["op"]="layout-snapshot",["profile"]=request["profile"]?.DeepClone()};var snapshot=await Dispatcher.UIThread.InvokeAsync(()=>handle(get));var package=snapshot.Deserialize<LayoutPackage>(LayoutPackage.Json)!;await Task.Run(()=>LayoutPackage.Export(request["value"]!.GetValue<string>(),package));request["op"]="get";}if(request["op"]?.GetValue<string>()=="layout-import"){var package=await Task.Run(()=>LayoutPackage.Import(request["value"]!.GetValue<string>()));request["layout"]=JsonSerializer.SerializeToNode(package,LayoutPackage.Json);request["op"]="layout-apply";}if(request["op"]?.GetValue<string>()=="import"){string asset=await AssetStore.ImportMediaAsync(request["value"]!.GetValue<string>());request["op"]="set";request["key"]="backgroundimage";request["value"]=asset;}if(request["op"]?.GetValue<string>()=="editor-background-media"){
       if(request["desktop"]?.GetValue<bool>()==true)request["asset"]=await DesktopWallpaper.ImportAsync();
       else if(request["path"] is JsonValue mediaPath)request["asset"]=await AssetStore.ImportMediaAsync(mediaPath.GetValue<string>());
-    }if(request["op"]?.GetValue<string>() is "editor-add" or "editor-texture" && request["path"] is JsonValue pathValue){request["asset"]=await Task.Run(()=>AssetStore.Import(pathValue.GetValue<string>(),request["kind"]?.GetValue<string>()=="widget"));}reply=await Dispatcher.UIThread.InvokeAsync(()=>handle(request));}catch(Exception ex){reply=new JsonObject{["error"]=ex.Message};}
+    }if(request["op"]?.GetValue<string>() is "editor-add" or "editor-texture" && request["path"] is JsonValue pathValue){request["asset"]=await Task.Run(()=>AssetStore.Import(pathValue.GetValue<string>(),request["kind"]?.GetValue<string>()=="widget"));}reply=request["op"]?.GetValue<string>()=="reset-complete"&&reset!=null
+     ? await Dispatcher.UIThread.InvokeAsync(reset)
+     : await Dispatcher.UIThread.InvokeAsync(()=>handle(request));}catch(Exception ex){reply=new JsonObject{["error"]=ex.Message};}
   await writer.WriteLineAsync(reply.ToJsonString());
  }catch(OperationCanceledException){break;}catch(Exception ex){Trace.WriteLine(ex);}}}
  public void Terminate(){Dispose();try{if(process is{HasExited:false})process.Kill();}catch(InvalidOperationException){}}
@@ -38,7 +40,7 @@ internal sealed partial class WindowsSettingsHost(Func<JsonObject,JsonNode> hand
 public sealed partial class App {
  WindowsSettingsHost? windowsSettings;
  WindowsSettingsHost WindowsHost(){
-  if(windowsSettings==null){windowsSettings=new WindowsSettingsHost(WindowsSettingsRequest);if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime life)life.Exit+=(_,_)=>windowsSettings.Dispose();}
+  if(windowsSettings==null){windowsSettings=new WindowsSettingsHost(WindowsSettingsRequest,ResetEverythingRequest);if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime life)life.Exit+=(_,_)=>windowsSettings.Dispose();}
   return windowsSettings;
  }
  bool ShowWindowsSettings()=>WindowsHost().Show();

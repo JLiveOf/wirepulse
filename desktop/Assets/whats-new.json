@@ -1,9 +1,9 @@
 {
-  "version": "5.2.9",
+  "version": "5.2.10",
   "features": [
     {
       "title": "Personaliza tu escritorio",
-      "description": "Prueba la guía interactiva, elige un diseño inicial y añade tu primer orbe en el editor."
+      "description": "Añade tu orbe, prueba su color, textura y canal de audio, y guarda el diseño para ver el mensaje final en tu escritorio."
     },
     {
       "title": "Novedades a tu ritmo",
