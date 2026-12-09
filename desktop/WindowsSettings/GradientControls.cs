@@ -37,6 +37,18 @@ internal static class GradientControls
   tools.Children.Add(add);tools.Children.Add(remove);tools.Children.Add(color);rows.Children.Add(tools);
   var angle=new WheelSafeSlider{Minimum=0,Maximum=360,StepFrequency=1,Value=((value["angle"]?.GetValue<double>()??0)+360)%360};
   if(!palette){rows.Children.Add(new TextBlock{Text=L10n.Text("Dirección del gradiente")});rows.Children.Add(angle);}
+  var animate=new ToggleSwitch{Header=L10n.Text("Animar gradiente"),IsOn=value["animated"]?.GetValue<bool>()??false};
+  var linear=new ToggleSwitch{Header=L10n.Text("Desplazamiento lineal"),IsOn=value["linearMotion"]?.GetValue<bool>()??false};
+  var reverse=new ToggleSwitch{Header=L10n.Text("Invertir animación"),IsOn=value["reverse"]?.GetValue<bool>()??false};
+  var speed=new WheelSafeSlider{Minimum=.1,Maximum=3,StepFrequency=.1,Value=value["speed"]?.GetValue<double>()??1};
+  if(!palette){rows.Children.Add(animate);rows.Children.Add(linear);rows.Children.Add(reverse);rows.Children.Add(new TextBlock{Text=L10n.Text("Velocidad de animación")});rows.Children.Add(speed);}
+  animate.Toggled+=(_,_)=>{value["animated"]=animate.IsOn;Send();};
+  linear.Toggled+=(_,_)=>{value["linearMotion"]=linear.IsOn;Send();};
+  reverse.Toggled+=(_,_)=>{value["reverse"]=reverse.IsOn;Send();};
+  speed.AddHandler(UIElement.PointerPressedEvent,new PointerEventHandler((_,_)=>gesture=Guid.NewGuid().ToString("N")),true);
+  speed.AddHandler(UIElement.PointerReleasedEvent,new PointerEventHandler((_,_)=>gesture=null),true);
+  speed.PointerCaptureLost+=(_,_)=>gesture=null;
+  speed.ValueChanged+=(_,_)=>{value["speed"]=speed.Value;Send();};
   double X(double offset)=>padding+offset*Math.Max(1,surface.ActualWidth-2*padding);
   double Offset(double x)=>Math.Clamp((x-padding)/Math.Max(1,surface.ActualWidth-2*padding),0,1);
   void Refresh(){
@@ -48,6 +60,8 @@ internal static class GradientControls
    for(int i=0;i<points.Count;i++)if(i!=selected)Draw(i);
    Draw(selected);
    add.IsEnabled=color.IsEnabled=angle.IsEnabled=toggle.IsOn;remove.IsEnabled=toggle.IsOn&&points.Count>2;
+   animate.IsEnabled=toggle.IsOn;
+   linear.IsEnabled=reverse.IsEnabled=speed.IsEnabled=toggle.IsOn&&animate.IsOn;
    surface.Opacity=toggle.IsOn?1:.55;
   }
   void Draw(int i){

@@ -17,6 +17,23 @@ public sealed class SceneItem {
  public double MediaPulseIntensity { get; set; } = 45;
  public double MediaDim { get; set; }
  public double CoverBrightness { get; set; } = 80;
+ public double GradientSpeed { get; set; } = 1;
+
+ internal void RestoreDials(IEnumerable<ControlSpec> sliders)
+ {
+  var defaults = new SceneItem();
+  foreach (var slider in sliders) Style[slider.Key] = slider.Value?.DeepClone();
+  Opacity = defaults.Opacity;
+  Rotation = defaults.Rotation;
+  TextSize = defaults.TextSize;
+  TextSpeed = defaults.TextSpeed;
+  TextDistance = defaults.TextDistance;
+  MediaDim = defaults.MediaDim;
+  MediaPulseIntensity = defaults.MediaPulseIntensity;
+  CoverBrightness = defaults.CoverBrightness;
+  GradientSpeed = defaults.GradientSpeed;
+  Gradients = Gradients.ToDictionary(pair => pair.Key, pair => pair.Value with { Angle = 0, Speed = 1 });
+ }
  public bool ShowsStyle(string key) => Kind switch
  {
      "background" when BackgroundMode is "cover" or "custom" or "media" or "desktop" => false,
@@ -57,6 +74,7 @@ public sealed class SceneDocument {
     Math.Abs(x.Width-1)<.001 && Math.Abs(x.Height-1)<.001 && Math.Abs(x.Rotation)<.001){
      x.BackgroundMode=x.Kind;x.Kind="background";x.Name=L10n.Text("Fondo");
  }
+ x.GradientSpeed=Finite(x.GradientSpeed,.1,3,1);
  x.CoverBrightness=Finite(x.CoverBrightness,0,100,80);
  if(x.IsBackground){x.X=x.Y=x.Rotation=0;x.Width=x.Height=1;x.MediaDim=Finite(x.MediaDim,0,100,0);x.MediaPulseIntensity=Finite(x.MediaPulseIntensity,0,100,45);}
  if(x.BackgroundMode is not ("stars" or "mesh" or "cover" or "custom" or "media" or "desktop"))x.BackgroundMode="stars";

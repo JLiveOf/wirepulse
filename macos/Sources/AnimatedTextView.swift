@@ -7,11 +7,13 @@ final class AnimatedTextView:NSView {
  func update(_ value:SceneItem){if value != item{item=value;cachedKey="";needsDisplay=true};sync()}
  func pause(_ value:Bool){paused=value;sync()}
  override func viewDidMoveToWindow(){super.viewDidMoveToWindow();sync()}
- private func sync(){let run=window != nil && !paused && item.textAnimation != "none" && !isHidden;if run && timer==nil{last=ProcessInfo.processInfo.systemUptime;timer=Timer.scheduledTimer(withTimeInterval:1/60,repeats:true){[weak self] _ in guard let self=self else{return};let now=ProcessInfo.processInfo.systemUptime;self.elapsed+=max(0,now-self.last);self.last=now;self.needsDisplay=true}}else if !run{timer?.invalidate();timer=nil;last=0}}
+ private func sync(){let run=window != nil && !paused && (item.textAnimation != "none" || item.gradients["color"]?.isMoving == true) && !isHidden;if run && timer==nil{last=ProcessInfo.processInfo.systemUptime;timer=Timer.scheduledTimer(withTimeInterval:1/60,repeats:true){[weak self] _ in guard let self=self else{return};let now=ProcessInfo.processInfo.systemUptime;self.elapsed+=max(0,now-self.last);self.last=now;self.needsDisplay=true}}else if !run{timer?.invalidate();timer=nil;last=0}}
  deinit{timer?.invalidate()}
  override func draw(_ dirtyRect:NSRect){
   let motion=TextMotion.frame(item.textAnimation,elapsed,item.textSpeed,item.textDistance,item.text.count)
-  let value=String(item.text.prefix(motion.characters)),key="\(bounds.size)|\(value)|\(item.font)|\(item.textSize)|\(item.textBold)|\(item.textItalic)|\(item.textAlign)|\(item.color)|\(item.gradients["color"] ?? GradientSpec())"
+  let gradientAngle=item.gradients["color"]?.renderAngle ?? 0
+  let gradientOffset=item.gradients["color"]?.renderOffset ?? 0
+  let value=String(item.text.prefix(motion.characters)),key="\(gradientAngle)|\(gradientOffset)|\(bounds.size)|\(value)|\(item.font)|\(item.textSize)|\(item.textBold)|\(item.textItalic)|\(item.textAlign)|\(item.color)|\(item.gradients["color"] ?? GradientSpec())"
   if key != cachedKey{cachedKey=key;let size=item.textSize>0 ? item.textSize:max(8,bounds.height*0.65/Double(max(1,item.text.components(separatedBy:"\n").count)));var font=item.font=="System" ? NSFont.systemFont(ofSize:size):(NSFont(name:item.font,size:size) ?? .systemFont(ofSize:size));if item.textBold{font=NSFontManager.shared.convert(font,toHaveTrait:.boldFontMask)};if item.textItalic{font=NSFontManager.shared.convert(font,toHaveTrait:.italicFontMask)};let paragraph=NSMutableParagraphStyle();paragraph.alignment=item.textAlign=="left" ? .left:item.textAlign=="right" ? .right:.center
    var color=NSColor(hex:item.color);if let gradient=item.gradients["color"],gradient.enabled,bounds.width>0,bounds.height>0{let image=NSImage(size:bounds.size,flipped:true){rect in let(a,b)=gradient.points(rect.width,rect.height);NSGradient(starting:NSColor(hex:self.item.color),ending:NSColor(hex:gradient.end))?.draw(from:a,to:b,options:[.drawsBeforeStartingLocation,.drawsAfterEndingLocation]);return true};color=NSColor(patternImage:image)}
    cachedString=NSAttributedString(string:value,attributes:[.font:font,.foregroundColor:color,.paragraphStyle:paragraph])

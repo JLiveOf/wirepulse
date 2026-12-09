@@ -57,6 +57,12 @@ RefreshList();Inspector();
   row.AddHandler(DragDrop.DropEvent,(_,e)=>{if(layerDrag is{} source){bool before=e.GetPosition(row).Y<row.Bounds.Height/2;ClearDrop();ReorderLayer(source,item.Id,before);e.Handled=true;}});
  }
  async Task Add(string kind,string? path=null){try{if(SelectExistingBackground(kind))return;if(Document.Items.Count>=256)throw new InvalidOperationException("Este diseño ya tiene 256 objetos.");if(kind is "image" or "widget"){if(path==null){var files=await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions{Title=L10n.Text(kind=="image"?"Añadir imagen o GIF":"Añadir widget HTML o ZIP"),AllowMultiple=false,FileTypeFilter=[new FilePickerFileType(L10n.Text(kind=="image"?"Imágenes y GIF":"Widgets HTML")){Patterns=kind=="image"?["*.png","*.jpg","*.jpeg","*.webp","*.gif","*.bmp"]:["*.html","*.htm","*.zip"]}]});if(files.Count==0)return;path=files[0].TryGetLocalPath();}if(path==null)return;path=await Task.Run(()=>AssetStore.Import(path,kind=="widget"));}Checkpoint();var item=SceneDocument.New(kind,canvas.Bounds.Size,draft);if(path!=null){item.Asset=path;item.Name=Path.GetFileNameWithoutExtension(path);if(kind=="image"){using var image=new ImageFrames(path);double h=item.Width*canvas.Bounds.Width*image.Height/image.Width/canvas.Bounds.Height;item.Height=Math.Min(1,h);item.Width=item.Height*canvas.Bounds.Height*image.Width/image.Height/canvas.Bounds.Width;}}if(item.IsBackground)Document.Items.Insert(0,item);else Document.Items.Add(item);canvas.SelectedId=item.Id;Changed(true);Inspector();}catch(Exception e){await Message("No se pudo añadir el objeto",e.Message);}}
+ void RestoreDials(SceneItem item){
+  Checkpoint();
+  item.RestoreDials(draft.Specs.Where(spec=>spec.Kind=="slider"));
+  Changed(true);
+  Inspector();
+ }
  void Inspector(){
 if(useWindowsEditor){windowsInspectorRevision++;return;}
 properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(new TextBlock{Text=L10n.Text("Selecciona un objeto. Alt evita temporalmente el snapping. Ctrl+D duplica; Supr elimina."),TextWrapping=TextWrapping.Wrap});return;}
@@ -66,7 +72,7 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
   Label("Propiedades generales");
   Text("Nombre",item.Name,x=>item.Name=x);Toggle("Visible",item.Visible,x=>item.Visible=x);if(!item.IsBackground){Toggle("Bloquear posición",item.Locked,x=>item.Locked=x);Toggle("Mantener proporciones",item.KeepAspect,x=>item.KeepAspect=x);
   Range("Ángulo (grados)",item.Rotation,-180,180,1,x=>item.Rotation=x);var rotateButtons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};Button(rotateButtons,"↶ 90°",()=>{Checkpoint();item.Rotation-=90;Changed();Inspector();});Button(rotateButtons,"↷ 90°",()=>{Checkpoint();item.Rotation+=90;Changed();Inspector();});Button(rotateButtons,"Sin giro",()=>{Checkpoint();item.Rotation=0;Changed();Inspector();});properties.Children.Add(rotateButtons);}
-  var actions=new WrapPanel{ItemSpacing=6,LineSpacing=6};Button(actions,"Eliminar",Delete);if(!item.IsBackground){foreach(var (label,direction) in FlipActions)Button(actions,label,()=>Flip(item,direction));Button(actions,"Centrar",()=>{Checkpoint();item.X=(1-item.Width)/2;item.Y=(1-item.Height)/2;Changed();});Button(actions,"Encajar",()=>{Checkpoint();var r=item.Bounds(canvas.Bounds.Size);double scale=Math.Min(canvas.Bounds.Width*.85/r.Width,canvas.Bounds.Height*.85/r.Height);r=new Rect((canvas.Bounds.Width-r.Width*scale)/2,(canvas.Bounds.Height-r.Height*scale)/2,r.Width*scale,r.Height*scale);item.SetBounds(r,canvas.Bounds.Size);Changed();});Button(actions,"Al frente",()=>{Checkpoint();Document.Items.Remove(item);Document.Items.Add(item);Changed(true);});Button(actions,"Al fondo",()=>{Checkpoint();Document.Items.Remove(item);Document.Items.Insert(0,item);Changed(true);});}properties.Children.Add(actions);
+  var actions=new WrapPanel{ItemSpacing=6,LineSpacing=6};Button(actions,"Eliminar",Delete);Button(actions,"Restaurar diales",()=>RestoreDials(item));if(!item.IsBackground){foreach(var (label,direction) in FlipActions)Button(actions,label,()=>Flip(item,direction));Button(actions,"Centrar",()=>{Checkpoint();item.X=(1-item.Width)/2;item.Y=(1-item.Height)/2;Changed();});Button(actions,"Encajar",()=>{Checkpoint();var r=item.Bounds(canvas.Bounds.Size);double scale=Math.Min(canvas.Bounds.Width*.85/r.Width,canvas.Bounds.Height*.85/r.Height);r=new Rect((canvas.Bounds.Width-r.Width*scale)/2,(canvas.Bounds.Height-r.Height*scale)/2,r.Width*scale,r.Height*scale);item.SetBounds(r,canvas.Bounds.Size);Changed();});Button(actions,"Al frente",()=>{Checkpoint();Document.Items.Remove(item);Document.Items.Add(item);Changed(true);});Button(actions,"Al fondo",()=>{Checkpoint();Document.Items.Remove(item);Document.Items.Insert(0,item);Changed(true);});}properties.Children.Add(actions);
   if(item.Kind=="text")Text("Texto",item.Text,x=>item.Text=x,true);
   var textSolid=ColorDialog.Button(this,item.Color,x=>{Checkpoint();item.Color=x;Changed();});
   if(item.Kind=="text")properties.Children.Add(textSolid);
@@ -74,7 +80,10 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
   Range("Opacidad",item.Opacity,0,1,.01,x=>item.Opacity=x);
   Label("Apariencia y comportamiento");
   if(item.IsBackground)Choice("Tipo de fondo",["stars","mesh","cover","custom","media","desktop"],["Estrellas","Malla","Gradiente de portada","Gradiente personalizado","Foto/Video","Fondo del sistema"],item.BackgroundMode,v=>item.BackgroundMode=v);
-  if(item is { IsBackground:true, BackgroundMode:"cover" or "custom" })Range("Brillo del gradiente",item.CoverBrightness,0,100,1,v=>item.CoverBrightness=v);
+  if(item is { IsBackground:true, BackgroundMode:"cover" or "custom" }){
+   Range("Brillo del gradiente",item.CoverBrightness,0,100,1,v=>item.CoverBrightness=v);
+   Range("Velocidad de animación",item.GradientSpeed,.1,3,.1,v=>item.GradientSpeed=v);
+  }
   if(item.Kind is "orb" or "spectrum")Choice("Canal de audio",["both","left","right"],["Ambos","Izquierdo","Derecho"],item.AudioChannel,v=>item.AudioChannel=v);
   if(item.Kind=="spectrum"){
    Choice("Tipo de espectro",["original","minimal"],["Original","Minimalista"],item.SpectrumMode,v=>item.SpectrumMode=v);

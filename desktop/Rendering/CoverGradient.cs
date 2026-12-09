@@ -22,6 +22,7 @@ internal sealed class CoverGradient(MediaService media, bool custom = false) : C
     Color[] palette = Idle, from = Idle;
     double blend = 1, pendingTime, pulse, previousPulse;
     public double Brightness { get; set; } = 80;
+    public double Speed { get; set; } = 1;
     CancellationTokenSource? request;
     string? key;
     double phase;
@@ -61,7 +62,7 @@ internal sealed class CoverGradient(MediaService media, bool custom = false) : C
         if (!paused)
         {
             // Each wash has a different speed. Wrapping a shared angle would jump all the centers.
-            phase += Math.Min(.1, dt) * .22;
+            phase += Math.Clamp(dt, 0, .1) * .22 * Speed;
             double onset = audio.Beat;
             pulse = Math.Max(onset, pulse * Math.Exp(-Math.Clamp(dt, 0, .1) * 5));
             if (pulse < .004) pulse = 0;

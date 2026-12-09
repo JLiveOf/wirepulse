@@ -127,6 +127,9 @@ sealed partial class NativeEditorShell {
   properties.Children.Clear();if(state["selected"] is not JsonObject item){properties.Children.Add(Label("Selecciona un objeto para editarlo. Arrastra sus bordes para cambiar el tamaño.",true));return;}
   string kind=item["kind"]!.GetValue<string>();
   properties.Children.Add(Label("Propiedades generales"));
+  var restore = new Button { Content = L10n.Text("Restaurar diales") };
+  restore.Click += async (_,_) => {await Drain();await Send(Command("editor-restore-dials", id:item["id"]!.GetValue<string>()));BuildProperties();};
+  properties.Children.Add(restore);
   TextInput("Nombre","name",item["name"]!.GetValue<string>());Toggle("Visible",item["visible"]!.GetValue<bool>(),"visible");if(kind!="background"){Toggle("Bloquear posición",item["locked"]!.GetValue<bool>(),"locked");Toggle("Mantener proporciones",item["keepAspect"]!.GetValue<bool>(),"keepAspect");
   Range("Ángulo (grados)","rotation",item["rotation"]!.GetValue<double>(),-360,360,1,false);
   var controls=new Grid{ColumnSpacing=6,RowSpacing=6};for(int c=0;c<3;c++)controls.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});for(int r=0;r<3;r++)controls.RowDefinitions.Add(new(){Height=GridLength.Auto});
@@ -177,7 +180,10 @@ sealed partial class NativeEditorShell {
    Toggle("Pulso de brillo",item["mediaPulse"]?.GetValue<bool>()==true,"mediaPulse");
    Range("Intensidad del pulso","mediaPulseIntensity",item["mediaPulseIntensity"]?.GetValue<double>()??45,0,100,1,false);
   }
-  if(kind=="background"&&item["backgroundMode"]?.GetValue<string>() is "cover" or "custom")Range("Brillo del gradiente","coverBrightness",item["coverBrightness"]?.GetValue<double>()??80,0,100,1,false);
+  if(kind=="background"&&item["backgroundMode"]?.GetValue<string>() is "cover" or "custom"){
+   Range("Brillo del gradiente","coverBrightness",item["coverBrightness"]?.GetValue<double>()??80,0,100,1,false);
+   Range("Velocidad de animación","gradientSpeed",item["gradientSpeed"]?.GetValue<double>()??1,.1,3,.1,false);
+  }
   if(kind is "orb" or "spectrum")Choice("Canal de audio","audioChannel",["both","left","right"],["Ambos","Izquierdo","Derecho"]);
   if(kind=="spectrum"){
    Choice("Tipo de espectro","spectrumMode",["original","minimal"],["Original","Minimalista"]);

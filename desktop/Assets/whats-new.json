@@ -1,9 +1,9 @@
 {
-  "version": "5.2.5",
+  "version": "5.2.6",
   "features": [
     {
-      "title": "Correcciones del escritorio",
-      "description": "Un fondo por escritorio. En macOS se corrigen los saltos del fondo al cambiar el Dock, la velocidad de los GIF y el recorte del reloj."
+      "title": "Gradientes en movimiento",
+      "description": "Anima los gradientes de los objetos con giro o desplazamiento lineal, ajusta la velocidad de los fondos y restaura los diales de cada objeto."
     }
   ]
 }

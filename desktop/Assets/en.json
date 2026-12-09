@@ -1,4 +1,10 @@
 {
+  "Gradientes en movimiento": "Gradients in motion",
+  "Anima los gradientes de los objetos con giro o desplazamiento lineal, ajusta la velocidad de los fondos y restaura los diales de cada objeto.": "Animate object gradients with rotation or linear drift, adjust background animation speed, and reset each object’s sliders.",
+  "Restaurar diales": "Reset sliders",
+  "Desplazamiento lineal": "Linear drift",
+  "Animar gradiente": "Animate gradient",
+  "Invertir animación": "Reverse animation",
   "Audio de AirPlay": "AirPlay audio",
   "Correcciones del escritorio": "Desktop fixes",
   "Un fondo por escritorio. En macOS se corrigen los saltos del fondo al cambiar el Dock, la velocidad de los GIF y el recorte del reloj.": "One background per desktop. macOS fixes wallpaper flicker when the Dock changes, GIF timing, and clipped clock digits.",

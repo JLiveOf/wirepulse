@@ -106,6 +106,23 @@ internal static class KaitoTest
 
         var gradient = new GradientSpec(true) { Stops = [new(1, "#0000ff"), new(.5, "#00ff00"), new(0, "#ff0000")] };
         gradient = gradient.Clean();
+        var moving = gradient with { Animated = true, Speed = 2 };
+        Require(moving.AngleAt(1) == 60 && (moving with { Reverse = true }).AngleAt(1) == -60
+            && moving.AngleAt(6) == 0 && gradient.AngleAt(1) == 0,
+            "Gradient speed and reverse use a continuous rotation; legacy gradients stay static");
+        var linear = moving with { LinearMotion = true, Angle = 45 };
+        Require(linear.AngleAt(0.75) == 45 && Math.Abs(linear.OffsetAt(0.75) - .35) < .000001
+            && Math.Abs((linear with { Reverse = true }).OffsetAt(0.75) + .35) < .000001
+            && Math.Abs(linear.OffsetAt(3)) < .000001,
+            "Linear gradient motion preserves direction and loops without a reset");
+        var reset = new SceneItem { X = .7, Asset = "image.gif", Opacity = .3, Rotation = 42,
+            Gradients = new() { ["color"] = moving with { Angle = 80 } } };
+        reset.RestoreDials([]);
+        Require(reset.X == .7 && reset.Asset == "image.gif" && reset.Opacity == 1 && reset.Rotation == 0
+            && reset.Gradients["color"] is { Animated: true, Speed: 1, Angle: 0 }
+            && reset.Gradients["color"].Stops == moving.Stops,
+            "Reset dials preserves the asset, position and gradient palette");
+
         using (var bitmap = new SKBitmap(101, 3))
         using (var canvas = new SKCanvas(bitmap))
         using (var shader = gradient.Shader(SKColors.White, 100, 3))

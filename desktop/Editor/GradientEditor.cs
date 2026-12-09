@@ -28,6 +28,11 @@ public static class GradientEditor
   rows.Children.Add(track);rows.Children.Add(tools);
   var angle=new WheelSafeSlider{Minimum=0,Maximum=360,Value=(spec.Angle+360)%360,SmallChange=1,TickFrequency=1};
   if(!palette){rows.Children.Add(new TextBlock{Text=L10n.Text("Dirección del gradiente")});rows.Children.Add(angle);}
+  var animate=new CheckBox{Content=L10n.Text("Animar gradiente"),IsChecked=spec.Animated};
+  var linear=new CheckBox{Content=L10n.Text("Desplazamiento lineal"),IsChecked=spec.LinearMotion};
+  var reverse=new CheckBox{Content=L10n.Text("Invertir animación"),IsChecked=spec.Reverse};
+  var speed=new WheelSafeSlider{Minimum=.1,Maximum=3,SmallChange=.1,TickFrequency=.1,Value=spec.Speed};
+  if(!palette){rows.Children.Add(animate);rows.Children.Add(linear);rows.Children.Add(reverse);rows.Children.Add(new TextBlock{Text=L10n.Text("Velocidad de animación")});rows.Children.Add(speed);}
   bool gesture=false;
   void Update(bool changePoints=false)
   {
@@ -38,6 +43,8 @@ public static class GradientEditor
    gradientState?.Invoke(enabled.IsChecked==true);
    track.Selected=selected;
    track.IsEnabled=tools.IsEnabled=angle.IsEnabled=enabled.IsChecked==true;
+   animate.IsEnabled=enabled.IsChecked==true;
+   linear.IsEnabled=reverse.IsEnabled=speed.IsEnabled=animate.IsEnabled&&spec.Animated;
    remove.IsEnabled=points.Count>2;
    track.InvalidateVisual();
   }
@@ -54,6 +61,13 @@ public static class GradientEditor
   angle.AddHandler(InputElement.PointerReleasedEvent,(_,_)=>gesture=false,Avalonia.Interactivity.RoutingStrategies.Tunnel);
   angle.PointerCaptureLost+=(_,_)=>gesture=false;
   angle.ValueChanged+=(_,_)=>{if(!gesture)begin?.Invoke();spec=spec with{Angle=angle.Value};Update();};
+  animate.IsCheckedChanged+=(_,_)=>{begin?.Invoke();spec=spec with{Animated=animate.IsChecked==true};Update();Refresh();};
+  linear.IsCheckedChanged+=(_,_)=>{begin?.Invoke();spec=spec with{LinearMotion=linear.IsChecked==true};Update();};
+  reverse.IsCheckedChanged+=(_,_)=>{begin?.Invoke();spec=spec with{Reverse=reverse.IsChecked==true};Update();};
+  speed.AddHandler(InputElement.PointerPressedEvent,(_,_)=>{begin?.Invoke();gesture=true;},Avalonia.Interactivity.RoutingStrategies.Tunnel);
+  speed.AddHandler(InputElement.PointerReleasedEvent,(_,_)=>gesture=false,Avalonia.Interactivity.RoutingStrategies.Tunnel);
+  speed.PointerCaptureLost+=(_,_)=>gesture=false;
+  speed.ValueChanged+=(_,_)=>{if(!gesture)begin?.Invoke();spec=spec with{Speed=speed.Value};Update();};
   enabled.IsCheckedChanged+=(_,_)=>{begin?.Invoke();spec=spec with{Enabled=enabled.IsChecked==true};Update();Refresh();};
   Refresh();
   return inline?rows:new Expander{Header=L10n.Text("Gradiente"),IsExpanded=palette,Content=rows,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};

@@ -7,14 +7,31 @@ struct GradientPoint: Codable, Equatable { var offset: Double; var color: String
 struct GradientSpec:Codable,Equatable {
  var enabled=false,end="#007aff",angle=0.0
  var stops: [GradientPoint]?
+ // Optional for compatibility with layouts created before gradient animation.
+ var animated: Bool?
+ var linearMotion: Bool?
+ var reverse: Bool?
+ var speed: Double?
+ var isMoving: Bool {enabled && animated == true}
+ func angle(at seconds:Double)->Double {
+  guard isMoving && linearMotion != true else{return angle}
+  return (angle + seconds * min(3,max(0.1,speed ?? 1)) * 30 * (reverse == true ? -1 : 1)).truncatingRemainder(dividingBy:360)
+ }
+ private var renderTime: Double {floor(ProcessInfo.processInfo.systemUptime * 30)/30}
+ var renderAngle: Double {angle(at:renderTime)}
+ func offset(at seconds:Double)->Double {
+  guard isMoving && linearMotion == true else{return 0}
+  return 0.35 * sin(seconds * min(3,max(0.1,speed ?? 1)) * .pi / 3 * (reverse == true ? -1 : 1))
+ }
+ var renderOffset: Double {offset(at:renderTime)}
  func palette(_ start: String) -> [GradientPoint] {
   guard let stops, stops.count >= 2 else { return [.init(offset:0,color:start),.init(offset:1,color:end)] }
   return stops.sorted { $0.offset < $1.offset }
  }
  func cleaned()->GradientSpec{GradientSpec(enabled:enabled,end:NSColor(hex:end).hex,angle:angle.isFinite ? angle.truncatingRemainder(dividingBy:360):0, stops:stops?.compactMap { point in
   guard point.offset.isFinite else {return nil}; return GradientPoint(offset:min(1,max(0,point.offset)),color:NSColor(hex:point.color).hex)
- })}
- func points(_ w:Double,_ h:Double)->(CGPoint,CGPoint){let a=angle * .pi/180,x=cos(a),y=sin(a),span=abs(x)*w+abs(y)*h;return(CGPoint(x:w/2-x*span/2,y:h/2-y*span/2),CGPoint(x:w/2+x*span/2,y:h/2+y*span/2))}
+ },animated:animated,linearMotion:linearMotion,reverse:reverse,speed:speed.flatMap{$0.isFinite ? min(3,max(0.1,$0)):nil})}
+ func points(_ w:Double,_ h:Double)->(CGPoint,CGPoint){let a=renderAngle * .pi/180,x=cos(a),y=sin(a),span=abs(x)*w+abs(y)*h;let shift=renderOffset;return(CGPoint(x:w/2+x*span*(shift-0.5),y:h/2+y*span*(shift-0.5)),CGPoint(x:w/2+x*span*(shift+0.5),y:h/2+y*span*(shift+0.5)))}
  func sample(_ start:SIMD4<Float>,_ x:Double,_ y:Double,_ w:Double,_ h:Double)->SIMD4<Float>{
   GradientSampler(self,start,Float(w),Float(h)).color(SIMD2(Float(x),Float(y)),1)
  }
@@ -33,7 +50,7 @@ struct GradientSampler {
  init(_ spec:GradientSpec,_ start:SIMD4<Float>,_ w:Float,_ h:Float){if let stops = spec.stops, stops.count >= 2 {
    colors = stops.sorted { $0.offset < $1.offset }.map { (Float($0.offset),NSColor(hex:$0.color).rgba) }
   } else { colors = [(0,start),(1,NSColor(hex:spec.end).rgba)] }
-  let a=spec.angle * Double.pi/180.0;let d=SIMD2<Float>(Float(cos(a)),Float(sin(a)));direction=d;let span:Float=Swift.max(0.0001,abs(d.x)*w+abs(d.y)*h);inverse=1/span;offset=0.5-simd_dot(SIMD2<Float>(w/2,h/2),d)/span}
+  let a=spec.renderAngle * Double.pi/180.0;let d=SIMD2<Float>(Float(cos(a)),Float(sin(a)));direction=d;let span:Float=Swift.max(0.0001,abs(d.x)*w+abs(d.y)*h);inverse=1/span;offset=0.5-Float(spec.renderOffset)-simd_dot(SIMD2<Float>(w/2,h/2),d)/span}
  func color(_ point:SIMD2<Float>,_ opacity:Float)->SIMD4<Float>{
   let t = simd_dot(point,direction)*inverse+offset
   var result = colors[0].color

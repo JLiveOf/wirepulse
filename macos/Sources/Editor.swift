@@ -562,6 +562,7 @@ struct EditorChrome: View {
     if let item = model.item {
       LazyVStack(alignment: .leading, spacing: 8) {
         Text(L10n.text("Propiedades generales")).font(.headline)
+        Button(L10n.text("Restaurar diales")) { model.change { $0.restoreDials() } }
         TextField(L10n.text("Nombre"), text: binding(item.name) { $0.name = $1 })
         Toggle(L10n.text("Visible"), isOn: binding(item.visible) { $0.visible = $1 })
         Toggle(L10n.text("Bloquear posición"), isOn: binding(item.locked) { $0.locked = $1 })
@@ -659,6 +660,8 @@ struct EditorChrome: View {
           if ["cover","custom"].contains(item.backgroundMode) {
             Text(L10n.text("Brillo del gradiente"))
             Slider(value:binding(item.coverBrightness){$0.coverBrightness=$1},in:0...100,onEditingChanged:gesture)
+            Text(L10n.text("Velocidad de animación"))
+            Slider(value:binding(item.gradientSpeed){$0.gradientSpeed=$1},in:0.1...3,step:0.1,onEditingChanged:gesture)
           }
         }
         if item.kind == "orb" {

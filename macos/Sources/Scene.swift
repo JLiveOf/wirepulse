@@ -12,6 +12,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
   var backgroundMode = "stars", mediaPulse = false
   var soundBasedPulse = false
   var mediaPulseIntensity = 45.0, mediaDim = 0.0, coverBrightness = 80.0
+  var gradientSpeed = 1.0
   var isBackground: Bool {kind == "background"}
   var mediaBackground: Bool {kind == "background" && backgroundMode == "media"}
   var renderingKind: String {kind == "background" ? backgroundMode : kind}
@@ -25,12 +26,37 @@ struct SceneItem: Codable, Identifiable, Equatable {
   var textSize=0.0,textSpeed=1.0,textDistance=12.0
   var textBold=false,textItalic=false,textAlign="center",textAnimation="none"
   var style = [String: SceneValue]()
+  mutating func restoreDials() {
+    let defaults = SceneItem()
+    // Legacy numeric controls are stored in style. Preserve switches and content.
+    for control in controls {
+      if case .slider = control.kind, let value = Configuration.defaults[control.id] {
+        style[control.id] = .number(value)
+      }
+    }
+    opacity = defaults.opacity
+    rotation = defaults.rotation
+    textSize = defaults.textSize
+    textSpeed = defaults.textSpeed
+    textDistance = defaults.textDistance
+    mediaDim = defaults.mediaDim
+    mediaPulseIntensity = defaults.mediaPulseIntensity
+    coverBrightness = defaults.coverBrightness
+    gradientSpeed = defaults.gradientSpeed
+    gradients = gradients.mapValues { value in
+      var gradient = value
+      gradient.angle = 0
+      gradient.speed = 1
+      return gradient
+    }
+  }
   mutating func cleanEffects(){textSize=textSize.isFinite ? min(512,max(0,textSize)):0;textSpeed=textSpeed.isFinite ? min(5,max(0.1,textSpeed)):1;textDistance=textDistance.isFinite ? min(200,max(0,textDistance)):12;if !TextMotion.modes.contains(textAnimation){textAnimation="none"};if !["left","center","right"].contains(textAlign){textAlign="center"};gradients=Dictionary(uniqueKeysWithValues:gradients.prefix(32).map{($0.key,$0.value.cleaned())})}
   mutating func normalizeModes() {
     if !["stars","mesh","cover","custom","media","desktop"].contains(backgroundMode) {backgroundMode="stars"}
     if !["original","minimal"].contains(spectrumMode) {spectrumMode="original"}
     if !["original","image"].contains(orbMode) {orbMode="original"}
     if !["both","left","right"].contains(audioChannel) {audioChannel="both"}
+    gradientSpeed = gradientSpeed.isFinite ? min(3,max(0.1,gradientSpeed)) : 1
     coverBrightness = coverBrightness.isFinite ? min(100,max(0,coverBrightness)) : 80
     if isBackground {
       x=0; y=0; width=1; height=1; rotation=0
@@ -58,7 +84,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
 extension SceneItem {
   enum CodingKeys: String, CodingKey {
     case id, kind, name, x, y, width, height, visible, locked, keepAspect, opacity, asset, text,
-      font, color, style, rotation, hideMissingLyrics, backgroundMode, mediaPulse, soundBasedPulse, mediaPulseIntensity, mediaDim, coverBrightness, orbMode, spectrumMode, audioChannel, flipX, flipY, gradients,textSize,textBold,textItalic,textAlign,textAnimation,textSpeed,textDistance
+      font, color, style, rotation, hideMissingLyrics, backgroundMode, mediaPulse, soundBasedPulse, mediaPulseIntensity, mediaDim, coverBrightness, gradientSpeed, orbMode, spectrumMode, audioChannel, flipX, flipY, gradients,textSize,textBold,textItalic,textAlign,textAnimation,textSpeed,textDistance
   }
   init(from decoder: Decoder) throws {
     self.init()
@@ -78,6 +104,7 @@ extension SceneItem {
     mediaPulseIntensity = try c.decodeIfPresent(Double.self,forKey:.mediaPulseIntensity) ?? 45
     mediaDim = try c.decodeIfPresent(Double.self,forKey:.mediaDim) ?? 0
     coverBrightness = try c.decodeIfPresent(Double.self,forKey:.coverBrightness) ?? 80
+    gradientSpeed = try c.decodeIfPresent(Double.self,forKey:.gradientSpeed) ?? 1
     orbMode = try c.decodeIfPresent(String.self, forKey:.orbMode) ?? "original"
     spectrumMode = try c.decodeIfPresent(String.self, forKey:.spectrumMode) ?? "original"
     audioChannel = try c.decodeIfPresent(String.self, forKey:.audioChannel) ?? "both"
@@ -542,7 +569,7 @@ struct SceneMusicCard: View {
           Text(media.provider=="Audio del sistema" ? L10n.text(media.provider):media.provider).font(.system(size: max(7, h * 0.09))).padding(6).background(
             .white.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
         }
-        if media.provider != "AirPlay" { TimelineView(.periodic(from: .now, by: 1)) { _ in
+        if media.provider != "AirPlay" { TimelineView(.periodic(from: .now, by: config.gradient("accent").isMoving ? 1.0/30 : 1)) { _ in
           VStack(spacing: 4) {
             GeometryReader{p in ZStack(alignment:.leading){Capsule().fill(.white.opacity(0.18));Capsule().fill(config.paint("accent")).frame(width:p.size.width*(media.duration>0 ? min(1,media.elapsed()/media.duration):0))}}.frame(height:max(2,h*0.025))
             HStack {
@@ -683,7 +710,8 @@ private struct SceneGradientBackground: View {
   @State private var previousPalette = LiquidInk.fallback
   @State private var coverPalette = LiquidInk.fallback
   @State private var changedAt = Date.distantPast
-  @State private var startedAt = Date()
+  @State private var motionTime = 0.0
+  @State private var lastFrame: Date?
 
   var body: some View {
     let custom = item.backgroundMode == "custom"
@@ -700,9 +728,16 @@ private struct SceneGradientBackground: View {
       let palette = custom ? customPalette : interpolatedPalette(at:frame.date)
       let pulse = audio.snapshot().onsetPulse(maximumAge:0.5)
       let brightness = item.coverBrightness/100
-      if let image = LiquidInk.render(palette,time:max(0,frame.date.timeIntervalSince(startedAt)),
+      if let image = LiquidInk.render(palette,time:motionTime,
                                       brightness:brightness,pulse:pulse,coverage:coverage) {
         Image(decorative:image,scale:1).resizable().interpolation(.high)
+          .onChange(of: frame.date, initial: true) { _, date in
+            if let lastFrame {
+              let dt = min(0.1,max(0,date.timeIntervalSince(lastFrame)))
+              motionTime += dt * item.gradientSpeed
+            }
+            lastFrame = date
+          }
       }
     }.onReceive(media.$artwork) { image in
       guard !custom else{return}
@@ -806,7 +841,8 @@ struct LiquidInk: Equatable {
       let angle=phase*(0.75+i*0.13)+i*2.39996
       let spread=coverage.isEmpty ? 1 : coverage[(index+1)%coverage.count]
       let radius=(0.48+0.12*sin(angle*0.77))*spread
-      return (x:0.5+cos(angle)*0.52,y:0.5+sin(angle*1.19)*0.49,
+      return (x:0.5+cos(angle)*0.52,
+              y:0.5+sin(angle*1.19)*0.49,
               inverseRadius:1/(radius*radius),ink:palette[(index+1)%palette.count])
     }
     var bytes=[UInt8](repeating:255,count:width*height*4)

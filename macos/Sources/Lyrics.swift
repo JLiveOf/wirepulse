@@ -350,7 +350,7 @@ struct SceneLyricsView: View {
  var body:some View {
   let key=requestKey
   return GeometryReader { geometry in
-   TimelineView(.animation(paused:!media.playing)) { _ in
+   TimelineView(.animation(paused:!media.playing && item.gradients["color"]?.isMoving != true)) { _ in
     let size=item.textSize>0 ? item.textSize : max(8,min(geometry.size.height*0.155,geometry.size.width*0.075))
     let elapsed=media.elapsed()
     Group {

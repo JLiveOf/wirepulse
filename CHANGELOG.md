@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.2.6 · Kaito
+
+- Animate optional object gradients with rotation or linear drift, with adjustable speed and reverse direction.
+- Adjust animation speed on artwork and custom gradient backgrounds.
+- Reset individual object sliders without moving the object or replacing its content and colors.
+- Keep clock glyphs and gradient placement stable when separators blink.
+- Includes both 5.2.5 hotfixes: macOS AirPlay audio detection and smoother Windows GIF scaling.
+
 ## 5.2.5 · Kaito
 
 - Limit each desktop layout to one background and consolidate duplicates in saved and imported layouts.

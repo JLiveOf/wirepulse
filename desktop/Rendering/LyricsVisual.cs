@@ -48,6 +48,7 @@ internal sealed class LyricsVisual : Control
             elapsed = playbackTime;
             if (next.Gap && next.Playing) dotTime += Math.Clamp(dt, 0, .1);
         }
+        if (!paused && item.Gradients.GetValueOrDefault("color") is {IsMoving:true}) { layouts.Clear(); InvalidateVisual(); }
         if (!changed && transition >= 1 && (paused || (!wordMoved && !(next.Gap && next.Playing)))) return;
         transition = paused ? 1 : Math.Min(1, transition + Math.Clamp(dt, 0, .1) / TransitionSeconds);
         InvalidateVisual();

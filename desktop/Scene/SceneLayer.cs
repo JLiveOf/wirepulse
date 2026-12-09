@@ -44,7 +44,7 @@ public sealed class SceneNode:Decorator,IDisposable {
   }
   if(kind is "image" or "widget"){if(asset!=null)asset.ImageOpacity=next.Opacity;return;}
   if(mediaBackground!=null){mediaBackground.Configure(next);return;}
-  if(coverGradient!=null){coverGradient.Brightness=next.CoverBrightness;if(kind=="custom")coverGradient.ConfigurePalette(next.Gradients.GetValueOrDefault("color")??new(true));return;}
+  if(coverGradient!=null){coverGradient.Brightness=next.CoverBrightness;coverGradient.Speed=next.GradientSpeed;if(kind=="custom")coverGradient.ConfigurePalette(next.Gradients.GetValueOrDefault("color")??new(true));return;}
   if(lyricsVisual!=null){lyricsVisual.Configure(next);return;}
   if(text!=null){if(text.Text!=next.Text){text.Text=next.Text;previousSize=default;}text.Foreground=(next.Gradients.GetValueOrDefault("color")??new()).Brush(next.Color,Bounds.Size);text.TextAlignment=next.TextAlign=="left"?TextAlignment.Left:next.TextAlign=="right"?TextAlignment.Right:TextAlignment.Center;text.FontWeight=next.TextBold?FontWeight.Bold:FontWeight.Normal;text.FontStyle=next.TextItalic?FontStyle.Italic:FontStyle.Normal;previousSize=default;if(font!=next.Font){font=next.Font;text.FontFamily=font=="System"?FontFamily.Default:new FontFamily(font);}Resize(Bounds.Size);return;}
   bool changed=proxy.Gradients.Count!=next.Gradients.Count||next.Gradients.Any(p=>proxy.Gradients.GetValueOrDefault(p.Key)!=p.Value)||applied==null||profile!=root.RenderProfile||font!=next.Font;
@@ -68,7 +68,7 @@ public sealed class SceneNode:Decorator,IDisposable {
    if(time-lyricsTime>=.075){lyricsTime=time;lyrics=media.Lyrics();}
    lyricsVisual.Advance(lyrics,media.Current.Elapsed,dt,paused);
   }
-  if(kind=="text"&&text!=null&&!suspended){if(!paused)textTime+=Math.Max(0,dt);if(textSource!=item.Text){textSource=item.Text;textCharacters=System.Globalization.StringInfo.ParseCombiningCharacters(textSource);}var motion=TextMotion.Frame(item.TextAnimation,textTime,item.TextSpeed,item.TextDistance,textCharacters.Length);textMove.X=motion.X;textMove.Y=motion.Y;textScale.ScaleX=textScale.ScaleY=motion.Scale;text.Opacity=motion.Opacity;var value=motion.Characters>=textCharacters.Length?textSource:textSource[..textCharacters[motion.Characters]];if(text.Text!=value)text.Text=value;}proxy.Paused=paused;View?.Advance(time);asset?.Advance(dt,paused);}
+  if(kind=="text"&&text!=null&&!suspended){if(!paused&&item.Gradients.GetValueOrDefault("color") is {IsMoving:true} gradient)text.Foreground=gradient.Brush(item.Color,Bounds.Size);if(!paused)textTime+=Math.Max(0,dt);if(textSource!=item.Text){textSource=item.Text;textCharacters=System.Globalization.StringInfo.ParseCombiningCharacters(textSource);}var motion=TextMotion.Frame(item.TextAnimation,textTime,item.TextSpeed,item.TextDistance,textCharacters.Length);textMove.X=motion.X;textMove.Y=motion.Y;textScale.ScaleX=textScale.ScaleY=motion.Scale;text.Opacity=motion.Opacity;var value=motion.Characters>=textCharacters.Length?textSource:textSource[..textCharacters[motion.Characters]];if(text.Text!=value)text.Text=value;}proxy.Paused=paused;View?.Advance(time);asset?.Advance(dt,paused);}
  public void Dispose(){View?.Dispose();image?.Dispose();asset?.Dispose();coverGradient?.Dispose();mediaBackground?.Dispose();}
 }
 public sealed class AssetVisual:Control,IDisposable {

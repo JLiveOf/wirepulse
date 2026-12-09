@@ -32,7 +32,7 @@ public sealed class WallpaperView : Panel, IDisposable
         var spectrum=new Rect(w*options.SpectrumX/100,h*options.SpectrumY/100,w*options.SpectrumW/100,h*options.SpectrumH/100);
         return options with{Sphere=options.Sphere&&!orb.Intersects(center),Spectrum=options.Spectrum&&!spectrum.Intersects(center)};
     }
-    VisualizerOptions options; Bitmap? cover; string artKey = ""; bool loading, disposed,suspended; byte[]? artBytes; DateTime retryAt; readonly CancellationTokenSource artworkStop = new(); string measuredProvider = ""; double measuredTagSize, measuredTagWidth; int clockSecond=-1;bool lastBlink;string lastClock="",lastFont="",lastClockColor="";double lastClockSize,lastClockWidth;FormattedText? clockText;double cardAt; Track? previousTrack;
+    VisualizerOptions options; Bitmap? cover; string artKey = ""; bool loading, disposed,suspended; byte[]? artBytes; DateTime retryAt; readonly CancellationTokenSource artworkStop = new(); string measuredProvider = ""; double measuredTagSize, measuredTagWidth; int clockSecond=-1;string lastClock="",lastFont="",lastClockColor="";double lastClockSize,lastClockWidth;FormattedText? clockText;double cardAt; Track? previousTrack;
     readonly Dictionary<string, IBrush> brushes = []; readonly Dictionary<(string, double, bool, IBrush), FormattedText> textCache = [];
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
     public bool HasAnimatedMedia=>!transparent&&mediaBackdrop.Animated;public string MediaBackdropStatus=>mediaBackdrop.Status;public long VideoFrames=>sceneLayer?.VideoFrames??mediaBackdrop.VideoFrames;
@@ -85,7 +85,7 @@ public sealed class WallpaperView : Panel, IDisposable
 #if WINDOWS
         if(!RequiresSkia)native?.Advance(seconds,settings.Paused);
 #endif
-        animation.InvalidateVisual();if(Presenter!=null)presentation.InvalidateVisual();if(settings.On("clockshow")){int second=DateTime.Now.Second;if(second!=clockSecond){clockSecond=second;clock.InvalidateVisual();}} if (seconds - cardAt >= .25 || !ReferenceEquals(previousTrack, media.Current)) { cardAt = seconds; previousTrack = media.Current; card.InvalidateVisual(); } }
+        animation.InvalidateVisual();if(Presenter!=null)presentation.InvalidateVisual();if(settings.On("clockshow")){int second=DateTime.Now.Second;if(second!=clockSecond||settings.Gradient("clockcolor").IsMoving&&!settings.Paused){clockSecond=second;if(settings.Gradient("clockcolor").IsMoving)clockText=null;clock.InvalidateVisual();}} if (settings.Gradient("accent").IsMoving&&!settings.Paused || seconds - cardAt >= .25 || !ReferenceEquals(previousTrack, media.Current)) { cardAt = seconds; previousTrack = media.Current; card.InvalidateVisual(); } }
     public void Suspend(bool value){if(suspended!=value){suspended=value;sceneLayer?.Suspend(value);}mediaBackdrop.Suspend(value);}
     public void SetFrameLimit(double target){sceneLayer?.SetFrameLimit(target);
 #if WINDOWS
@@ -116,7 +116,56 @@ public sealed class WallpaperView : Panel, IDisposable
 #endif
      }
     sealed class Layer(Action<DrawingContext> draw) : Control { public override void Render(DrawingContext context) { base.Render(context); if (Bounds.Width > 0 && Bounds.Height > 0) draw(context); } }
-    void DrawClock(DrawingContext c){if(!settings.On("clockshow"))return;var now=DateTime.Now;bool blink=settings.On("clockblink")&&now.Second%2!=0;string value=ClockText.Format(now,settings.On("clock24"),seconds:settings.On("clockseconds")),font=settings.ClockFont,color=settings.Text("clockcolor");double size=settings.N("clocksize");if(clockText==null||blink!=lastBlink||value!=lastClock||font!=lastFont||size!=lastClockSize||color!=lastClockColor||Bounds.Width!=lastClockWidth){lastClockWidth=Bounds.Width;lastBlink=blink;lastClock=value;lastFont=font;lastClockSize=size;lastClockColor=color;FormattedText Format(double fontSize)=>new(value,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,font=="System"?Typeface.Default:new Typeface(font),fontSize,settings.Gradient("clockcolor").Brush(color,Bounds.Size));clockText=Format(size);if(transparent&&clockText.Width>Bounds.Width&&Bounds.Width>1)clockText=Format(size*Bounds.Width/clockText.Width);if(blink){string sep=CultureInfo.CurrentCulture.DateTimeFormat.TimeSeparator;if(sep.Length>0)for(int i=value.IndexOf(sep,StringComparison.Ordinal);i>=0;i=value.IndexOf(sep,i+sep.Length,StringComparison.Ordinal))clockText.SetForegroundBrush(Brushes.Transparent,i,sep.Length);}}double x=Math.Clamp(Bounds.Width*settings.N("clockX")/100-clockText.Width/2,0,Math.Max(0,Bounds.Width-clockText.Width)),y=Math.Clamp(Bounds.Height*settings.N("clockY")/100-clockText.Height/2,0,Math.Max(0,Bounds.Height-clockText.Height));if(splash==null||!new Rect(x,y,clockText.Width,clockText.Height).Intersects(DesktopSplash.Area(Bounds.Size)))c.DrawText(clockText,new Point(x,y));}
+    void DrawClock(DrawingContext context)
+    {
+        if (!settings.On("clockshow")) return;
+        var now = DateTime.Now;
+        bool blink = settings.On("clockblink") && now.Second % 2 != 0;
+        string value = ClockText.Format(now, settings.On("clock24"), seconds: settings.On("clockseconds"));
+        string font = settings.ClockFont, color = settings.Text("clockcolor");
+        double size = settings.N("clocksize");
+        if (clockText == null || value != lastClock || font != lastFont || size != lastClockSize ||
+            color != lastClockColor || Bounds.Width != lastClockWidth)
+        {
+            lastClockWidth = Bounds.Width;
+            lastClock = value;
+            lastFont = font;
+            lastClockSize = size;
+            lastClockColor = color;
+            var brush = settings.Gradient("clockcolor").Brush(color, Bounds.Size);
+            FormattedText Format(double fontSize) => new(value, CultureInfo.CurrentCulture,
+                FlowDirection.LeftToRight, font == "System" ? Typeface.Default : new Typeface(font), fontSize, brush);
+            clockText = Format(size);
+            if (transparent && clockText.Width > Bounds.Width && Bounds.Width > 1)
+                clockText = Format(size * Bounds.Width / clockText.Width);
+        }
+
+        double x = Math.Clamp(Bounds.Width * settings.N("clockX") / 100 - clockText.Width / 2, 0,
+            Math.Max(0, Bounds.Width - clockText.Width));
+        double y = Math.Clamp(Bounds.Height * settings.N("clockY") / 100 - clockText.Height / 2, 0,
+            Math.Max(0, Bounds.Height - clockText.Height));
+        var origin = new Point(x, y);
+        if (splash != null && new Rect(x, y, clockText.Width, clockText.Height).Intersects(DesktopSplash.Area(Bounds.Size))) return;
+
+        if (blink)
+        {
+            string separator = CultureInfo.CurrentCulture.DateTimeFormat.TimeSeparator;
+            if (separator.Length > 0)
+            {
+                // Clip the separator cells out after shaping; all digits keep one brush and layout.
+                Geometry clip = new RectangleGeometry(new Rect(Bounds.Size));
+                for (int index = value.IndexOf(separator, StringComparison.Ordinal); index >= 0;
+                     index = value.IndexOf(separator, index + separator.Length, StringComparison.Ordinal))
+                {
+                    if (clockText.BuildHighlightGeometry(origin, index, separator.Length) is { } hidden)
+                        clip = new CombinedGeometry(GeometryCombineMode.Exclude, clip, hidden);
+                }
+                using (context.PushGeometryClip(clip)) context.DrawText(clockText, origin);
+                return;
+            }
+        }
+        context.DrawText(clockText, origin);
+    }
     double ProviderWidth(string provider, double size) { if (measuredProvider != provider || measuredTagSize != size) { measuredProvider = provider; measuredTagSize = size; measuredTagWidth = new FormattedText(provider, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Inter"), size, Brush("#ffffff")).Width; } return measuredTagWidth; }
     void ProviderTag(DrawingContext c,string text,Rect bounds,double size){c.DrawRectangle(Brush("#22ffffff"),null,bounds,6,6);var key=(text,size,false,Brush("#ffffff"));if(!textCache.TryGetValue(key,out var label)){label=new FormattedText(text,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface("Inter"),size,key.Item4);textCache[key]=label;}using(c.PushClip(bounds))c.DrawText(label,new Point(bounds.X+(bounds.Width-label.Width)/2,bounds.Y+(bounds.Height-label.Height)/2));}
     void Card(DrawingContext c, double w, double h)
