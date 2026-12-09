@@ -8,6 +8,8 @@ public sealed record Track(string Provider = "Audio del sistema", string Title =
 {
     public string? CiderId { get; init; }
     public double Bpm { get; init; }
+    internal double LyricsLeadSeconds { get; init; }
+    internal double LyricsElapsed => Math.Min(Math.Max(0, Duration), Elapsed + (Playing ? LyricsLeadSeconds : 0));
     public DateTimeOffset Updated { get; init; } = DateTimeOffset.UtcNow;
     public double Elapsed => Math.Clamp(Position + (Playing ? (DateTimeOffset.UtcNow - Updated).TotalSeconds : 0), 0, Math.Max(0, Duration));
 }

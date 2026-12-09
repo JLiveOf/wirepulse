@@ -46,6 +46,8 @@ public sealed partial class AudioCapture
                                     {
                                         using var app = Process.GetProcessById((int)session.GetProcessID);
                                         string name = MusicApp(app.ProcessName);
+                                        if (name.Length == 0 && app.ProcessName.Equals("AMPLibraryAgent", StringComparison.OrdinalIgnoreCase))
+                                            name = "Apple Music";
                                         if (name.Length > 0) candidates.Add((app.Id, name, Preference(name)));
                                     }
                                     catch (ArgumentException) { }
@@ -65,7 +67,8 @@ public sealed partial class AudioCapture
                         Status = loopback == null ? "Esperando audio de una app de música" : $"Escuchando {next.Name}";
                     }
                     loopback?.Read(spectrum);
-                    await Task.Delay(loopback == null ? 150 : 10, stop.Token);
+                    if (loopback == null) await Task.Delay(150, stop.Token);
+                    else loopback.WaitForSamples(stop.Token);
                 }
                 catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
                 catch (Exception e)
@@ -84,6 +87,7 @@ public sealed partial class AudioCapture
         const int Rate = 44100, Channels = 2;
         short[] pcm = [];
         float[] samples = [];
+        readonly AutoResetEvent sampleReady = new(false);
         AudioCaptureClient? reader;
         bool started;
 
@@ -105,9 +109,11 @@ public sealed partial class AudioCapture
                 try
                 {
                     token.ThrowIfCancellationRequested();
-                    capture.client.Initialize(AudioClientShareMode.Shared, AudioClientStreamFlags.Loopback,
-                        500_000, 0, new WaveFormat(Rate, 16, Channels), Guid.Empty);
+                    capture.client.Initialize(AudioClientShareMode.Shared,
+                        AudioClientStreamFlags.Loopback | AudioClientStreamFlags.EventCallback | AudioClientStreamFlags.AutoConvertPcm,
+                        0, 0, new WaveFormat(Rate, 16, Channels), Guid.Empty);
                     capture.reader = capture.client.AudioCaptureClient;
+                    capture.client.SetEventHandle(capture.sampleReady.SafeWaitHandle.DangerousGetHandle());
                     capture.client.Start();
                     capture.started = true;
                     return capture;
@@ -123,6 +129,13 @@ public sealed partial class AudioCapture
 
         // An explicit field keeps the activated client alive throughout capture.
         readonly AudioClient client = client;
+
+        public void WaitForSamples(CancellationToken token)
+        {
+            // Keep a timeout for device/session changes even if the stream goes silent.
+            sampleReady.WaitOne(15);
+            token.ThrowIfCancellationRequested();
+        }
 
         public void Read(Spectrum spectrum)
         {
@@ -150,6 +163,7 @@ public sealed partial class AudioCapture
         {
             if (started) { try { client.Stop(); } catch (COMException) { } }
             client.Dispose();
+            sampleReady.Dispose();
         }
 
         [StructLayout(LayoutKind.Sequential)]

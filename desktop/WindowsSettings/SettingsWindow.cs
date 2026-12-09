@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using Microsoft.UI.Xaml.Markup;
 using System.Diagnostics;
@@ -15,11 +16,13 @@ using WinRT.Interop;
 namespace WirePulse.WindowsSettings;
 
 sealed partial class SettingsWindow:Window {
- static readonly string[] Groups=["Audio","Conexiones de terceros","Rendimiento","Inicio"];
+ static readonly string[] Groups=["Audio","Conexiones de terceros","Rendimiento","Inicio","Zona de peligro"];
  static readonly HashSet<string> LayoutKeys=["sphereX","sphereY","radius","spectrumX","spectrumY","spectrumWidth","spectrumHeight","cardX","cardY","cardscale","clockX","clockY","clocksize"];
- readonly string pipe;readonly SemaphoreSlim connection=new(1);readonly NavigationView navigation=new();readonly StackPanel content=new(){Spacing=22};
+ readonly string pipe;readonly SemaphoreSlim connection=new(1);readonly NavigationView navigation=new();StackPanel content=new(){Spacing=22};
+ readonly ContentControl pageHost=new(){HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch,ContentTransitions=new TransitionCollection{new EntranceThemeTransition{FromHorizontalOffset=0,FromVerticalOffset=28}}};
  readonly ComboBox displays=new(){MinWidth=220,HorizontalAlignment=HorizontalAlignment.Right};readonly CheckBox independent=new(){Content=L10n.Text("Ajustar cada pantalla por separado")};
- readonly TextBlock heading=new(){Text=L10n.Text("Audio"),FontSize=26,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold};readonly InfoBar message=new(){IsOpen=false,IsClosable=true,Margin=new Thickness(28,0,28,8)};
+ const double HeadingInset=12;
+ readonly TextBlock heading=new(){Text=L10n.Text("Audio"),FontSize=26,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Margin=new Thickness(HeadingInset,14,0,0)};readonly InfoBar message=new(){IsOpen=false,IsClosable=true,Margin=new Thickness(28,0,28,8)};
  readonly DispatcherTimer poll=new(){Interval=TimeSpan.FromMilliseconds(300)},flush=new(){Interval=TimeSpan.FromMilliseconds(60)};
  readonly Dictionary<string,JsonObject> pending=[];readonly Rectangle[] meters=new Rectangle[64];
  Task sliderWrites=Task.CompletedTask;JsonObject state=new();string group="Audio",profile="";bool loading=true,closed,polling,closing;TextBlock? updateStatus;TextBlock? audioStatus,fftStatus,tempo,performance,mediaStatus;Button? audioButton;
@@ -31,20 +34,21 @@ sealed partial class SettingsWindow:Window {
   var title=new Grid{Padding=new Thickness(20,0,140,0),Background=Brush("#242424")};title.Children.Add(new TextBlock{Text=L10n.Text("WirePulse · Kaito"),VerticalAlignment=VerticalAlignment.Center,FontSize=14,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold});root.Children.Add(title);ExtendsContentIntoTitleBar=true;SetTitleBar(title);
   var screenBar=new Grid{Padding=new Thickness(24,12,24,12),ColumnSpacing=16,Background=Brush("#202020")};screenBar.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});screenBar.ColumnDefinitions.Add(new(){Width=GridLength.Auto});var screenTools=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10};screenTools.Children.Add(independent);screenTools.Children.Add(Button("Editar escritorio…",()=>_=Apply(Command("edit"))));screenTools.Children.Add(Button("Importar layout…",()=>_=TransferLayout(true)));screenTools.Children.Add(Button("Exportar layout…",()=>_=TransferLayout(false)));screenBar.Children.Add(screenTools);Grid.SetColumn(displays,1);screenBar.Children.Add(displays);Grid.SetRow(screenBar,1);root.Children.Add(screenBar);Grid.SetRow(message,2);root.Children.Add(message);
   navigation.Resources["NavigationViewItemBackgroundSelected"]=Brush("#007AFF");navigation.Resources["NavigationViewItemBackgroundSelectedPointerOver"]=Brush("#1686FF");navigation.Resources["NavigationViewItemBackgroundSelectedPressed"]=Brush("#006BDD");
-  navigation.IsSettingsVisible=false;navigation.IsBackButtonVisible=NavigationViewBackButtonVisible.Collapsed;navigation.PaneDisplayMode=NavigationViewPaneDisplayMode.Left;navigation.OpenPaneLength=210;navigation.IsPaneToggleButtonVisible=true;navigation.Header=heading;
+  navigation.IsSettingsVisible=false;navigation.IsBackButtonVisible=NavigationViewBackButtonVisible.Collapsed;navigation.PaneDisplayMode=NavigationViewPaneDisplayMode.Left;navigation.OpenPaneLength=210;navigation.IsPaneToggleButtonVisible=true;
   foreach(string name in Groups){var item=new NavigationViewItem{Content=CategoryContent(name),Tag=name};AutomationProperties.SetName(item,L10n.Text(name));navigation.MenuItems.Add(item);}
-  navigation.Content=new ScrollViewer{Content=content,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(28,4,28,28)};Grid.SetRow(navigation,3);root.Children.Add(navigation);Content=root;
-  navigation.SelectionChanged+=(_,e)=>{if(e.SelectedItem is NavigationViewItem item){group=(string)item.Tag;heading.Text=L10n.Text(group);foreach(var entry in navigation.MenuItems.Cast<NavigationViewItem>()){if(entry.Content is StackPanel row&&row.Children[0] is Viewbox icon&&icon.Child is Microsoft.UI.Xaml.Shapes.Path path)path.Stroke=Brush(ReferenceEquals(entry,item)?"#FFFFFF":"#1598FF");}BuildPage();}};
+  navigation.Content=pageHost;Grid.SetRow(navigation,3);root.Children.Add(navigation);Content=root;
+  navigation.SelectionChanged+=(_,e)=>{if(e.SelectedItem is NavigationViewItem item){group=(string)item.Tag;foreach(var entry in navigation.MenuItems.Cast<NavigationViewItem>()){if(entry.Content is StackPanel row&&row.Children[0] is Viewbox icon&&icon.Child is Microsoft.UI.Xaml.Shapes.Path path)path.Stroke=Brush(ReferenceEquals(entry,item)?"#FFFFFF":"#1598FF");}BuildPage(navigating:true);}};
   independent.Checked+=async(_,_)=>await SetIndependent(true);independent.Unchecked+=async(_,_)=>await SetIndependent(false);displays.SelectionChanged+=(_,_)=>{if(loading)return;profile=displays.SelectedItem?.ToString()??"";BuildPage();};
   poll.Tick+=async(_,_)=>{if(polling||closed||closing||(AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter p&&p.State==Microsoft.UI.Windowing.OverlappedPresenterState.Minimized))return;polling=true;try{bool? previous=CurrentSettings["scene"]?.GetValue<bool>();state=await Request(new(){["op"]="get"});if(previous!=CurrentSettings["scene"]?.GetValue<bool>())BuildPage();else UpdateLive();}catch(Exception ex){Error(ex.Message);}finally{polling=false;}};
   flush.Tick+=(_,_)=>{if(pending.Count>0&&sliderWrites.IsCompleted)sliderWrites=FlushSliders();};
   AppWindow.Closing+=async(_,e)=>{if(closing||(pending.Count==0&&sliderWrites.IsCompleted))return;e.Cancel=true;closing=true;flush.Stop();await sliderWrites;await FlushSliders();Close();};
-  Closed+=(_,_)=>{closed=true;poll.Stop();flush.Stop();pending.Clear();};
+  Closed+=(_,_)=>{closed=true;CompositionTarget.Rendering-=RenderMeters;meterReader?.Dispose();poll.Stop();flush.Stop();pending.Clear();};
   root.Loaded+=async(_,_)=>{try{state=await Request(new(){["op"]="get"});SyncDisplays();loading=false;navigation.SelectedItem=navigation.MenuItems[0];flush.Start();int smoke=Array.IndexOf(args,"--smoke-output");if(smoke>=0&&smoke+1<args.Length)await RunSmokeTest(args[smoke+1]);else poll.Start();}catch(Exception ex){loading=false;Error(ex.Message);}};
  }
  static SolidColorBrush Brush(string hex){hex=hex.TrimStart('#');return new(Color.FromArgb(255,Convert.ToByte(hex[..2],16),Convert.ToByte(hex.Substring(2,2),16),Convert.ToByte(hex.Substring(4,2),16)));}
  static UIElement CategoryContent(string name){
   string data=name switch{
+   "Zona de peligro"=>"M12,2 L23,21 L1,21 Z M12,8 L12,14 M12,17 L12,18",
    "Audio"=>"M2,9 L2,15 M6,5 L6,19 M10,2 L10,22 M14,7 L14,17 M18,4 L18,20 M22,10 L22,14",
    "Fondo"=>"M3,3 L21,3 L21,21 L3,21 Z M3,17 L9,11 L14,16 L18,12 L21,15 M7,7 L8,7",
    "Fondo animado"=>"M9,1 L11,7 L17,9 L11,11 L9,17 L7,11 L1,9 L7,7 Z M19,14 L20,18 L24,19 L20,20 L19,24 L18,20 L14,19 L18,18 Z",
@@ -73,23 +77,47 @@ sealed partial class SettingsWindow:Window {
  async Task SetIndependent(bool value){if(loading)return;await Apply(Command("property","IndependentDisplays",JsonValue.Create(value),true));SyncDisplays();BuildPage();}
  void SyncDisplays(){bool previous=loading;loading=true;independent.IsChecked=state["independent"]?.GetValue<bool>()==true;var names=state["displays"]?.AsObject().Select(x=>x.Key).ToArray()??[];displays.ItemsSource=names;displays.Visibility=independent.IsChecked==true?Visibility.Visible:Visibility.Collapsed;if(!names.Contains(profile))profile=names.FirstOrDefault()??"";displays.SelectedItem=profile;loading=previous;}
  static TextBlock Text(string text,bool secondary=false,bool localize=true)=>new(){Text=localize?L10n.Text(text):text,TextWrapping=TextWrapping.Wrap,FontSize=secondary?12:14,Foreground=Brush(secondary?"#A4A4A4":"#F0F0F0")};
- StackPanel Section(string? title=null){var rows=new StackPanel{Spacing=0};var wrap=new StackPanel{Spacing=10};if(!string.IsNullOrEmpty(title))wrap.Children.Add(new TextBlock{Text=L10n.Text(title),FontSize=15,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Margin=new Thickness(12,4,0,0)});wrap.Children.Add(new Border{Child=rows,Background=Brush("#252525"),BorderBrush=Brush("#303030"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12)});content.Children.Add(wrap);return rows;}
+ StackPanel Section(string? title=null){var rows=new StackPanel{Spacing=0};var wrap=new StackPanel{Spacing=10};if(!string.IsNullOrEmpty(title))wrap.Children.Add(new TextBlock{Text=L10n.Text(title),FontSize=15,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Margin=new Thickness(HeadingInset,4,0,0)});wrap.Children.Add(new Border{Child=rows,Background=Brush("#252525"),BorderBrush=Brush("#303030"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12)});content.Children.Add(wrap);return rows;}
  static void Row(StackPanel rows,UIElement child){if(rows.Children.Count>0)rows.Children.Add(new Border{Height=1,Background=Brush("#343434"),Margin=new Thickness(12,0,12,0)});rows.Children.Add(new Border{Padding=new Thickness(16,13,16,13),Child=child});}
  static Button Button(string label,Action action){var b=new Button{Content=L10n.Text(label)};b.Click+=(_,_)=>action();return b;}
  static void Toggle(StackPanel rows,string title,bool value,Action<bool> change){var toggle=new ToggleSwitch{Header=L10n.Text(title),IsOn=value,OnContent=L10n.Text("Activado"),OffContent=L10n.Text("Desactivado"),HorizontalAlignment=HorizontalAlignment.Stretch};toggle.Toggled+=(_,_)=>change(toggle.IsOn);Row(rows,toggle);}
  void PropertyToggle(StackPanel rows,string title,string key,bool value,bool global=false)=>Toggle(rows,title,value,v=>_=Apply(Command("property",key,JsonValue.Create(v),global)));
  void PropertyChoice(StackPanel rows,string title,string[] choices,string current,string key,bool global=false){var grid=new Grid{ColumnSpacing=16};grid.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});grid.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});var caption=Text(title);caption.VerticalAlignment=VerticalAlignment.Center;grid.Children.Add(caption);var picker=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=choices,SelectedItem=current,HorizontalAlignment=HorizontalAlignment.Stretch};Grid.SetColumn(picker,1);grid.Children.Add(picker);picker.SelectionChanged+=(_,_)=>{if(picker.SelectedItem is string value)_=Apply(Command("property",key,JsonValue.Create(value),global));};Row(rows,grid);}
  void Input(StackPanel rows,string title,string value,string key,bool secret=false){var stack=new StackPanel{Spacing=8};stack.Children.Add(Text(title));if(secret){var box=new PasswordBox{Password=value,PlaceholderText=L10n.Text("Token de Playback")};box.LostFocus+=(_,_)=>_=Apply(Command("property",key,JsonValue.Create(box.Password),true));stack.Children.Add(box);}else{var box=new TextBox{Text=value};box.LostFocus+=(_,_)=>_=Apply(Command("property",key,JsonValue.Create(box.Text),true));stack.Children.Add(box);}Row(rows,stack);}
- void BuildPage(){
+ const string FullResetMessage = "Se borrarán los ajustes, los diseños de todas las pantallas y los archivos importados en WirePulse. La app se reiniciará con la configuración inicial.";
+ async Task Reset(string? category,bool complete=false)
+ {
+  string title=complete?"¿Restablecer WirePulse por completo?":category==null?"Restablecer todos los ajustes":"Restablecer ajustes";
+  string description=complete?FullResetMessage:category==null?"Se restablecerán todos los ajustes. Los diseños y archivos se conservan.":"Se restablecerán los ajustes de esta página.";
+  var dialog=new ContentDialog{XamlRoot=((FrameworkElement)Content).XamlRoot,Title=L10n.Text(title),Content=L10n.Text(description),PrimaryButtonText=L10n.Text(complete?"Restablecimiento completo":"Restablecer"),CloseButtonText=L10n.Text("Cancelar"),DefaultButton=ContentDialogButton.Close};
+  if(await dialog.ShowAsync()!=ContentDialogResult.Primary)return;
+  await sliderWrites;
+  await FlushSliders();
+  var request=Command(complete?"reset-complete":"reset-preferences");
+  request["category"]=category;
+  await Apply(request);
+  if(!complete)BuildPage();
+ }
+ void BuildPage(bool navigating=false){
   if(loading)return;
   bool hasScene=CurrentSettings["scene"]?.GetValue<bool>()==true;
   bool Empty(string name)=>hasScene&&name is "Fondo animado" or "Orbe" or "Espectro" or "Reloj";
   foreach(var item in navigation.MenuItems.OfType<NavigationViewItem>())item.Visibility=Empty((string)item.Tag)?Visibility.Collapsed:Visibility.Visible;
   if(Empty(group)){navigation.SelectedItem=navigation.MenuItems[0];return;}
-  content.Children.Clear();updateStatus=audioStatus=fftStatus=tempo=performance=mediaStatus=null;audioButton=null;
+  if(navigating||pageHost.Content==null)content=new StackPanel{Spacing=22};
+  else content.Children.Clear();
+  heading.Text=L10n.Text(group);
+  if(heading.Parent is Panel oldPage)oldPage.Children.Remove(heading);
+  content.Children.Add(heading);
+  if(navigating||pageHost.Content==null)pageHost.Content=new ScrollViewer{Content=content,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(28,4,28,28)};
+  updateStatus=audioStatus=fftStatus=tempo=performance=mediaStatus=null;audioButton=null;
 
   if(group=="Audio")Audio();
-  if(group=="Inicio"){var welcome=Section("Bienvenida");Row(welcome,Button("¿Qué hay de nuevo?",()=>_=Apply(Command("show-news"))));Toggle(welcome,"Mostrar la splash en cada inicio",state["showSplash"]?.GetValue<bool>()??false,v=>_=Apply(Command("show-splash",value:JsonValue.Create(v))));var updates=Section("Actualizaciones");Toggle(updates,"Comprobar al iniciar",state["updates"]?["automatic"]?.GetValue<bool>()??true,v=>_=Apply(Command("update-automatic",value:JsonValue.Create(v))));Row(updates,Text("Canal de actualizaciones"));var channel=new ComboBox{ItemsSource=new[]{"Estable","Beta (prereleases)"},ItemTemplate=LocalizedChoices.Template,SelectedIndex=state["updates"]?["channel"]?.GetValue<string>()=="beta"?1:0,HorizontalAlignment=HorizontalAlignment.Stretch};channel.SelectionChanged+=(_,_)=>_=Apply(Command("update-channel",value:JsonValue.Create(channel.SelectedIndex==1?"beta":"stable")));Row(updates,channel);Row(updates,Button("Comprobar ahora",()=>_=Apply(Command("update-check"))));updateStatus=Text(state["updates"]?["status"]?.GetValue<string>()??"",true);Row(updates,updateStatus);var rows=Section("Inicio de sesión");Row(rows,Text("Idioma"));var language=new ComboBox{ItemsSource=new[]{"Idioma del sistema","Español","Inglés"},ItemTemplate=LocalizedChoices.Template,SelectedIndex=Array.IndexOf(new[]{"system","es","en"},L10n.Preference),HorizontalAlignment=HorizontalAlignment.Stretch};language.SelectionChanged+=(_,_)=>{if(language.SelectedIndex>=0)L10n.SetPreference(new[]{"system","es","en"}[language.SelectedIndex]);};Row(rows,language);Row(rows,Text("Reinicia WirePulse para aplicar el idioma.",true));Toggle(rows,"Abrir WirePulse al iniciar sesión",state["startup"]?.GetValue<bool>()==true,v=>_=Apply(Command("startup",value:JsonValue.Create(v))));Row(rows,Text("Se aplica a tu cuenta y a todas las pantallas. Al iniciar sesión el fondo se abre sin mostrar los ajustes.",true));Toggle(rows,"Inicio prioritario",state["startupPriority"]?.GetValue<bool>()==true,v=>_=Apply(Command("startup-priority",value:JsonValue.Create(v))));Row(rows,Text("Activarlo habilita el inicio automático mediante una tarea al iniciar sesión, sin retraso configurado. Windows decide el orden final. No cambia la prioridad de CPU.",true));Row(rows,Button("Gestionar aplicaciones de inicio",()=>OpenUri("ms-settings:startupapps")));}
+  if(group=="Inicio"){var welcome=Section("Bienvenida");var guideChoices=new StackPanel{Spacing=8,Visibility=Visibility.Collapsed};
+  guideChoices.Children.Add(Text("Elige el diseño con el que quieres empezar. El escritorio actual se conserva hasta que guardes."));
+  guideChoices.Children.Add(Button("Limpiar escritorio",()=>_=Apply(Command("tutorial",value:JsonValue.Create(true)))));
+  guideChoices.Children.Add(Button("Usar diseño predeterminado",()=>_=Apply(Command("tutorial",value:JsonValue.Create(false)))));
+  Row(welcome,Button("Guía de personalización",()=>guideChoices.Visibility=guideChoices.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible));Row(welcome,guideChoices);Row(welcome,Button("¿Qué hay de nuevo?",()=>_=Apply(Command("show-news"))));Toggle(welcome,"Mostrar la splash en cada inicio",state["showSplash"]?.GetValue<bool>()??false,v=>_=Apply(Command("show-splash",value:JsonValue.Create(v))));var updates=Section("Actualizaciones");Toggle(updates,"Comprobar al iniciar",state["updates"]?["automatic"]?.GetValue<bool>()??true,v=>_=Apply(Command("update-automatic",value:JsonValue.Create(v))));Row(updates,Text("Canal de actualizaciones"));var channel=new ComboBox{ItemsSource=new[]{"Estable","Beta (prereleases)"},ItemTemplate=LocalizedChoices.Template,SelectedIndex=state["updates"]?["channel"]?.GetValue<string>()=="beta"?1:0,HorizontalAlignment=HorizontalAlignment.Stretch};channel.SelectionChanged+=(_,_)=>_=Apply(Command("update-channel",value:JsonValue.Create(channel.SelectedIndex==1?"beta":"stable")));Row(updates,channel);Row(updates,Button("Comprobar ahora",()=>_=Apply(Command("update-check"))));updateStatus=Text(state["updates"]?["status"]?.GetValue<string>()??"",true);Row(updates,updateStatus);var rows=Section("Inicio de sesión");Row(rows,Text("Idioma"));var language=new ComboBox{ItemsSource=new[]{"Idioma del sistema","Español","Inglés"},ItemTemplate=LocalizedChoices.Template,SelectedIndex=Array.IndexOf(new[]{"system","es","en"},L10n.Preference),HorizontalAlignment=HorizontalAlignment.Stretch};language.SelectionChanged+=(_,_)=>{if(language.SelectedIndex>=0)L10n.SetPreference(new[]{"system","es","en"}[language.SelectedIndex]);};Row(rows,language);Row(rows,Text("Reinicia WirePulse para aplicar el idioma.",true));Toggle(rows,"Abrir WirePulse al iniciar sesión",state["startup"]?.GetValue<bool>()==true,v=>_=Apply(Command("startup",value:JsonValue.Create(v))));Row(rows,Text("Se aplica a tu cuenta y a todas las pantallas. Al iniciar sesión el fondo se abre sin mostrar los ajustes.",true));Toggle(rows,"Inicio prioritario",state["startupPriority"]?.GetValue<bool>()==true,v=>_=Apply(Command("startup-priority",value:JsonValue.Create(v))));Row(rows,Text("Activarlo habilita el inicio automático mediante una tarea al iniciar sesión, sin retraso configurado. Windows decide el orden final. No cambia la prioridad de CPU.",true));Row(rows,Button("Gestionar aplicaciones de inicio",()=>OpenUri("ms-settings:startupapps")));}
 
   if(group=="Conexiones de terceros"){var rows=Section("Cider");Input(rows,"Dirección local de Cider",state["ciderUrl"]?.GetValue<string>()??"","CiderUrl");Input(rows,"Token de la API de Cider",state["ciderToken"]?.GetValue<string>()??"","CiderToken",true);Row(rows,Text("Cider es una aplicación de terceros. WirePulse no está afiliado a Cider ni a Apple.",true));Row(rows,Text("En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros.",true));mediaStatus=Text("",true);Row(rows,mediaStatus);var spotify=Section("LRCLIB");Input(spotify,"ID público de LRCLIB (opcional)",state["lrclibAppId"]?.GetValue<string>()??"","LrclibAppId");Row(spotify,Text("LRCLIB funciona sin clave. Si quieres un ID opcional, crea una aplicación de cliente en lrclib.net/developers y pega su ID público aquí.",true));}
   bool scene=CurrentSettings["scene"]?.GetValue<bool>()==true;
@@ -99,9 +127,23 @@ sealed partial class SettingsWindow:Window {
   if(specs.Length>0){var rows=Section(group);foreach(var spec in specs)Control(rows,spec);}
   if(scene&&group is "Orbe" or "Espectro" or "Tarjeta" or "Reloj" or "Fondo animado"){var rows=Section("Objetos del escritorio");Row(rows,Text("El diseño contiene objetos independientes. Selecciona un objeto en Editar escritorio para ajustar sus propiedades.",true));}
   if(group=="Rendimiento")Performance();
-  var footer=new Grid{ColumnSpacing=16};footer.ColumnDefinitions.Add(new(){Width=GridLength.Auto});footer.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});footer.Children.Add(Button("Restablecer valores",async()=>{var dialog=new ContentDialog{XamlRoot=((FrameworkElement)Content).XamlRoot,Title=L10n.Text("¿Restablecer este diseño?"),Content=L10n.Text("Se restablecerán los valores de la pantalla seleccionada."),PrimaryButtonText=L10n.Text("Restablecer"),CloseButtonText=L10n.Text("Cancelar"),DefaultButton=ContentDialogButton.Close};if(await dialog.ShowAsync()==ContentDialogResult.Primary){await Apply(Command("reset"));BuildPage();}}));var tech=Text("WirePulse · Kaito",true);tech.HorizontalAlignment=HorizontalAlignment.Right;tech.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(tech,1);footer.Children.Add(tech);content.Children.Add(footer);UpdateLive();
+  if(group=="Zona de peligro"){
+   var preferences=Section("Ajustes");
+   Row(preferences,Text("Se restablecerán todos los ajustes. Los diseños y archivos se conservan.",true));
+   Row(preferences,Button("Restablecer todos los ajustes",()=>_=Reset(null)));
+   var danger=Section("Elimina los datos de WirePulse");
+   Row(danger,Text(FullResetMessage,true));
+   var destructive=Button("Restablecimiento completo",()=>_=Reset(null,true));
+   destructive.Background=Brush("#AA2535");
+   destructive.Foreground=Brush("#FFFFFF");
+   destructive.Resources["ButtonBackgroundPointerOver"]=Brush("#C63043");
+   destructive.Resources["ButtonBackgroundPressed"]=Brush("#8E1D2A");
+   Row(danger,destructive);
+  }else content.Children.Add(Button("Restablecer ajustes",()=>_=Reset(group)));
+  if(group=="Inicio")content.Children.Add(Button("Reportar un error en GitHub",()=>_=Apply(Command("report-bug"))));
+  UpdateLive();
  }
- void Audio(){var rows=Section("Audio del sistema");Toggle(rows,"Centrar la escucha en la app de música",state["focusMusicAudio"]?.GetValue<bool>()==true,v=>_=Apply(Command("property","FocusMusicAudio",JsonValue.Create(v),true)));audioStatus=Text("");fftStatus=Text("",true);tempo=Text("",true);Row(rows,audioStatus);Row(rows,fftStatus);Row(rows,tempo);Row(rows,Text("Analiza el sonido que reproducen las aplicaciones, en memoria. No usa el micrófono ni guarda grabaciones.",true));var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10};audioButton=Button("Detener captura",()=>_=Apply(Command("audio")));actions.Children.Add(audioButton);actions.Children.Add(Button("Ajustes de audio",()=>OpenUri("ms-settings:sound")));Row(rows,actions);var meter=new Grid{Height=54,ColumnSpacing=2};AutomationProperties.SetName(meter,"Nivel del audio capturado");for(int i=0;i<64;i++){meter.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});meters[i]=new Rectangle{Fill=Brush("#1598FF"),Height=2,RadiusX=1,RadiusY=1,VerticalAlignment=VerticalAlignment.Bottom};Grid.SetColumn(meters[i],i);meter.Children.Add(meters[i]);}Row(rows,meter);}
+ void Audio(){var rows=Section("Audio del sistema");Toggle(rows,"Centrar la escucha en la app de música",state["focusMusicAudio"]?.GetValue<bool>()==true,v=>_=Apply(Command("property","FocusMusicAudio",JsonValue.Create(v),true)));audioStatus=Text("");fftStatus=Text("",true);tempo=Text("",true);Row(rows,audioStatus);Row(rows,fftStatus);Row(rows,tempo);Row(rows,Text("Analiza el sonido que reproducen las aplicaciones, en memoria. No usa el micrófono ni guarda grabaciones.",true));var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10};audioButton=Button("Detener captura",()=>_=Apply(Command("audio")));actions.Children.Add(audioButton);actions.Children.Add(Button("Ajustes de audio",()=>OpenUri("ms-settings:sound")));Row(rows,actions);var meter=new Grid{Height=54,ColumnSpacing=2};AutomationProperties.SetName(meter,"Nivel del audio capturado");for(int i=0;i<64;i++){meter.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});meters[i]=new Rectangle{Fill=Brush("#1598FF"),Height=54,VerticalAlignment=VerticalAlignment.Bottom,RenderTransformOrigin=new Windows.Foundation.Point(.5,1),RenderTransform=new ScaleTransform{ScaleY=2.0/54}};Grid.SetColumn(meters[i],i);meter.Children.Add(meters[i]);}meter.Loaded+=(_,_)=>{CompositionTarget.Rendering-=RenderMeters;CompositionTarget.Rendering+=RenderMeters;};meter.Unloaded+=(_,_)=>{if(ReferenceEquals(activeMeter,meter)){CompositionTarget.Rendering-=RenderMeters;activeMeter=null;}};activeMeter=meter;Row(rows,meter);}
  void Control(StackPanel rows,JsonObject spec){string key=spec["key"]!.GetValue<string>(),title=spec["title"]!.GetValue<string>(),kind=spec["kind"]!.GetValue<string>();var value=Value(key);
   if(kind is "bool" or "toggle"){bool on=value is JsonValue v&&(v.TryGetValue<bool>(out var b)?b:v.TryGetValue<double>(out var d)&&d>.5);Toggle(rows,title,on,b=>_=Apply(Command("set",key,JsonValue.Create(b))));}
   else if(kind=="slider"){double step=spec["step"]!.GetValue<double>();var stack=new StackPanel{Spacing=6};var header=new Grid();header.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});header.ColumnDefinitions.Add(new(){Width=GridLength.Auto});header.Children.Add(Text(title));var number=Text(Format(value?.GetValue<double>()??0,step),true);Grid.SetColumn(number,1);header.Children.Add(number);stack.Children.Add(header);var slider=new WheelSafeSlider{Minimum=spec["min"]!.GetValue<double>(),Maximum=spec["max"]!.GetValue<double>(),StepFrequency=step,Value=value?.GetValue<double>()??0};slider.Resources["SliderTrackValueFill"]=Brush("#007AFF");slider.Resources["SliderThumbBackground"]=Brush("#007AFF");AutomationProperties.SetName(slider,L10n.Text(title));slider.ValueChanged+=(_,_)=>{number.Text=Format(slider.Value,step);pending[profile+"/"+key]=Command("set",key,JsonValue.Create(slider.Value));};stack.Children.Add(slider);Row(rows,stack);}
@@ -112,5 +154,33 @@ sealed partial class SettingsWindow:Window {
  static Color ParseColor(string value){value=value.TrimStart('#');return Color.FromArgb(255,Convert.ToByte(value[..2],16),Convert.ToByte(value.Substring(2,2),16),Convert.ToByte(value.Substring(4,2),16));}
  static string Format(double value,double step)=>value.ToString(step<.01?"0.000":step<1?"0.00":"0",CultureInfo.CurrentCulture);
  static void OpenUri(string uri)=>Process.Start(new ProcessStartInfo(uri){UseShellExecute=true});
- void UpdateLive(){if(updateStatus!=null)updateStatus.Text=L10n.Text(state["updates"]?["status"]?.GetValue<string>()??"");if(audioStatus!=null)audioStatus.Text=L10n.Text(state["audio"]?.GetValue<string>()??"Conectando audio");int rate=state["sampleRate"]?.GetValue<int>()??0,fft=state["fft"]?.GetValue<int>()??0;if(fftStatus!=null)fftStatus.Text=L10n.Text($"64 bandas · FFT {fft} · {(fft>0?rate/(double)fft:0):0.00} Hz/bin · análisis 0–{rate/2:N0} Hz");if(audioButton!=null)audioButton.Content=L10n.Text(state["audioRunning"]?.GetValue<bool>()==true?"Detener captura":"Activar audio del sistema");var bands=state["bands"]?.AsArray();bool fresh=(state["age"]?.GetValue<double>()??99)<.4&&state["audioRunning"]?.GetValue<bool>()==true;for(int i=0;i<64;i++)if(audioStatus!=null&&meters[i]!=null){meters[i].Height=Math.Clamp(fresh&&bands!=null&&i<bands.Count?(bands[i]?.GetValue<double>()??0)*52:2,2,54);meters[i].Opacity=fresh ? .85 : .2;}if(tempo!=null){double bpm=state["bpm"]?.GetValue<double>()??0;tempo.Text=L10n.Text(bpm>0?$"{bpm:0} BPM":state["estimateBpm"]?.GetValue<bool>()==false?"Estimación de BPM desactivada":"Esperando un ritmo estable");}if(mediaStatus!=null)mediaStatus.Text=L10n.Text(state["media"]?.GetValue<string>()??"");if(performance!=null)performance.Text=string.Join("\n",state["performance"]?.AsArray().OfType<JsonObject>().Select(p=>$"{p["name"]}: {p["fps"]?.GetValue<double>():0} FPS / {p["target"]?.GetValue<double>():0} · {p["drawMs"]?.GetValue<double>():0.00} ms\n{p["backend"]}")??[]);}
+ Grid? activeMeter;
+ SettingsMeterReader? meterReader;
+ string? meterPath;
+
+ void UpdateMeterReader(){
+  string? path=state["meterPath"]?.GetValue<string>();
+  if(path==meterPath)return;
+  meterReader?.Dispose();
+  meterReader=null;
+  meterPath=path;
+  if(string.IsNullOrEmpty(path))return;
+  try{meterReader=new SettingsMeterReader(path);}
+  catch(IOException){}
+  catch(UnauthorizedAccessException){}
+ }
+
+ void RenderMeters(object? sender,object args){
+  if(closed||group!="Audio"||meterReader==null||AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter{State:Microsoft.UI.Windowing.OverlappedPresenterState.Minimized})return;
+  bool fresh=state["audioRunning"]?.GetValue<bool>()==true&&meterReader.Read();
+  for(int i=0;i<64;i++)PaintMeter(i,meterReader.Bands[i],fresh);
+ }
+
+ void PaintMeter(int index,double value,bool fresh){
+  var bar=meters[index];
+  ((ScaleTransform)bar.RenderTransform).ScaleY=Math.Clamp(fresh?value*52:2,2,54)/54;
+  bar.Opacity=fresh?.85:.2;
+ }
+
+ void UpdateLive(){if(updateStatus!=null)updateStatus.Text=L10n.Text(state["updates"]?["status"]?.GetValue<string>()??"");if(audioStatus!=null)audioStatus.Text=L10n.Text(state["audio"]?.GetValue<string>()??"Conectando audio");int rate=state["sampleRate"]?.GetValue<int>()??0,fft=state["fft"]?.GetValue<int>()??0;if(fftStatus!=null)fftStatus.Text=L10n.Text($"64 bandas · FFT {fft} · {(fft>0?rate/(double)fft:0):0.00} Hz/bin · análisis 0–{rate/2:N0} Hz");if(audioButton!=null)audioButton.Content=L10n.Text(state["audioRunning"]?.GetValue<bool>()==true?"Detener captura":"Activar audio del sistema");var bands=state["bands"]?.AsArray();bool fresh=(state["age"]?.GetValue<double>()??99)<.4&&state["audioRunning"]?.GetValue<bool>()==true;UpdateMeterReader();if(audioStatus!=null&&meterReader==null)for(int i=0;i<64;i++)PaintMeter(i,bands!=null&&i<bands.Count?bands[i]?.GetValue<double>()??0:0,fresh);if(tempo!=null){double bpm=state["bpm"]?.GetValue<double>()??0;tempo.Text=L10n.Text(bpm>0?$"{bpm:0} BPM":state["estimateBpm"]?.GetValue<bool>()==false?"Estimación de BPM desactivada":"Esperando un ritmo estable");}if(mediaStatus!=null)mediaStatus.Text=L10n.Text(state["media"]?.GetValue<string>()??"");if(performance!=null)performance.Text=string.Join("\n",state["performance"]?.AsArray().OfType<JsonObject>().Select(p=>$"{p["name"]}: {p["fps"]?.GetValue<double>():0} FPS / {p["target"]?.GetValue<double>():0} · {p["drawMs"]?.GetValue<double>():0.00} ms\n{p["backend"]}")??[]);}
 }

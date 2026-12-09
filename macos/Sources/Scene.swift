@@ -569,9 +569,10 @@ struct SceneMusicCard: View {
           Text(media.provider=="Audio del sistema" ? L10n.text(media.provider):media.provider).font(.system(size: max(7, h * 0.09))).padding(6).background(
             .white.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
         }
-        if media.provider != "AirPlay" { TimelineView(.periodic(from: .now, by: config.gradient("accent").isMoving ? 1.0/30 : 1)) { _ in
+        if media.provider != "AirPlay" { DisplayFrames(active:!config.paused && (media.playing || config.gradient("accent").isMoving)) { frame in
+          let ink=config.gradient("accent").shape(config.color("accent"),at:frame)
           VStack(spacing: 4) {
-            GeometryReader{p in ZStack(alignment:.leading){Capsule().fill(.white.opacity(0.18));Capsule().fill(config.paint("accent")).frame(width:p.size.width*(media.duration>0 ? min(1,media.elapsed()/media.duration):0))}}.frame(height:max(2,h*0.025))
+            GeometryReader{p in ZStack(alignment:.leading){Capsule().fill(.white.opacity(0.18));Capsule().fill(ink).frame(width:p.size.width*(media.duration>0 ? min(1,media.elapsed()/media.duration):0))}}.frame(height:max(2,h*0.025))
             HStack {
               Text(stamp(media.elapsed()))
               Spacer()

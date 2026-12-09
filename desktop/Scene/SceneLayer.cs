@@ -65,8 +65,10 @@ public sealed class SceneNode:Decorator,IDisposable {
  public void Advance(double time,double dt,bool paused){
   if(!suspended&&(coverGradient!=null||mediaBackground!=null)){var frame=media.VisualAudio(spectrum.Snapshot());frame=frame with {Beat=frame.OnsetPulse(.5)};coverGradient?.Advance(dt,paused,frame);mediaBackground?.Advance(time,dt,paused,frame);}
   if(lyricsVisual!=null&&!suspended){
-   if(time-lyricsTime>=.075){lyricsTime=time;lyrics=media.Lyrics();}
-   lyricsVisual.Advance(lyrics,media.Current.Elapsed,dt,paused);
+   var track=media.Current;
+   double interval=track.LyricsLeadSeconds>0 ? 1d/60 : .075;
+   if(time-lyricsTime>=interval){lyricsTime=time;lyrics=media.Lyrics();}
+   lyricsVisual.Advance(lyrics,track.LyricsElapsed,dt,paused);
   }
   if(kind=="text"&&text!=null&&!suspended){if(!paused&&item.Gradients.GetValueOrDefault("color") is {IsMoving:true} gradient)text.Foreground=gradient.Brush(item.Color,Bounds.Size);if(!paused)textTime+=Math.Max(0,dt);if(textSource!=item.Text){textSource=item.Text;textCharacters=System.Globalization.StringInfo.ParseCombiningCharacters(textSource);}var motion=TextMotion.Frame(item.TextAnimation,textTime,item.TextSpeed,item.TextDistance,textCharacters.Length);textMove.X=motion.X;textMove.Y=motion.Y;textScale.ScaleX=textScale.ScaleY=motion.Scale;text.Opacity=motion.Opacity;var value=motion.Characters>=textCharacters.Length?textSource:textSource[..textCharacters[motion.Characters]];if(text.Text!=value)text.Text=value;}proxy.Paused=paused;View?.Advance(time);asset?.Advance(dt,paused);}
  public void Dispose(){View?.Dispose();image?.Dispose();asset?.Dispose();coverGradient?.Dispose();mediaBackground?.Dispose();}

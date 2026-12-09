@@ -32,14 +32,14 @@ struct GradientSpec:Codable,Equatable {
  func cleaned()->GradientSpec{GradientSpec(enabled:enabled,end:NSColor(hex:end).hex,angle:angle.isFinite ? angle.truncatingRemainder(dividingBy:360):0, stops:stops?.compactMap { point in
   guard point.offset.isFinite else {return nil}; return GradientPoint(offset:min(1,max(0,point.offset)),color:NSColor(hex:point.color).hex)
  },animated:animated,linearMotion:linearMotion,reverse:reverse,speed:speed.flatMap{$0.isFinite ? min(3,max(0.1,$0)):nil})}
- func points(_ w:Double,_ h:Double)->(CGPoint,CGPoint){let a=renderAngle * .pi/180,x=cos(a),y=sin(a),span=abs(x)*w+abs(y)*h;let shift=renderOffset;return(CGPoint(x:w/2+x*span*(shift-0.5),y:h/2+y*span*(shift-0.5)),CGPoint(x:w/2+x*span*(shift+0.5),y:h/2+y*span*(shift+0.5)))}
+ func points(_ w:Double,_ h:Double,at time:Double?=nil)->(CGPoint,CGPoint){let a=(time.map{angle(at:$0)} ?? renderAngle) * .pi/180,x=cos(a),y=sin(a),span=abs(x)*w+abs(y)*h;let shift=time.map{offset(at:$0)} ?? renderOffset;return(CGPoint(x:w/2+x*span*(shift-0.5),y:h/2+y*span*(shift-0.5)),CGPoint(x:w/2+x*span*(shift+0.5),y:h/2+y*span*(shift+0.5)))}
  func sample(_ start:SIMD4<Float>,_ x:Double,_ y:Double,_ w:Double,_ h:Double)->SIMD4<Float>{
   GradientSampler(self,start,Float(w),Float(h)).color(SIMD2(Float(x),Float(y)),1)
  }
 
  // Cover the viewport for every phase of the mirrored, two-segment period.
- func drawingGradient(_ start:String,_ width:Double,_ height:Double)->(CGPoint,CGPoint,[GradientPoint]) {
-  let (a,b)=points(width,height)
+ func drawingGradient(_ start:String,_ width:Double,_ height:Double,at time:Double?=nil)->(CGPoint,CGPoint,[GradientPoint]) {
+  let (a,b)=points(width,height,at:time)
   let colors=palette(start)
   guard isMoving && linearMotion == true, let first=colors.first, let last=colors.last else{return(a,b,colors)}
   var padded=colors
@@ -54,7 +54,7 @@ struct GradientSpec:Codable,Equatable {
   }
   return (CGPoint(x:3*a.x-2*b.x,y:3*a.y-2*b.y),b,tiles)
  }
- func shape(_ start:NSColor)->AnyShapeStyle{guard enabled else{return AnyShapeStyle(Color(nsColor:start))};let(a,b,colors)=drawingGradient(start.hex,1,1);return AnyShapeStyle(LinearGradient(stops:colors.map { Gradient.Stop(color:Color(nsColor:NSColor(hex:$0.color)),location:$0.offset) },startPoint:UnitPoint(x:a.x,y:a.y),endPoint:UnitPoint(x:b.x,y:b.y)))}
+ func shape(_ start:NSColor,at time:Double?=nil)->AnyShapeStyle{guard enabled else{return AnyShapeStyle(Color(nsColor:start))};let(a,b,colors)=drawingGradient(start.hex,1,1,at:time);return AnyShapeStyle(LinearGradient(stops:colors.map { Gradient.Stop(color:Color(nsColor:NSColor(hex:$0.color)),location:$0.offset) },startPoint:UnitPoint(x:a.x,y:a.y),endPoint:UnitPoint(x:b.x,y:b.y)))}
 }
 enum TextMotion {
  static let modes=["none","float","pulse","typewriter","scroll"]

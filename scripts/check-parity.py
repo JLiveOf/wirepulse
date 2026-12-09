@@ -32,7 +32,7 @@ print("PASS splash preference in initial setup and all three settings UIs")
 import ast
 gtk=ast.parse((root/'desktop/LinuxUI/native.py').read_text(encoding='utf8'))
 constants={n.targets[0].id:ast.literal_eval(n.value) for n in gtk.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id in ('GROUPS','ICONS','LAYOUT')}
-assert constants['GROUPS']==['Audio','Conexiones de terceros','Rendimiento','Inicio']
+assert constants['GROUPS']==['Audio','Conexiones de terceros','Rendimiento','Inicio','Zona de peligro']
 assert set(constants['GROUPS']).issubset(constants['ICONS']), 'GTK category icon missing'
 assert any(isinstance(n,ast.List) and all(isinstance(v,ast.Constant) for v in n.elts) and [v.value for v in n.elts]==providers for n in ast.walk(gtk)), 'GTK media providers differ'
 print('PASS GTK categories, per-category icons and shared provider choices')

@@ -10,6 +10,7 @@ namespace WirePulse;
 // A bounded native video test; never changes wallpaper, audio or saved preferences.
 internal static class WindowsVideoTest {
  public static void Run(IClassicDesktopStyleApplicationLifetime life){
+  if(Program.Args.Contains("--mov-fallback")){RunMov(life);return;}
   if(Program.Args.Contains("--stress-disposal")){RunLifecycle(life);return;}
   string path=Program.Option("--background-fixture")??throw new ArgumentException("Missing --background-fixture");
   var player=new NativeVideoControl(Path.GetFullPath(path));
@@ -34,6 +35,33 @@ internal static class WindowsVideoTest {
    window.Close();life.Shutdown(valid?0:1);
   };
   life.Exit+=(_,_)=>{timer.Stop();player.Dispose();};window.Show();timer.Start();
+ }
+ static void RunMov(IClassicDesktopStyleApplicationLifetime life)
+ {
+  var player = new BackdropMedia();
+  player.SetSource(Path.GetFullPath(Program.Option("--background-fixture") ?? throw new ArgumentException("Missing MOV video")));
+  var window = new Window { Title = "WirePulse · MOV", Width = 480, Height = 270, Content = player, ShowActivated = false };
+  var watch = Stopwatch.StartNew();
+  var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+  long pausedFrames = -1;
+  bool pausedCleanly = false;
+  timer.Tick += (_,_) =>
+  {
+   double seconds = watch.Elapsed.TotalSeconds;
+   player.Advance(seconds, seconds >= 1.5 && seconds < 3);
+   if (seconds >= 1.9 && pausedFrames < 0) pausedFrames = player.VideoFrames;
+   if (seconds >= 2.8 && seconds < 3) pausedCleanly = pausedFrames > 0 && player.VideoFrames == pausedFrames;
+   if (seconds < 5) return;
+   timer.Stop();
+   bool valid = pausedCleanly && player.VideoFrames > pausedFrames + 10 && player.Status.Contains("FFmpeg");
+   File.WriteAllText(Program.Option("--probe-output") ?? "mov-test.json",
+       JsonSerializer.Serialize(new { valid, pausedCleanly, pausedFrames, frames = player.VideoFrames, status = player.Status }));
+   player.Dispose();
+   window.Close();
+   life.Shutdown(valid ? 0 : 1);
+  };
+  window.Show();
+  timer.Start();
  }
  static void RunLifecycle(IClassicDesktopStyleApplicationLifetime life){
   string path=Path.GetFullPath(Program.Option("--background-fixture")??throw new ArgumentException("Missing video"));

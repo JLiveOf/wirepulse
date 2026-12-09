@@ -20,6 +20,7 @@ namespace WirePulse.WindowsSettings;
 sealed partial class NativeEditorShell {
  readonly Window panel=new(),toolbar=new();readonly Grid panelRoot=new();readonly StackPanel properties=new(){Spacing=14};readonly Grid orderActions=new(){ColumnSpacing=8};
  readonly ListView layers=new(){SelectionMode=ListViewSelectionMode.Single,CanReorderItems=true,CanDragItems=true,AllowDrop=true,MaxHeight=242};
+ readonly StackPanel tutorial=new(){Spacing=7};readonly TextBlock tutorialHint=Label("");readonly Image tutorialImage=new(){Height=85,Stretch=Stretch.Uniform};AppBarButton? tutorialAdd,tutorialSave;int tutorialStep;bool tutorialDismissed;
  readonly InfoBar error=new(){IsOpen=false,IsClosable=true};readonly CommandBar commands=new(){IsDynamicOverflowEnabled=true,DefaultLabelPosition=CommandBarDefaultLabelPosition.Right};
  readonly DispatcherTimer poll=new(){Interval=TimeSpan.FromMilliseconds(150)},flush=new(){Interval=TimeSpan.FromMilliseconds(60)};
  readonly SemaphoreSlim transport=new(1);readonly Dictionary<string,JsonObject> pending=[];readonly string pipe;readonly string[] args;
@@ -40,7 +41,12 @@ sealed partial class NativeEditorShell {
   orderActions.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});orderActions.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
   var back=new Button{Content=L10n.Text("Al fondo")};back.Click+=async(_,_)=>await Send(Command("editor-back"));orderActions.Children.Add(back);
   var front=new Button{Content=L10n.Text("Al frente")};front.Click+=async(_,_)=>await Send(Command("editor-front"));Grid.SetColumn(front,1);orderActions.Children.Add(front);
-  var layerBlock=new StackPanel{Spacing=8};layerBlock.Children.Add(orderActions);layerBlock.Children.Add(layers);
+  var layerBlock=new StackPanel{Spacing=8};
+  var tutorialTitle=Label("Añade tu primer orbe");tutorialTitle.FontSize=20;tutorialTitle.FontWeight=Microsoft.UI.Text.FontWeights.SemiBold;
+  tutorial.Children.Add(tutorialTitle);tutorial.Children.Add(tutorialImage);tutorial.Children.Add(tutorialHint);
+  var dismiss=new Button{Content=L10n.Text("Cerrar guía")};dismiss.Click+=(_,_)=>{tutorialDismissed=true;UpdateTutorial(0);};tutorial.Children.Add(dismiss);
+  layerBlock.Children.Add(new Border{Padding=new Thickness(10),CornerRadius=new CornerRadius(8),Background=Brush("#202C3A"),Child=tutorial,Visibility=Visibility.Collapsed});
+  layerBlock.Children.Add(orderActions);layerBlock.Children.Add(layers);
   panelRoot.Children.Add(header);Grid.SetRow(error,1);panelRoot.Children.Add(error);Grid.SetRow(layerBlock,2);panelRoot.Children.Add(layerBlock);
   var scroll=new ScrollViewer{Content=properties,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};Grid.SetRow(scroll,3);panelRoot.Children.Add(scroll);panel.Content=panelRoot;
   toolbar.Content=new Border{Background=Brush("#242424"),CornerRadius=new CornerRadius(12),Padding=new Thickness(6),Child=commands,RequestedTheme=ElementTheme.Dark};
@@ -81,6 +87,7 @@ sealed partial class NativeEditorShell {
  void Queue(string op,string key,JsonNode value,string gesture,string? id=null){var request=Command(op,key,value,id);request["gesture"]=gesture;pending[(id??selected)+"/"+key]=request;}
  void Apply(JsonObject snapshot){
   state=snapshot;if(snapshot["open"]?.GetValue<bool>()!=true){CloseAll();return;}
+  UpdateTutorial(snapshot["tutorial"]?.GetValue<int>()??0);
   updating=true;
   try{
    var items=snapshot["items"]!.AsArray();string key=string.Join('|',items.Select(n=>$"{n!["id"]}:{n["name"]}:{n["locked"]}:{n["visible"]}"));string next=snapshot["selectedId"]?.GetValue<string>()??"";
@@ -97,12 +104,24 @@ sealed partial class NativeEditorShell {
   if(snapshot["closeRequested"]?.GetValue<bool>()==true&&!confirming)_=Cancel();
  }
  AppBarButton Action(string label,string glyph,Func<Task> action){var button=new AppBarButton{Label=L10n.Text(label),Icon=new FontIcon{Glyph=glyph},IsCompact=false};button.Click+=async(_,_)=>{await Drain();await action();};commands.PrimaryCommands.Add(button);return button;}
+ void UpdateTutorial(int step){
+  if(tutorialDismissed)step=0;
+  if(step==tutorialStep)return;
+  tutorialStep=step;
+  ((Border)tutorial.Parent).Visibility=step==0?Visibility.Collapsed:Visibility.Visible;
+  if(tutorialAdd!=null)tutorialAdd.Background=step==1?Brush("#007AFF"):null;
+  if(tutorialSave!=null)AutomationProperties.SetHelpText(tutorialSave,step==2?L10n.Text("Arrastra el orbe para colocarlo y pulsa «Guardar diseño»."):"");
+  if(step==0)return;
+  tutorialHint.Text=L10n.Text(step==1?"Abre «Añadir» en la barra inferior y elige «Orbe».":"Arrastra el orbe para colocarlo y pulsa «Guardar diseño».");
+  var asset=IOPath.GetFullPath(IOPath.Combine(AppContext.BaseDirectory,"..","Assets",step==1?"tutorial-win-add.png":"tutorial-win-save.png"));
+  if(File.Exists(asset))tutorialImage.Source=new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(asset));
+ }
  void BuildToolbar(){
-  commands.PrimaryCommands.Clear();var add=new AppBarButton{Label=L10n.Text("Añadir"),Icon=new SymbolIcon(Symbol.Add)};var menu=new MenuFlyout();foreach(var pair in state["kinds"]!.AsObject()){string kind=pair.Key;var item=new MenuFlyoutItem{Text=L10n.Text(pair.Value!.GetValue<string>())};item.Click+=async(_,_)=>await Add(kind);menu.Items.Add(item);}var folder=new MenuFlyoutItem{Text=L10n.Text("Widget desde carpeta…")};folder.Click+=async(_,_)=>await Add("widget",true);menu.Items.Add(folder);add.Flyout=menu;commands.PrimaryCommands.Add(add);
+  commands.PrimaryCommands.Clear();var add=new AppBarButton{Label=L10n.Text("Añadir"),Icon=new SymbolIcon(Symbol.Add)};var menu=new MenuFlyout();foreach(var pair in state["kinds"]!.AsObject()){string kind=pair.Key;var item=new MenuFlyoutItem{Text=L10n.Text(pair.Value!.GetValue<string>())};item.Click+=async(_,_)=>await Add(kind);menu.Items.Add(item);}var folder=new MenuFlyoutItem{Text=L10n.Text("Widget desde carpeta…")};folder.Click+=async(_,_)=>await Add("widget",true);menu.Items.Add(folder);add.Flyout=menu;commands.PrimaryCommands.Add(add);tutorialAdd=add;
   undoButton=Action("Deshacer","\uE7A7",()=>Send(Command("editor-undo")));redoButton=Action("Rehacer","\uE7A6",()=>Send(Command("editor-redo")));
   snapButton=new AppBarToggleButton{Label=L10n.Text("Magnetismo"),Icon=new FontIcon{Glyph="\uE8A9"},IsChecked=state["snap"]!.GetValue<bool>()};snapButton.Click+=async(_,_)=>{if(!updating)await Send(Command("editor-snap",value:JsonValue.Create(snapButton.IsChecked==true)));};commands.PrimaryCommands.Add(snapButton);Action("Duplicar","\uE8C8",()=>Send(Command("editor-duplicate")));
   Action("Eliminar objeto","\uE74D",()=>Send(Command("editor-delete")));Action("Propiedades","\uE713",()=>{ToggleProperties();return Task.CompletedTask;});Action("Cancelar","\uE711",Cancel);
-  var save=Action("Guardar diseño","\uE74E",async()=>{await Send(Command("editor-save"));});save.Background=Brush("#007AFF");save.Foreground=Brush("#FFFFFF");
+  var save=Action("Guardar diseño","\uE74E",async()=>{await Send(Command("editor-save"));});save.Background=Brush("#007AFF");save.Foreground=Brush("#FFFFFF");tutorialSave=save;
  }
  async Task Add(string kind,bool folder=false){try{
   var request=Command("editor-add");request["kind"]=kind;if(kind is "image" or "widget"){

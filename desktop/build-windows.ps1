@@ -9,6 +9,7 @@ try {
  & $Dotnet publish WindowsSettings/WirePulse.Settings.csproj -c Release -o publish/WindowsSettings -p:DebugType=None -p:DebugSymbols=false
  if($LASTEXITCODE -ne 0){throw 'WinUI settings build failed'}
  if(!(Test-Path publish/WindowsSettings/WirePulse.Settings.pri)){throw 'WinUI resource index was not published'}
+ & ./packaging/windows/stage-video-decoder.ps1 -PublishDir publish
  if((Get-Content ../VERSION -Raw).Trim() -match '^\d+\.\d+\.\d+$'){
   & ./packaging/windows/build-shell.ps1 -PublishDir publish -Version (Get-Content ../VERSION -Raw).Trim()
   if($LASTEXITCODE -ne 0){throw 'Windows 11 shell package build failed'}

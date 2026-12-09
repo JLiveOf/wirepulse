@@ -9,7 +9,7 @@ internal sealed class LyricsVisual : Control
 {
     const double TransitionSeconds = .42;
     const double SideOpacity = .47, SideScale = .86;
-    readonly Dictionary<(string Text, bool Context), FormattedText> layouts = [];
+    readonly Dictionary<(string Text, bool Context), (FormattedText Text, Geometry? Glyphs)> layouts = [];
     SceneItem item = new();
     LyricsDisplay previous, current;
     Size layoutSize;
@@ -48,7 +48,7 @@ internal sealed class LyricsVisual : Control
             elapsed = playbackTime;
             if (next.Gap && next.Playing) dotTime += Math.Clamp(dt, 0, .1);
         }
-        if (!paused && item.Gradients.GetValueOrDefault("color") is {IsMoving:true}) { layouts.Clear(); InvalidateVisual(); }
+        if (!paused && item.Gradients.GetValueOrDefault("color") is { IsMoving: true }) InvalidateVisual();
         if (!changed && transition >= 1 && (paused || (!wordMoved && !(next.Gap && next.Playing)))) return;
         transition = paused ? 1 : Math.Min(1, transition + Math.Clamp(dt, 0, .1) / TransitionSeconds);
         InvalidateVisual();
@@ -87,6 +87,8 @@ internal sealed class LyricsVisual : Control
             lyricHeight = Math.Max(0, size.Height - credit.Height - 2);
             context.DrawText(credit, new Point((size.Width - credit.Width) / 2, lyricHeight));
         }
+        var gradient = item.Gradients.GetValueOrDefault("color") ?? new();
+        var ink = gradient.Brush(item.Color, size);
         double rowHeight = lyricHeight / 3;
         using var clip = context.PushClip(new Rect(0, 0, size.Width, lyricHeight));
         // Give each lyric one moving visual. A matched line changes position, scale and opacity together.
@@ -123,7 +125,6 @@ internal sealed class LyricsVisual : Control
         void Draw(Row row, double center, double scale, double fade, bool outgoing = false)
         {
             if (fade <= .001) return;
-            var ink = (item.Gradients.GetValueOrDefault("color") ?? new()).Brush(item.Color, size);
             using var opacity = context.PushOpacity(fade);
             if (row.Dots)
             {
@@ -137,18 +138,26 @@ internal sealed class LyricsVisual : Control
                 return;
             }
 
-            var label = Layout(row.Text, row.Context, ink);
+            var (label, glyphs) = Layout(row.Text, row.Context);
             var origin = new Point(size.Width * .03, center - label.Height / 2);
             var pivot = new Point(size.Width / 2, center);
             var transform = Matrix.CreateTranslation(-pivot.X, -pivot.Y) *
                 Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(pivot.X, pivot.Y);
             using var transformed = context.PushTransform(transform);
+            void PaintLine()
+            {
+                if (glyphs == null) { context.DrawText(label, origin); return; }
+                using var translated = context.PushTransform(Matrix.CreateTranslation(origin.X, origin.Y));
+                context.DrawGeometry(ink, null, glyphs);
+            }
+
+            // Fill the shaped line once, so font fallback does not restart the gradient on each run.
             if (!outgoing && row.Index == 1 && current.Words is { Length: > 0 } words)
-                DrawSweep(context, label, origin, row.Text.Length, words, elapsed);
-            else context.DrawText(label, origin);
+                DrawSweep(context, label, origin, row.Text.Length, words, elapsed, PaintLine);
+            else PaintLine();
         }
 
-        FormattedText Layout(string text, bool contextual, IBrush ink)
+        (FormattedText Text, Geometry? Glyphs) Layout(string text, bool contextual)
         {
             if (layouts.TryGetValue((text, contextual), out var cached)) return cached;
             var typeface = new Typeface(item.Font == "System" ? FontFamily.Default : new FontFamily(item.Font),
@@ -176,19 +185,20 @@ internal sealed class LyricsVisual : Control
                     else high = mid;
                 }
             }
-            layouts[(text, contextual)] = label;
-            return label;
+            var entry = (label, gradient.Enabled ? label.BuildGeometry(default) : null);
+            layouts[(text, contextual)] = entry;
+            return entry;
         }
     }
 
-    static void DrawSweep(DrawingContext context, FormattedText text, Point origin, int length, LyricWord[] words, double elapsed)
+    static void DrawSweep(DrawingContext context, FormattedText text, Point origin, int length, LyricWord[] words, double elapsed, Action draw)
     {
         if (elapsed >= words[^1].End)
         {
-            context.DrawText(text, origin);
+            draw();
             return;
         }
-        using (context.PushOpacity(.45)) context.DrawText(text, origin);
+        using (context.PushOpacity(.45)) draw();
 
         int complete = 0;
         foreach (var word in words)
@@ -202,7 +212,7 @@ internal sealed class LyricsVisual : Control
                 double fraction = Math.Clamp((elapsed - word.Start) / (word.End - word.Start), 0, 1);
                 using var range = context.PushGeometryClip(active);
                 using var edge = context.PushClip(new Rect(bounds.X, bounds.Y, bounds.Width * fraction, bounds.Height));
-                context.DrawText(text, origin);
+                draw();
             }
             break;
         }
@@ -210,7 +220,7 @@ internal sealed class LyricsVisual : Control
         if (complete > 0 && text.BuildHighlightGeometry(origin, 0, Math.Min(complete, length)) is { } sung)
         {
             using var range = context.PushGeometryClip(sung);
-            context.DrawText(text, origin);
+            draw();
         }
     }
 

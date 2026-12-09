@@ -42,6 +42,30 @@ public sealed class Settings
     public bool On(string key) => Values[key] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : N(key) > .5;
     public string Text(string key) => Values[key]?.GetValue<string>() ?? "";
     public void Set(string key, object value) { Values[key] = JsonSerializer.SerializeToNode(value); Save(); }
+    public void ResetPreferences(string category)
+    {
+        foreach (var spec in Specs.Where(spec => spec.Group == category && !EditorWindow.LayoutKeys.Contains(spec.Key)))
+            Values[spec.Key] = spec.Value?.DeepClone();
+        switch (category)
+        {
+            case "Audio":
+                FocusMusicAudio = BassPulses = false;
+                EstimateBpm = true;
+                break;
+            case "Conexiones de terceros":
+                CiderUrl = "http://127.0.0.1:10767";
+                CiderToken = LrclibAppId = "";
+                break;
+            case "Rendimiento":
+                Paused = false;
+                SuspendMaximized = SuspendFullscreen = true;
+                RenderProfile = WindowsRenderer = "Automático";
+                WindowsEngine = RenderEngines.Default;
+                break;
+        }
+        Save();
+    }
+
     public void Reset(bool save = true) { Values = Specs.ToDictionary(x => x.Key, x => x.Value?.DeepClone()); Scene=null;Gradients=[];TopCentered = true; TopMargin = 4.8;BackgroundStyle="Estrellas";ClockFont="System"; if (save) { Scene=SceneDocument.CreateDefault(); Save(); } }
     public Settings Preview(){var copy=new Settings("preview-"+Guid.NewGuid(),this){Ephemeral=true,ClockFont=ClockFont,BackgroundStyle=BackgroundStyle,Scene=Scene?.Clone()};return copy;}
     public void Save() { if(Ephemeral){Changed?.Invoke();return;}Directory.CreateDirectory(Folder); File.WriteAllText(Path.Combine(Folder, file), JsonSerializer.Serialize(new { gradients=Gradients,windowsEngine=WindowsEngine,scene=Scene,editorSnap=EditorSnap,windowsRenderer=WindowsRenderer,backgroundStyle=BackgroundStyle,clockFont=ClockFont,startupAsked = StartupAsked, suspendFullscreen = SuspendFullscreen,suspendMaximized=SuspendMaximized, renderProfile = RenderProfile, independentDisplays = IndependentDisplays, values = Values, mediaSource = MediaSource, topCentered = TopCentered, topMargin = TopMargin, ciderUrl = CiderUrl, ciderToken = CiderToken, focusMusicAudio = FocusMusicAudio, estimateBpm = EstimateBpm, bassPulses = BassPulses, lrclibAppId = LrclibAppId }, Json)); if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(Path.Combine(Folder, file), UnixFileMode.UserRead | UnixFileMode.UserWrite); Changed?.Invoke(); }

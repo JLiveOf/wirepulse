@@ -8,7 +8,7 @@ final class WelcomeName:NSTextField {
 
 final class WelcomeController:NSObject,NSWindowDelegate {
  static var active=false
- static let versionKey="welcomeCompletedVersion",splashKey="showSplashOnStartup",newsKey="seenNewsVersion"
+ static let versionKey="welcomeCompletedVersion",splashKey="showSplashOnStartup",newsKey="seenNewsVersion",newsMusicMutedKey="newsMusicMuted"
  static func needs(_ version:String,defaults:UserDefaults = .standard)->Bool{defaults.string(forKey:versionKey) != version}
  static func needsSetup(defaults:UserDefaults = .standard)->Bool{(defaults.string(forKey:versionKey) ?? "").isEmpty && !defaults.bool(forKey:"startupPrompted") && !defaults.bool(forKey:"hasLaunched")}
  static func needsNews(_ version:String,defaults:UserDefaults = .standard)->Bool{defaults.string(forKey:newsKey) != version}
@@ -63,10 +63,18 @@ final class WelcomeController:NSObject,NSWindowDelegate {
   form.addArrangedSubview(label("Puedes cambiar estas opciones más adelante en Ajustes."));let error=label("");error.textColor = .systemOrange;errorLabel=error;form.addArrangedSubview(error);let finish=button(showNews ? "Continuar":"Empezar",#selector(save));finish.keyEquivalent="\r";form.addArrangedSubview(footer(finish));expand()
  }
  @objc private func save(){let desired=startToggle?.state == .on;if desired != startup.enabled{startup.setEnabled(desired)};guard startup.enabled==desired else{errorLabel?.stringValue=L10n.text(startup.note);return};UpdateManager.shared.configure(channel:channel?.indexOfSelectedItem==1 ? "beta":"stable",automatic:updatesToggle?.state == .on);guard UpdateManager.shared.lastSaveSucceeded else{errorLabel?.stringValue=UpdateManager.shared.status;return};config?.values["pausefullscreen"]=fullscreenToggle?.state == .on ? 1:0;config?.values["pausemaximized"]=maximizedToggle?.state == .on ? 1:0;Self.showOnStartup=splashToggle?.state == .on;UserDefaults.standard.set(UpdateManager.installed,forKey:Self.versionKey);UserDefaults.standard.set(true,forKey:"hasLaunched");UserDefaults.standard.set(true,forKey:"startupPrompted");completed=true;if showNews{showNewsPage()}else{finishWithEffect()}}
- @objc private func toggleMusic(){music.muted.toggle();musicButton?.title=L10n.text(music.muted ? "Activar música":"Silenciar música")}
- private func footer(_ finish:NSButton)->NSStackView{let mute=button(music.muted ? "Activar música":"Silenciar música",#selector(toggleMusic));musicButton=mute;let row=NSStackView(views:[mute,finish]);row.orientation = .horizontal;row.spacing=12;return row}
+ private var musicLabel:String {
+  if phase=="news"{return music.muted ? "Activar canción de What's New":"Silenciar canción de What's New"}
+  return music.muted ? "Activar música":"Silenciar música"
+ }
+ @objc private func toggleMusic(){
+  music.muted.toggle()
+  if phase=="news"{UserDefaults.standard.set(music.muted,forKey:Self.newsMusicMutedKey)}
+  musicButton?.title=L10n.text(musicLabel)
+ }
+ private func footer(_ finish:NSButton)->NSStackView{let mute=button(musicLabel,#selector(toggleMusic));musicButton=mute;let row=NSStackView(views:[mute,finish]);row.orientation = .horizontal;row.spacing=12;return row}
  private func expand(){if audioEnabled{music.start()};form.isHidden=false;form.alphaValue=1;window.standardWindowButton(.closeButton)?.isHidden=false;expanded=true;timer?.invalidate();if phase=="setup"{timer=Timer.scheduledTimer(withTimeInterval:0.5,repeats:true){[weak self] _ in self?.refreshPermission()}}}
- func showNewsPage(){guard phase != "news" else{return};phase="news";clearForm();permissionStatus=nil;form.spacing=18
+ func showNewsPage(){guard phase != "news" else{return};phase="news";music.muted=UserDefaults.standard.bool(forKey:Self.newsMusicMutedKey);clearForm();permissionStatus=nil;form.spacing=18
   let title=label("Novedades de\nWirePulse",32);title.font = .systemFont(ofSize:32,weight:.bold);title.alignment = .center;title.widthAnchor.constraint(equalToConstant:548).isActive=true;form.addArrangedSubview(title)
   let version=label(UpdateManager.installed,13);version.textColor=NSColor(calibratedRed:1,green:0.65,blue:0.75,alpha:1);version.alignment = .center;version.widthAnchor.constraint(equalToConstant:548).isActive=true;form.addArrangedSubview(version)
   let rows=NSStackView();rows.orientation = .vertical;rows.alignment = .leading;rows.spacing=22

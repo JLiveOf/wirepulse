@@ -2,6 +2,13 @@ namespace WirePulse;
 
 public sealed partial class MediaService
 {
-    internal SpectrumFrame VisualAudio(SpectrumFrame audio, string channel = "both") =>
-        audio.SelectChannel(channel) with { Bpm = PlaybackTempo.Resolve(Current, audio.Bpm) };
+    internal SpectrumFrame VisualAudio(SpectrumFrame audio, string channel = "both")
+    {
+        var track=Current;
+        return audio.SelectChannel(channel) with
+        {
+            Bpm=PlaybackTempo.Resolve(track,audio.Bpm),
+            FastAttack=OperatingSystem.IsWindows() && settings.FocusMusicAudio && track.Provider=="Apple Music"
+        };
+    }
 }

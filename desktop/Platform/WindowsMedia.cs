@@ -25,6 +25,19 @@ public static class WindowsMedia {
  }
  static string SourceName(string id)=>MediaService.IsOpaqueProvider(id)&&firefoxIds.Value.Contains(id)
   ?"Firefox":MediaService.Provider(id);
+ internal static (string Artist, string Album) NormalizeArtistAlbum(string provider, string artist, string album)
+ {
+  if (provider != "Apple Music" || !string.IsNullOrWhiteSpace(album)) return (artist, album);
+  // Apple Music for Windows publishes "Artist  Album" in Artist and leaves AlbumTitle blank.
+  const string separator = " \u2014 ";
+  int index = artist.IndexOf(separator, StringComparison.Ordinal);
+  if (index <= 0 || index + separator.Length >= artist.Length) return (artist, album);
+  return (artist[..index].Trim(), artist[(index + separator.Length)..].Trim());
+ }
+ internal static double LyricsLead(string provider, double sourcePosition, bool playing) =>
+  // The Windows Apple Music session exposes floor-quantized whole-second positions.
+  provider == "Apple Music" && playing && sourcePosition > 0 && sourcePosition == Math.Truncate(sourcePosition) ? .5 : 0;
+
  public static async Task<Track?> Read(string selected){
   if(selected=="Ninguno")return null;
   manager??=await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();Track? paused=null;
@@ -41,7 +54,9 @@ public static class WindowsMedia {
    double duration=Math.Max(0,(timeline.EndTime-timeline.StartTime).TotalSeconds),position=Math.Max(0,(timeline.Position-timeline.StartTime).TotalSeconds);
    // SMTC position may be unchanged between events; never reset elapsed time back every poll.
    if(playing&&timeline.LastUpdatedTime> DateTimeOffset.UnixEpoch)position+=Math.Max(0,(DateTimeOffset.UtcNow-timeline.LastUpdatedTime).TotalSeconds);
-   var track=new Track(provider,data.Title,data.Artist,data.AlbumTitle,duration,Math.Min(duration,position),playing,ImageBytes:bytes);if(playing)return track;paused??=track;
+   var (artist,album)=NormalizeArtistAlbum(provider,data.Artist,data.AlbumTitle);
+   var track=new Track(provider,data.Title,artist,album,duration,Math.Min(duration,position),playing,ImageBytes:bytes)
+    { LyricsLeadSeconds=LyricsLead(provider,timeline.Position.TotalSeconds,playing) };if(playing)return track;paused??=track;
   }return paused;
  }
 }

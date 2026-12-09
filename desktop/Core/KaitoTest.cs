@@ -9,7 +9,7 @@ internal static class KaitoTest
     {
         var defaults = SceneDocument.CreateDefault();
         Require(defaults.Items.Select(item => item.Kind).SequenceEqual(
-            new[] { "background", "spectrum", "card", "clock", "lyrics", "spectrum", "orb" })
+            new[] { "background", "spectrum", "card", "clock", "lyrics", "spectrum" })
             && defaults.Items[0].BackgroundMode == "desktop"
             && defaults.Items.All(item => item.Asset.Length == 0 && !item.Style.ContainsKey("backgroundimage")),
             "The shared default layout uses the system wallpaper and contains no local assets");
@@ -135,6 +135,18 @@ internal static class KaitoTest
         Require(ClockText.Format(new DateTime(2026, 1, 1, 15, 5, 9), true,
             System.Globalization.CultureInfo.InvariantCulture, seconds: true) == "15:05:09", "Clock seconds are optional");
 
+#if WINDOWS
+        Require(WindowsMedia.NormalizeArtistAlbum("Apple Music", "Vaundy — replica", "") == ("Vaundy", "replica")
+            && WindowsMedia.NormalizeArtistAlbum("Apple Music", "Artist — Duo", "Album") == ("Artist — Duo", "Album")
+            && WindowsMedia.NormalizeArtistAlbum("Spotify", "Artist — Duo", "") == ("Artist — Duo", ""),
+            "Windows Apple Music metadata separates the artist and album before lyrics lookup");
+        Require(WindowsMedia.LyricsLead("Apple Music", 20, true) == .5
+            && WindowsMedia.LyricsLead("Apple Music", 20.25, true) == 0
+            && WindowsMedia.LyricsLead("Apple Music", 20, false) == 0
+            && WindowsMedia.LyricsLead("Spotify", 20, true) == 0,
+            "Lyrics compensate for coarse playback timestamps only in playing Windows Apple Music sessions");
+#endif
+
         var size = new Size(1024, 768);
         var document = new SceneDocument
         {
@@ -150,6 +162,21 @@ internal static class KaitoTest
         document.Sanitize();
         Require(document.Items.Count == 2 && document.Items[0].BackgroundMode == "cover",
             "Sanitizing a scene keeps only its top visible background and preserves other elements");
+
+        var resetSettings = new Settings().Preview();
+        resetSettings.Scene = document;
+        resetSettings.FocusMusicAudio = true;
+        resetSettings.CiderToken = "fixture";
+        resetSettings.RenderProfile = "Ligero";
+        resetSettings.ResetPreferences("Audio");
+        Require(!resetSettings.FocusMusicAudio && resetSettings.CiderToken == "fixture"
+            && resetSettings.RenderProfile == "Ligero" && ReferenceEquals(resetSettings.Scene, document),
+            "Resetting Audio leaves other pages and the layout intact");
+        resetSettings.ResetPreferences("Conexiones de terceros");
+        resetSettings.ResetPreferences("Rendimiento");
+        Require(resetSettings.CiderToken == "" && resetSettings.RenderProfile == "Automático"
+            && ReferenceEquals(resetSettings.Scene, document),
+            "Resetting settings preserves the scene");
 
         var oldBackdrop = new Settings().Preview();
         oldBackdrop.Values["backgroundimage"] = System.Text.Json.Nodes.JsonValue.Create("fixture.mp4");

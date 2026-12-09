@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.2.9 · Kaito
+
+- Add an interactive desktop guide with two starting layouts and instructions for adding and saving an orb.
+- Keep the system wallpaper as the starting background and leave the orb for the user to add.
+- Preserve the What’s New song mute preference across updates.
+- Refresh the audio meter at the display cadence and add native Windows settings transitions.
+- Improve Apple Music capture and lyrics on Windows, add MOV playback through the video decoder, and add settings reset and issue reporting controls.
+
 ## 5.2.8 · Kaito
 
 - Make linear object gradient motion scroll continuously in one direction, with a seamless repeating palette.

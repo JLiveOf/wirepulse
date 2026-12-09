@@ -1,12 +1,10 @@
-# WirePulse 5.2.8 Kaito
+# WirePulse 5.2.9 Kaito
 
-- Make linear object gradient motion scroll continuously in one direction, with a seamless repeating palette.
-
-- Animate optional object gradients with rotation or linear drift, with adjustable speed and reverse direction.
-- Adjust animation speed on artwork and custom gradient backgrounds.
-- Reset individual object sliders without moving the object or replacing its content and colors.
-- Keep clock glyphs and gradient placement stable when separators blink.
-- Includes both 5.2.5 hotfixes: macOS AirPlay audio detection and smoother Windows GIF scaling.
+- Open the interactive guide in Settings → Startup. Choose the default layout or start with two spectra, then follow the editor as you add and position an orb.
+- Keep the system wallpaper in both tutorial layouts. Existing layouts are preserved until you save the tutorial draft.
+- Keep the What’s New song muted across updates.
+- Draw the settings audio meter at the display’s refresh rate. Windows settings now transitions upward when switching categories.
+- Improve Apple Music capture and lyrics on Windows, support MOV backgrounds through the video decoder, and add settings reset and issue reporting controls.
 
 ## Installation
 

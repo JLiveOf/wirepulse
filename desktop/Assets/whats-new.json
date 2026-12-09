@@ -1,9 +1,17 @@
 {
-  "version": "5.2.8",
+  "version": "5.2.9",
   "features": [
     {
-      "title": "Gradientes en movimiento",
-      "description": "Anima los gradientes de los objetos con giro o desplazamiento lineal, ajusta la velocidad de los fondos y restaura los diales de cada objeto."
+      "title": "Personaliza tu escritorio",
+      "description": "Prueba la guía interactiva, elige un diseño inicial y añade tu primer orbe en el editor."
+    },
+    {
+      "title": "Novedades a tu ritmo",
+      "description": "El botón de silencio de Novedades conserva tu elección al actualizar."
+    },
+    {
+      "title": "Ajustes más fluidos",
+      "description": "El espectro de audio sigue el refresco de pantalla y los ajustes de Windows usan transiciones nativas."
     }
   ]
 }

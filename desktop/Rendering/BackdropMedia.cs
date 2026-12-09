@@ -15,11 +15,26 @@ public sealed class BackdropMedia:Panel,IDisposable {
  public void Refresh(){if(settings!=null)SetSource(settings.Text("backgroundimage"));}
  public void SetSource(string next){if(next==source)return;source=next;Children.Clear();image?.Dispose();video?.Dispose();image=null;video=null;imageLayer=null;advanceVideo=null;videoStatus=null;videoFrames=null;previous=0;if(string.IsNullOrWhiteSpace(next)){status="Sin archivo de fondo";return;}try{if(IsVideo(next)){
 #if WINDOWS
- var player=new NativeVideoControl(next);video=player;advanceVideo=player.Advance;videoStatus=()=>player.Status;videoFrames=()=>player.DecodedFrames;Children.Add(player);status="Vídeo · Media Foundation · sin audio";
+ var tools=Path.Combine(AppContext.BaseDirectory,"VideoDecoder");
+ var ffmpeg=Path.Combine(tools,"ffmpeg.exe");
+ var ffprobe=Path.Combine(tools,"ffprobe.exe");
+ if(Path.GetExtension(next).Equals(".mov",StringComparison.OrdinalIgnoreCase)&&File.Exists(ffmpeg)&&File.Exists(ffprobe)){
+  UseFfmpeg(next,ffmpeg,ffprobe);
+ }else{
+  var player=new NativeVideoControl(next);video=player;advanceVideo=player.Advance;videoStatus=()=>player.Status;videoFrames=()=>player.DecodedFrames;Children.Add(player);status="V�deo � Media Foundation � sin audio";
+ }
 #else
- var player=new LinuxVideoControl(next);video=player;advanceVideo=player.Advance;videoStatus=()=>player.Status;videoFrames=()=>player.DecodedFrames;Children.Add(player);status="Vídeo · FFmpeg · sin audio";
+ UseFfmpeg(next,"ffmpeg","ffprobe");
 #endif
  }else{image=new ImageFrames(next,asynchronous:true);imageLayer=new ImageLayer(image);Children.Add(imageLayer);status=image.Animated?"GIF animado":"Imagen";}}catch(Exception e){status="No se pudo cargar el fondo: "+e.Message;}InvalidateVisual();}
+ void UseFfmpeg(string path,string decoder,string probe){
+  var player=new FfmpegVideoControl(path,decoder,probe);
+  video=player;
+  advanceVideo=player.Advance;
+  videoStatus=()=>player.Status;
+  videoFrames=()=>player.DecodedFrames;
+  Children.Add(player);
+ }
  public void Suspend(bool value){suspended=value;advanceVideo?.Invoke(System.Diagnostics.Stopwatch.GetTimestamp()/(double)System.Diagnostics.Stopwatch.Frequency,value||settings?.Paused==true);}
  public void Advance(double seconds,bool paused){paused|=suspended;Refresh();double dt=previous==0?0:Math.Clamp(seconds-previous,0,.2);previous=seconds;image?.Update(dt,paused);advanceVideo?.Invoke(seconds,paused);}
  public void Dispose(){image?.Dispose();video?.Dispose();image=null;video=null;}

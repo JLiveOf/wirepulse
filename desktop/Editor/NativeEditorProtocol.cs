@@ -8,6 +8,13 @@ using System.Text.Json.Nodes;
 namespace WirePulse;
 
 public sealed partial class EditorWindow {
+ internal const string TutorialAdd="Abre «Añadir» en la barra inferior y elige «Orbe».";
+ internal const string TutorialSave="Arrastra el orbe para colocarlo y pulsa «Guardar diseño».";
+ readonly bool tutorialActive;
+ readonly HashSet<string> tutorialOrbIds=[];
+ Action? tutorialChanged;
+ bool TutorialHasOrb=>Document.Items.Any(item=>tutorialOrbIds.Contains(item.Id));
+ void TrackTutorialOrb(SceneItem item){if(tutorialActive&&item.Kind=="orb")tutorialOrbIds.Add(item.Id);}
  bool useWindowsEditor,windowsCloseRequested;int windowsInspectorRevision;PixelRect windowsScreen;double windowsScaling;string? windowsGesture;string windowsOriginalSnapshot="";
  readonly FramePacer windowsPreviewPacer=new();bool windowsPreviewActive=true;double windowsPreviewHz,windowsPreviewRead;
  void ScheduleWindowsPreview(){double clock=Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;if(windowsPreviewHz==0||clock-windowsPreviewRead>=2){windowsPreviewHz=DisplayTiming.RefreshRate(windowsScreen);windowsPreviewRead=clock;}RequestAnimationFrame(_=>{if(!windowsPreviewActive)return;double target=draft.On("unlimitedfps")?windowsPreviewHz:Math.Min(windowsPreviewHz,Math.Clamp(draft.N("fps"),15,360));if(draft.RenderProfile=="Ligero")target=Math.Min(target,60);preview.SetFrameLimit(target);double now=Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;if(windowsPreviewPacer.Due(now,target))preview.Advance(now);ScheduleWindowsPreview();});}
@@ -17,7 +24,7 @@ public sealed partial class EditorWindow {
  static readonly JsonSerializerOptions WindowsJson=new(){PropertyNamingPolicy=JsonNamingPolicy.CamelCase};
  void WindowsCheckpoint(JsonObject request){string? gesture=request["gesture"]?.GetValue<string>();if(gesture==null||gesture!=windowsGesture)Checkpoint();windowsGesture=gesture;}
  JsonNode WindowsSnapshot()=>JsonSerializer.SerializeToNode(new{
-  language=L10n.Language,mediaSource=original.MediaSource,open=!finished&&IsVisible,savedUnchanged=JsonSerializer.Serialize(original.Scene)==windowsOriginalSnapshot,selectedId=canvas.SelectedId,selected=Selected,dirty=Snapshot()!=initial,revision=windowsInspectorRevision,
+  language=L10n.Language,tutorial=tutorialActive?TutorialHasOrb?2:1:0,mediaSource=original.MediaSource,open=!finished&&IsVisible,savedUnchanged=JsonSerializer.Serialize(original.Scene)==windowsOriginalSnapshot,selectedId=canvas.SelectedId,selected=Selected,dirty=Snapshot()!=initial,revision=windowsInspectorRevision,
   items=Document.Items.AsEnumerable().Reverse(),defaults=draft.Values,kinds=AvailableKinds(),snap=canvas.Snapping,canUndo=undo.Count>0,canRedo=redo.Count>0,
   closeRequested=windowsCloseRequested,owner=TryGetPlatformHandle()?.Handle.ToInt64()??0,hostProcess=Environment.ProcessId,
   screen=new{x=windowsScreen.X,y=windowsScreen.Y,width=windowsScreen.Width,height=windowsScreen.Height,scaling=windowsScaling},
@@ -97,7 +104,7 @@ public sealed partial class EditorWindow {
     if(Document.Items.Count>=256)throw new InvalidOperationException("El diseño admite como máximo 256 objetos");string kind=request["kind"]!.GetValue<string>();if(!AvailableKinds().ContainsKey(kind))throw new ArgumentException("Tipo desconocido");
     string? asset=request["asset"]?.GetValue<string>();if(kind is "image" or "widget"&&asset==null)throw new ArgumentException("Elige un archivo");
     var added=SceneDocument.New(kind,canvas.Bounds.Size,draft);if(asset!=null){added.Asset=asset;added.Name=Path.GetFileNameWithoutExtension(asset);if(kind=="image"){using var image=new ImageFrames(asset);added.Height=Math.Min(1,added.Width*canvas.Bounds.Width*image.Height/image.Width/canvas.Bounds.Height);added.Width=added.Height*canvas.Bounds.Height*image.Width/image.Height/canvas.Bounds.Width;}}
-    Checkpoint();if(added.IsBackground)Document.Items.Insert(0,added);else Document.Items.Add(added);canvas.SelectedId=added.Id;Changed(true);Inspector();break;
+    Checkpoint();if(added.IsBackground)Document.Items.Insert(0,added);else Document.Items.Add(added);canvas.SelectedId=added.Id;TrackTutorialOrb(added);Changed(true);Inspector();break;
    }
    case "editor-save":finished=true;original.Scene=Document.Clone();original.Values["backgroundimage"]=JsonValue.Create("");original.EditorSnap=canvas.Snapping;original.Save();Close();break;
    case "editor-discard":finished=true;Close();break;

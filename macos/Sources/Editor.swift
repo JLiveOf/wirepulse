@@ -9,6 +9,9 @@ final class SceneEditorModel: ObservableObject {
   @Published var selected: String?
   @Published var snap: Bool
   @Published var inspector = true
+  @Published var tutorial = false
+  private var tutorialOrbs = Set<String>()
+  var tutorialHasOrb:Bool{document.items.contains{tutorialOrbs.contains($0.id)}}
   private var undo = [SceneDocument](), redo = [SceneDocument]()
   private var gestureBefore:SceneDocument?
   func beginGesture(){if gestureBefore==nil{gestureBefore=document}}
@@ -140,6 +143,7 @@ final class SceneEditorModel: ObservableObject {
       }
     }
     checkpoint()
+    if tutorial && kind == "orb"{tutorialOrbs.insert(item.id)}
     document.items.append(item)
     selected = item.id
   }
@@ -522,6 +526,9 @@ struct EditorChrome: View {
   var availableHeight: CGFloat? = nil
   var body: some View {
     ZStack(alignment: .topTrailing) {
+      if model.tutorial {
+        tutorialCard.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(18)
+      }
       if model.inspector {
         VStack(alignment: .leading, spacing: 10) {
           Text(L10n.text("Objetos")).font(.title2.bold())
@@ -557,6 +564,20 @@ struct EditorChrome: View {
         }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14)).padding()
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+  }
+  private var tutorialCard:some View {
+    let save=model.tutorialHasOrb
+    let asset=save ? "tutorial-mac-save":"tutorial-mac-add"
+    return VStack(alignment:.leading,spacing:9){
+      Text(L10n.text("Añade tu primer orbe")).font(.title2.bold())
+      if let url=Bundle.main.url(forResource:asset,withExtension:"png"),let image=NSImage(contentsOf:url){
+        Image(nsImage:image).resizable().scaledToFit().frame(maxHeight:94)
+          .clipShape(RoundedRectangle(cornerRadius:8))
+      }
+      Text(L10n.text(save ? "Arrastra el orbe para colocarlo y pulsa «Guardar diseño».":"Abre «Añadir» en la barra inferior y elige «Orbe».")).fixedSize(horizontal:false,vertical:true)
+      Button(L10n.text("Cerrar guía")){model.tutorial=false}
+    }.padding(16).frame(width:300,alignment:.leading)
+      .background(.regularMaterial,in:RoundedRectangle(cornerRadius:14))
   }
   @ViewBuilder var properties: some View {
     if let item = model.item {
@@ -765,13 +786,21 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     NSApp.presentationOptions = options.subtracting([.autoHideDock,.autoHideMenuBar])
       .union([.hideDock,.hideMenuBar])
   }
-  init(screen: NSScreen, config: Configuration, mediaConfiguration: Configuration? = nil, audio: SystemAudio, media: NowPlaying) {
+  init(screen: NSScreen, config: Configuration, mediaConfiguration: Configuration? = nil, audio: SystemAudio, media: NowPlaying, tutorial:Bool=false,clean:Bool=false) {
     model = SceneEditorModel(config, screen.frame.size, mediaConfiguration: mediaConfiguration)
+    if tutorial {
+      var layout=SceneDocument.createDefault() ?? SceneDocument(items:model.document.items.filter{$0.kind != "orb"})
+      if clean{layout.items.removeAll{!$0.isBackground && $0.kind != "spectrum"}}
+      model.document=layout
+      model.draft.backgroundPath=""
+      model.selected=nil
+    }
     initial = model.document
     super.init(
       contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
     delegate=self
     model.window = self
+    model.tutorial = tutorial
     isReleasedWhenClosed = false
     level = .floating
     title = L10n.text("WirePulse · Editar escritorio")

@@ -113,6 +113,13 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   observers.append(NotificationCenter.default.addObserver(forName:Notification.Name("WirePulse.showNews"),object:nil,queue:.main){[weak self] _ in guard let self=self else{return};if let welcome=self.welcome{welcome.window.makeKeyAndOrderFront(nil);return};self.welcome=WelcomeController(audio:self.audio,startup:self.startup,initialSetup:false,playSound:true,showNews:true,directNews:true,onFinish:{[weak self] in self?.welcome=nil});self.welcome?.showNewsPage()})
   lastIndependent=config.independentDisplays;rebuild()
   config.objectWillChange.sink{[weak self] _ in DispatchQueue.main.async{guard let self=self else{return};if self.lastIndependent != self.config.independentDisplays{self.lastIndependent=self.config.independentDisplays;if self.lastIndependent{for p in self.displayProfiles.values{if !p.hasSaved{p.copyLayout(from:self.config)}}};self.rebuild()}else{for surface in self.surfaces{surface.update(config:surface.config)}}}}.store(in:&subscriptions)
+  observers.append(NotificationCenter.default.addObserver(forName:Notification.Name("WirePulse.reportBug"),object:nil,queue:.main){[weak self] _ in
+   self?.openBugReport()
+  })
+  observers.append(NotificationCenter.default.addObserver(forName:Notification.Name("WirePulse.resetSettings"),object:nil,queue:.main){[weak self] notification in
+   self?.resetSettings(page:notification.object as? String,all:notification.userInfo?["all"] as? Bool == true,
+                       complete:notification.userInfo?["complete"] as? Bool == true)
+  })
   observers.append(NotificationCenter.default.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main){[weak self] _ in self?.screenParametersChanged()})
   for name in [NSWorkspace.screensDidSleepNotification,NSWorkspace.sessionDidResignActiveNotification]{observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName:name,object:nil,queue:.main){[weak self] _ in guard let self=self else{return};self.resumeAudio=self.resumeAudio||self.audio.requested;self.audio.stop();self.sessionSuspended=true;self.updateSuspensions()})}
   for name in [NSWorkspace.screensDidWakeNotification,NSWorkspace.sessionDidBecomeActiveNotification]{observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName:name,object:nil,queue:.main){[weak self] _ in guard let self=self else{return};self.sessionSuspended=false;self.updateSuspensions();if self.resumeAudio{self.resumeAudio=false;self.audio.start()}})}
@@ -141,22 +148,98 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   if CommandLine.arguments.contains("--edit-desktop") { DispatchQueue.main.asyncAfter(deadline:.now()+0.3){[weak self] in self?.editDesktop()} }
 
  }
- private func rebuild(){displayGeometry=currentDisplayGeometry();if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}}}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)}))}}
+ private func rebuild(){displayGeometry=currentDisplayGeometry();if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}}}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target,clean in self?.openEditor(target,tutorial:true,clean:clean)}))}}
  private func profileFor(_ screen:NSScreen)->Configuration{let key=displayKey(screen);if let p=displayProfiles[key]{return p};let p=Configuration(profile:key,template:config);displayProfiles[key]=p;p.objectWillChange.sink{[weak self] _ in DispatchQueue.main.async{guard let self=self else{return};for surface in self.surfaces{surface.update(config:surface.config)}}}.store(in:&subscriptions);return p}
  func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool{showSettings();return true}
  @objc func showSettings(){
   if let welcome=welcome{NSApp.activate(ignoringOtherApps:true);welcome.window.makeKeyAndOrderFront(nil);return}
-  if settingsWindow==nil{let window=NSWindow(contentRect:NSRect(x:0,y:0,width:820,height:680),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false);window.title=L10n.text("WirePulse · Kaito · Ajustes");window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)}));window.center();window.isReleasedWhenClosed=false;settingsWindow=window}
+  if settingsWindow==nil{let window=NSWindow(contentRect:NSRect(x:0,y:0,width:820,height:680),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false);window.title=L10n.text("WirePulse · Kaito · Ajustes");window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target,clean in self?.openEditor(target,tutorial:true,clean:clean)}));window.center();window.isReleasedWhenClosed=false;settingsWindow=window}
   NSApp.activate(ignoringOtherApps:true);settingsWindow?.makeKeyAndOrderFront(nil)
  }
  @objc func editDesktop(){openEditor(config.independentDisplays ? profileFor(NSScreen.main ?? NSScreen.screens[0]):config)}
- func openEditor(_ target:Configuration){if welcome != nil{showSettings();return};if let editor=editorWindow,editor.isVisible{editor.makeKeyAndOrderFront(nil);return};let screen=NSScreen.screens.first{config.independentDisplays && displayProfiles[displayKey($0)] === target} ?? NSScreen.main ?? NSScreen.screens[0];surfaces.first(where:{displayKey($0.screen)==displayKey(screen)})?.suspend(true);let editor=SceneEditorWindow(screen:screen,config:target,mediaConfiguration:config,audio:audio,media:media);editorWindow=editor;updateSuspensions();editor.onFinish={[weak self] in self?.editorWindow=nil;self?.updateSuspensions()};NSApp.activate(ignoringOtherApps:true);editor.makeKeyAndOrderFront(nil);editor.enterEditingPresentation()}
+ func openEditor(_ target:Configuration,tutorial:Bool=false,clean:Bool=false){if welcome != nil{showSettings();return};if let editor=editorWindow,editor.isVisible{editor.makeKeyAndOrderFront(nil);return};let screen=NSScreen.screens.first{config.independentDisplays && displayProfiles[displayKey($0)] === target} ?? NSScreen.main ?? NSScreen.screens[0];surfaces.first(where:{displayKey($0.screen)==displayKey(screen)})?.suspend(true);let editor=SceneEditorWindow(screen:screen,config:target,mediaConfiguration:config,audio:audio,media:media,tutorial:tutorial,clean:clean);editorWindow=editor;updateSuspensions();editor.onFinish={[weak self] in self?.editorWindow=nil;self?.updateSuspensions()};NSApp.activate(ignoringOtherApps:true);editor.makeKeyAndOrderFront(nil);editor.enterEditingPresentation()}
  private func updateSuspensions(){let windows=(CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]]) ?? [];for surface in surfaces{let editing=editorWindow?.screen.map{displayKey($0)==displayKey(surface.screen)} ?? false;surface.suspensionReason=sessionSuspended ? "sesión suspendida":editing ? "editor de escritorio":DisplayPolicy.reason(screen:surface.screen,config:surface.config,windows:windows);surface.suspend(!surface.suspensionReason.isEmpty)}}
  @objc func toggleAnimation(){config.paused.toggle();for profile in displayProfiles.values{profile.paused=config.paused}}
  @objc func restartAudio(){audio.start()}
+ private func resetSettings(page:String?,all:Bool,complete:Bool) {
+  do {
+   guard editorWindow == nil, !config.layoutTransferRunning,
+         !displayProfiles.values.contains(where:{$0.layoutTransferRunning}) else {
+    throw NSError(domain:"WirePulse",code:1,userInfo:[NSLocalizedDescriptionKey:L10n.text("Guarda o cancela el editor antes de restablecer WirePulse.")])
+   }
+   if complete {
+    startup.setEnabled(false)
+    guard !startup.enabled else {
+     throw NSError(domain:"WirePulse",code:2,userInfo:[NSLocalizedDescriptionKey:startup.note])
+    }
+    guard let domain=Bundle.main.bundleIdentifier else {return}
+    let fm=FileManager.default
+    let data=fm.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("WirePulse",isDirectory:true)
+    if fm.fileExists(atPath:data.path) {try fm.removeItem(at:data)}
+    CiderReader.saveToken("")
+    UserDefaults.standard.removePersistentDomain(forName:domain)
+    let relaunch=Process()
+    relaunch.executableURL=URL(fileURLWithPath:"/bin/sh")
+    relaunch.arguments=["-c","while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$2\"",
+                        "wirepulse-relaunch",String(ProcessInfo.processInfo.processIdentifier),Bundle.main.bundleURL.path]
+    try relaunch.run()
+    NSApp.terminate(nil)
+    return
+   }
+   let pages=all ? ["Audio","Conexiones de terceros","Rendimiento","Inicio"] : [page ?? ""]
+   for category in pages {
+    switch category {
+    case "Audio":
+     audio.focusMusic=false
+     audio.bassPulses=false
+     audio.estimateBpm=true
+    case "Conexiones de terceros":
+     config.ciderURL="http://127.0.0.1:10767"
+     config.ciderToken=""
+     UserDefaults.standard.removeObject(forKey:"lrclibAppID")
+    case "Rendimiento":
+     for profile in [config]+Array(displayProfiles.values) {
+      profile.renderProfile="Automático"
+      profile.paused=false
+      for control in controls where control.group=="Rendimiento" {
+       profile.values[control.id]=Configuration.defaults[control.id]
+      }
+     }
+    case "Inicio":
+     startup.setEnabled(false)
+     WelcomeController.showOnStartup=false
+     UpdateManager.shared.configure(channel:"stable",automatic:true,skipped:"")
+     L10n.setPreference("system")
+    default:break
+    }
+   }
+  } catch {
+   NSAlert(error:L10n.error(error)).runModal()
+  }
+ }
  @objc func quit(){NSApp.terminate(nil)}
  func applicationWillTerminate(_ notification:Notification){if let finderEditObserver{DistributedNotificationCenter.default().removeObserver(finderEditObserver)};if let sliderWheelMonitor{NSEvent.removeMonitor(sliderWheelMonitor)};audio.stop();for s in surfaces{s.close()};timer?.invalidate();coverageTimer?.invalidate();for observer in observers{NotificationCenter.default.removeObserver(observer);NSWorkspace.shared.notificationCenter.removeObserver(observer)}}
- private func writeStatus(){let snapshot=audio.analyzer.snapshot();let folder=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("WirePulse",isDirectory:true)
+ private var sessionReport=[String]()
+ private func captureReportSample() {
+  let snapshot=audio.analyzer.snapshot()
+  let providers=["Apple Music","Spotify","Cider","AirPlay","Safari","Firefox","Chrome","YouTube","YouTube Music"]
+  let provider=providers.contains(media.provider) ? media.provider : "other"
+  let fps=surfaces.first?.fps ?? 0
+  let sample="[\(Date().ISO8601Format())] rate=\(Int(snapshot.sampleRate)) fft=\(snapshot.fftSize) focus=\(audio.focusMusic) provider=\(provider) playing=\(media.playing) displays=\(surfaces.count) fps=\(Int(fps))"
+  if sessionReport.count>=10 {sessionReport.removeFirst()}
+  sessionReport.append(sample)
+ }
+ private func openBugReport() {
+  captureReportSample()
+  var link=URLComponents(string:"https://github.com/JLiveOf/wirepulse/issues/new")!
+  let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "development"
+  let os=ProcessInfo.processInfo.operatingSystemVersion
+  let diagnostics=sessionReport.map {"    "+$0}.joined(separator:"\n")
+  let body="## What happened?\n\n\n## How can we reproduce it?\n\n\n## Session diagnostics\n\n    WirePulse \(version) | macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)\n"+diagnostics
+  link.queryItems=[URLQueryItem(name:"body",value:body)]
+  if let url=link.url {NSWorkspace.shared.open(url)}
+ }
+ private func writeStatus(){captureReportSample();let snapshot=audio.analyzer.snapshot();let folder=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("WirePulse",isDirectory:true)
   let status:[String:Any]=["pid":ProcessInfo.processInfo.processIdentifier,"executablePath":currentExecutableURL()?.path ?? "unavailable","version":Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "development","nativeRenderer":"Metal","audioBackend":"Core Audio process tap","audioRunning":audio.running,"mediaSource":config.mediaSource,"detectedProvider":media.provider,"hasArtwork":media.artwork != nil,"artworkStatus":media.artworkState,"backgroundColor":config.colors["backgroundcolor"] ?? "","spectrumY":config.n("spectrumY"),"spectrumHeight":config.n("spectrumHeight"),"audioStatus":audio.status,"beat":snapshot.beat,"bpm":snapshot.bpm,"beatConfidence":snapshot.beatConfidence,"fftFrames":snapshot.frames,"sampleRate":snapshot.sampleRate,"fftSize":snapshot.fftSize,"binWidthHz":snapshot.binWidthHz,"maximumHz":snapshot.maximumHz,"peakFrequencyHz":snapshot.peakFrequencyHz,"lastAudioAge":snapshot.age,"peakBand":snapshot.peak,"screenCount":surfaces.count,"layerDrag":LayerTable.dragStatus,"renderedFrames":surfaces.map{$0.frameCount},"displays":surfaces.map{["name":$0.screen.localizedName,"refreshHz":$0.screen.maximumFramesPerSecond,"renderedFps":$0.fps,"suspensionReason":$0.suspensionReason] as [String:Any]},"timestamp":Date().timeIntervalSince1970]
   do{try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true);try JSONSerialization.data(withJSONObject:status,options:[.prettyPrinted,.sortedKeys]).write(to:folder.appendingPathComponent("status.json"),options:.atomic)}catch{}
  }

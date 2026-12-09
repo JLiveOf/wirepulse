@@ -5,6 +5,48 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 namespace WirePulse;
 public sealed partial class App {
+ internal const string FullResetMessage = "Se borrarán los ajustes, los diseños de todas las pantallas y los archivos importados en WirePulse. La app se reiniciará con la configuración inicial.";
+
+ internal static readonly string[] ResettableSettingsPages=["Audio","Conexiones de terceros","Rendimiento","Inicio"];
+ internal const string PageResetMessage="Se restablecerán los ajustes de esta página.";
+ internal const string AllSettingsResetMessage="Se restablecerán todos los ajustes. Los diseños y archivos se conservan.";
+
+ internal void ResetSettingsOnly(string? category)
+ {
+  if(editor!=null)throw new InvalidOperationException(L10n.Text("Guarda o cancela el editor antes de restablecer WirePulse."));
+  if(category!=null&&!ResettableSettingsPages.Contains(category))throw new ArgumentException("Página desconocida");
+  foreach(var page in category==null?ResettableSettingsPages:[category]){
+   if(page=="Inicio"){
+    var registration=new StartupRegistration();
+    if(OperatingSystem.IsWindows())registration.RemoveOwned();
+    else if(registration.Enabled)registration.SetEnabled(false);
+    UpdateService.Current.Configure(channel:"stable",automatic:true,skipped:"");
+    welcomeState.ShowOnStartup=false;
+    L10n.SetPreference("system");
+   }
+   if(page=="Rendimiento")
+    foreach(var profile in available.Values.Distinct())profile.ResetPreferences(page);
+   settings.ResetPreferences(page);
+  }
+ }
+
+ internal void ResetEverything()
+ {
+  if(editor!=null||welcome!=null||welcomePending)
+   throw new InvalidOperationException(L10n.Text("Guarda o cancela el editor antes de restablecer WirePulse."));
+  var registration=new StartupRegistration();
+  if(OperatingSystem.IsWindows())registration.RemoveOwned();
+  else if(registration.Enabled)registration.SetEnabled(false);
+  var folder=Path.GetFullPath(Settings.Folder);
+  var expected=Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"WirePulse"));
+  if(!string.Equals(folder,expected,StringComparison.Ordinal))throw new IOException("Unexpected WirePulse settings path.");
+  if(Directory.Exists(folder))Directory.Delete(folder,recursive:true);
+  settings.Ephemeral=true;
+  foreach(var profile in available.Values)profile.Ephemeral=true;
+  Program.RestartRequested=true;
+  DispatcherTimer.RunOnce(()=>(ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown(),TimeSpan.FromMilliseconds(250));
+ }
+
  JsonNode WindowsSettingsRequest(JsonObject request){
   if(request["op"]?.GetValue<string>().StartsWith("editor-",StringComparison.Ordinal)==true)return editor?.WindowsRequest(request)??new JsonObject{["open"]=false};
   string op=request["op"]?.GetValue<string>()??"get",profile=request["profile"]?.GetValue<string>()??"";
@@ -15,6 +57,7 @@ public sealed partial class App {
    case "gtk-test-welcome":if(Program.Option("--gtk-ui-test-output")==null)throw new InvalidOperationException("Solo para pruebas");Dispatcher.UIThread.Post(()=>ShowNativeExperience(true,true));break;
    case "gtk-test-finish":{var output=Program.Option("--gtk-ui-test-output")??throw new InvalidOperationException("Solo para pruebas");if(!new[]{settings}.Concat(available.Values).Any(p=>p.Scene?.Items.Any(i=>i.Kind=="text")==true&&p.Scene.Items.Any(i=>i.Kind=="image")))throw new InvalidOperationException("El editor no guardó sus objetos");File.WriteAllText(output,request["value"]!.ToJsonString());DispatcherTimer.RunOnce(()=>(ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown(),TimeSpan.FromMilliseconds(500));break;}
    case "language":L10n.SetPreference(request["value"]!.GetValue<string>());break;
+   case "report-bug":OpenBugReport();break;
    case "show-news":Dispatcher.UIThread.Post(ShowReleaseNotes);break;
    case "update-channel":UpdateService.Current.Configure(channel:request["value"]!.GetValue<string>());break;
    case "show-splash":welcomeState.ShowOnStartup=request["value"]!.GetValue<bool>();break;
@@ -39,7 +82,9 @@ public sealed partial class App {
    case "layout-snapshot":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de exportar.");return JsonSerializer.SerializeToNode(LayoutPackage.Create(target,wallSize()),LayoutPackage.Json)!;
    case "layout-apply":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de importar.");request["layout"]!.Deserialize<LayoutPackage>(LayoutPackage.Json)!.Apply(target);break;
    case "edit":ShowEditor(target,null);break;
-   case "reset":target.Reset();break;
+   case "tutorial":ShowEditor(target,null,true,request["value"]?.GetValue<bool>()==true);break;
+   case "reset-preferences":ResetSettingsOnly(request["category"]?.GetValue<string>());break;
+   case "reset-complete":ResetEverything();break;
    case "startup-priority":new StartupRegistration().SetPriority(request["value"]!.GetValue<bool>());settings.StartupAsked=true;settings.Save();break;
    case "startup":new StartupRegistration().SetEnabled(request["value"]!.GetValue<bool>());settings.StartupAsked=true;settings.Save();break;
    case "pause":settings.Paused=request["value"]!.GetValue<bool>();foreach(var p in profiles.Values)p.Paused=settings.Paused;break;
@@ -51,6 +96,6 @@ public sealed partial class App {
   }
   object Values(Settings s)=>new{gradients=s.Gradients,values=s.Values,scene=s.Scene!=null,profile=s.RenderProfile,backgroundStyle=s.BackgroundStyle,clockFont=s.ClockFont,suspendMaximized=s.SuspendMaximized,suspendFullscreen=s.SuspendFullscreen};
   var spectrumFrame=spectrum.Snapshot();bool startup=false,startupPriority=false;try{var registration=new StartupRegistration();startup=registration.Enabled;startupPriority=registration.PriorityEnabled;}catch{}
-  return JsonSerializer.SerializeToNode(new{language=L10n.Language,languagePreference=L10n.Preference,showSplash=welcomeState.ShowOnStartup,updates=new{channel=UpdateService.Current.Preferences.Channel,automatic=UpdateService.Current.Preferences.Automatic,status=L10n.Text(UpdateService.Current.Status),installed=UpdateService.InstalledVersion},global=Values(settings),displays=available.ToDictionary(p=>p.Key,p=>Values(p.Value)),specs=settings.Specs.Where(s=>s.Key is not ("backgroundimage" or "dim")).Select(s=>new{key=s.Key,title=s.Title,kind=s.Kind,group=s.Group,min=s.Min,max=s.Max,step=s.Step}),independent=settings.IndependentDisplays,mediaSource=settings.MediaSource,ciderUrl=settings.CiderUrl,ciderToken=settings.CiderToken,lrclibAppId=settings.LrclibAppId,focusMusicAudio=settings.FocusMusicAudio,estimateBpm=settings.EstimateBpm,bassPulses=settings.BassPulses,engine=settings.WindowsEngine,renderer=settings.WindowsRenderer,activeEngine=RenderEngines.Requested,activeRenderer=GraphicsBackend.Requested,startup,startupPriority,paused=settings.Paused,audioRunning=!audioPaused,audio=L10n.Text(audioPaused?"Captura detenida":audio.Status),sampleRate=spectrumFrame.SampleRate,fft=spectrumFrame.FftSize,bands=spectrumFrame.Bands,age=spectrumFrame.Age,bpm=PlaybackTempo.Resolve(media.Current,spectrumFrame.Bpm),media=L10n.Text(media.Status),performance=walls.Select(w=>new{name=w.Name,fps=w.Covered?0:w.View.Statistics.Fps,target=w.Target,drawMs=w.View.Statistics.DrawMs,backend=w.View.EngineStatus,suspended=w.SuspensionReason})})!;
+  return JsonSerializer.SerializeToNode(new{language=L10n.Language,languagePreference=L10n.Preference,showSplash=welcomeState.ShowOnStartup,updates=new{channel=UpdateService.Current.Preferences.Channel,automatic=UpdateService.Current.Preferences.Automatic,status=L10n.Text(UpdateService.Current.Status),installed=UpdateService.InstalledVersion},global=Values(settings),displays=available.ToDictionary(p=>p.Key,p=>Values(p.Value)),specs=settings.Specs.Where(s=>s.Key is not ("backgroundimage" or "dim")).Select(s=>new{key=s.Key,title=s.Title,kind=s.Kind,group=s.Group,min=s.Min,max=s.Max,step=s.Step}),independent=settings.IndependentDisplays,mediaSource=settings.MediaSource,ciderUrl=settings.CiderUrl,ciderToken=settings.CiderToken,lrclibAppId=settings.LrclibAppId,focusMusicAudio=settings.FocusMusicAudio,estimateBpm=settings.EstimateBpm,bassPulses=settings.BassPulses,engine=settings.WindowsEngine,renderer=settings.WindowsRenderer,activeEngine=RenderEngines.Requested,activeRenderer=GraphicsBackend.Requested,startup,startupPriority,paused=settings.Paused,audioRunning=!audioPaused,audio=L10n.Text(audioPaused?"Captura detenida":audio.Status),sampleRate=spectrumFrame.SampleRate,fft=spectrumFrame.FftSize,meterPath=SettingsMeterPath(),bands=spectrumFrame.Bands,age=spectrumFrame.Age,bpm=PlaybackTempo.Resolve(media.Current,spectrumFrame.Bpm),media=L10n.Text(media.Status),performance=walls.Select(w=>new{name=w.Name,fps=w.Covered?0:w.View.Statistics.Fps,target=w.Target,drawMs=w.View.Statistics.DrawMs,backend=w.View.EngineStatus,suspended=w.SuspensionReason})})!;
  }
 }

@@ -75,7 +75,7 @@ public sealed partial class MediaService
         if (result.Lines.Length == 0) return new("", L10n.Text("Letra no encontrada"), "", true);
         if (!result.Timed) return new("", L10n.Text("Estos lyrics no tienen seguimiento"), "");
 
-        double elapsed = track.Elapsed;
+        double elapsed = track.LyricsElapsed;
         var lines = result.Lines;
         int i = Array.FindLastIndex(lines, l => l.Start <= elapsed);
         if (i < 0) return new("", "", lines[0].Text, HasContext: true, Gap: true, Playing: track.Playing);

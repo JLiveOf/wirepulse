@@ -3,6 +3,7 @@ namespace WirePulse;
 
 public readonly record struct SpectrumFrame(double[] Bands, double[] Low, double[] High, int SampleRate, int FftSize, double PeakHz, long Frames, double Age,double Beat=0,double Bpm=0,double BeatConfidence=0)
 {
+    internal bool FastAttack { get; init; }
     public double[]? LeftBands { get; init; }
     public double[]? RightBands { get; init; }
     internal double OnsetPulse(double maximumAge = .8) => Age < maximumAge ? Beat * Math.Exp(-Age * 7) : 0;
@@ -17,6 +18,7 @@ public readonly record struct SpectrumFrame(double[] Bands, double[] Low, double
 /// One complex FFT packs two real channels; reconstruction preserves stereo power, including antiphase.
 public sealed class Spectrum
 {
+    internal event Action<double[]>? FramePublished;
     volatile bool estimateBpm=true;
     public volatile bool BassPulses;
     public bool EstimateBpm { get=>estimateBpm; set=>estimateBpm=value; }
@@ -84,6 +86,7 @@ public sealed class Spectrum
         for(int k=first;k<end;k++)energy+=power[k];
         var tempo=beat.Feed(bands,high,Math.Sqrt(energy),Math.Max(1,rate/60)/(double)rate,EstimateBpm,bassOnly);
         lock (sync) { last = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency; published = new(bands, low, high, rate, n, peak * (double)rate / n, ++frames, 0,tempo.Pulse,tempo.Bpm,tempo.Confidence) { LeftBands = leftBands, RightBands = rightBands }; }
+        FramePublished?.Invoke(bands);
     }
     public SpectrumFrame Snapshot() { lock (sync) return published with { Bpm=EstimateBpm?published.Bpm:0, BeatConfidence=EstimateBpm?published.BeatConfidence:0, Age = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency - last }; }
 }

@@ -340,7 +340,7 @@ struct SceneLyricsView: View {
  @State private var motion=LyricMotion(lines:[],duration:0)
  @State private var loadedKey:[String]?
  @State private var textLayouts=LyricLayoutCache()
- private var ink:AnyShapeStyle {(item.gradients["color"] ?? GradientSpec()).shape(NSColor(hex:item.color))}
+ private var gradient:GradientSpec {item.gradients["color"] ?? GradientSpec()}
  static let tokenInstructions="En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros."
 
  private var requestKey:[String] {
@@ -350,7 +350,8 @@ struct SceneLyricsView: View {
  var body:some View {
   let key=requestKey
   return GeometryReader { geometry in
-   TimelineView(.animation(paused:!media.playing && item.gradients["color"]?.isMoving != true)) { _ in
+   DisplayFrames(active:(media.playing || gradient.isMoving) && !config.paused) { frame in
+    let ink=gradient.shape(NSColor(hex:item.color),at:frame)
     let size=item.textSize>0 ? item.textSize : max(8,min(geometry.size.height*0.155,geometry.size.width*0.075))
     let elapsed=media.elapsed()
     Group {
@@ -369,7 +370,7 @@ struct SceneLyricsView: View {
      } else if !lyrics.timed {
       Text(L10n.text("Estos lyrics no tienen seguimiento"))
      } else {
-      timedLines(elapsed:elapsed,viewport:geometry.size)
+      timedLines(elapsed:elapsed,viewport:geometry.size,ink:ink)
      }
     }
     .font(.system(size:size)).minimumScaleFactor(0.25).multilineTextAlignment(.center)
@@ -389,7 +390,7 @@ struct SceneLyricsView: View {
   }
  }
 
- private func timedLines(elapsed:Double,viewport:CGSize)->some View {
+ private func timedLines(elapsed:Double,viewport:CGSize,ink:AnyShapeStyle)->some View {
   let position=motion.position(at:elapsed)
   let focus=position.focus
   let spacing=viewport.height/3

@@ -7,18 +7,30 @@ struct SettingsView:View {
  @ObservedObject var startup:StartupManager
  var playback:Configuration?=nil
  var edit:(Configuration)->Void = {_ in}
+ var tutorial:(Configuration,Bool)->Void = {_,_ in}
+ @State private var choosingTutorialLayout=false
  @AppStorage("lrclibAppID") private var lrclibAppID=""
  @State var selected="Audio"
+ @State private var resetAction: String?
+ private let danger = "Zona de peligro"
+ private let all = "Restablecer todos los ajustes"
+ private let complete = "Restablecimiento completo"
+ private let fullResetMessage = "Se borrarán los ajustes, los diseños de todas las pantallas y los archivos importados en WirePulse. La app se reiniciará con la configuración inicial."
  @State var languagePreference=L10n.preference
  @AppStorage("showSplashOnStartup") var showSplashOnStartup=false
- var groups:[String] {["Audio","Conexiones de terceros","Rendimiento","Inicio"]}
+ var groups:[String] {["Audio","Conexiones de terceros","Rendimiento","Inicio",danger]}
  var body:some View{
   NavigationSplitView{
-   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power","Conexiones de terceros":"link"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(225)
+   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(225)
   } detail: {
    Form{
 
-    if selected=="Inicio"{Section(L10n.text("Bienvenida")){Button(L10n.text("¿Qué hay de nuevo?")){NotificationCenter.default.post(name:Notification.Name("WirePulse.showNews"),object:nil)};Toggle(L10n.text("Mostrar la splash en cada inicio"),isOn:$showSplashOnStartup)};UpdateSettingsView();Section(L10n.text("Inicio de sesión")){Picker(L10n.text("Idioma"),selection:$languagePreference){Text(L10n.text("Idioma del sistema")).tag("system");Text("Español").tag("es");Text("English").tag("en")}.onChange(of:languagePreference){_,value in L10n.setPreference(value)};Text(L10n.text("Reinicia WirePulse para aplicar el idioma.")).font(.caption);Toggle(L10n.text("Abrir WirePulse al iniciar sesión"),isOn:Binding(get:{startup.enabled},set:{startup.setEnabled($0)}));Text(L10n.text(startup.note)).font(.caption).foregroundStyle(.secondary);Button(L10n.text("Gestionar ítems de inicio")){SMAppService.openSystemSettingsLoginItems()}}}
+    if selected=="Inicio"{Section(L10n.text("Bienvenida")){Button(L10n.text("Guía de personalización")){choosingTutorialLayout=true}
+      .confirmationDialog(L10n.text("Guía de personalización"),isPresented:$choosingTutorialLayout,titleVisibility:.visible){
+        Button(L10n.text("Limpiar escritorio")){tutorial(config,true)}
+        Button(L10n.text("Usar diseño predeterminado")){tutorial(config,false)}
+        Button(L10n.text("Cancelar"),role:.cancel){}
+      } message:{Text(L10n.text("Elige el diseño con el que quieres empezar. El escritorio actual se conserva hasta que guardes."))};Button(L10n.text("¿Qué hay de nuevo?")){NotificationCenter.default.post(name:Notification.Name("WirePulse.showNews"),object:nil)};Toggle(L10n.text("Mostrar la splash en cada inicio"),isOn:$showSplashOnStartup)};UpdateSettingsView();Section(L10n.text("Inicio de sesión")){Picker(L10n.text("Idioma"),selection:$languagePreference){Text(L10n.text("Idioma del sistema")).tag("system");Text("Español").tag("es");Text("English").tag("en")}.onChange(of:languagePreference){_,value in L10n.setPreference(value)};Text(L10n.text("Reinicia WirePulse para aplicar el idioma.")).font(.caption);Toggle(L10n.text("Abrir WirePulse al iniciar sesión"),isOn:Binding(get:{startup.enabled},set:{startup.setEnabled($0)}));Text(L10n.text(startup.note)).font(.caption).foregroundStyle(.secondary);Button(L10n.text("Gestionar ítems de inicio")){SMAppService.openSystemSettingsLoginItems()}}}
     if selected=="Fondo animado" && config.scene==nil{Section(L10n.text("Material")){Picker(L10n.text("Tipo"),selection:Binding(get:{Int(config.n("bgstyle"))},set:{config.values["bgstyle"]=Double($0)})){Text(L10n.text("Estrellas")).tag(0);Text(L10n.text("Malla")).tag(1)};TimelineView(.periodic(from:.now,by:1)){_ in let snapshot=audio.analyzer.snapshot(),ciderBpm=media.tempoBpm,bpm=ciderBpm>0 ? ciderBpm:(snapshot.age<2 ? snapshot.bpm:0);Text(L10n.text(bpm>0 ? "\(Int(bpm.rounded())) BPM"+(ciderBpm>0 ? " · Cider":" estimados"):"Esperando un ritmo estable")).font(.caption).foregroundStyle(.secondary)};Text(L10n.text("Sin sonido mantiene la velocidad base. Los beats aceleran el desplazamiento; los BPM se estiman a partir del audio.")).font(.caption).foregroundStyle(.secondary)}}
     if selected=="Reloj" && config.scene==nil{Section(L10n.text("Fuente")){Picker(L10n.text("Fuente del reloj"),selection:$config.clockFont){Text(L10n.text("Sistema")).tag("System");ForEach(EditorChrome.fonts,id:\.self){font in Text(font).tag(font)}}}}
     if selected=="Audio"{
@@ -31,7 +43,18 @@ struct SettingsView:View {
       Text(L10n.text("El límite superior es la mitad del muestreo capturado (Nyquist). No cambia la calidad de reproducción ni aumenta la resolución del archivo lossless.")).font(.caption).foregroundStyle(.secondary)
       Text(L10n.text("Analiza el sonido que reproducen las aplicaciones, en memoria. No usa el micrófono ni guarda grabaciones.")).font(.caption).foregroundStyle(.secondary)
       HStack{Button(L10n.text(audio.running ? "Detener captura":audio.starting ? "Cancelar inicio":"Activar audio del sistema")){if audio.running || audio.starting{audio.stop()}else{audio.start()}};Button(L10n.text("Permisos de audio")){NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!)}}
-      TimelineView(.periodic(from:.now,by:0.1)){_ in let s=audio.analyzer.snapshot();HStack(alignment:.bottom,spacing:2){ForEach(0..<64,id:\.self){i in RoundedRectangle(cornerRadius:2).fill(Color.accentColor.opacity(s.age<0.4 ? 0.85:0.2)).frame(height:max(2,CGFloat(s.age<0.4 ? s.bands[i]:0)*52))}}.frame(height:54).accessibilityLabel(L10n.text("Nivel del audio capturado"))}
+      DisplayFrames(active:audio.running){_ in
+        let snapshot=audio.analyzer.snapshot()
+        let fresh=audio.running && snapshot.age<0.4
+        Canvas{context,size in
+          let stride=(size.width+2)/64
+          for i in 0..<64 {
+            let height=max(2,min(size.height,fresh ? CGFloat(snapshot.bands[i])*52:2))
+            let rect=CGRect(x:CGFloat(i)*stride,y:size.height-height,width:max(0,stride-2),height:height)
+            context.fill(Path(roundedRect:rect,cornerRadius:1),with:.color(Color.accentColor.opacity(fresh ? 0.85:0.2)))
+          }
+        }.frame(height:54).accessibilityLabel(L10n.text("Nivel del audio capturado"))
+      }
      }
     }
     if selected=="Conexiones de terceros"{Section(L10n.text("Canción actual")){
@@ -55,8 +78,37 @@ struct SettingsView:View {
      Toggle(L10n.text("Pausar la animación"),isOn:$config.paused)
      Text(L10n.text("Se detiene durante el reposo o el bloqueo de sesión. La frecuencia máxima respeta la de cada pantalla.")).font(.caption).foregroundStyle(.secondary)
     }}
-    Section{HStack{Button(L10n.text("Restablecer valores")){config.reset()};Spacer();Text(L10n.text("Swift · Metal · Core Audio")).font(.caption).foregroundStyle(.secondary)}}
+    if selected == danger {
+     Section(L10n.text("Ajustes")) {
+      Text(L10n.text("Se restablecerán todos los ajustes. Los diseños y archivos se conservan.")).foregroundStyle(.secondary)
+      Button(L10n.text(all)) { resetAction=all }
+     }
+     Section(L10n.text("Elimina los datos de WirePulse")) {
+      Text(L10n.text(fullResetMessage)).foregroundStyle(.secondary)
+      Button(L10n.text(complete),role:.destructive) { resetAction=complete }
+        .buttonStyle(.borderedProminent).tint(.red)
+     }
+    } else {
+     Section {
+      Button(L10n.text("Restablecer ajustes")) { resetAction=selected }
+      if selected=="Inicio" {
+       Button(L10n.text("Reportar un error en GitHub")) {
+        NotificationCenter.default.post(name:Notification.Name("WirePulse.reportBug"),object:nil)
+       }
+      }
+     }
+    }
    }.formStyle(.grouped).navigationTitle(L10n.text(selected))
+    .alert(L10n.text(resetAction == complete ? "¿Restablecer WirePulse por completo?" : resetAction == all ? all : "Restablecer ajustes"),
+           isPresented:Binding(get:{resetAction != nil},set:{if !$0 {resetAction=nil}}),presenting:resetAction) { action in
+     Button(L10n.text(action == complete ? complete : "Restablecer"),role:action == complete ? .destructive : nil) {
+      NotificationCenter.default.post(name:Notification.Name("WirePulse.resetSettings"),object:action,
+                                      userInfo:["complete":action == complete,"all":action == all])
+     }
+     Button(L10n.text("Cancelar"),role:.cancel){}
+    } message:{action in
+     Text(L10n.text(action == complete ? fullResetMessage : action == all ? "Se restablecerán todos los ajustes. Los diseños y archivos se conservan." : "Se restablecerán los ajustes de esta página."))
+    }
   }.frame(minWidth:760,minHeight:620)
  }
  @ViewBuilder private func row(_ spec:ControlSpec)->some View{
@@ -73,7 +125,8 @@ func displayKey(_ screen:NSScreen)->String{let id=(screen.deviceDescription[NSDe
 struct DisplaySettingsView:View{
  @ObservedObject var root:Configuration;@ObservedObject var audio:SystemAudio;@ObservedObject var media:NowPlaying;let profiles:[String:Configuration];@ObservedObject var startup:StartupManager
  var edit:(Configuration)->Void = {_ in}
+ var tutorial:(Configuration,Bool)->Void = {_,_ in}
  @State private var selected=""
  var activeConfig:Configuration{root.independentDisplays ? (profiles[selected] ?? profiles[NSScreen.screens.first.map{displayKey($0)} ?? ""] ?? root):root}
- var body:some View{VStack(spacing:0){VStack{HStack{Toggle(L10n.text("Ajustar cada pantalla por separado"),isOn:$root.independentDisplays);Spacer();Button(L10n.text("Editar escritorio…")){edit(activeConfig)};Button(L10n.text("Importar layout…")){activeConfig.transferLayout(importing:true)};Button(L10n.text("Exportar layout…")){activeConfig.transferLayout(importing:false)}}.disabled(activeConfig.layoutTransferRunning);if root.independentDisplays{Picker(L10n.text("Pantalla"),selection:$selected){ForEach(NSScreen.screens,id:\.self){screen in Text(screen.localizedName).tag(displayKey(screen))}}.frame(maxWidth:300)}}.padding();Divider();SettingsView(config:activeConfig,audio:audio,media:media,startup:startup,playback:root,edit:edit)}.frame(minWidth:820,minHeight:700).onAppear{if selected.isEmpty{selected=NSScreen.screens.first.map{displayKey($0)} ?? ""}}}
+ var body:some View{VStack(spacing:0){VStack{HStack{Toggle(L10n.text("Ajustar cada pantalla por separado"),isOn:$root.independentDisplays);Spacer();Button(L10n.text("Editar escritorio…")){edit(activeConfig)};Button(L10n.text("Importar layout…")){activeConfig.transferLayout(importing:true)};Button(L10n.text("Exportar layout…")){activeConfig.transferLayout(importing:false)}}.disabled(activeConfig.layoutTransferRunning);if root.independentDisplays{Picker(L10n.text("Pantalla"),selection:$selected){ForEach(NSScreen.screens,id:\.self){screen in Text(screen.localizedName).tag(displayKey(screen))}}.frame(maxWidth:300)}}.padding();Divider();SettingsView(config:activeConfig,audio:audio,media:media,startup:startup,playback:root,edit:edit,tutorial:tutorial)}.frame(minWidth:820,minHeight:700).onAppear{if selected.isEmpty{selected=NSScreen.screens.first.map{displayKey($0)} ?? ""}}}
 }
