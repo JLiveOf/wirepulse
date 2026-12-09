@@ -20,10 +20,11 @@ public sealed record GradientSpec(bool Enabled=false,string End="#007aff",double
  public double RenderAngle => AngleAt(RenderTime);
  static double RenderTime => Math.Floor(System.Diagnostics.Stopwatch.GetTimestamp() * 30.0 / System.Diagnostics.Stopwatch.Frequency) / 30;
  public double OffsetAt(double seconds) => IsMoving && LinearMotion
-     ? .35 * Math.Sin(seconds * Math.Clamp(Speed, .1, 3) * Math.PI / 3 * (Reverse ? -1 : 1))
+     ? WrapLinear(seconds * Math.Clamp(Speed, .1, 3) / 3 * (Reverse ? -1 : 1))
      : 0;
  [System.Text.Json.Serialization.JsonIgnore]
  public double RenderOffset => OffsetAt(RenderTime);
+ internal static double WrapLinear(double value) => value - 2 * Math.Floor(value / 2);
  public GradientPoint[]? Stops { get; init; }
  public GradientSpec Clean(){
   var points=Stops?.Where(p=>p!=null&&double.IsFinite(p.Offset)&&Color.TryParse(p.Color,out _))
@@ -32,8 +33,8 @@ public sealed record GradientSpec(bool Enabled=false,string End="#007aff",double
  }
  public GradientPoint[] PointsFor(string start)=>Stops is {Length:>=2} points?points:[new(0,start),new(1,End)];
  public (Point Start,Point End) Points(double w,double h){w=Math.Max(1,w);h=Math.Max(1,h);double a=RenderAngle*Math.PI/180,x=Math.Cos(a),y=Math.Sin(a),span=Math.Abs(x)*w+Math.Abs(y)*h;double shift=RenderOffset;return(new(w/2+x*span*(shift-.5),h/2+y*span*(shift-.5)),new(w/2+x*span*(shift+.5),h/2+y*span*(shift+.5)));}
- public IBrush Brush(string start,Size size=default){if(!Enabled)return new SolidColorBrush(Color.Parse(start));double w=Math.Max(1,size.Width),h=Math.Max(1,size.Height);var (a,b)=Points(w,h);var brush=new LinearGradientBrush{StartPoint=new RelativePoint(a.X/w,a.Y/h,RelativeUnit.Relative),EndPoint=new RelativePoint(b.X/w,b.Y/h,RelativeUnit.Relative)};foreach(var p in PointsFor(start))brush.GradientStops.Add(new(Color.Parse(p.Color),p.Offset));return brush;}
- public SKShader Shader(SKColor start,double w,double h){var(a,b)=Points(w,h);var stops=PointsFor($"#{start.Alpha:X2}{start.Red:X2}{start.Green:X2}{start.Blue:X2}");return SKShader.CreateLinearGradient(new((float)a.X,(float)a.Y),new((float)b.X,(float)b.Y),stops.Select(p=>{var c=Color.Parse(p.Color);return new SKColor(c.R,c.G,c.B,c.A);}).ToArray(),stops.Select(p=>(float)p.Offset).ToArray(),SKShaderTileMode.Clamp);}
+ public IBrush Brush(string start,Size size=default){if(!Enabled)return new SolidColorBrush(Color.Parse(start));double w=Math.Max(1,size.Width),h=Math.Max(1,size.Height);var (a,b)=Points(w,h);var brush=new LinearGradientBrush{SpreadMethod=IsMoving&&LinearMotion?GradientSpreadMethod.Reflect:GradientSpreadMethod.Pad,StartPoint=new RelativePoint(a.X/w,a.Y/h,RelativeUnit.Relative),EndPoint=new RelativePoint(b.X/w,b.Y/h,RelativeUnit.Relative)};foreach(var p in PointsFor(start))brush.GradientStops.Add(new(Color.Parse(p.Color),p.Offset));return brush;}
+ public SKShader Shader(SKColor start,double w,double h){var(a,b)=Points(w,h);var stops=PointsFor($"#{start.Alpha:X2}{start.Red:X2}{start.Green:X2}{start.Blue:X2}");return SKShader.CreateLinearGradient(new((float)a.X,(float)a.Y),new((float)b.X,(float)b.Y),stops.Select(p=>{var c=Color.Parse(p.Color);return new SKColor(c.R,c.G,c.B,c.A);}).ToArray(),stops.Select(p=>(float)p.Offset).ToArray(),IsMoving&&LinearMotion?SKShaderTileMode.Mirror:SKShaderTileMode.Clamp);}
  public Vector4 Sample(Vector4 start,double x,double y,double w,double h)=>new GradientSampler(this,new((byte)(start.X*255),(byte)(start.Y*255),(byte)(start.Z*255),(byte)(start.W*255)),w,h).Sample((float)x,(float)y);
 }
 public static class TextMotion
@@ -52,12 +53,15 @@ internal readonly struct GradientSampler
 {
  readonly (float Offset,Vector4 Color)[] stops;
  readonly float dx,dy,offset,inverse;
+ readonly bool repeating;
  public GradientSampler(GradientSpec spec,SKColor color,double w,double h){
+  repeating=spec.IsMoving&&spec.LinearMotion;
   stops=spec.PointsFor($"#{color.Alpha:X2}{color.Red:X2}{color.Green:X2}{color.Blue:X2}").Select(p=>{var c=Color.Parse(p.Color);return ((float)p.Offset,new Vector4(c.R/255f,c.G/255f,c.B/255f,c.A/255f));}).ToArray();
   double a=spec.RenderAngle*Math.PI/180;dx=(float)Math.Cos(a);dy=(float)Math.Sin(a);inverse=1/(float)Math.Max(.0001,Math.Abs(dx)*w+Math.Abs(dy)*h);offset=.5f-(float)spec.RenderOffset-((float)w/2*dx+(float)h/2*dy)*inverse;
  }
  public Vector4 Sample(float x,float y){
   float t=(x*dx+y*dy)*inverse+offset;
+  if(repeating){t=(float)GradientSpec.WrapLinear(t);if(t>1)t=2-t;}
   if(t<=stops[0].Offset)return stops[0].Color;
   for(int i=1;i<stops.Length;i++)if(t<=stops[i].Offset){
    var a=stops[i-1];var b=stops[i];return Vector4.Lerp(a.Color,b.Color,b.Offset>a.Offset?(t-a.Offset)/(b.Offset-a.Offset):1);

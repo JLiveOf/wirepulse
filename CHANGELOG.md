@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.2.8 · Kaito
+
+- Make linear object gradient motion scroll continuously in one direction, with a seamless repeating palette.
+
 ## 5.2.7 · Kaito
 
 - Animate optional object gradients with rotation or linear drift, with adjustable speed and reverse direction.

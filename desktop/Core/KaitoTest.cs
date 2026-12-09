@@ -111,10 +111,11 @@ internal static class KaitoTest
             && moving.AngleAt(6) == 0 && gradient.AngleAt(1) == 0,
             "Gradient speed and reverse use a continuous rotation; legacy gradients stay static");
         var linear = moving with { LinearMotion = true, Angle = 45 };
-        Require(linear.AngleAt(0.75) == 45 && Math.Abs(linear.OffsetAt(0.75) - .35) < .000001
-            && Math.Abs((linear with { Reverse = true }).OffsetAt(0.75) + .35) < .000001
-            && Math.Abs(linear.OffsetAt(3)) < .000001,
-            "Linear gradient motion preserves direction and loops without a reset");
+        Require(linear.AngleAt(.75) == 45 && linear.OffsetAt(.75) == .5
+            && linear.OffsetAt(1.5) == 1 && linear.OffsetAt(2.25) == 1.5
+            && (linear with { Reverse = true }).OffsetAt(.75) == 1.5
+            && linear.OffsetAt(3) == 0,
+            "Linear gradient advances in one direction and wraps every complete palette period");
         var reset = new SceneItem { X = .7, Asset = "image.gif", Opacity = .3, Rotation = 42,
             Gradients = new() { ["color"] = moving with { Angle = 80 } } };
         reset.RestoreDials([]);

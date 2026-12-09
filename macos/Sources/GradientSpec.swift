@@ -21,8 +21,9 @@ struct GradientSpec:Codable,Equatable {
  var renderAngle: Double {angle(at:renderTime)}
  func offset(at seconds:Double)->Double {
   guard isMoving && linearMotion == true else{return 0}
-  return 0.35 * sin(seconds * min(3,max(0.1,speed ?? 1)) * .pi / 3 * (reverse == true ? -1 : 1))
+  return Self.wrapLinear(seconds * min(3,max(0.1,speed ?? 1)) / 3 * (reverse == true ? -1 : 1))
  }
+ static func wrapLinear(_ value:Double)->Double {value-2*floor(value/2)}
  var renderOffset: Double {offset(at:renderTime)}
  func palette(_ start: String) -> [GradientPoint] {
   guard let stops, stops.count >= 2 else { return [.init(offset:0,color:start),.init(offset:1,color:end)] }
@@ -36,7 +37,24 @@ struct GradientSpec:Codable,Equatable {
   GradientSampler(self,start,Float(w),Float(h)).color(SIMD2(Float(x),Float(y)),1)
  }
 
- func shape(_ start:NSColor)->AnyShapeStyle{guard enabled else{return AnyShapeStyle(Color(nsColor:start))};let(a,b)=points(1,1);return AnyShapeStyle(LinearGradient(stops:palette(start.hex).map { Gradient.Stop(color:Color(nsColor:NSColor(hex:$0.color)),location:$0.offset) },startPoint:UnitPoint(x:a.x,y:a.y),endPoint:UnitPoint(x:b.x,y:b.y)))}
+ // Cover the viewport for every phase of the mirrored, two-segment period.
+ func drawingGradient(_ start:String,_ width:Double,_ height:Double)->(CGPoint,CGPoint,[GradientPoint]) {
+  let (a,b)=points(width,height)
+  let colors=palette(start)
+  guard isMoving && linearMotion == true, let first=colors.first, let last=colors.last else{return(a,b,colors)}
+  var padded=colors
+  if first.offset>0 {padded.insert(.init(offset:0,color:first.color),at:0)}
+  if last.offset<1 {padded.append(.init(offset:1,color:last.color))}
+  let tiles=(-2...0).flatMap { tile -> [GradientPoint] in
+   let ordered=tile % 2 == 0 ? padded : Array(padded.reversed())
+   return (tile == -2 ? ordered[...] : ordered.dropFirst()).map {
+    let point=tile % 2 == 0 ? $0.offset : 1-$0.offset
+    return .init(offset:(Double(tile+2)+point)/3,color:$0.color)
+   }
+  }
+  return (CGPoint(x:3*a.x-2*b.x,y:3*a.y-2*b.y),b,tiles)
+ }
+ func shape(_ start:NSColor)->AnyShapeStyle{guard enabled else{return AnyShapeStyle(Color(nsColor:start))};let(a,b,colors)=drawingGradient(start.hex,1,1);return AnyShapeStyle(LinearGradient(stops:colors.map { Gradient.Stop(color:Color(nsColor:NSColor(hex:$0.color)),location:$0.offset) },startPoint:UnitPoint(x:a.x,y:a.y),endPoint:UnitPoint(x:b.x,y:b.y)))}
 }
 enum TextMotion {
  static let modes=["none","float","pulse","typewriter","scroll"]
@@ -47,12 +65,14 @@ enum TextMotion {
 struct GradientSampler {
  let colors:[(offset:Float,color:SIMD4<Float>)]
  let direction:SIMD2<Float>,offset:Float,inverse:Float
- init(_ spec:GradientSpec,_ start:SIMD4<Float>,_ w:Float,_ h:Float){if let stops = spec.stops, stops.count >= 2 {
+ let repeating:Bool
+ init(_ spec:GradientSpec,_ start:SIMD4<Float>,_ w:Float,_ h:Float){repeating=spec.isMoving && spec.linearMotion == true;if let stops = spec.stops, stops.count >= 2 {
    colors = stops.sorted { $0.offset < $1.offset }.map { (Float($0.offset),NSColor(hex:$0.color).rgba) }
   } else { colors = [(0,start),(1,NSColor(hex:spec.end).rgba)] }
   let a=spec.renderAngle * Double.pi/180.0;let d=SIMD2<Float>(Float(cos(a)),Float(sin(a)));direction=d;let span:Float=Swift.max(0.0001,abs(d.x)*w+abs(d.y)*h);inverse=1/span;offset=0.5-Float(spec.renderOffset)-simd_dot(SIMD2<Float>(w/2,h/2),d)/span}
  func color(_ point:SIMD2<Float>,_ opacity:Float)->SIMD4<Float>{
-  let t = simd_dot(point,direction)*inverse+offset
+  var t = simd_dot(point,direction)*inverse+offset
+  if repeating {t=Float(GradientSpec.wrapLinear(Double(t)));if t>1 {t=2-t}}
   var result = colors[0].color
   for i in 1..<colors.count {
    let a = colors[i-1], b = colors[i]
