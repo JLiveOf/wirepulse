@@ -18,6 +18,24 @@ struct BrowserAudioSource {
  }
 }
 enum ProviderDetection {
+ static func hasIncomingAirPlayAudio(in bundles: [String]) -> Bool {
+  guard bundles.contains("com.apple.controlcenter") else { return false }
+
+  // Control Center also plays system sounds. Require an established receiver connection.
+  let probe = Process()
+  probe.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+  probe.arguments = ["-nP", "-a", "-c", "ControlCe", "-iTCP:5000,7000", "-sTCP:ESTABLISHED", "-Fn"]
+  let output = Pipe()
+  probe.standardOutput = output
+  probe.standardError = FileHandle.nullDevice
+  guard (try? probe.run()) != nil else { return false }
+  let data = output.fileHandleForReading.readDataToEndOfFile()
+  probe.waitUntilExit()
+  return String(decoding: data, as: UTF8.self).split(separator: "\n").contains { line in
+   guard line.hasPrefix("n"), let local = line.components(separatedBy: "->").dropLast().last else { return false }
+   return local.hasSuffix(":7000") || local.hasSuffix(":5000")
+  }
+ }
  static func activeOutputBundles()->[String]{activeOutputs().map(\.bundle)}
  static func activeOutputs()->[(id:AudioObjectID,bundle:String)]{
   var address=AudioObjectPropertyAddress(mSelector:kAudioHardwarePropertyProcessObjectList,mScope:kAudioObjectPropertyScopeGlobal,mElement:kAudioObjectPropertyElementMain),size:UInt32=0

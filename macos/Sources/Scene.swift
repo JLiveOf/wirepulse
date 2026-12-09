@@ -542,7 +542,7 @@ struct SceneMusicCard: View {
           Text(media.provider=="Audio del sistema" ? L10n.text(media.provider):media.provider).font(.system(size: max(7, h * 0.09))).padding(6).background(
             .white.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
         }
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
+        if media.provider != "AirPlay" { TimelineView(.periodic(from: .now, by: 1)) { _ in
           VStack(spacing: 4) {
             GeometryReader{p in ZStack(alignment:.leading){Capsule().fill(.white.opacity(0.18));Capsule().fill(config.paint("accent")).frame(width:p.size.width*(media.duration>0 ? min(1,media.elapsed()/media.duration):0))}}.frame(height:max(2,h*0.025))
             HStack {
@@ -551,7 +551,7 @@ struct SceneMusicCard: View {
               Text(media.duration > 0 ? "−" + stamp(media.duration - media.elapsed()) : "—")
             }.font(.system(size: max(7, h * 0.1)))
           }
-        }
+        }}
       }.padding(p).frame(width: g.size.width, height: g.size.height).background(
         .ultraThinMaterial, in: RoundedRectangle(cornerRadius: p * 1.4)
       ).overlay(RoundedRectangle(cornerRadius: p * 1.4).stroke(.white.opacity(0.25)))

@@ -34,7 +34,9 @@ final class NowPlaying:ObservableObject {
   DispatchQueue.global(qos:.utility).async{[weak self] in
   let cider = source=="Cider" || source=="Automático" ? CiderReader.read(address:ciderURL,token:ciderToken):nil
   let ciderPlaying = cider?["playing"] as? Bool == true
-  let browser=source=="Automático" && !ciderPlaying ? ProviderDetection.browser(from:ProviderDetection.activeOutputBundles()):nil
+  let outputs = source=="Automático" && !ciderPlaying ? ProviderDetection.activeOutputBundles() : []
+  let airPlay = ProviderDetection.hasIncomingAirPlayAudio(in:outputs)
+  let browser=source=="Automático" && !ciderPlaying && !airPlay ? ProviderDetection.browser(from:outputs):nil
   let script="""
   JSON.stringify((function(){
    function read(fn,f){try{return fn();}catch(e){return f;}}
@@ -46,14 +48,17 @@ final class NowPlaying:ObservableObject {
   })())
   """
    let (data,error)=source=="Cider" || ciderPlaying ? (Optional<Data>.none,""):Self.run(arguments:["-l","JavaScript","-e",script]);var info=data.flatMap{try? JSONSerialization.jsonObject(with:$0) as? [String:Any]}
+   if airPlay && (info?["kind"] as? String != "player" || info?["playing"] as? Bool != true) {
+    info=["provider":"AirPlay","kind":"airplay","title":L10n.text("Audio de AirPlay"),"playing":true]
+   }
    if let cider {
     let otherNativePlaying=info?["kind"] as? String=="player" && info?["playing"] as? Bool==true
     if source=="Cider" || cider["playing"] as? Bool==true ||
-       (hadCider && !otherNativePlaying) || info?["title"] as? String==nil {info=cider}
+       (hadCider && !otherNativePlaying && !airPlay) || info?["title"] as? String==nil {info=cider}
    }
    let result=info
    DispatchQueue.main.async{guard let self=self else{return};self.busy=false;guard self.activeSource==source else{return}
-    guard let info=result,(error.isEmpty || result?["provider"] as? String=="Cider") else{self.note="Autoriza WirePulse en Privacidad y seguridad → Automatización para leer \(source).";return}
+    guard let info=result,(error.isEmpty || ["Cider","AirPlay"].contains(result?["provider"] as? String ?? "")) else{self.note="Autoriza WirePulse en Privacidad y seguridad → Automatización para leer \(source).";return}
     if info["provider"] as? String=="Cider",info["title"]==nil,
        self.provider=="Cider",!self.title.isEmpty {
      self.position=(info["position"] as? Double).flatMap{$0.isFinite && $0>=0 ? $0 : nil} ?? self.elapsed()
@@ -70,7 +75,8 @@ final class NowPlaying:ObservableObject {
     self.title=next;self.artist=artist;self.album=album;self.duration=info["duration"] as? Double ?? 0;self.position=info["position"] as? Double ?? 0;self.playing=info["playing"] as? Bool ?? false;self.updated=info["positionSampledAt"] as? Double ?? ProcessInfo.processInfo.systemUptime;self.note=next.isEmpty ? "\(source) no tiene una canción activa.":"Leyendo \(resolved)"
     if changed{self.identity=key;self.artwork=self.cache.object(forKey:key as NSString);self.lastArtAttempt=0;self.artworkState=self.artwork==nil ? "Esperando portada":"Portada en caché"}
     if isBrowser{self.artworkState="Sin portada proporcionada por esta aplicación"}
-    guard !isBrowser,!next.isEmpty,self.artwork==nil,!self.artBusy,ProcessInfo.processInfo.systemUptime-self.lastArtAttempt>=6 else{return}
+    if resolved=="AirPlay"{self.artworkState="Sin portada"}
+    guard resolved != "AirPlay",!isBrowser,!next.isEmpty,self.artwork==nil,!self.artBusy,ProcessInfo.processInfo.systemUptime-self.lastArtAttempt>=6 else{return}
     self.artBusy=true;self.lastArtAttempt=ProcessInfo.processInfo.systemUptime;self.artworkState="Leyendo portada de \(resolved)…"
     if (spotify || resolved=="Cider"),let address=info["art"] as? String,let url=URL(string:address),url.scheme=="https"{
      URLSession.shared.dataTask(with:url){[weak self] bytes,_,_ in let image=bytes.flatMap{NSImage(data:$0)};DispatchQueue.main.async{self?.finishArtwork(image,key:key,message:"Spotify aún no devuelve una portada válida")}}.resume()
@@ -110,10 +116,10 @@ struct MusicCard:View {
       }.frame(maxWidth:.infinity,alignment:.leading)
       Text(media.title.isEmpty ? "Audio del sistema":media.provider).font(.system(size:max(9,h*0.016))).padding(6).background(.white.opacity(0.12),in:RoundedRectangle(cornerRadius:7))
      }
-     TimelineView(.periodic(from:.now,by:1)){_ in VStack(spacing:7){
+     if media.provider != "AirPlay" { TimelineView(.periodic(from:.now,by:1)){_ in VStack(spacing:7){
       GeometryReader{p in ZStack(alignment:.leading){Capsule().fill(.white.opacity(0.18));Capsule().fill(config.paint("accent")).frame(width:p.size.width*(media.duration>0 ? media.elapsed()/media.duration:0))}}.frame(height:max(3,h*0.0065))
       HStack{Text(stamp(media.elapsed()));Spacer();Text(media.duration>0 ? "−"+stamp(media.duration-media.elapsed()):"—")}.font(.system(size:max(10,h*0.019))).foregroundStyle(.white.opacity(0.6))
-     }}
+     }}}
     }.padding(.horizontal,max(16,g.size.width*0.015)).padding(.vertical,h*0.02).frame(width:width)
      .background(.ultraThinMaterial,in:RoundedRectangle(cornerRadius:h*0.033))
      .overlay(RoundedRectangle(cornerRadius:h*0.033).stroke(.white.opacity(0.25),lineWidth:1))
