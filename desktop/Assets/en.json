@@ -1,4 +1,6 @@
 {
+  "Correcciones del escritorio": "Desktop fixes",
+  "Un fondo por escritorio. En macOS se corrigen los saltos del fondo al cambiar el Dock, la velocidad de los GIF y el recorte del reloj.": "One background per desktop. macOS fixes wallpaper flicker when the Dock changes, GIF timing, and clipped clock digits.",
   "Editar desde el escritorio": "Edit from the desktop",
   "Abre el editor desde el menú contextual del escritorio en Windows 11 y Linux Mint; Finder ofrece la acción en el Mac.": "Open the editor from the desktop context menu on Windows 11 and Linux Mint; Finder offers the action on Mac.",
   "Ajustes más claros": "Clearer settings",

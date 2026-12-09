@@ -133,6 +133,32 @@ struct SceneDocument: Codable, Equatable {
     return try? JSONDecoder().decode(SceneDocument.self,from:data)
   }
   var version = 1, items = [SceneItem]()
+
+  init(items: [SceneItem] = []) {
+    self.items = items
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    version = try container.decode(Int.self, forKey: .version)
+    items = try container.decode([SceneItem].self, forKey: .items)
+    for index in items.indices {
+      let item = items[index]
+      if ["stars", "mesh"].contains(item.kind), abs(item.x) < 0.001, abs(item.y) < 0.001,
+         abs(item.width - 1) < 0.001, abs(item.height - 1) < 0.001, abs(item.rotation) < 0.001 {
+        items[index].kind = "background"
+        items[index].backgroundMode = item.kind
+        items[index].name = L10n.text("Fondo")
+        items[index].normalizeModes()
+      }
+    }
+    let background = items.last { $0.isBackground && $0.visible && $0.opacity > 0 }
+      ?? items.last { $0.isBackground }
+    if let background {
+      items.removeAll { $0.isBackground }
+      items.insert(background, at: 0)
+    }
+  }
   static let kinds = [
     ("orb", "Orbe"), ("spectrum", "Espectro"), ("card", "Tarjeta musical"), ("clock", "Reloj"),
     ("background", "Fondo"), ("stars", "Estrellas"), ("mesh", "Malla animada"), ("image", "Imagen / GIF"), ("text", "Texto"),
@@ -171,7 +197,7 @@ struct SceneDocument: Codable, Equatable {
     return item
   }
   mutating func migrateMedia(path:String,dim:Double) {
-    guard !path.isEmpty, !items.contains(where: { $0.mediaBackground }), items.count < 256 else {return}
+    guard !path.isEmpty, !items.contains(where: { $0.mediaBackground }), (items.count < 256 || items.contains(where: { $0.isBackground })) else {return}
     var layer = SceneItem()
     layer.kind = "background"
     layer.name = L10n.text("Foto/Video")
@@ -179,6 +205,7 @@ struct SceneDocument: Codable, Equatable {
     layer.asset = path
     layer.mediaDim = dim
     layer.x = 0; layer.y = 0; layer.width = 1; layer.height = 1
+    items.removeAll { $0.isBackground }
     items.insert(layer,at:0)
   }
   static func migrate(_ c: Configuration, _ size: CGSize) -> SceneDocument {
@@ -193,8 +220,8 @@ struct SceneDocument: Codable, Equatable {
       item.locked = locked
       doc.items.append(item)
     }
-    add(
-      c.n("bgstyle") < 0.5 ? "stars" : "mesh", CGRect(origin: .zero, size: size), c.on("bgshow"))
+    add("background", CGRect(origin: .zero, size: size), c.on("bgshow"))
+    doc.items[0].backgroundMode = c.n("bgstyle") < 0.5 ? "stars" : "mesh"
     add(
       "orb",
       CGRect(
@@ -295,7 +322,7 @@ final class SceneRoot: NSView {
 final class SceneNode: NSView {
   override var isFlipped: Bool { true }
   private var suspended=false
-  func suspend(_ value:Bool){suspended=value;let offscreen=superview.map{parent in let area=metal.map{$0.convert($0.bounds,to:parent)} ?? convert(bounds,to:parent);return !area.intersects(parent.bounds)} ?? false;let paused=value || root.paused || isHidden || alphaValue<=0 || offscreen;widget?.suspend(paused);(child as? BackgroundMedia)?.suspend(paused);(child as? PulsingOrbView)?.setPaused(paused);(child as? AnimatedTextView)?.pause(paused);if metal?.isPaused != paused{metal?.isPaused=paused};if let image=child as? NSImageView,image.animates == paused{image.animates = !paused}}
+  func suspend(_ value:Bool){suspended=value;let offscreen=superview.map{parent in let area=metal.map{$0.convert($0.bounds,to:parent)} ?? convert(bounds,to:parent);return !area.intersects(parent.bounds)} ?? false;let paused=value || root.paused || isHidden || alphaValue<=0 || offscreen;widget?.suspend(paused);(child as? BackgroundMedia)?.suspend(paused);(child as? PulsingOrbView)?.setPaused(paused);(child as? AnimatedTextView)?.pause(paused);if metal?.isPaused != paused{metal?.isPaused=paused};(child as? TimedImageView)?.suspend(paused)}
   var sceneRect=CGRect.null,sceneAngle=Double.nan
   let root: Configuration, proxy: Configuration, audio: SystemAudio, media: NowPlaying
   var metal: MTKView?, renderer: WallpaperRenderer?, widget: NativeWidget?
@@ -381,10 +408,9 @@ final class SceneNode: NSView {
           next.kind == "orb" ? "sphere" : next.kind == "spectrum" ? "spectrum" : "bgshow"] = 1
         proxy.values["bgstyle"] = renderKind == "mesh" ? 1 : 0
       } else if next.kind == "image" {
-        let view = NSImageView()
-        view.image = NSImage(contentsOfFile: next.asset)
+        let view = TimedImageView()
+        view.load(next.asset)
         view.imageScaling = .scaleAxesIndependently
-        view.animates = true
         child = view
       } else if next.kind == "lyrics" {
         child = NSHostingView(rootView:SceneLyricsView(media:media,config:root,item:next))

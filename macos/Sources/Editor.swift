@@ -68,7 +68,7 @@ final class SceneEditorModel: ObservableObject {
     if document.items.contains(where: { $0.mediaBackground }) {original.backgroundPath = ""}
   }
   func duplicate() {
-    guard var item = item else { return }
+    guard var item = item, !item.isBackground else { return }
     checkpoint()
     item.id = UUID().uuidString
     item.name += " · copia"
@@ -111,6 +111,10 @@ final class SceneEditorModel: ObservableObject {
     }
   }
   func add(_ kind: String) {
+    if kind == "background", let background = document.items.first(where: { $0.isBackground }) {
+      selected = background.id
+      return
+    }
     guard document.items.count < 256, SceneDocument.addableKinds.contains(where:{$0.0==kind}) else { return }
     var item = SceneDocument.make(kind, draft, size)
     if kind == "image" || kind == "widget" {
@@ -544,7 +548,7 @@ struct EditorChrome: View {
           Button(L10n.text("↶")) { model.history(true) }
           Button(L10n.text("↷")) { model.history(false) }
           Toggle(L10n.text("Magnetismo"), isOn: $model.snap).fixedSize()
-          Button(L10n.text("Duplicar")) { model.duplicate() }.disabled(model.item == nil || model.item?.locked == true)
+          Button(L10n.text("Duplicar")) { model.duplicate() }.disabled(model.item == nil || model.item?.locked == true || model.item?.isBackground == true)
           Button(L10n.text("Eliminar objeto")) { model.delete() }.disabled(
             model.item == nil || model.item?.locked == true)
           Button(L10n.text("Propiedades")) { model.inspector.toggle() }

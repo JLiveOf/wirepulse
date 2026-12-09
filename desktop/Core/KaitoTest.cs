@@ -127,11 +127,17 @@ internal static class KaitoTest
         Require(document.Items[0] is { Kind: "background", BackgroundMode: "mesh" } &&
             document.Items[0].Bounds(size) == new Rect(size), "Full-screen mesh migrates behind other elements");
 
+        document.Items.Insert(1, new SceneItem { Kind = "background", BackgroundMode = "cover" });
+        document.Items.Insert(2, new SceneItem { Kind = "background", Visible = false });
+        document.Sanitize();
+        Require(document.Items.Count == 2 && document.Items[0].BackgroundMode == "cover",
+            "Sanitizing a scene keeps only its top visible background and preserves other elements");
+
         var oldBackdrop = new Settings().Preview();
         oldBackdrop.Values["backgroundimage"] = System.Text.Json.Nodes.JsonValue.Create("fixture.mp4");
         oldBackdrop.Values["dim"] = System.Text.Json.Nodes.JsonValue.Create(31d);
         var migrated = SceneDocument.Migrate(oldBackdrop, size);
-        Require(migrated.Items[0] is { Kind: "background", BackgroundMode: "media", Asset: "fixture.mp4", MediaDim: 31 }
+        Require(migrated.Items.Count(i => i.IsBackground) == 1 && migrated.Items[0] is { Kind: "background", BackgroundMode: "media", Asset: "fixture.mp4", MediaDim: 31 }
             && oldBackdrop.Text("backgroundimage") == "fixture.mp4",
             "Legacy photos and videos migrate behind the existing objects without editing live settings");
 

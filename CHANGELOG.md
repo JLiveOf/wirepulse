@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.2.5 · Kaito
+
+- Limit each desktop layout to one background and consolidate duplicates in saved and imported layouts.
+- On macOS, keep the wallpaper in place when the Dock changes without changing the display bounds.
+- On macOS, honor GIF frame delays and fit the clock text inside its bounds.
+
 ## 5.2.4 · Kaito
 
 - Add a Windows 11 desktop context command with optional signed shell package installation; retain the classic desktop menu command.

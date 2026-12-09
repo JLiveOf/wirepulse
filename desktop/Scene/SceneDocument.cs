@@ -52,7 +52,7 @@ public sealed class SceneDocument {
   return scene;
  }
  public SceneDocument Clone()=>JsonSerializer.Deserialize<SceneDocument>(JsonSerializer.Serialize(this))!;
- public void Sanitize(){Items=Items.Where(x=>SceneKinds.Contains(x.Kind)).Take(256).OrderBy(x=>!x.IsBackground).ToList();var ids=new HashSet<string>();foreach(var x in Items){
+ public void Sanitize(){Items=Items.Where(x=>SceneKinds.Contains(x.Kind)).Take(256).ToList();var ids=new HashSet<string>();foreach(var x in Items){
  if(x.Kind is "stars" or "mesh" && Math.Abs(x.X)<.001 && Math.Abs(x.Y)<.001 &&
     Math.Abs(x.Width-1)<.001 && Math.Abs(x.Height-1)<.001 && Math.Abs(x.Rotation)<.001){
      x.BackgroundMode=x.Kind;x.Kind="background";x.Name=L10n.Text("Fondo");
@@ -63,7 +63,11 @@ public sealed class SceneDocument {
  if(x.SpectrumMode is not ("original" or "minimal"))x.SpectrumMode="original";
  if(x.OrbMode is not ("original" or "image"))x.OrbMode="original";
  if(x.AudioChannel is not ("both" or "left" or "right"))x.AudioChannel="both";
- if(string.IsNullOrEmpty(x.Id)||!ids.Add(x.Id)){x.Id=Guid.NewGuid().ToString("N");ids.Add(x.Id);}x.X=Finite(x.X,-4,4,.35);x.Y=Finite(x.Y,-4,4,.3);x.Width=Finite(x.Width,.005,5,.3);x.Height=Finite(x.Height,.005,5,.3);x.Opacity=Finite(x.Opacity,0,1,1);x.Rotation=Finite(x.Rotation,-360000,360000,0)%360;x.Gradients=(x.Gradients??[]).Take(32).ToDictionary(p=>p.Key,p=>p.Value?.Clean()??new());x.TextSize=Finite(x.TextSize,0,512,0);x.TextSpeed=Finite(x.TextSpeed,.1,5,1);x.TextDistance=Finite(x.TextDistance,0,200,12);if(!TextMotion.Modes.Contains(x.TextAnimation))x.TextAnimation="none";if(x.TextAlign is not("left" or "center" or "right"))x.TextAlign="center";if(!Avalonia.Media.Color.TryParse(x.Color,out _))x.Color="#ffffff";}Items=Items.OrderBy(x=>!x.IsBackground).ToList();}
+ if(string.IsNullOrEmpty(x.Id)||!ids.Add(x.Id)){x.Id=Guid.NewGuid().ToString("N");ids.Add(x.Id);}x.X=Finite(x.X,-4,4,.35);x.Y=Finite(x.Y,-4,4,.3);x.Width=Finite(x.Width,.005,5,.3);x.Height=Finite(x.Height,.005,5,.3);x.Opacity=Finite(x.Opacity,0,1,1);x.Rotation=Finite(x.Rotation,-360000,360000,0)%360;x.Gradients=(x.Gradients??[]).Take(32).ToDictionary(p=>p.Key,p=>p.Value?.Clean()??new());x.TextSize=Finite(x.TextSize,0,512,0);x.TextSpeed=Finite(x.TextSpeed,.1,5,1);x.TextDistance=Finite(x.TextDistance,0,200,12);if(!TextMotion.Modes.Contains(x.TextAnimation))x.TextAnimation="none";if(x.TextAlign is not("left" or "center" or "right"))x.TextAlign="center";if(!Avalonia.Media.Color.TryParse(x.Color,out _))x.Color="#ffffff";}
+ var background=Items.LastOrDefault(x=>x.IsBackground&&x.Visible&&x.Opacity>0)
+     ?? Items.LastOrDefault(x=>x.IsBackground);
+ Items.RemoveAll(x=>x.IsBackground&&x!=background);
+ Items=Items.OrderBy(x=>!x.IsBackground).ToList();}
  static double Finite(double n,double lo,double hi,double fallback)=>double.IsFinite(n)?Math.Clamp(n,lo,hi):fallback;
  public static readonly string[] SceneKinds=["orb","spectrum","card","clock","background","lyrics","stars","mesh","image","text","widget"];
  public static readonly Dictionary<string,string> Names=new(){["orb"]="Orbe",["spectrum"]="Espectro",["card"]="Tarjeta musical",["clock"]="Reloj",["background"]="Fondo",["lyrics"]="Letras",["image"]="Imagen / GIF",["text"]="Texto",["widget"]="Widget HTML"};
@@ -71,8 +75,10 @@ public sealed class SceneDocument {
  internal void MigrateLegacyBackdrop(Settings settings,bool clearLegacy=true){
   string path=settings.Text("backgroundimage");
   if(string.IsNullOrWhiteSpace(path))return;
-  if(!Items.Any(i=>i.IsBackground&&i.BackgroundMode=="media"))
+  if(!Items.Any(i=>i.IsBackground&&i.BackgroundMode=="media")){
+   Items.RemoveAll(i=>i.IsBackground);
    Items.Insert(0,new SceneItem{Kind="background",Name=L10n.Text("Foto/Video"),BackgroundMode="media",Asset=path,MediaDim=settings.N("dim"),X=0,Y=0,Width=1,Height=1});
+  }
   if(clearLegacy)settings.Values["backgroundimage"]=JsonValue.Create("");
  }
  public static SceneDocument Migrate(Settings s,Size size){var scene=new SceneDocument();void Add(string kind,Rect rect,bool visible){var item=New(kind,size,s);item.SetBounds(rect,size);item.Visible=visible;scene.Items.Add(item);}

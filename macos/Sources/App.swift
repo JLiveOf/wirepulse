@@ -77,6 +77,21 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
  private var editorWindow:SceneEditorWindow?
  private var surfaces=[WallpaperSurface](),item:NSStatusItem!,settingsWindow:NSWindow?,timer:Timer?,subscriptions=Set<AnyCancellable>(),observers=[NSObjectProtocol](),resumeAudio=false,displayProfiles=[String:Configuration](),lastIndependent=false,sessionSuspended=false
  private var coverageTimer:Timer?
+ private struct DisplayGeometry: Equatable {
+  let id: String
+  let frame: CGRect
+  let scale: CGFloat
+ }
+ private var displayGeometry: [DisplayGeometry] = []
+ private func currentDisplayGeometry() -> [DisplayGeometry] {
+  NSScreen.screens.map { DisplayGeometry(id:displayKey($0),frame:$0.frame,scale:$0.backingScaleFactor) }
+ }
+ private func screenParametersChanged() {
+  // A Dock change can alter the work area without altering the wallpaper bounds.
+  guard currentDisplayGeometry() != displayGeometry else { return }
+  rebuild()
+  updateSuspensions()
+ }
  private var sliderWheelMonitor:Any?
  private var finderEditObserver:NSObjectProtocol?
  private var splashStarted:Double?
@@ -98,7 +113,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   observers.append(NotificationCenter.default.addObserver(forName:Notification.Name("WirePulse.showNews"),object:nil,queue:.main){[weak self] _ in guard let self=self else{return};if let welcome=self.welcome{welcome.window.makeKeyAndOrderFront(nil);return};self.welcome=WelcomeController(audio:self.audio,startup:self.startup,initialSetup:false,playSound:true,showNews:true,directNews:true,onFinish:{[weak self] in self?.welcome=nil});self.welcome?.showNewsPage()})
   lastIndependent=config.independentDisplays;rebuild()
   config.objectWillChange.sink{[weak self] _ in DispatchQueue.main.async{guard let self=self else{return};if self.lastIndependent != self.config.independentDisplays{self.lastIndependent=self.config.independentDisplays;if self.lastIndependent{for p in self.displayProfiles.values{if !p.hasSaved{p.copyLayout(from:self.config)}}};self.rebuild()}else{for surface in self.surfaces{surface.update(config:surface.config)}}}}.store(in:&subscriptions)
-  observers.append(NotificationCenter.default.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main){[weak self] _ in self?.rebuild()})
+  observers.append(NotificationCenter.default.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main){[weak self] _ in self?.screenParametersChanged()})
   for name in [NSWorkspace.screensDidSleepNotification,NSWorkspace.sessionDidResignActiveNotification]{observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName:name,object:nil,queue:.main){[weak self] _ in guard let self=self else{return};self.resumeAudio=self.resumeAudio||self.audio.requested;self.audio.stop();self.sessionSuspended=true;self.updateSuspensions()})}
   for name in [NSWorkspace.screensDidWakeNotification,NSWorkspace.sessionDidBecomeActiveNotification]{observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName:name,object:nil,queue:.main){[weak self] _ in guard let self=self else{return};self.sessionSuspended=false;self.updateSuspensions();if self.resumeAudio{self.resumeAudio=false;self.audio.start()}})}
   coverageTimer=Timer.scheduledTimer(withTimeInterval:1,repeats:true){[weak self] _ in self?.updateSuspensions()}
@@ -126,7 +141,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   if CommandLine.arguments.contains("--edit-desktop") { DispatchQueue.main.asyncAfter(deadline:.now()+0.3){[weak self] in self?.editDesktop()} }
 
  }
- private func rebuild(){if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}}}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)}))}}
+ private func rebuild(){displayGeometry=currentDisplayGeometry();if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}}}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)}))}}
  private func profileFor(_ screen:NSScreen)->Configuration{let key=displayKey(screen);if let p=displayProfiles[key]{return p};let p=Configuration(profile:key,template:config);displayProfiles[key]=p;p.objectWillChange.sink{[weak self] _ in DispatchQueue.main.async{guard let self=self else{return};for surface in self.surfaces{surface.update(config:surface.config)}}}.store(in:&subscriptions);return p}
  func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool{showSettings();return true}
  @objc func showSettings(){

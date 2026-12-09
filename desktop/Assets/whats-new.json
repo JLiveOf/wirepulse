@@ -1,17 +1,9 @@
 {
-  "version": "5.2.4",
+  "version": "5.2.5",
   "features": [
     {
-      "title": "Editar desde el escritorio",
-      "description": "Abre el editor desde el menú contextual del escritorio en Windows 11 y Linux Mint; Finder ofrece la acción en el Mac."
-    },
-    {
-      "title": "Ajustes más claros",
-      "description": "Audio, conexiones, rendimiento e inicio reúnen los ajustes generales; el proveedor musical y la fuente de letras se eligen en el editor."
-    },
-    {
-      "title": "Linux Mint más estable",
-      "description": "Se corrigió un fallo al colocar el fondo detrás de los iconos del escritorio en Cinnamon."
+      "title": "Correcciones del escritorio",
+      "description": "Un fondo por escritorio. En macOS se corrigen los saltos del fondo al cambiar el Dock, la velocidad de los GIF y el recorte del reloj."
     }
   ]
 }
