@@ -1,5 +1,6 @@
-# WirePulse 5.2.12 Kaito
+# WirePulse 5.2.13 Kaito
 
+- Verify native GTK onboarding and editor sliders on Cinnamon, and keep sliders visible when the fallback editor is used.
 - Restrict HTML widget navigation, external resources and shared storage.
 - Enforce ZIP limits while extracting and reject linked assets.
 - Keep non-scriptable app names out of macOS automation scripts.

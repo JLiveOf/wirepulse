@@ -78,7 +78,7 @@ print('PASS Linux FFmpeg background frames are decoded and drawn in the app')
 PYVIDEO
 
 # GTK controls and editor commands run against the actual .NET renderer, not a mock settings file.
-if test -f publish/LinuxUI/native.py; then
+test -f publish/LinuxUI/native.py
  # Exercise legacy settings categories separately from the fresh-install render above.
  mkdir -p "$XDG_CONFIG_HOME/WirePulse"
  printf '%s\n' '{"values":{},"suspendFullscreen":false,"suspendMaximized":true}' > "$XDG_CONFIG_HOME/WirePulse/settings.json"
@@ -91,4 +91,3 @@ assert all(s['editor'].values()),s
 assert s['welcome']['valid'] and s['welcome']['closeSeconds']>=.5,s
 print('PASS native GTK settings, per-object properties, GIF import, layers, history, save, topmost welcome and close audio handoff')
 PYGTK
-fi

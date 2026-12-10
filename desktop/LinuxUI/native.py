@@ -675,6 +675,9 @@ class Companion:
      self.rpc(op,next,**values)
     def after_text():
      item=self.state['selected'];assert item['kind']=='text'
+     def has_scale(widget):
+      return isinstance(widget,Gtk.Scale) or isinstance(widget,Gtk.Container) and any(has_scale(child) for child in widget.get_children())
+     assert has_scale(self.properties),"Object properties must display a native Gtk.Scale"
      edits=[('editor-property',{'key':'text','value':'GTK · WirePulse'}),('editor-property',{'key':'rotation','value':35}),('editor-property',{'key':'opacity','value':.6}),('editor-gradient',{'key':'color','value':{'enabled':True,'end':'#00ff00','angle':45}})]
      def properties_done():
       selected=self.state['selected'];assert selected['rotation']==35 and abs(selected['opacity']-.6)<.001 and selected['text']=='GTK · WirePulse' and selected['gradients']['color']['enabled'];path=str(ROOT.parent/'tests/fixtures/disposal.gif');self.capture('editor',lambda:step([('editor-add',{'kind':'image','path':path})],after_image))

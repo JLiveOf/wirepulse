@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.2.13 · Kaito
+
+- Verify native GTK onboarding and editor sliders on Cinnamon, and keep sliders visible when the fallback editor is used.
+
 ## 5.2.12 · Kaito
 
 - Restrict HTML widget navigation, external resources and shared storage.
