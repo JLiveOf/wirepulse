@@ -18,7 +18,7 @@ func exportMusicArtwork(expectedID:String)->Int32 {
   var error:NSDictionary?;let descriptor=script.executeAndReturnError(&error)
   if let error=error{code=error[NSAppleScript.errorNumber] as? Int ?? -1;continue}
   let bytes=descriptor.data
-  if let image=NSImage(data:bytes),image.isValid{FileHandle.standardOutput.write(bytes);return 0}
+  if bytes.count<=20*1024*1024,let image=NSImage(data:bytes),image.isValid{FileHandle.standardOutput.write(bytes);return 0}
  }
  fputs("Apple Music no ha proporcionado una imagen válida (código \(code)).",stderr);return 1
 }

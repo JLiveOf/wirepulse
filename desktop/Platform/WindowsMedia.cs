@@ -48,7 +48,7 @@ public static class WindowsMedia {
    string key=string.Join('|',session.SourceAppUserModelId,data.Title,data.Artist,data.AlbumTitle);byte[]? bytes=null;
    if(art.TryGetValue(key,out var cached))bytes=cached.Bytes;
    if(bytes==null&&(cached==null||(DateTimeOffset.UtcNow-cached.ReadAt).TotalSeconds>=5)){
-    try{if(data.Thumbnail!=null){using var image=await data.Thumbnail.OpenReadAsync();if(image.Size>0&&image.Size<=20*1024*1024){using var reader=new DataReader(image.GetInputStreamAt(0));await reader.LoadAsync((uint)image.Size);bytes=new byte[(int)image.Size];reader.ReadBytes(bytes);}}}catch{bytes=null;}
+    try{if(data.Thumbnail!=null){using var image=await data.Thumbnail.OpenReadAsync();ulong size=image.Size;if(size>0&&size<=20*1024*1024){using var reader=new DataReader(image.GetInputStreamAt(0));if(await reader.LoadAsync((uint)size)==size){bytes=new byte[(int)size];reader.ReadBytes(bytes);}}}}catch{bytes=null;}
     if(art.Count>8)art.Clear();art[key]=new(bytes,DateTimeOffset.UtcNow);
    }
    double duration=Math.Max(0,(timeline.EndTime-timeline.StartTime).TotalSeconds),position=Math.Max(0,(timeline.Position-timeline.StartTime).TotalSeconds);

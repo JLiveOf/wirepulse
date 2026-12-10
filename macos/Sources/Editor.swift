@@ -188,31 +188,7 @@ enum SceneAssets {
         return try entry(dest)
       }
       if source.pathExtension.lowercased() == "zip" {
-        try validateZip(source)
-        let listing = Process()
-        listing.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
-        listing.arguments = ["-Z1", source.path]
-        let pipe = Pipe()
-        listing.standardOutput = pipe
-        listing.standardError = FileHandle.nullDevice
-        try listing.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        listing.waitUntilExit()
-        let paths =
-          String(data: data, encoding: .utf8)?.split(separator: "\n").map(String.init) ?? []
-        guard listing.terminationStatus == 0, paths.count <= 2048, !paths.isEmpty,
-          paths.allSatisfy({
-            !$0.hasPrefix("/") && !$0.contains("\\") && !$0.split(separator: "/").contains("..")
-          })
-        else { throw failure("El ZIP contiene rutas no válidas.") }
-        let unzip = Process()
-        unzip.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
-        unzip.arguments = ["-qq", source.path, "-d", folder.path]
-        unzip.standardError = FileHandle.nullDevice
-        try unzip.run()
-        unzip.waitUntilExit()
-        guard unzip.terminationStatus == 0 else { throw failure("No se pudo abrir el ZIP.") }
-        try validate(folder)
+        try extractZip(source,to:folder)
         return try entry(folder)
       }
       let isBackgroundVideo = backgroundVideo && BackgroundMedia.isVideo(source)
@@ -227,7 +203,10 @@ enum SceneAssets {
       throw error
     }
   }
-  static func validateZip(_ source: URL,limit:Int=128*1024*1024) throws {
+  static func validateZip(_ source:URL,limit:Int) throws {_ = try zipEntries(source,limit:limit)}
+  private static func zipEntries(_ source: URL,limit:Int) throws -> [String] {
+    let size=try source.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0
+    guard size<=limit else{throw failure("ZIP demasiado grande o incompleto.")}
     let data = try Data(contentsOf: source, options: .mappedIfSafe)
     guard data.count <= limit, data.count >= 22 else {
       throw failure("ZIP demasiado grande o incompleto.")
@@ -240,7 +219,7 @@ enum SceneAssets {
     else { throw failure("ZIP no compatible.") }
     let count = u16(end + 10)
     var cursor = u32(end + 16)
-    var total = 0;var names=Set<String>()
+    var total = 0;var names=Set<String>();var paths=[String]()
     guard count > 0, count <= 2048 else { throw failure("Demasiados archivos.") }
     for _ in 0..<count {
       guard cursor >= 0, cursor + 46 <= data.count, u32(cursor) == 0x0201_4b50 else {
@@ -254,13 +233,49 @@ enum SceneAssets {
         let name = String(
           data: data.subdata(in: (cursor + 46)..<(cursor + 46 + length)), encoding: .utf8),
         !name.hasPrefix("/"), !name.contains("\\"), !name.contains("\0"), !name.contains(":"),names.insert(name.lowercased()).inserted,
-        !name.split(separator: "/").contains(".."), (attributes >> 16) & 0xf000 != 0xa000
+        !name.isEmpty,!name.split(separator: "/").contains(where:{$0==".." || $0=="."}), (attributes >> 16) & 0xf000 != 0xa000
       else { throw failure("El ZIP contiene enlaces o rutas no válidas.") }
       total += u32(cursor + 24)
       guard total <= limit else {
         throw failure("El contenido del ZIP es demasiado grande.")
       }
+      paths.append(name)
       cursor += 46 + length + extra + comment
+    }
+    return paths
+  }
+  static func extractZip(_ source:URL,to folder:URL,limit:Int=128*1024*1024) throws {
+    let entries=try zipEntries(source,limit:limit)
+    let fm=FileManager.default
+    try fm.createDirectory(at:folder,withIntermediateDirectories:true)
+    var remaining=limit
+    for name in entries {
+      let target=folder.appendingPathComponent(name)
+      if name.hasSuffix("/"){
+        try fm.createDirectory(at:target,withIntermediateDirectories:true)
+        continue
+      }
+      try fm.createDirectory(at:target.deletingLastPathComponent(),withIntermediateDirectories:true)
+      guard !fm.fileExists(atPath:target.path),fm.createFile(atPath:target.path,contents:nil) else{throw failure("Ruta duplicada en el ZIP.")}
+      let glob=name.reduce(into:""){if "[?*".contains($1){$0.append("\\")};$0.append($1)}
+      let reader=Process(),pipe=Pipe()
+      reader.executableURL=URL(fileURLWithPath:"/usr/bin/unzip")
+      reader.arguments=["-p",source.path,glob]
+      reader.standardOutput=pipe;reader.standardError=FileHandle.nullDevice
+      let output=try FileHandle(forWritingTo:target)
+      defer{try? output.close()}
+      try reader.run()
+      defer{if reader.isRunning{reader.terminate();reader.waitUntilExit()}}
+      let input=pipe.fileHandleForReading
+      defer{try? input.close()}
+      while let chunk=try input.read(upToCount:65536),!chunk.isEmpty{
+        guard chunk.count<=remaining else{throw failure("El contenido del ZIP es demasiado grande.")}
+        if name=="layout.json",try output.offset()+UInt64(chunk.count)>2*1024*1024{throw failure("Manifiesto demasiado grande.")}
+        remaining-=chunk.count
+        try output.write(contentsOf:chunk)
+      }
+      reader.waitUntilExit()
+      guard reader.terminationStatus==0 else{throw failure("No se pudo abrir el ZIP.")}
     }
   }
   static func failure(_ text: String) -> NSError {

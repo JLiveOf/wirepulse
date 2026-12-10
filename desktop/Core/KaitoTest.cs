@@ -7,6 +7,18 @@ internal static class KaitoTest
 {
     internal static void Run()
     {
+        using(var input=new MemoryStream(new byte[65]))
+        using(var output=new MemoryStream()){
+            bool rejected=false;
+            try{BoundedCopy.Copy(input,output,64);}
+            catch(InvalidDataException){rejected=true;}
+            Require(rejected&&output.Length<=64,"Stream payload limits are enforced before writing");
+        }
+        if(OperatingSystem.IsWindows()){
+            const string sample="wirepulse-cider-fixture";
+            string encoded=WindowsCiderToken.Protect(sample);
+            Require(encoded!=sample&&WindowsCiderToken.Unprotect(encoded)==sample,"Cider token DPAPI round trip");
+        }
         var defaults = SceneDocument.CreateDefault();
         Require(defaults.Items.Select(item => item.Kind).SequenceEqual(
             new[] { "background", "spectrum", "card", "clock", "lyrics", "spectrum" })

@@ -600,6 +600,7 @@ final class NativeWidget: WKWebView, WKNavigationDelegate {
     root = SceneAssets.widgetRoot(for:URL(fileURLWithPath:path))
     let config = WKWebViewConfiguration()
     config.mediaTypesRequiringUserActionForPlayback = .all
+    config.websiteDataStore = .nonPersistent()
     // WebKit does not expose a public macOS switch for the white page backing.
     // Check the setter before using its compatibility KVC key (also used by Wry).
     if config.responds(to: NSSelectorFromString("_setDrawsBackground:"))
@@ -615,7 +616,12 @@ final class NativeWidget: WKWebView, WKNavigationDelegate {
     {
       setValue(false, forKey: "drawsBackground")
     }
-    loadFileURL(URL(fileURLWithPath: path), allowingReadAccessTo: root)
+    let rules = #"[{"trigger":{"url-filter":".*"},"action":{"type":"block"}},{"trigger":{"url-filter":"^file:"},"action":{"type":"ignore-previous-rules"}},{"trigger":{"url-filter":"^data:"},"action":{"type":"ignore-previous-rules"}},{"trigger":{"url-filter":"^blob:"},"action":{"type":"ignore-previous-rules"}},{"trigger":{"url-filter":".*","resource-type":["popup"]},"action":{"type":"block"}}]"#
+    WKContentRuleListStore.default().compileContentRuleList(forIdentifier:"WirePulseWidgetOffline-v1",encodedContentRuleList:rules){[weak self] list,_ in
+      guard let self,let list else{return}
+      self.configuration.userContentController.add(list)
+      self.loadFileURL(URL(fileURLWithPath:path),allowingReadAccessTo:self.root)
+    }
     timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) {
       [weak self, weak audio, weak media] _ in
       guard let self = self,!self.suspended,let s = audio?.analyzer.snapshot() else { return }
@@ -645,7 +651,7 @@ final class NativeWidget: WKWebView, WKNavigationDelegate {
     }
     let safe =
       url.isFileURL && url.standardizedFileURL.path.hasPrefix(root.standardizedFileURL.path + "/")
-    decisionHandler(action.targetFrame?.isMainFrame != false && !safe ? .cancel : .allow)
+    decisionHandler(action.targetFrame?.isMainFrame == true && safe ? .allow : .cancel)
   }
 }
 

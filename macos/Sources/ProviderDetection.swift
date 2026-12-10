@@ -5,8 +5,9 @@ struct BrowserAudioSource {
  let name:String
  let bundleID:String
  let scriptable:Bool
+ var fallback:[String:Any]{["provider":name,"kind":"browser","title":"Audio de \(name)","playing":true]}
  var script:String {
-  guard scriptable else{return "return {provider:'\(name)',kind:'browser',title:'Audio de \(name)',artist:'',album:'',playing:true,duration:0,position:0,id:''};"}
+  guard scriptable else{return "return null;"}
   let tab=bundleID=="com.apple.Safari" ? "a.windows()[0].currentTab()":"a.windows()[0].activeTab()"
   let title=bundleID=="com.apple.Safari" ? "t.name()":"t.title()"
   return """

@@ -1,4 +1,6 @@
 {
+  "Mejoras de seguridad": "Security improvements",
+  "Refuerza el aislamiento de widgets, la importación de diseños y la protección del token de Cider.": "Strengthens widget isolation, layout imports, and Cider token protection.",
   "El espectro de audio sigue el refresco de pantalla y los ajustes de Windows usan transiciones nativas.": "The audio meter follows the display refresh rate and Windows settings use native transitions.",
   "Ajustes más fluidos": "Smoother settings",
   "El botón de silencio de Novedades conserva tu elección al actualizar.": "Your What’s New mute preference is kept across updates.",

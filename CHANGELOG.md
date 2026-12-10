@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.2.11 · Kaito
+
+- Restrict HTML widget navigation, external resources and shared storage.
+- Enforce ZIP limits while extracting and reject linked assets.
+- Keep non-scriptable app names out of macOS automation scripts.
+- Cap artwork reads and downloads and restrict FFmpeg input protocols.
+- Protect Windows Cider tokens with DPAPI and create private Linux settings files.
+
 ## 5.2.10 · Kaito
 
 - Add illustrated layout choices and an optional tutorial invitation, with upward transitions across platforms.

@@ -47,7 +47,7 @@ final class NowPlaying:ObservableObject {
    if(playing.length)return playing[0];var web=browser();if(web)return web;return candidates[0]||{};
   })())
   """
-   let (data,error)=source=="Cider" || ciderPlaying ? (Optional<Data>.none,""):Self.run(arguments:["-l","JavaScript","-e",script]);var info=data.flatMap{try? JSONSerialization.jsonObject(with:$0) as? [String:Any]}
+   let (data,error)=source=="Cider" || ciderPlaying || browser?.scriptable==false ? (Optional<Data>.none,""):Self.run(arguments:["-l","JavaScript","-e",script]);var info=browser?.scriptable==false ? browser?.fallback : data.flatMap{try? JSONSerialization.jsonObject(with:$0) as? [String:Any]}
    if airPlay && (info?["kind"] as? String != "player" || info?["playing"] as? Bool != true) {
     info=["provider":"AirPlay","kind":"airplay","title":L10n.text("Audio de AirPlay"),"playing":true]
    }
@@ -79,7 +79,11 @@ final class NowPlaying:ObservableObject {
     guard resolved != "AirPlay",!isBrowser,!next.isEmpty,self.artwork==nil,!self.artBusy,ProcessInfo.processInfo.systemUptime-self.lastArtAttempt>=6 else{return}
     self.artBusy=true;self.lastArtAttempt=ProcessInfo.processInfo.systemUptime;self.artworkState="Leyendo portada de \(resolved)…"
     if (spotify || resolved=="Cider"),let address=info["art"] as? String,let url=URL(string:address),url.scheme=="https"{
-     URLSession.shared.dataTask(with:url){[weak self] bytes,_,_ in let image=bytes.flatMap{NSImage(data:$0)};DispatchQueue.main.async{self?.finishArtwork(image,key:key,message:"Spotify aún no devuelve una portada válida")}}.resume()
+     Task{[weak self] in
+      let bytes=try? await ArtworkDownload.read(url)
+      let image=bytes.flatMap{NSImage(data:$0)}
+      await MainActor.run{[weak self] in self?.finishArtwork(image,key:key,message:"Spotify aún no devuelve una portada válida")}
+     }
     }else if !spotify && resolved != "Cider"{
      guard let executable=currentExecutableURL() else{self.artBusy=false;self.artworkState="No se encuentra el lector de portadas. Cierra y vuelve a abrir WirePulse.";return}
      DispatchQueue.global(qos:.utility).async{[weak self] in let (bytes,error)=Self.run(arguments:["--music-artwork",pid],executable:executable);let image=bytes.flatMap{NSImage(data:$0)};DispatchQueue.main.async{self?.finishArtwork(image,key:key,message:error.isEmpty ? "Apple Music aún no ha cargado la portada":error)}}
@@ -134,4 +138,27 @@ struct MusicCard:View {
    }
   }.allowsHitTesting(false)
  }
+}
+
+
+private final class ArtworkDownload:NSObject,URLSessionTaskDelegate {
+ static func read(_ url:URL) async throws -> Data {
+  let limit=20*1024*1024
+  guard url.scheme=="https" else{throw URLError(.unsupportedURL)}
+  let config=URLSessionConfiguration.ephemeral
+  config.timeoutIntervalForResource=8
+  let session=URLSession(configuration:config)
+  defer{session.invalidateAndCancel()}
+  let (bytes,response)=try await session.bytes(from:url,delegate:ArtworkDownload())
+  guard let http=response as? HTTPURLResponse,http.statusCode==200,response.expectedContentLength<=Int64(limit) else{
+   throw URLError(.badServerResponse)
+  }
+  var image=Data()
+  for try await byte in bytes{
+   guard image.count<limit else{throw URLError(.dataLengthExceedsMaximum)}
+   image.append(byte)
+  }
+  return image
+ }
+ func urlSession(_ session:URLSession,task:URLSessionTask,willPerformHTTPRedirection response:HTTPURLResponse,newRequest request:URLRequest,completionHandler:@escaping(URLRequest?)->Void){completionHandler(nil)}
 }

@@ -34,7 +34,7 @@ public sealed class WallpaperView : Panel, IDisposable
     }
     VisualizerOptions options; Bitmap? cover; string artKey = ""; bool loading, disposed,suspended; byte[]? artBytes; DateTime retryAt; readonly CancellationTokenSource artworkStop = new(); string measuredProvider = ""; double measuredTagSize, measuredTagWidth; int clockSecond=-1;string lastClock="",lastFont="",lastClockColor="";double lastClockSize,lastClockWidth;FormattedText? clockText;double cardAt; Track? previousTrack;
     readonly Dictionary<string, IBrush> brushes = []; readonly Dictionary<(string, double, bool, IBrush), FormattedText> textCache = [];
-    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    static readonly HttpClient Http = new(new HttpClientHandler{AllowAutoRedirect=false}) { Timeout = TimeSpan.FromSeconds(8) };
     public bool HasAnimatedMedia=>!transparent&&mediaBackdrop.Animated;public string MediaBackdropStatus=>mediaBackdrop.Status;public long VideoFrames=>sceneLayer?.VideoFrames??mediaBackdrop.VideoFrames;
 #if WINDOWS
     NativeVisualizationControl? native;
@@ -191,6 +191,25 @@ public sealed class WallpaperView : Panel, IDisposable
         artKey = key; artBytes = track.ImageBytes; cover?.Dispose(); cover = null; retryAt = DateTime.UtcNow.AddSeconds(5);
         if (track.ImageBytes is { Length: > 0 }) { try { using var stream = new MemoryStream(track.ImageBytes); cover = Bitmap.DecodeToWidth(stream, 512); } catch { } return; }
         if (loading || track.Artwork.Length == 0) return; loading = true;
-        _ = Task.Run(async () => { Bitmap? image = null; try { if (Uri.TryCreate(track.Artwork, UriKind.Absolute, out var u)) { byte[] bytes; if (u.IsFile) bytes = await File.ReadAllBytesAsync(u.LocalPath, artworkStop.Token); else if (u.Scheme == "https") bytes = await Http.GetByteArrayAsync(u, artworkStop.Token); else return; if (bytes.Length <= 20 * 1024 * 1024) { using var stream = new MemoryStream(bytes); image = Bitmap.DecodeToWidth(stream, 512); } } } catch { } finally { await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { loading = false; if (!disposed && artKey == key) { cover = image; card.InvalidateVisual(); } else { image?.Dispose(); if (!disposed) artKey = ""; } }); } });
+        _ = Task.Run(async () => { Bitmap? image = null; try { if (Uri.TryCreate(track.Artwork,UriKind.Absolute,out var url) && !url.IsUnc) {
+            const int limit=20*1024*1024;
+            if(url.IsFile&&url.Host.Length==0){
+                string path=url.LocalPath;
+                if(path.StartsWith(@"\\",StringComparison.Ordinal))return;
+                if(OperatingSystem.IsWindows()&&new DriveInfo(Path.GetPathRoot(path)!).DriveType==DriveType.Network)return;
+                using var input=File.OpenRead(path);
+                if(input.Length<=limit){using var data=new MemoryStream();BoundedCopy.Copy(input,data,limit);data.Position=0;image=Bitmap.DecodeToWidth(data,512);}
+            }else if(url.Scheme==Uri.UriSchemeHttps){
+                using var timeout=CancellationTokenSource.CreateLinkedTokenSource(artworkStop.Token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(8));
+                using var response=await Http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,timeout.Token);
+                if(response.IsSuccessStatusCode&&response.Content.Headers.ContentLength is null or <=limit){
+                    using var input=await response.Content.ReadAsStreamAsync(timeout.Token);
+                    using var data=new MemoryStream();
+                    await BoundedCopy.CopyAsync(input,data,limit,timeout.Token);
+                    data.Position=0;image=Bitmap.DecodeToWidth(data,512);
+                }
+            }
+        } } catch { } finally { await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { loading = false; if (!disposed && artKey == key) { cover = image; card.InvalidateVisual(); } else { image?.Dispose(); if (!disposed) artKey = ""; } }); } });
     }
 }
