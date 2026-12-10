@@ -81,6 +81,11 @@ public sealed class AssetVisual:Control,IDisposable {
  public AssetVisual(ImageFrames image){this.image=image;image.FrameReady+=FrameReady;}
  void FrameReady()=>Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual);
  public AssetVisual(string path,Spectrum spectrum,MediaService? media=null){widget=new HtmlWidget(path,spectrum,media);widget.Changed+=()=>Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual);}
+ protected override Size ArrangeOverride(Size size){
+  double scaling=TopLevel.GetTopLevel(this)?.RenderScaling??1;
+  image?.SetDisplaySize(size.Width*scaling,size.Height*scaling);
+  return size;
+ }
  public void Pause(bool value){widget?.Tick(value);}
  public void Advance(double dt,bool paused){image?.Update(dt,paused);widget?.Resize(Bounds.Size);widget?.Tick(paused);}
  public override void Render(DrawingContext c){if(image!=null)c.Custom(new ImageOperation(image,new Rect(Bounds.Size),ImageOpacity));else if(widget?.Image is{} frame)c.DrawImage(frame,new Rect(frame.Size),new Rect(Bounds.Size));else{c.DrawRectangle(new SolidColorBrush(Color.Parse("#88262b35")),null,new Rect(Bounds.Size));var label=new FormattedText(widget?.Status??"Cargando…",System.Globalization.CultureInfo.CurrentCulture,FlowDirection.LeftToRight,Typeface.Default,14,Brushes.White);c.DrawText(label,new Point(8,8));}}

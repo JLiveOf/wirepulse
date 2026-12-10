@@ -37,3 +37,20 @@ El tope explícito de 30 FPS encontrado en FfmpegVideoControl afecta al vídeo d
 ## Validación pendiente
 
 La compilación observada antes de 004 ya contenía el reloj Win32 experimental. Las cifras de arriba son de esa instalación, no de la nueva corrección de la cola. La experimental 004 se compila y empaqueta antes de la revisión humana, sin pruebas funcionales ni Actions. Para la fase autorizada, comparar las diferencias de contadores por segundo, el FPS de dibujo y de presentación con ETW, y validar que se ve el fondo al abrir/cerrar Ajustes, al entrar en el editor, con pausa y en monitores de refresco distinto. Si PresentMon no atribuye la superficie compuesta al proceso, correlacionar DWM y DXGI mediante WPR/WPA o GPUView. Registrar una variable por comparación y conservar el diseño del usuario.
+
+## Validación de la 004 autorizada en el equipo Windows
+
+Se muestreó una región de 200 × 190 píxeles del orbe mediante Desktop Duplication (DXGI), sin cursor ni duplicación sintética. Se contaron cambios de hash entre imágenes consecutivas y se dividieron por la duración. El resultado representa cambios visibles en la región, no la tasa de escaneo físico ni el contador global de DWM. No se guardaron imágenes del escritorio.
+
+| Escenario | Cadencia de dibujo | Cambios visibles/s |
+| --- | ---: | ---: |
+| Diseño completo, Direct3D 11 | ~30 FPS | ~15 |
+| Mismo diseño, Skia con ANGLE | ~27 FPS | ~27 |
+| Diseño completo excepto objetos de imagen, Direct3D 11 | ~128 FPS | ~111 |
+| Diseño completo excepto espectros, Direct3D 11 | ~35 FPS | ~16 |
+| Diseño completo excepto letras, Direct3D 11 | ~36 FPS | ~17 |
+| Solo fondo y orbe, Direct3D 11 | ~163 FPS | ~162 |
+
+El reloj de escena se mantuvo cerca de 165 FPS en las comparaciones. La prueba integrada en una ventana convencional con escena de referencia también dibujó ~163 FPS. En la escena completa, 9.497 de 11.819 solicitudes no encontraron una textura libre en la muestra inicial. El DWM informó una frecuencia nominal global de 164,95 Hz. La supresión aislada de los objetos de imagen es la intervención con mayor efecto medido. El diseño y las preferencias originales se restauraron y se verificó su hash.
+
+Cinco de los seis recursos de imagen eran fotos JPEG, varias de alrededor de 3–4 megapíxeles. La escena también incluía un GIF de 320 × 240. El código pasaba imágenes completas a Skia incluso en elementos de unos cientos de píxeles. La experimental 005 prepara, en segundo plano, una copia de las fotos estáticas al tamaño físico del elemento. La copia se reutiliza hasta un cambio de tamaño, y los originales y el decodificador animado se conservan. Falta repetir con el mismo diseño completo y la misma región para cuantificar el efecto de la 005.
