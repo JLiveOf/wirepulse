@@ -36,6 +36,14 @@ sealed partial class SettingsWindow:Window {
   navigation.Resources["NavigationViewItemBackgroundSelected"]=Brush("#007AFF");navigation.Resources["NavigationViewItemBackgroundSelectedPointerOver"]=Brush("#1686FF");navigation.Resources["NavigationViewItemBackgroundSelectedPressed"]=Brush("#006BDD");
   navigation.IsSettingsVisible=false;navigation.IsBackButtonVisible=NavigationViewBackButtonVisible.Collapsed;navigation.PaneDisplayMode=NavigationViewPaneDisplayMode.Left;navigation.OpenPaneLength=210;navigation.IsPaneToggleButtonVisible=true;
   foreach(string name in Groups){var item=new NavigationViewItem{Content=CategoryContent(name),Tag=name};AutomationProperties.SetName(item,L10n.Text(name));navigation.MenuItems.Add(item);}
+  var footer=new StackPanel{Spacing=4,Padding=new Thickness(10,8,10,12)};
+  footer.Children.Add(Button("Apoyar en Ko-fi",()=>_=Apply(Command("support-ko-fi"))));
+  footer.Children.Add(Button("Reportar un error en GitHub",()=>_=Apply(Command("report-bug"))));
+  foreach(var button in footer.Children.OfType<Button>()){
+   button.HorizontalAlignment=HorizontalAlignment.Stretch;
+   button.Content=Text(button.Content.ToString()??"",localize:false);
+  }
+  navigation.PaneFooter=footer;
   navigation.Content=pageHost;Grid.SetRow(navigation,3);root.Children.Add(navigation);Content=root;
   navigation.SelectionChanged+=(_,e)=>{if(e.SelectedItem is NavigationViewItem item){group=(string)item.Tag;foreach(var entry in navigation.MenuItems.Cast<NavigationViewItem>()){if(entry.Content is StackPanel row&&row.Children[0] is Viewbox icon&&icon.Child is Microsoft.UI.Xaml.Shapes.Path path)path.Stroke=Brush(ReferenceEquals(entry,item)?"#FFFFFF":"#1598FF");}BuildPage(navigating:true);}};
   independent.Checked+=async(_,_)=>await SetIndependent(true);independent.Unchecked+=async(_,_)=>await SetIndependent(false);displays.SelectionChanged+=(_,_)=>{if(loading)return;profile=displays.SelectedItem?.ToString()??"";BuildPage();};
@@ -137,9 +145,7 @@ sealed partial class SettingsWindow:Window {
    Row(danger,destructive);
   }else content.Children.Add(Button("Restablecer ajustes",()=>_=Reset(group)));
   if(group=="Inicio"){
-   content.Children.Add(Button("Reportar un error en GitHub",()=>_=Apply(Command("report-bug"))));
    var support=Section("Apoyo");
-   Row(support,Button("Apoyar en Ko-fi",()=>_=Apply(Command("support-ko-fi"))));
    var list=new StackPanel{Spacing=5};
    void ShowSupporters(JsonArray? names){
     list.Children.Clear();

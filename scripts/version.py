@@ -4,7 +4,8 @@ import json,pathlib,plistlib,re,sys,xml.etree.ElementTree as ET
 root=pathlib.Path(__file__).resolve().parent.parent
 version=(root/'VERSION').read_text().strip()
 desktop_beta=bool(re.fullmatch(r'\d+\.\d+\.\d+-beta\.[1-9]\d*',version))
-if not desktop_beta and not re.fullmatch(r'\d+\.\d+\.\d+',version):raise SystemExit('VERSION must be major.minor.patch or a numbered desktop beta')
+experimental=bool(re.fullmatch(r'\d+\.\d+\.\d+-exp\.[1-9]\d*',version))
+if not desktop_beta and not experimental and not re.fullmatch(r'\d+\.\d+\.\d+',version):raise SystemExit('VERSION must be major.minor.patch or a numbered desktop beta or experimental build')
 project=root/'desktop/WirePulse.csproj';plist=root/'macos/Resources/Info.plist'
 info=plistlib.loads(plist.read_bytes())
 companion=root/'desktop/WindowsSettings/WirePulse.Settings.csproj'

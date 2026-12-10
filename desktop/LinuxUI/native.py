@@ -236,7 +236,20 @@ class Companion:
   split=Gtk.Box(spacing=0);self.pack(self.box,split,True);sidebar=Gtk.ListBox();sidebar.set_selection_mode(Gtk.SelectionMode.SINGLE);sidebar.set_size_request(170,-1);sidebar.get_style_context().add_class('sidebar')
   for title in GROUPS:
    row=Gtk.ListBoxRow();line=Gtk.Box(spacing=10);line.set_margin_start(12);line.set_margin_end(12);line.set_margin_top(12);line.set_margin_bottom(12);icon=Gtk.Image.new_from_icon_name(ICONS[title],Gtk.IconSize.MENU);self.pack(line,icon);self.pack(line,self.label(title));row.add(line);row.group=title;sidebar.add(row)
-  self.pack(split,sidebar);self.pack(split,Gtk.Separator(orientation=Gtk.Orientation.VERTICAL));right=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0);self.pack(split,right,True)
+  sidebar_column=Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+  nav_scroll=Gtk.ScrolledWindow()
+  nav_scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+  nav_scroll.add(sidebar)
+  self.pack(sidebar_column,nav_scroll,True)
+  self.pack(sidebar_column,Gtk.Separator())
+  footer=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
+  footer.set_border_width(8)
+  for label,op in [('Apoyar en Ko-fi','support-ko-fi'),('Reportar un error en GitHub','report-bug')]:
+   button=self.button(label,lambda op=op:self.command(op))
+   button.get_child().set_line_wrap(True)
+   self.pack(footer,button)
+  self.pack(sidebar_column,footer)
+  self.pack(split,sidebar_column);self.pack(split,Gtk.Separator(orientation=Gtk.Orientation.VERTICAL));right=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0);self.pack(split,right,True)
   header=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10);header.set_border_width(16);self.pack(right,header)
   screen_tools=Gtk.Box(spacing=8);self.pack(header,screen_tools)
   display_group=Gtk.Box(spacing=8);self.pack(screen_tools,display_group,True)
@@ -306,9 +319,7 @@ class Companion:
    self.pack(danger,button)
   else:self.pack(self.page,self.button('Restablecer ajustes',lambda:confirm_reset(group)))
   if group=='Inicio':
-   self.pack(self.page,self.button('Reportar un error en GitHub',lambda:self.command('report-bug')))
    support=self.section(self.page,'Apoyo')
-   self.pack(support,self.button('Apoyar en Ko-fi',lambda:self.command('support-ko-fi')))
    credits=Gtk.Expander(label=self.t('Quiénes han apoyado en Ko-fi'))
    listing=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5)
    def show_supporters(result):

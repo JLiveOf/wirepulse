@@ -1,9 +1,9 @@
 {
-  "version": "5.2.14",
+  "version": "5.3.0-exp.1",
   "features": [
     {
-      "title": "Mejoras de seguridad",
-      "description": "Refuerza el aislamiento de widgets, la importación de diseños y la protección del token de Cider."
+      "title": "Apoyo",
+      "description": "Ko-fi y los informes de errores ahora están en la barra lateral de Ajustes."
     }
   ]
 }

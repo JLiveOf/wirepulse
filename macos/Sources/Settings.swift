@@ -49,6 +49,21 @@ struct SettingsView:View {
  var body:some View{
   NavigationSplitView{
    List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(225)
+    .safeAreaInset(edge:.bottom,spacing:0){
+     VStack(alignment:.leading,spacing:8){
+      if let credits=SupportCredits.current{
+       Link(destination:credits.supportUrl){
+        Label(L10n.text("Apoyar en Ko-fi"),systemImage:"cup.and.saucer")
+       }
+      }
+      Button{
+       NotificationCenter.default.post(name:Notification.Name("WirePulse.reportBug"),object:nil)
+      }label:{
+       Label(L10n.text("Reportar un error en GitHub"),systemImage:"ladybug")
+      }.buttonStyle(.plain)
+     }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+      .background(.bar)
+    }
   } detail: {
    Form{
 
@@ -113,16 +128,10 @@ struct SettingsView:View {
     } else {
      Section {
       Button(L10n.text("Restablecer ajustes")) { resetAction=selected }
-      if selected=="Inicio" {
-       Button(L10n.text("Reportar un error en GitHub")) {
-        NotificationCenter.default.post(name:Notification.Name("WirePulse.reportBug"),object:nil)
-       }
-      }
      }
     }
     if selected=="Inicio",let credits=SupportCredits.current{
      Section(L10n.text("Apoyo")){
-      Link(L10n.text("Apoyar en Ko-fi"),destination:credits.supportUrl)
       DisclosureGroup(L10n.text("Quiénes han apoyado en Ko-fi"),isExpanded:$supportersExpanded){
        let names=publicSupporters ?? credits.supporters
        if names.isEmpty{Text(L10n.text("Aún no hay agradecimientos públicos.")).foregroundStyle(.secondary)}
