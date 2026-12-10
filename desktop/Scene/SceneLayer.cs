@@ -23,7 +23,7 @@ public sealed class SceneLayer:Panel,IDisposable {
  protected override Size ArrangeOverride(Size finalSize){foreach(var item in settings.Scene?.Items??[]){if(nodes.TryGetValue(item.Id,out var node)){node.IsVisible=Shown(item,finalSize);var r=item.Bounds(finalSize);node.Place(r,finalSize);node.Arrange(r);}}counter.Arrange(new Rect(finalSize));return finalSize;}
  public void Advance(double time){double dt=previous==0?1/60d:Math.Max(0,time-previous);previous=time;foreach(var item in settings.Scene?.Items??[]){if(nodes.TryGetValue(item.Id,out var node)&&item.Visible&&item.Opacity>0&&(item.Kind=="orb"||SceneGeometry.WorldBounds(item.Bounds(Bounds.Size),item.Rotation).Intersects(new Rect(Bounds.Size))))node.Advance(time,dt,settings.Paused);else if(node!=null)node.Suspend(true);}stats.Record(0);counter.InvalidateVisual();}
  public void Suspend(bool value){suspended=value;previous=0;foreach(var node in nodes.Values)node.Suspend(value||!node.IsVisible||node.Opacity<=0);}
- public void SetFrameLimit(double fps){foreach(var node in nodes.Values)node.View?.SetFrameLimit(fps);}
+ public void SetFrameLimit(double fps,bool independentClock){foreach(var node in nodes.Values)node.View?.SetFrameLimit(fps,independentClock);}
  public void Adapt(double fps){foreach(var node in nodes.Values)node.View?.Adapt(fps);}
  public void Dispose(){foreach(var node in nodes.Values)node.Dispose();nodes.Clear();}
  sealed class Counter(RenderStatistics stats):Control{public override void Render(DrawingContext c){c.Custom(new CountOperation(new Rect(Bounds.Size),stats));}}

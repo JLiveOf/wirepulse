@@ -4,6 +4,7 @@ namespace WirePulse;
 public sealed class FramePacer
 {
     double next = double.NaN, rate;
+    public double SecondsUntilNext(double seconds) => double.IsNaN(next) ? 0 : Math.Max(0, next - seconds);
     public bool Due(double seconds, double fps)
     {
         fps = Math.Clamp(fps, 1, 1000); if (fps != rate || double.IsNaN(next) || seconds < next - 1) { rate = fps; next = seconds; }

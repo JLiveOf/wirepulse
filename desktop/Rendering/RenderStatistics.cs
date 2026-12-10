@@ -3,6 +3,14 @@ namespace WirePulse;
 
 public sealed class RenderStatistics
 {
+    long requests, attempts, unavailable;
+    public long Requests => Interlocked.Read(ref requests);
+    public long Attempts => Interlocked.Read(ref attempts);
+    public long Unavailable => Interlocked.Read(ref unavailable);
+    internal void RecordRequest() => Interlocked.Increment(ref requests);
+    internal void RecordAttempt() => Interlocked.Increment(ref attempts);
+    internal void RecordUnavailable() => Interlocked.Increment(ref unavailable);
+
     long frames; double sampleStart = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency, lastFps, averageMs, lastFrame; long sampleFrames; readonly object gate = new();
     public long Frames => Interlocked.Read(ref frames);
     public double Fps { get { lock (gate) return Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency-lastFrame>1.5?0:lastFps; } }

@@ -1,4 +1,9 @@
 {
+  "Estadísticas técnicas": "Technical statistics",
+  "Refresco {0:0} Hz · Objetivo {1:0} FPS · Actualización {2:0} FPS · Dibujo {3:0} FPS": "Refresh {0:0} Hz · Target {1:0} FPS · Update {2:0} FPS · Draw {3:0} FPS",
+  "CPU: actualización {0:0.00} ms · envío de dibujo {1:0.00} ms": "CPU: update {0:0.00} ms · draw submission {1:0.00} ms",
+  "D3D11: {0:0} solicitudes · {1:0} ejecuciones · {2:0} sin textura libre": "D3D11: {0:0} requests · {1:0} executions · {2:0} without an available texture",
+  "Los tiempos reflejan trabajo medido en CPU. FPS presentados y tiempo de GPU: no disponibles.": "Timings reflect measured CPU work. Presented FPS and GPU time are unavailable.",
   "Ko-fi y los informes de errores ahora están en la barra lateral de Ajustes.": "Ko-fi and bug reports are now in the Settings sidebar.",
   "Apoyo": "Support",
   "Apoyar en Ko-fi": "Support on Ko-fi",

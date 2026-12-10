@@ -87,9 +87,9 @@ public sealed class WallpaperView : Panel, IDisposable
 #endif
         animation.InvalidateVisual();if(Presenter!=null)presentation.InvalidateVisual();if(settings.On("clockshow")){int second=DateTime.Now.Second;if(second!=clockSecond||settings.Gradient("clockcolor").IsMoving&&!settings.Paused){clockSecond=second;if(settings.Gradient("clockcolor").IsMoving)clockText=null;clock.InvalidateVisual();}} if (settings.Gradient("accent").IsMoving&&!settings.Paused || seconds - cardAt >= .25 || !ReferenceEquals(previousTrack, media.Current)) { cardAt = seconds; previousTrack = media.Current; card.InvalidateVisual(); } }
     public void Suspend(bool value){if(suspended!=value){suspended=value;sceneLayer?.Suspend(value);}mediaBackdrop.Suspend(value);}
-    public void SetFrameLimit(double target){sceneLayer?.SetFrameLimit(target);
+    public void SetFrameLimit(double target,bool independentClock=false){sceneLayer?.SetFrameLimit(target,independentClock);
 #if WINDOWS
-        native?.SetFrameLimit(target);
+        native?.SetFrameLimit(target,independentClock);
 #endif
     }
     public void Adapt(double target) {painter.Adapt(target);sceneLayer?.Adapt(target);

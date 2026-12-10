@@ -16,7 +16,7 @@ using WinRT.Interop;
 namespace WirePulse.WindowsSettings;
 
 sealed partial class SettingsWindow:Window {
- static readonly string[] Groups=["Audio","Conexiones de terceros","Rendimiento","Inicio","Zona de peligro"];
+ static readonly string[] Groups=["Audio","Conexiones de terceros","Rendimiento","Estadísticas técnicas","Inicio","Zona de peligro"];
  static readonly HashSet<string> LayoutKeys=["sphereX","sphereY","radius","spectrumX","spectrumY","spectrumWidth","spectrumHeight","cardX","cardY","cardscale","clockX","clockY","clocksize"];
  readonly TextBlock versionLabel=new(){HorizontalAlignment=HorizontalAlignment.Right, Margin=new Thickness(12,5,16,8),FontSize=12};
  readonly string pipe;readonly SemaphoreSlim connection=new(1);readonly NavigationView navigation=new();StackPanel content=new(){Spacing=22};
@@ -148,6 +148,7 @@ sealed partial class SettingsWindow:Window {
   if(specs.Length>0){var rows=Section(group);foreach(var spec in specs)Control(rows,spec);}
   if(scene&&group is "Orbe" or "Espectro" or "Tarjeta" or "Reloj" or "Fondo animado"){var rows=Section("Objetos del escritorio");Row(rows,Text("El diseño contiene objetos independientes. Selecciona un objeto en Editar escritorio para ajustar sus propiedades.",true));}
   if(group=="Rendimiento")Performance();
+  if(group=="Estadísticas técnicas")TechnicalStatistics();
   if(group=="Zona de peligro"){
    var preferences=Section("Ajustes");
    Row(preferences,Text("Se restablecerán todos los ajustes. Los diseños y archivos se conservan.",true));
@@ -187,7 +188,28 @@ sealed partial class SettingsWindow:Window {
   else if(kind=="color"){var actions=new Grid();actions.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new(){Width=GridLength.Auto});actions.Children.Add(Text(title));var colorButton=Button(value?.GetValue<string>()??"#FFFFFF",async()=>{var picker=new ColorPicker{IsAlphaEnabled=false,IsMoreButtonVisible=false};try{picker.Color=ParseColor(value?.GetValue<string>()??"#FFFFFF");}catch{}var dialog=new ContentDialog{Title=L10n.Text(title),Content=picker,PrimaryButtonText=L10n.Text("Aplicar"),CloseButtonText=L10n.Text("Cancelar"),XamlRoot=((FrameworkElement)Content).XamlRoot};if(await dialog.ShowAsync()==ContentDialogResult.Primary){var c=picker.Color;await Apply(Command("set",key,JsonValue.Create($"#{c.R:X2}{c.G:X2}{c.B:X2}")));BuildPage();}});Grid.SetColumn(colorButton,1);actions.Children.Add(colorButton);Row(rows,actions);Row(rows,GradientControls.Create(CurrentSettings["gradients"]?[key]?.AsObject(),()=>((FrameworkElement)Content).XamlRoot,(g,gesture)=>{_=Apply(Command("gradient",key,g));},Error,value?.GetValue<string>()??"#ffffff",gradientState:on=>actions.Visibility=on?Visibility.Collapsed:Visibility.Visible));}
 
  }
- void Performance(){var rows=Section("Motor de Windows");PropertyChoice(rows,"Motor de visualizadores",["Skia","Direct3D 11 · lotes GPU","Direct2D · vectorial"],state["engine"]?.GetValue<string>()??"Skia","WindowsEngine",true);PropertyChoice(rows,"API de interfaz · Skia",["Automático","DirectX 11","Vulkan","OpenGL","CPU (compatibilidad)"],state["renderer"]?.GetValue<string>()??"Automático","WindowsRenderer",true);Row(rows,Button("Aplicar y reiniciar",()=>_=Apply(Command("restart"))));Row(rows,Text("El cambio de motor se aplica al reiniciar. Si una API no está disponible, se utiliza una alternativa compatible.",true));var rows2=Section("Rendimiento");PropertyChoice(rows2,"Perfil de rendimiento",["Automático","Calidad","Ligero"],CurrentSettings["profile"]?.GetValue<string>()??"Automático","RenderProfile");PropertyToggle(rows2,"Pausar con una ventana maximizada","SuspendMaximized",CurrentSettings["suspendMaximized"]?.GetValue<bool>()??true);PropertyToggle(rows2,"Pausar con una app a pantalla completa","SuspendFullscreen",CurrentSettings["suspendFullscreen"]?.GetValue<bool>()??true);Toggle(rows2,"Pausar la animación",state["paused"]?.GetValue<bool>()==true,v=>_=Apply(Command("pause",value:JsonValue.Create(v))));performance=Text("",true);Row(rows2,performance);Row(rows2,Text("Automático ajusta el detalle del orbe. Ligero limita la malla, elimina el resplandor y usa hasta 60 FPS. La frecuencia máxima respeta la de cada pantalla.",true));}
+ void TechnicalStatistics(){
+  var rows=Section("Pantallas");
+  performance=Text("",true);
+  Row(rows,performance);
+  Row(rows,Text("Los tiempos reflejan trabajo medido en CPU. FPS presentados y tiempo de GPU: no disponibles.",true));
+ }
+ string DisplayStatistics(JsonObject display){
+  double Number(string key)=>display[key]?.GetValue<double>()??0;
+  string suspended=display["suspended"]?.GetValue<string>()??"";
+  string cadence=L10n.Text("Refresco {0:0} Hz · Objetivo {1:0} FPS · Actualización {2:0} FPS · Dibujo {3:0} FPS");
+  string costs=L10n.Text("CPU: actualización {0:0.00} ms · envío de dibujo {1:0.00} ms");
+  string native=L10n.Text("D3D11: {0:0} solicitudes · {1:0} ejecuciones · {2:0} sin textura libre");
+  return string.Join("\n",new[]{
+   display["name"]?.GetValue<string>()??"",
+   string.Format(cadence,Number("refreshHz"),Number("target"),Number("scheduledFps"),Number("fps")),
+   string.Format(costs,Number("updateCpuMs"),Number("drawMs")),
+   Number("nativeRequests")>0?string.Format(native,Number("nativeRequests"),Number("nativeAttempts"),Number("nativeTextureMisses")):"",
+   display["backend"]?.GetValue<string>()??"",
+   suspended.Length>0?L10n.Text(suspended):""
+  }.Where(line=>line.Length>0));
+ }
+ void Performance(){var rows=Section("Motor de Windows");PropertyChoice(rows,"Motor de visualizadores",["Skia","Direct3D 11 · lotes GPU","Direct2D · vectorial"],state["engine"]?.GetValue<string>()??"Skia","WindowsEngine",true);PropertyChoice(rows,"API de interfaz · Skia",["Automático","DirectX 11","Vulkan","OpenGL","CPU (compatibilidad)"],state["renderer"]?.GetValue<string>()??"Automático","WindowsRenderer",true);Row(rows,Button("Aplicar y reiniciar",()=>_=Apply(Command("restart"))));Row(rows,Text("El cambio de motor se aplica al reiniciar. Si una API no está disponible, se utiliza una alternativa compatible.",true));var rows2=Section("Rendimiento");PropertyChoice(rows2,"Perfil de rendimiento",["Automático","Calidad","Ligero"],CurrentSettings["profile"]?.GetValue<string>()??"Automático","RenderProfile");PropertyToggle(rows2,"Pausar con una ventana maximizada","SuspendMaximized",CurrentSettings["suspendMaximized"]?.GetValue<bool>()??true);PropertyToggle(rows2,"Pausar con una app a pantalla completa","SuspendFullscreen",CurrentSettings["suspendFullscreen"]?.GetValue<bool>()??true);Toggle(rows2,"Pausar la animación",state["paused"]?.GetValue<bool>()==true,v=>_=Apply(Command("pause",value:JsonValue.Create(v))));Row(rows2,Text("Automático ajusta el detalle del orbe. Ligero limita la malla, elimina el resplandor y usa hasta 60 FPS. La frecuencia máxima respeta la de cada pantalla.",true));}
  static Color ParseColor(string value){value=value.TrimStart('#');return Color.FromArgb(255,Convert.ToByte(value[..2],16),Convert.ToByte(value.Substring(2,2),16),Convert.ToByte(value.Substring(4,2),16));}
  static string Format(double value,double step)=>value.ToString(step<.01?"0.000":step<1?"0.00":"0",CultureInfo.CurrentCulture);
  static void OpenUri(string uri)=>Process.Start(new ProcessStartInfo(uri){UseShellExecute=true});
@@ -219,5 +241,5 @@ sealed partial class SettingsWindow:Window {
   bar.Opacity=fresh?.85:.2;
  }
 
- void UpdateLive(){if(updateStatus!=null)updateStatus.Text=L10n.Text(state["updates"]?["status"]?.GetValue<string>()??"");if(audioStatus!=null)audioStatus.Text=L10n.Text(state["audio"]?.GetValue<string>()??"Conectando audio");int rate=state["sampleRate"]?.GetValue<int>()??0,fft=state["fft"]?.GetValue<int>()??0;if(fftStatus!=null)fftStatus.Text=L10n.Text($"64 bandas · FFT {fft} · {(fft>0?rate/(double)fft:0):0.00} Hz/bin · análisis 0–{rate/2:N0} Hz");if(audioButton!=null)audioButton.Content=L10n.Text(state["audioRunning"]?.GetValue<bool>()==true?"Detener captura":"Activar audio del sistema");var bands=state["bands"]?.AsArray();bool fresh=(state["age"]?.GetValue<double>()??99)<.4&&state["audioRunning"]?.GetValue<bool>()==true;UpdateMeterReader();if(audioStatus!=null&&meterReader==null)for(int i=0;i<64;i++)PaintMeter(i,bands!=null&&i<bands.Count?bands[i]?.GetValue<double>()??0:0,fresh);if(tempo!=null){double bpm=state["bpm"]?.GetValue<double>()??0;tempo.Text=L10n.Text(bpm>0?$"{bpm:0} BPM":state["estimateBpm"]?.GetValue<bool>()==false?"Estimación de BPM desactivada":"Esperando un ritmo estable");}if(mediaStatus!=null)mediaStatus.Text=L10n.Text(state["media"]?.GetValue<string>()??"");if(performance!=null)performance.Text=string.Join("\n",state["performance"]?.AsArray().OfType<JsonObject>().Select(p=>$"{p["name"]}: {p["fps"]?.GetValue<double>():0} FPS / {p["target"]?.GetValue<double>():0} · {p["drawMs"]?.GetValue<double>():0.00} ms\n{p["backend"]}")??[]);}
+ void UpdateLive(){if(updateStatus!=null)updateStatus.Text=L10n.Text(state["updates"]?["status"]?.GetValue<string>()??"");if(audioStatus!=null)audioStatus.Text=L10n.Text(state["audio"]?.GetValue<string>()??"Conectando audio");int rate=state["sampleRate"]?.GetValue<int>()??0,fft=state["fft"]?.GetValue<int>()??0;if(fftStatus!=null)fftStatus.Text=L10n.Text($"64 bandas · FFT {fft} · {(fft>0?rate/(double)fft:0):0.00} Hz/bin · análisis 0–{rate/2:N0} Hz");if(audioButton!=null)audioButton.Content=L10n.Text(state["audioRunning"]?.GetValue<bool>()==true?"Detener captura":"Activar audio del sistema");var bands=state["bands"]?.AsArray();bool fresh=(state["age"]?.GetValue<double>()??99)<.4&&state["audioRunning"]?.GetValue<bool>()==true;UpdateMeterReader();if(audioStatus!=null&&meterReader==null)for(int i=0;i<64;i++)PaintMeter(i,bands!=null&&i<bands.Count?bands[i]?.GetValue<double>()??0:0,fresh);if(tempo!=null){double bpm=state["bpm"]?.GetValue<double>()??0;tempo.Text=L10n.Text(bpm>0?$"{bpm:0} BPM":state["estimateBpm"]?.GetValue<bool>()==false?"Estimación de BPM desactivada":"Esperando un ritmo estable");}if(mediaStatus!=null)mediaStatus.Text=L10n.Text(state["media"]?.GetValue<string>()??"");if(performance!=null)performance.Text=string.Join("\n",state["performance"]?.AsArray().OfType<JsonObject>().Select(DisplayStatistics)??[]);}
 }

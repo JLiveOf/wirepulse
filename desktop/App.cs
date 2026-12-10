@@ -16,7 +16,7 @@ public sealed partial class App : Application
     UpdateRelease? pendingUpdate;UpdatePrompt? updatePrompt;
     Settings settings = null!; readonly Spectrum spectrum = new(); MediaService media = null!; AudioCapture audio = null!; SettingsWindow? panel; EditorWindow? editor; Window? screenProbe; readonly List<Surface> walls = [];
     readonly Dictionary<string, Settings> profiles = [], available = []; DispatcherTimer? maintenance; TrayIcon? tray; bool audioPaused,polling, quitting, rebuilding, lastIndependent; DateTime lastStatus = DateTime.MinValue; double lastCpu, lastWall; double cpuPercent;
-    sealed class Surface(Window window, WallpaperView view, string name, double hz, PixelRect bounds) { public Window Window = window; public WallpaperView View = view; public string Name = name; public double Hz = hz; public FramePacer Pacer = new();public RenderStatistics Updates=new(); public PixelRect Bounds = bounds; public bool Active = true, Scheduled, Covered; public double Target;public string SuspensionReason=""; }
+    sealed class Surface(Window window, WallpaperView view, string name, double hz, PixelRect bounds) { public Window Window = window; public WallpaperView View = view; public string Name = name; public double Hz = hz; public FramePacer Pacer = new();public RenderStatistics Updates=new(); public PixelRect Bounds = bounds; public bool Active = true, Scheduled, Covered, IndependentClock; public WindowsFrameTimer? Timer; public double Target;public string SuspensionReason=""; }
     public override void Initialize() { Styles.Add(new FluentTheme()); Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://WirePulse/")){Source=new Uri("avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml")}); RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark; }
     public override void OnFrameworkInitializationCompleted()
     {
@@ -49,7 +49,7 @@ public sealed partial class App : Application
 #endif
             if(Program.Args.Contains("--welcome-smoke-test")){WelcomeSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;}
             if(Program.Args.Contains("--widget-smoke-test")){WidgetSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;}if(Program.Args.Contains("--renderer-smoke-test")){RendererSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;} settings = new();if(!settings.HasSaved)settings.Scene=SceneDocument.CreateDefault();UpdateService.Current.Available+=release=>Dispatcher.UIThread.Post(()=>{pendingUpdate=release;OfferPendingUpdate();});if(!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&!welcomeState.NeedsSetup(settings.StartupAsked)&&!welcomeState.NeedsNews(UpdateService.NewsIdentity))_=Task.Run(async()=>{await Task.Delay(5000);await UpdateService.Current.CheckAsync();}); media = new(settings); spectrum.EstimateBpm=settings.EstimateBpm;spectrum.BassPulses=settings.BassPulses;audio = CreateAudioCapture(); audio.Start();
-            life.Exit += (_, _) => { quitting = true; splashTimer?.Stop();splashSound?.Dispose(); maintenance?.Stop(); foreach (var wall in walls) { wall.Active = false; wall.View.Dispose(); } audio.Dispose(); tray?.Dispose(); screenProbe?.Close(); };
+            life.Exit += (_, _) => { quitting = true; splashTimer?.Stop();splashSound?.Dispose(); maintenance?.Stop(); foreach (var wall in walls) { wall.Active = false; wall.Timer?.Dispose(); wall.View.Dispose(); } audio.Dispose(); tray?.Dispose(); screenProbe?.Close(); };
             var menu = new NativeMenu(); var show = new NativeMenuItem(L10n.Text("Ajustes de WirePulse")); show.Click += (_, _) => ShowSettings(); menu.Add(show); var edit=new NativeMenuItem(L10n.Text("Editar escritorio…"));edit.Click+=(_,_)=>ShowEditor(settings,null);menu.Add(edit);
             var pause = new NativeMenuItem(L10n.Text("Pausar / reanudar animación")); pause.Click += (_, _) => { settings.Paused = !settings.Paused; foreach (var p in profiles.Values) p.Paused = settings.Paused; }; menu.Add(pause);
             var exit = new NativeMenuItem(L10n.Text("Salir")); exit.Click += (_, _) => life.Shutdown(); menu.Add(exit);
@@ -168,13 +168,48 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
                 string key = screen.DisplayName ?? ("Pantalla " + (++index)); if (available.ContainsKey(key)) key += " " + (++index); if (!profiles.TryGetValue(key, out var profile)) { profile = new Settings(key, settings); profiles[key] = profile; }
                 available[key] = profile;
                 var view = new WallpaperView(settings.IndependentDisplays ? profile : settings, spectrum, media); var window = new Window { Title = L10n.Text("WirePulse Desktop"), WindowDecorations = WindowDecorations.None, ShowInTaskbar = false, CanResize = false, WindowStartupLocation = WindowStartupLocation.Manual, Position = screen.Bounds.Position, Width = screen.Bounds.Width / screen.Scaling, Height = screen.Bounds.Height / screen.Scaling, Background = Brushes.Black, Content = view, ShowActivated = false }; var surface = new Surface(window, view, key, DisplayTiming.RefreshRate(screen.Bounds), screen.Bounds); walls.Add(surface);
-                window.Closed += (_, _) => surface.Active = false; window.Opened += (_, _) => { try { var handle = window.TryGetPlatformHandle() ?? throw new Exception("No existe ventana nativa"); view.UsePresenter(DesktopHost.Attach(handle.Handle, screen.Bounds.Width, screen.Bounds.Height, screen.Bounds.X, screen.Bounds.Y)); Schedule(surface); } catch (Exception e) { Console.Error.WriteLine(e); (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown(1); } }; window.Show();
+                window.Closed += (_, _) => { surface.Active = false; surface.Timer?.Dispose(); }; window.Opened += (_, _) => { try { var handle = window.TryGetPlatformHandle() ?? throw new Exception("No existe ventana nativa"); view.UsePresenter(DesktopHost.Attach(handle.Handle, screen.Bounds.Width, screen.Bounds.Height, screen.Bounds.X, screen.Bounds.Y)); Schedule(surface); } catch (Exception e) { Console.Error.WriteLine(e); (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown(1); } }; window.Show();
             }
             panel?.RefreshDisplays();
         }
         finally { rebuilding = false; }
     }
-    void Schedule(Surface surface) { if (surface.Scheduled || surface.Covered || !surface.Active) return; surface.Scheduled = true; surface.Window.RequestAnimationFrame(time => { surface.Scheduled = false; if (!surface.Active || surface.Covered || quitting) return; var s = surface.View.Configuration; double target = s.On("unlimitedfps") ? surface.Hz : Math.Min(surface.Hz, Math.Clamp(s.N("fps"), 15, 360)); if (s.RenderProfile == "Ligero") target = Math.Min(target, 60); if (s.Paused) target = Math.Min(target, 15); if (s.Scene==null && !surface.View.HasAnimatedMedia && !s.On("sphere") && !s.On("spectrum") && !s.On("bgshow")) target = 4; surface.Target = target; surface.View.SetFrameLimit(target); double now=Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency; if (surface.Pacer.Due(now, target)){surface.Updates.Record(0);surface.View.Advance(now);} Schedule(surface); }); }
+    void Schedule(Surface surface)
+    {
+        if (surface.Scheduled || surface.Covered || !surface.Active || quitting) return;
+        surface.Scheduled = true;
+
+        void Tick()
+        {
+            surface.Scheduled = false;
+            if (!surface.Active || surface.Covered || quitting) return;
+            var settings = surface.View.Configuration;
+            double target = settings.On("unlimitedfps") ? surface.Hz : Math.Min(surface.Hz, Math.Clamp(settings.N("fps"), 15, 360));
+            if (settings.RenderProfile == "Ligero") target = Math.Min(target, 60);
+            if (settings.Paused) target = Math.Min(target, 15);
+            if (settings.Scene == null && !surface.View.HasAnimatedMedia && !settings.On("sphere") &&
+                !settings.On("spectrum") && !settings.On("bgshow")) target = 4;
+            surface.Target = target;
+            surface.View.SetFrameLimit(target, surface.IndependentClock);
+            double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+            if (surface.Pacer.Due(now, target))
+            {
+                long began = Stopwatch.GetTimestamp();
+                surface.View.Advance(now);
+                surface.Updates.Record(Stopwatch.GetElapsedTime(began).TotalMilliseconds);
+            }
+            Schedule(surface);
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            surface.Timer ??= new WindowsFrameTimer(Tick);
+            double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+            surface.IndependentClock = surface.Timer.Arm(surface.Pacer.SecondsUntilNext(now));
+            if (surface.IndependentClock) return;
+        }
+        surface.Window.RequestAnimationFrame(_ => Tick());
+    }
     async void Maintain(object? sender, EventArgs e)
     {if(resettingEverything)return;OfferPendingUpdate();
         DesktopHost.ReconcileCinnamonDesktop();
@@ -187,5 +222,5 @@ w.Covered=w.SuspensionReason.Length>0;w.View.Suspend(w.Covered); if (!w.Covered)
         if ((DateTime.UtcNow - lastStatus).TotalSeconds >= 2) { lastStatus = DateTime.UtcNow; CaptureReportSample(); WriteStatus(); }
         if (polling) return; polling = true; try { await Task.Run(media.Poll); } catch (Exception error) { Trace.WriteLine(error); } finally { polling = false; }
     }
-    void WriteStatus() { try { var s = spectrum.Snapshot(); using var process = Process.GetCurrentProcess(); double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency, cpu = process.TotalProcessorTime.TotalSeconds; if (lastWall > 0) cpuPercent = 100 * (cpu - lastCpu) / (now - lastWall) / Environment.ProcessorCount; lastWall = now; lastCpu = cpu; var path = Program.Option("--probe-output") ?? Path.Combine(Settings.Folder, "status.json"); Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!); File.WriteAllText(path, JsonSerializer.Serialize(new { engineRequested=RenderEngines.Requested,rendererRequested=GraphicsBackend.Requested,rendererActive=GraphicsBackend.PlatformBackend,audio = audio.Status, rate = s.SampleRate, fft = s.FftSize, peak = s.PeakHz,beat=s.Beat,bpm=s.Bpm,beatConfidence=s.BeatConfidence, frames = s.Frames, age = s.Age, bands = s.Bands, renderFrames = walls.Sum(w => w.View.Frames), provider = media.Current.Provider, title = media.Current.Title, media = media.Status, processCpuPercent = cpuPercent, workingSetMiB = process.WorkingSet64 / 1048576d, displays = walls.Select(w => new { name = w.Name,engine=w.View.EngineStatus, refreshHz = w.Hz, targetFps = w.Target,scheduledFps=w.Covered?0:w.Updates.Fps, renderedFps = w.Covered ? 0 : w.View.Statistics.Fps, drawMs = w.View.Statistics.DrawMs, backend = w.View.Statistics.Backend,presentation=w.View.Presenter?.Info??DesktopHost.PresentationInfo(w.Window.TryGetPlatformHandle()?.Handle??IntPtr.Zero), profile = w.View.Configuration.RenderProfile, suspendedFullscreen = w.Covered,suspensionReason=w.SuspensionReason }) }, new JsonSerializerOptions { WriteIndented = true })); } catch { } }
+    void WriteStatus() { try { var s = spectrum.Snapshot(); using var process = Process.GetCurrentProcess(); double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency, cpu = process.TotalProcessorTime.TotalSeconds; if (lastWall > 0) cpuPercent = 100 * (cpu - lastCpu) / (now - lastWall) / Environment.ProcessorCount; lastWall = now; lastCpu = cpu; var path = Program.Option("--probe-output") ?? Path.Combine(Settings.Folder, "status.json"); Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!); File.WriteAllText(path, JsonSerializer.Serialize(new { engineRequested=RenderEngines.Requested,rendererRequested=GraphicsBackend.Requested,rendererActive=GraphicsBackend.PlatformBackend,audio = audio.Status, rate = s.SampleRate, fft = s.FftSize, peak = s.PeakHz,beat=s.Beat,bpm=s.Bpm,beatConfidence=s.BeatConfidence, frames = s.Frames, age = s.Age, bands = s.Bands, renderFrames = walls.Sum(w => w.View.Frames), provider = media.Current.Provider, title = media.Current.Title, media = media.Status, processCpuPercent = cpuPercent, workingSetMiB = process.WorkingSet64 / 1048576d, displays = walls.Select(w => new { name = w.Name,engine=w.View.EngineStatus, refreshHz = w.Hz, targetFps = w.Target,scheduledFps=w.Covered?0:w.Updates.Fps, updateCpuMs=w.Updates.DrawMs, nativeRequests=w.View.Statistics.Requests, nativeAttempts=w.View.Statistics.Attempts, nativeTextureMisses=w.View.Statistics.Unavailable, frameClock=w.IndependentClock?"Win32":"Avalonia", renderedFps = w.Covered ? 0 : w.View.Statistics.Fps, drawMs = w.View.Statistics.DrawMs, backend = w.View.Statistics.Backend,presentation=w.View.Presenter?.Info??DesktopHost.PresentationInfo(w.Window.TryGetPlatformHandle()?.Handle??IntPtr.Zero), profile = w.View.Configuration.RenderProfile, suspendedFullscreen = w.Covered,suspensionReason=w.SuspensionReason }) }, new JsonSerializerOptions { WriteIndented = true })); } catch { } }
 }
