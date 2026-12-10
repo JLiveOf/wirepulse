@@ -21,13 +21,38 @@ public sealed class SettingsWindow : Window
         groups.ItemTemplate=new Avalonia.Controls.Templates.FuncDataTemplate<string>((name,_)=>new TextBlock{
             Text=(name=="Zona de peligro"?"⚠  ":"")+L10n.Text(name??"")
         });
-        var root = new DockPanel { Margin = new Thickness(20) }; groups.Width=170;groups.Margin=new Thickness(0,0,24,0);DockPanel.SetDock(groups, Dock.Left); root.Children.Add(groups);
+        var root=new DockPanel{Margin=new Thickness(20)};
+        var sidebar=new DockPanel{Width=185,Margin=new Thickness(0,0,24,0)};
+        var actions=new StackPanel{Spacing=5};
+        actions.Children.Add(SidebarButton("Apoyar en Ko-fi","kofi",()=>SupportCredits.Current.Open()));
+        actions.Children.Add(SidebarButton("Reportar un error en GitHub","github",()=>((App?)Application.Current)?.OpenBugReport()));
+        DockPanel.SetDock(actions,Dock.Bottom);sidebar.Children.Add(actions);
+        sidebar.Children.Add(groups);
+        DockPanel.SetDock(sidebar,Dock.Left);root.Children.Add(sidebar);
         var screens = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 15) }; var editButton=new Button{Content=L10n.Text("✥ Editar escritorio…"),HorizontalAlignment=HorizontalAlignment.Stretch};editButton.Click+=(_,_)=>this.edit?.Invoke(current,null);var transfers=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};var importLayout=new Button{Content=L10n.Text("Importar layout…")};importLayout.Click+=async(_,_)=>await TransferLayout(true);var exportLayout=new Button{Content=L10n.Text("Exportar layout…")};exportLayout.Click+=async(_,_)=>await TransferLayout(false);transfers.Children.Add(mode);transfers.Children.Add(editButton);transfers.Children.Add(importLayout);transfers.Children.Add(exportLayout);screens.Children.Add(transfers);screens.Children.Add(selector); DockPanel.SetDock(screens, Dock.Top); root.Children.Add(screens);
+        var version=new TextBlock{Text="WirePulse "+UpdateService.InstalledVersion,FontSize=12,
+            HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,0,0),Opacity=.7};
+        DockPanel.SetDock(version,Dock.Bottom);root.Children.Add(version);
         root.Children.Add(new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }); Content = root;
         groups.SelectionChanged += (_, _) => ShowGroup(); selector.SelectionChanged += (_, _) => { current = global.IndependentDisplays && selector.SelectedItem is string key && displays.TryGetValue(key, out var profile) ? profile : global; ShowGroup(); };
         mode.IsChecked = global.IndependentDisplays; mode.IsCheckedChanged += (_, _) => { global.IndependentDisplays = mode.IsChecked == true; global.Save(); RefreshDisplays(); }; RefreshDisplays();
         timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Refresh()); timer.Start(); Closed += (_, _) => timer.Stop();
     }
+    Button SidebarButton(string title,string asset,Action action)
+    {
+        var row=new Grid{ColumnDefinitions=new ColumnDefinitions("Auto,*")};
+        var uri=new Uri($"avares://WirePulse/Assets/support-{asset}.png");
+        using var resource=Avalonia.Platform.AssetLoader.Open(uri);
+        row.Children.Add(new Image{Width=16,Height=16,Margin=new Thickness(0,0,8,0),
+            Source=new Avalonia.Media.Imaging.Bitmap(resource)});
+        var label=new TextBlock{Text=L10n.Text(title),TextWrapping=TextWrapping.Wrap};
+        Grid.SetColumn(label,1);row.Children.Add(label);
+        var button=new Button{Content=row,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        Avalonia.Automation.AutomationProperties.SetName(button,L10n.Text(title));
+        button.Click+=(_,_)=>{try{action();}catch(Exception error){Label(error.Message);}};
+        return button;
+    }
+
     async Task ConfirmReset(string? category,bool complete=false)
     {
         if(Application.Current is not App app)return;
@@ -79,13 +104,7 @@ public sealed class SettingsWindow : Window
         }
         ResetButton("Restablecer ajustes",group);
         if(group=="Inicio"){
-            var report=new Button{Content=L10n.Text("Reportar un error en GitHub")};
-            report.Click+=(_,_)=>{try{((App?)Application.Current)?.OpenBugReport();}catch(Exception error){Label(error.Message);}};
-            content.Children.Add(report);
             Label("Apoyo");
-            var support=new Button{Content=L10n.Text("Apoyar en Ko-fi")};
-            support.Click+=(_,_)=>{try{SupportCredits.Current.Open();}catch(Exception error){Label(error.Message);}};
-            content.Children.Add(support);
             var list=new TextBlock{TextWrapping=TextWrapping.Wrap};
             void ShowSupporters(string[] names) =>
                 list.Text=names.Length==0?L10n.Text("Aún no hay agradecimientos públicos."):string.Join("\n",names);

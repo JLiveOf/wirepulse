@@ -632,7 +632,7 @@ struct EditorChrome: View {
         Button(L10n.text("Ver propiedades del orbe")){model.showTutorialProperties()}
         Button(L10n.text("Siguiente")){tutorialReadyToSave=true}
       } else if model.tutorialHasOrb {
-        Text(L10n.text("Si algo no va como debería, usa «Reportar un error en GitHub» en Ajustes → Inicio. Se agradece mucho la información que puedas aportar.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+        Text(L10n.text("Si algo no va como debería, usa «Reportar un error en GitHub» en la barra lateral de Ajustes. Se agradece mucho la información que puedas aportar.")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
       }
       Button(L10n.text("Cerrar guía")){model.tutorial=false}
     }.padding(16).frame(width:300,alignment:.leading)

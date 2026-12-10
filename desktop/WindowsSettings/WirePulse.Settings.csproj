@@ -11,5 +11,6 @@
  </PropertyGroup>
  <ItemGroup><Compile Include="../Core/L10n.cs" Link="L10n.cs"/><EmbeddedResource Include="../Assets/en.json" Link="Assets/en.json"/></ItemGroup>
  <ItemGroup><PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001"/></ItemGroup>
+ <ItemGroup><Content Include="../Assets/support-*.png" Link="Assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/></ItemGroup>
  <Target Name="PublishWinUIResources" AfterTargets="Publish"><Copy SourceFiles="$(OutDir)$(AssemblyName).pri" DestinationFolder="$(PublishDir)"/></Target>
 </Project>

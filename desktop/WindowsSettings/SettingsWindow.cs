@@ -18,6 +18,7 @@ namespace WirePulse.WindowsSettings;
 sealed partial class SettingsWindow:Window {
  static readonly string[] Groups=["Audio","Conexiones de terceros","Rendimiento","Inicio","Zona de peligro"];
  static readonly HashSet<string> LayoutKeys=["sphereX","sphereY","radius","spectrumX","spectrumY","spectrumWidth","spectrumHeight","cardX","cardY","cardscale","clockX","clockY","clocksize"];
+ readonly TextBlock versionLabel=new(){HorizontalAlignment=HorizontalAlignment.Right, Margin=new Thickness(12,5,16,8),FontSize=12};
  readonly string pipe;readonly SemaphoreSlim connection=new(1);readonly NavigationView navigation=new();StackPanel content=new(){Spacing=22};
  readonly ContentControl pageHost=new(){HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch,ContentTransitions=new TransitionCollection{new EntranceThemeTransition{FromHorizontalOffset=0,FromVerticalOffset=28}}};
  readonly ComboBox displays=new(){MinWidth=220,HorizontalAlignment=HorizontalAlignment.Right};readonly CheckBox independent=new(){Content=L10n.Text("Ajustar cada pantalla por separado")};
@@ -37,21 +38,21 @@ sealed partial class SettingsWindow:Window {
   navigation.IsSettingsVisible=false;navigation.IsBackButtonVisible=NavigationViewBackButtonVisible.Collapsed;navigation.PaneDisplayMode=NavigationViewPaneDisplayMode.Left;navigation.OpenPaneLength=210;navigation.IsPaneToggleButtonVisible=true;
   foreach(string name in Groups){var item=new NavigationViewItem{Content=CategoryContent(name),Tag=name};AutomationProperties.SetName(item,L10n.Text(name));navigation.MenuItems.Add(item);}
   var footer=new StackPanel{Spacing=4,Padding=new Thickness(10,8,10,12)};
-  footer.Children.Add(Button("Apoyar en Ko-fi",()=>_=Apply(Command("support-ko-fi"))));
-  footer.Children.Add(Button("Reportar un error en GitHub",()=>_=Apply(Command("report-bug"))));
-  foreach(var button in footer.Children.OfType<Button>()){
-   button.HorizontalAlignment=HorizontalAlignment.Stretch;
-   button.Content=Text(button.Content.ToString()??"",localize:false);
-  }
+  footer.Children.Add(SidebarButton("Apoyar en Ko-fi","kofi",()=>_=Apply(Command("support-ko-fi"))));
+  footer.Children.Add(SidebarButton("Reportar un error en GitHub","github",()=>_=Apply(Command("report-bug"))));
   navigation.PaneFooter=footer;
-  navigation.Content=pageHost;Grid.SetRow(navigation,3);root.Children.Add(navigation);Content=root;
+  navigation.Content=pageHost;Grid.SetRow(navigation,3);root.Children.Add(navigation);
+  root.RowDefinitions.Add(new(){Height=GridLength.Auto});
+  versionLabel.Foreground=Brush("#A4A4A4");
+  Grid.SetRow(versionLabel,4);root.Children.Add(versionLabel);
+  Content=root;
   navigation.SelectionChanged+=(_,e)=>{if(e.SelectedItem is NavigationViewItem item){group=(string)item.Tag;foreach(var entry in navigation.MenuItems.Cast<NavigationViewItem>()){if(entry.Content is StackPanel row&&row.Children[0] is Viewbox icon&&icon.Child is Microsoft.UI.Xaml.Shapes.Path path)path.Stroke=Brush(ReferenceEquals(entry,item)?"#FFFFFF":"#1598FF");}BuildPage(navigating:true);}};
   independent.Checked+=async(_,_)=>await SetIndependent(true);independent.Unchecked+=async(_,_)=>await SetIndependent(false);displays.SelectionChanged+=(_,_)=>{if(loading)return;profile=displays.SelectedItem?.ToString()??"";BuildPage();};
   poll.Tick+=async(_,_)=>{if(polling||closed||closing||(AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter p&&p.State==Microsoft.UI.Windowing.OverlappedPresenterState.Minimized))return;polling=true;try{bool? previous=CurrentSettings["scene"]?.GetValue<bool>();state=await Request(new(){["op"]="get"});if(previous!=CurrentSettings["scene"]?.GetValue<bool>())BuildPage();else UpdateLive();}catch(Exception ex){Error(ex.Message);}finally{polling=false;}};
   flush.Tick+=(_,_)=>{if(pending.Count>0&&sliderWrites.IsCompleted)sliderWrites=FlushSliders();};
   AppWindow.Closing+=async(_,e)=>{if(closing||(pending.Count==0&&sliderWrites.IsCompleted))return;e.Cancel=true;closing=true;flush.Stop();await sliderWrites;await FlushSliders();Close();};
   Closed+=(_,_)=>{closed=true;CompositionTarget.Rendering-=RenderMeters;meterReader?.Dispose();poll.Stop();flush.Stop();pending.Clear();};
-  root.Loaded+=async(_,_)=>{try{state=await Request(new(){["op"]="get"});SyncDisplays();loading=false;navigation.SelectedItem=navigation.MenuItems[0];flush.Start();int smoke=Array.IndexOf(args,"--smoke-output");if(smoke>=0&&smoke+1<args.Length)await RunSmokeTest(args[smoke+1]);else poll.Start();}catch(Exception ex){loading=false;Error(ex.Message);}};
+  root.Loaded+=async(_,_)=>{try{state=await Request(new(){["op"]="get"});versionLabel.Text="WirePulse "+(state["updates"]?["installed"]?.GetValue<string>()??"");SyncDisplays();loading=false;navigation.SelectedItem=navigation.MenuItems[0];flush.Start();int smoke=Array.IndexOf(args,"--smoke-output");if(smoke>=0&&smoke+1<args.Length)await RunSmokeTest(args[smoke+1]);else poll.Start();}catch(Exception ex){loading=false;Error(ex.Message);}};
  }
  static SolidColorBrush Brush(string hex){hex=hex.TrimStart('#');return new(Color.FromArgb(255,Convert.ToByte(hex[..2],16),Convert.ToByte(hex.Substring(2,2),16),Convert.ToByte(hex.Substring(4,2),16)));}
  static UIElement CategoryContent(string name){
@@ -89,6 +90,22 @@ sealed partial class SettingsWindow:Window {
  static void Row(StackPanel rows,UIElement child){if(rows.Children.Count>0)rows.Children.Add(new Border{Height=1,Background=Brush("#343434"),Margin=new Thickness(12,0,12,0)});rows.Children.Add(new Border{Padding=new Thickness(16,13,16,13),Child=child});}
  static Button Button(string label,Action action){var b=new Button{Content=L10n.Text(label)};b.Click+=(_,_)=>action();return b;}
  static void Toggle(StackPanel rows,string title,bool value,Action<bool> change){var toggle=new ToggleSwitch{Header=L10n.Text(title),IsOn=value,OnContent=L10n.Text("Activado"),OffContent=L10n.Text("Desactivado"),HorizontalAlignment=HorizontalAlignment.Stretch};toggle.Toggled+=(_,_)=>change(toggle.IsOn);Row(rows,toggle);}
+ static Button SidebarButton(string label,string asset,Action action){
+  var button=Button(label,action);
+  AutomationProperties.SetName(button,L10n.Text(label));
+  button.HorizontalAlignment=HorizontalAlignment.Stretch;
+  button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+  var row=new Grid{ColumnSpacing=8};
+  row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+  row.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});
+  var source=new Uri(System.IO.Path.Combine(AppContext.BaseDirectory,"Assets",$"support-{asset}.png"));
+  row.Children.Add(new Image{Width=16,Height=16,VerticalAlignment=VerticalAlignment.Center,Source=new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(source)});
+  var caption=Text(label);
+  Grid.SetColumn(caption,1);
+  row.Children.Add(caption);
+  button.Content=row;
+  return button;
+ }
  void PropertyToggle(StackPanel rows,string title,string key,bool value,bool global=false)=>Toggle(rows,title,value,v=>_=Apply(Command("property",key,JsonValue.Create(v),global)));
  void PropertyChoice(StackPanel rows,string title,string[] choices,string current,string key,bool global=false){var grid=new Grid{ColumnSpacing=16};grid.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});grid.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});var caption=Text(title);caption.VerticalAlignment=VerticalAlignment.Center;grid.Children.Add(caption);var picker=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=choices,SelectedItem=current,HorizontalAlignment=HorizontalAlignment.Stretch};Grid.SetColumn(picker,1);grid.Children.Add(picker);picker.SelectionChanged+=(_,_)=>{if(picker.SelectedItem is string value)_=Apply(Command("property",key,JsonValue.Create(value),global));};Row(rows,grid);}
  void Input(StackPanel rows,string title,string value,string key,bool secret=false){var stack=new StackPanel{Spacing=8};stack.Children.Add(Text(title));if(secret){var box=new PasswordBox{Password=value,PlaceholderText=L10n.Text("Token de Playback")};box.LostFocus+=(_,_)=>_=Apply(Command("property",key,JsonValue.Create(box.Password),true));stack.Children.Add(box);}else{var box=new TextBox{Text=value};box.LostFocus+=(_,_)=>_=Apply(Command("property",key,JsonValue.Create(box.Text),true));stack.Children.Add(box);}Row(rows,stack);}

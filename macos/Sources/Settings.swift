@@ -46,6 +46,16 @@ struct SettingsView:View {
  @State var languagePreference=L10n.preference
  @AppStorage("showSplashOnStartup") var showSplashOnStartup=false
  var groups:[String] {["Audio","Conexiones de terceros","Rendimiento","Inicio",danger]}
+ private func supportLabel(_ title:String,asset:String)->some View {
+  Label {
+   Text(L10n.text(title))
+  } icon: {
+   if let file=Bundle.main.url(forResource:"support-"+asset,withExtension:"png"),
+      let icon=NSImage(contentsOf:file){
+    Image(nsImage:icon).resizable().scaledToFit().frame(width:16,height:16)
+   }
+  }
+ }
  var body:some View{
   NavigationSplitView{
    List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(225)
@@ -53,13 +63,13 @@ struct SettingsView:View {
      VStack(alignment:.leading,spacing:8){
       if let credits=SupportCredits.current{
        Link(destination:credits.supportUrl){
-        Label(L10n.text("Apoyar en Ko-fi"),systemImage:"cup.and.saucer")
+        supportLabel("Apoyar en Ko-fi",asset:"kofi")
        }
       }
       Button{
        NotificationCenter.default.post(name:Notification.Name("WirePulse.reportBug"),object:nil)
       }label:{
-       Label(L10n.text("Reportar un error en GitHub"),systemImage:"ladybug")
+       supportLabel("Reportar un error en GitHub",asset:"github")
       }.buttonStyle(.plain)
      }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
       .background(.bar)
@@ -144,6 +154,12 @@ struct SettingsView:View {
      }
     }
    }.formStyle(.grouped).navigationTitle(L10n.text(selected))
+    .safeAreaInset(edge:.bottom,spacing:0){
+     Text(verbatim:"WirePulse "+UpdateManager.installed)
+      .font(.caption).foregroundStyle(.secondary)
+      .frame(maxWidth:.infinity,alignment:.trailing)
+      .padding(.horizontal,16).padding(.vertical,7).background(.bar)
+    }
     .alert(L10n.text(resetAction == complete ? "¿Restablecer WirePulse por completo?" : resetAction == all ? all : "Restablecer ajustes"),
            isPresented:Binding(get:{resetAction != nil},set:{if !$0 {resetAction=nil}}),presenting:resetAction) { action in
      Button(L10n.text(action == complete ? complete : "Restablecer"),role:action == complete ? .destructive : nil) {
