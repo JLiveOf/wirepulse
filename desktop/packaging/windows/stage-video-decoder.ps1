@@ -2,7 +2,7 @@ param([Parameter(Mandatory)][string]$PublishDir)
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $PSScriptRoot '../../obj/video-decoder'
 $version = '9.1'
-$download = "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-$version-essentials_build.zip"
+$download = "https://github.com/GyanD/codexffmpeg/releases/download/$version/ffmpeg-$version-essentials_build.zip"
 $expected = 'B9BBBB3ACECE000CBEEC994F856649354E52C773807841E78908374B24D658FD'
 New-Item -ItemType Directory -Force $root | Out-Null
 $archive = Join-Path $root "ffmpeg-$version.zip"

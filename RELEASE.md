@@ -1,4 +1,4 @@
-# WirePulse 5.2.11 Kaito
+# WirePulse 5.2.12 Kaito
 
 - Restrict HTML widget navigation, external resources and shared storage.
 - Enforce ZIP limits while extracting and reject linked assets.
