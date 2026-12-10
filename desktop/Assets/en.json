@@ -1,4 +1,6 @@
 {
+  "Objetos: {0:0} visibles de {1:0} · {2:0} fotos · {3:0} GIF · {4:0} vídeos · {5:0} widgets": "Objects: {0:0} visible of {1:0} · {2:0} photos · {3:0} GIFs · {4:0} videos · {5:0} widgets",
+  "Caché del proceso: {0:0.0} MiB de fotogramas GIF · {1:0.0} MiB estimados en texturas de imágenes": "Process cache: {0:0.0} MiB of GIF frames · {1:0.0} MiB estimated in image textures",
   "Estadísticas técnicas": "Technical statistics",
   "Refresco {0:0} Hz · Objetivo {1:0} FPS · Actualización {2:0} FPS · Dibujo {3:0} FPS": "Refresh {0:0} Hz · Target {1:0} FPS · Update {2:0} FPS · Draw {3:0} FPS",
   "CPU: actualización {0:0.00} ms · envío de dibujo {1:0.00} ms": "CPU: update {0:0.00} ms · draw submission {1:0.00} ms",

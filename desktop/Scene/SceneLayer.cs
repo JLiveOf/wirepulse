@@ -9,6 +9,14 @@ namespace WirePulse;
 public sealed class SceneLayer:Panel,IDisposable {
  readonly Settings settings;readonly Spectrum spectrum;readonly MediaService media;readonly Dictionary<string,SceneNode> nodes=[];readonly RenderStatistics stats=new();readonly Counter counter;double previous;bool suspended,splash;
  public RenderStatistics Statistics=>nodes.Values.Where(n=>n.IsVisible&&n.IsAnimatedVisualizer&&n.View!=null).Select(n=>n.View!.Statistics).Where(s=>s.Frames>0).OrderByDescending(s=>s.Frames).FirstOrDefault()??stats;
+ internal object ObjectStatistics=>new {
+  total=nodes.Count,
+  visible=nodes.Values.Count(n=>n.IsVisible&&n.Opacity>0),
+  stillImages=nodes.Values.Count(n=>n.IsStillImage),
+  gifs=nodes.Values.Count(n=>n.IsAnimatedImage),
+  videos=nodes.Values.Count(n=>n.IsVideo),
+  widgets=nodes.Values.Count(n=>n.IsWidget)
+ };
  public long VideoFrames=>nodes.Values.Sum(n=>n.VideoFrames);
  public string EngineStatus=>string.Join(" | ",nodes.Values.Where(n=>n.View!=null).Select(n=>n.View!.EngineStatus).Distinct());
  public SceneLayer(Settings settings,Spectrum spectrum,MediaService media){this.settings=settings;this.spectrum=spectrum;this.media=media;ClipToBounds=true;counter=new Counter(stats);Children.Add(counter);Refresh();}
@@ -31,6 +39,10 @@ public sealed class SceneLayer:Panel,IDisposable {
 }
 public sealed class SceneNode:Decorator,IDisposable {
  SceneItem item;MediaBackground? mediaBackground;CoverGradient? coverGradient;LyricsVisual? lyricsVisual;LyricsDisplay lyrics;readonly Settings root;readonly Settings proxy;readonly Spectrum spectrum;readonly MediaService media;ImageFrames? image;AssetVisual? asset;TextBlock? text;Size previousSize;Rect renderFrame;string kind="",assetPath="";Dictionary<string,System.Text.Json.Nodes.JsonNode?>? applied;string profile="",font="";double textTime,lyricsTime;bool suspended;readonly TranslateTransform textMove=new();readonly ScaleTransform textScale=new();int[] textCharacters=[];string textSource="";public bool IsAnimatedVisualizer=>kind is "orb" or "spectrum" or "mesh" or "stars" or "background";public WallpaperView? View{get;private set;} public long VideoFrames=>mediaBackground?.VideoFrames??0;
+ internal bool IsStillImage=>image is {Animated:false};
+ internal bool IsAnimatedImage=>image is {Animated:true};
+ internal bool IsVideo=>kind=="media"&&mediaBackground?.IsVideo==true;
+ internal bool IsWidget=>kind=="widget";
  public SceneNode(SceneItem item,Settings root,Spectrum spectrum,MediaService media){this.item=item;this.root=root;this.spectrum=spectrum;this.media=media;proxy=root.Preview();proxy.Scene=null;ClipToBounds=true;Update(item);}
  public void Update(SceneItem next){
   item=next;ClipToBounds=next.Kind!="orb";
@@ -76,19 +88,21 @@ public sealed class SceneNode:Decorator,IDisposable {
 }
 public sealed class AssetVisual:Control,IDisposable {
  readonly ImageFrames? image;readonly HtmlWidget? widget;
+ int invalidationPending;
  double imageOpacity=1;
  public double ImageOpacity { get=>imageOpacity; set{if(imageOpacity!=value){imageOpacity=value;InvalidateVisual();}} }
  public AssetVisual(ImageFrames image){this.image=image;image.FrameReady+=FrameReady;}
- void FrameReady()=>Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual);
- public AssetVisual(string path,Spectrum spectrum,MediaService? media=null){widget=new HtmlWidget(path,spectrum,media);widget.Changed+=()=>Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual);}
- protected override Size ArrangeOverride(Size size){
-  double scaling=TopLevel.GetTopLevel(this)?.RenderScaling??1;
-  image?.SetDisplaySize(size.Width*scaling,size.Height*scaling);
-  return size;
+ void FrameReady(){
+  if(Interlocked.Exchange(ref invalidationPending,1)!=0)return;
+  Avalonia.Threading.Dispatcher.UIThread.Post(()=>{
+   Interlocked.Exchange(ref invalidationPending,0);
+   InvalidateVisual();
+  },Avalonia.Threading.DispatcherPriority.Render);
  }
+ public AssetVisual(string path,Spectrum spectrum,MediaService? media=null){widget=new HtmlWidget(path,spectrum,media);widget.Changed+=()=>Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual);}
  public void Pause(bool value){widget?.Tick(value);}
  public void Advance(double dt,bool paused){image?.Update(dt,paused);widget?.Resize(Bounds.Size);widget?.Tick(paused);}
  public override void Render(DrawingContext c){if(image!=null)c.Custom(new ImageOperation(image,new Rect(Bounds.Size),ImageOpacity));else if(widget?.Image is{} frame)c.DrawImage(frame,new Rect(frame.Size),new Rect(Bounds.Size));else{c.DrawRectangle(new SolidColorBrush(Color.Parse("#88262b35")),null,new Rect(Bounds.Size));var label=new FormattedText(widget?.Status??"Cargando…",System.Globalization.CultureInfo.CurrentCulture,FlowDirection.LeftToRight,Typeface.Default,14,Brushes.White);c.DrawText(label,new Point(8,8));}}
  public void Dispose(){if(image!=null)image.FrameReady-=FrameReady;widget?.Dispose();}
- sealed class ImageOperation(ImageFrames image,Rect bounds,double opacity):ICustomDrawOperation {public Rect Bounds=>bounds;public bool HitTest(Point p)=>false;public bool Equals(ICustomDrawOperation? o)=>false;public void Dispose(){}public void Render(ImmediateDrawingContext c){var feature=c.TryGetFeature<ISkiaSharpApiLeaseFeature>();if(feature==null)return;using var lease=feature.Lease();using var paint=new SkiaSharp.SKPaint{Color=SkiaSharp.SKColors.White.WithAlpha((byte)Math.Round(Math.Clamp(opacity,0,1)*255))};image.Draw(lease.SkCanvas,new(0,0,(float)bounds.Width,(float)bounds.Height),paint:paint);}}
+ sealed class ImageOperation(ImageFrames image,Rect bounds,double opacity):ICustomDrawOperation {public Rect Bounds=>bounds;public bool HitTest(Point p)=>false;public bool Equals(ICustomDrawOperation? o)=>false;public void Dispose(){}public void Render(ImmediateDrawingContext c){var feature=c.TryGetFeature<ISkiaSharpApiLeaseFeature>();if(feature==null)return;using var lease=feature.Lease();using var paint=new SkiaSharp.SKPaint{Color=SkiaSharp.SKColors.White.WithAlpha((byte)Math.Round(Math.Clamp(opacity,0,1)*255))};image.Draw(lease.SkCanvas,new(0,0,(float)bounds.Width,(float)bounds.Height),paint:paint,context:lease.GrContext);}}
 }

@@ -8,7 +8,7 @@ namespace WirePulse;
 
 /// Media is independent of visualization geometry: selecting a draw engine never removes the background.
 public sealed class BackdropMedia:Panel,IDisposable {
- readonly Settings? settings;ImageFrames? image;ImageLayer? imageLayer;IDisposable? video;Action<double,bool>? advanceVideo;string source="";double previous;bool suspended;Func<string>? videoStatus;Func<long>? videoFrames;public long VideoFrames=>videoFrames?.Invoke()??0;string status="Sin archivo de fondo";public string Status=>videoStatus?.Invoke()??status;public bool Animated=>image?.Animated==true||video!=null;
+ readonly Settings? settings;ImageFrames? image;ImageLayer? imageLayer;IDisposable? video;Action<double,bool>? advanceVideo;string source="";double previous;bool suspended;Func<string>? videoStatus;Func<long>? videoFrames;internal bool HasVideo=>video!=null;public long VideoFrames=>videoFrames?.Invoke()??0;string status="Sin archivo de fondo";public string Status=>videoStatus?.Invoke()??status;public bool Animated=>image?.Animated==true||video!=null;
  public BackdropMedia(Settings settings,bool enabled=true){this.settings=settings;ClipToBounds=true;if(enabled)Refresh();}
  public BackdropMedia(){ClipToBounds=true;}
  public static bool IsVideo(string path)=>new[]{".mp4",".m4v",".mov",".wmv",".avi",".webm",".mkv"}.Contains(Path.GetExtension(path).ToLowerInvariant());

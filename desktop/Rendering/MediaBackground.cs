@@ -14,6 +14,7 @@ internal sealed class MediaBackground : Panel, IDisposable
     bool disposed;
     SceneItem? currentItem;
     double pulse, intensity;
+    internal bool IsVideo=>media.HasVideo;
     public long VideoFrames => media.VideoFrames;
     public MediaBackground(bool systemWallpaper = false)
     {

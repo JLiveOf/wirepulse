@@ -48,6 +48,7 @@ public sealed class WallpaperView : Panel, IDisposable
             return RenderEngines.Skia;
         }
     }
+    internal object? ObjectStatistics => sceneLayer?.ObjectStatistics;
     public Settings Configuration => settings; public long Frames => Statistics.Frames; public RenderStatistics Statistics {
         get {
             if(sceneLayer!=null)return sceneLayer.Statistics;

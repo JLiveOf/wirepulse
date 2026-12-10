@@ -199,10 +199,14 @@ sealed partial class SettingsWindow:Window {
   string suspended=display["suspended"]?.GetValue<string>()??"";
   string cadence=L10n.Text("Refresco {0:0} Hz · Objetivo {1:0} FPS · Actualización {2:0} FPS · Dibujo {3:0} FPS");
   string costs=L10n.Text("CPU: actualización {0:0.00} ms · envío de dibujo {1:0.00} ms");
+  string objects=L10n.Text("Objetos: {0:0} visibles de {1:0} · {2:0} fotos · {3:0} GIF · {4:0} vídeos · {5:0} widgets");
+  var counts=display["objects"] as JsonObject;
+  int Count(string key)=>counts?[key]?.GetValue<int>()??0;
   string native=L10n.Text("D3D11: {0:0} solicitudes · {1:0} ejecuciones · {2:0} sin textura libre");
   return string.Join("\n",new[]{
    display["name"]?.GetValue<string>()??"",
    string.Format(cadence,Number("refreshHz"),Number("target"),Number("scheduledFps"),Number("fps")),
+   counts!=null?string.Format(objects,Count("visible"),Count("total"),Count("stillImages"),Count("gifs"),Count("videos"),Count("widgets")):"",
    string.Format(costs,Number("updateCpuMs"),Number("drawMs")),
    Number("nativeRequests")>0?string.Format(native,Number("nativeRequests"),Number("nativeAttempts"),Number("nativeTextureMisses")):"",
    display["backend"]?.GetValue<string>()??"",
@@ -241,5 +245,8 @@ sealed partial class SettingsWindow:Window {
   bar.Opacity=fresh?.85:.2;
  }
 
- void UpdateLive(){if(updateStatus!=null)updateStatus.Text=L10n.Text(state["updates"]?["status"]?.GetValue<string>()??"");if(audioStatus!=null)audioStatus.Text=L10n.Text(state["audio"]?.GetValue<string>()??"Conectando audio");int rate=state["sampleRate"]?.GetValue<int>()??0,fft=state["fft"]?.GetValue<int>()??0;if(fftStatus!=null)fftStatus.Text=L10n.Text($"64 bandas · FFT {fft} · {(fft>0?rate/(double)fft:0):0.00} Hz/bin · análisis 0–{rate/2:N0} Hz");if(audioButton!=null)audioButton.Content=L10n.Text(state["audioRunning"]?.GetValue<bool>()==true?"Detener captura":"Activar audio del sistema");var bands=state["bands"]?.AsArray();bool fresh=(state["age"]?.GetValue<double>()??99)<.4&&state["audioRunning"]?.GetValue<bool>()==true;UpdateMeterReader();if(audioStatus!=null&&meterReader==null)for(int i=0;i<64;i++)PaintMeter(i,bands!=null&&i<bands.Count?bands[i]?.GetValue<double>()??0:0,fresh);if(tempo!=null){double bpm=state["bpm"]?.GetValue<double>()??0;tempo.Text=L10n.Text(bpm>0?$"{bpm:0} BPM":state["estimateBpm"]?.GetValue<bool>()==false?"Estimación de BPM desactivada":"Esperando un ritmo estable");}if(mediaStatus!=null)mediaStatus.Text=L10n.Text(state["media"]?.GetValue<string>()??"");if(performance!=null)performance.Text=string.Join("\n",state["performance"]?.AsArray().OfType<JsonObject>().Select(DisplayStatistics)??[]);}
+ void UpdateLive(){if(updateStatus!=null)updateStatus.Text=L10n.Text(state["updates"]?["status"]?.GetValue<string>()??"");if(audioStatus!=null)audioStatus.Text=L10n.Text(state["audio"]?.GetValue<string>()??"Conectando audio");int rate=state["sampleRate"]?.GetValue<int>()??0,fft=state["fft"]?.GetValue<int>()??0;if(fftStatus!=null)fftStatus.Text=L10n.Text($"64 bandas · FFT {fft} · {(fft>0?rate/(double)fft:0):0.00} Hz/bin · análisis 0–{rate/2:N0} Hz");if(audioButton!=null)audioButton.Content=L10n.Text(state["audioRunning"]?.GetValue<bool>()==true?"Detener captura":"Activar audio del sistema");var bands=state["bands"]?.AsArray();bool fresh=(state["age"]?.GetValue<double>()??99)<.4&&state["audioRunning"]?.GetValue<bool>()==true;UpdateMeterReader();if(audioStatus!=null&&meterReader==null)for(int i=0;i<64;i++)PaintMeter(i,bands!=null&&i<bands.Count?bands[i]?.GetValue<double>()??0:0,fresh);if(tempo!=null){double bpm=state["bpm"]?.GetValue<double>()??0;tempo.Text=L10n.Text(bpm>0?$"{bpm:0} BPM":state["estimateBpm"]?.GetValue<bool>()==false?"Estimación de BPM desactivada":"Esperando un ritmo estable");}if(mediaStatus!=null)mediaStatus.Text=L10n.Text(state["media"]?.GetValue<string>()??"");if(performance!=null)performance.Text=string.Join("\n",state["performance"]?.AsArray().OfType<JsonObject>().Select(DisplayStatistics)??[])+
+   "\n"+string.Format(L10n.Text("Caché del proceso: {0:0.0} MiB de fotogramas GIF · {1:0.0} MiB estimados en texturas de imágenes"),
+     (state["cachedGifBytes"]?.GetValue<double>()??0)/1048576,
+     (state["retainedImageTextureBudgetBytes"]?.GetValue<double>()??0)/1048576);}
 }
