@@ -1,7 +1,5 @@
 name: Linux native UI hotfix validation
 on:
-  push:
-    branches: [linux-hotfix]
   workflow_dispatch:
 permissions:
   contents: read

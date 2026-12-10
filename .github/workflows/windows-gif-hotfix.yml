@@ -1,7 +1,5 @@
 name: Publish Windows GIF hotfix
 on:
-  push:
-    branches: [hotfix/windows-5.2.5-gif]
   workflow_dispatch:
 permissions:
   contents: read

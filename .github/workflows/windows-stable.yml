@@ -1,7 +1,5 @@
 name: Publish Windows stable
 on:
-  push:
-    branches: [windows-stable]
   workflow_dispatch:
 permissions:
   contents: write

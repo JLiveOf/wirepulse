@@ -1,7 +1,5 @@
 name: Publish macOS hotfix
 on:
-  push:
-    branches: [hotfix/macos-5.2.5-airplay]
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,8 +1,5 @@
 name: Publish Windows beta
 on:
-  create:
-  push:
-    branches: [windows-beta]
   workflow_dispatch:
 permissions:
   contents: write

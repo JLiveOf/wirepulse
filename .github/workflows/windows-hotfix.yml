@@ -1,7 +1,5 @@
 name: Windows hotfix validation
 on:
-  push:
-    branches: [windows-hotfix]
   workflow_dispatch:
 permissions:
   contents: read

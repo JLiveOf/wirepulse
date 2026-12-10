@@ -1,8 +1,6 @@
 name: Validate macOS port
 on:
   workflow_dispatch:
-  push:
-    branches: [port/kaito-beta9-macos]
 permissions:
   contents: read
 jobs:
