@@ -10,6 +10,8 @@ final class SceneEditorModel: ObservableObject {
   @Published var snap: Bool
   @Published var inspector = true
   @Published var tutorial = false
+  var tutorialSession=false
+  func canAdd(_ kind:String)->Bool{!tutorialSession || kind=="orb"}
   private var tutorialOrbs = Set<String>()
   var tutorialOrb:SceneItem?{document.items.last{tutorialOrbs.contains($0.id)}}
   var tutorialHasOrb:Bool{tutorialOrb != nil}
@@ -117,6 +119,7 @@ final class SceneEditorModel: ObservableObject {
     }
   }
   func add(_ kind: String) {
+    guard canAdd(kind) else{return}
     if kind == "background", let background = document.items.first(where: { $0.isBackground }) {
       selected = background.id
       return
@@ -596,7 +599,7 @@ struct EditorChrome: View {
         Spacer()
         HStack {
           Menu(L10n.text("＋ Añadir")) {
-            ForEach(SceneDocument.addableKinds, id: \.0) { kind in Button(L10n.text(kind.1)) { model.add(kind.0) } }
+            ForEach(SceneDocument.addableKinds, id: \.0) { kind in Button(L10n.text(kind.1)) { model.add(kind.0) }.disabled(!model.canAdd(kind.0)) }
           }.fixedSize(horizontal:true,vertical:false)
           Button(L10n.text("↶")) { model.history(true) }
           Button(L10n.text("↷")) { model.history(false) }
@@ -856,6 +859,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
     delegate=self
     model.window = self
+    model.tutorialSession = tutorial
     model.tutorial = tutorial
     isReleasedWhenClosed = false
     level = .floating

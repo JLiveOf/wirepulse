@@ -10,6 +10,7 @@ namespace WirePulse;
 public sealed partial class EditorWindow {
  internal const string TutorialAdd="Abre «Añadir» en la barra inferior y elige «Orbe».";
  readonly bool tutorialActive;
+ bool CanAddInSession(string kind)=>!tutorialActive||kind=="orb";
  readonly HashSet<string> tutorialOrbIds=[];
  Action? tutorialChanged;
  SceneItem? TutorialOrb=>Document.Items.LastOrDefault(item=>tutorialOrbIds.Contains(item.Id));
@@ -102,8 +103,10 @@ public sealed partial class EditorWindow {
    case "editor-front":case "editor-back":if(item!=null){Checkpoint();Document.Items.Remove(item);if(op=="editor-front")Document.Items.Add(item);else Document.Items.Insert(0,item);Changed(true);}break;
    case "editor-snap":canvas.Snapping=request["value"]!.GetValue<bool>();draft.EditorSnap=canvas.Snapping;canvas.InvalidateVisual();break;
    case "editor-add":{
-    if(SelectExistingBackground(request["kind"]!.GetValue<string>()))break;
-    if(Document.Items.Count>=256)throw new InvalidOperationException("El diseño admite como máximo 256 objetos");string kind=request["kind"]!.GetValue<string>();if(!AvailableKinds().ContainsKey(kind))throw new ArgumentException("Tipo desconocido");
+    string kind=request["kind"]!.GetValue<string>();
+    if(!CanAddInSession(kind))throw new InvalidOperationException(L10n.Text("Durante el tutorial solo puedes añadir un orbe."));
+    if(SelectExistingBackground(kind))break;
+    if(Document.Items.Count>=256)throw new InvalidOperationException("El diseño admite como máximo 256 objetos");if(!AvailableKinds().ContainsKey(kind))throw new ArgumentException("Tipo desconocido");
     string? asset=request["asset"]?.GetValue<string>();if(kind is "image" or "widget"&&asset==null)throw new ArgumentException("Elige un archivo");
     var added=SceneDocument.New(kind,canvas.Bounds.Size,draft);if(asset!=null){added.Asset=asset;added.Name=Path.GetFileNameWithoutExtension(asset);if(kind=="image"){using var image=new ImageFrames(asset);added.Height=Math.Min(1,added.Width*canvas.Bounds.Width*image.Height/image.Width/canvas.Bounds.Height);added.Width=added.Height*canvas.Bounds.Height*image.Width/image.Height/canvas.Bounds.Width;}}
     Checkpoint();if(added.IsBackground)Document.Items.Insert(0,added);else Document.Items.Add(added);canvas.SelectedId=added.Id;TrackTutorialOrb(added);Changed(true);Inspector();break;

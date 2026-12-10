@@ -1,5 +1,6 @@
-# WirePulse 5.2.13 Kaito
+# WirePulse 5.2.14 Kaito
 
+- Leave only Orb enabled in the Add menu during the tutorial.
 - Verify native GTK onboarding and editor sliders on Cinnamon, and keep sliders visible when the fallback editor is used.
 - Restrict HTML widget navigation, external resources and shared storage.
 - Enforce ZIP limits while extracting and reject linked assets.
