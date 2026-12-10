@@ -24,7 +24,16 @@ SetupIconFile=..\..\Assets\WirePulse.ico
 UninstallDisplayIcon={app}\WirePulse.exe
 Compression=lzma2/normal
 SolidCompression=yes
+#if Ver >= EncodeVer(6, 7, 0)
+WizardStyle=modern dark polar
+WizardBackColor=#101c2c
+WizardBackImageFile=WizardBackground.png
+WizardBackImageOpacity=168
+WizardImageFile=
+WizardSmallImageFile=
+#else
 WizardStyle=modern
+#endif
 CloseApplications=yes
 RestartApplications=no
 ChangesAssociations=yes
