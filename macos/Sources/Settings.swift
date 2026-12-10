@@ -2,6 +2,32 @@ import AppKit
 import SwiftUI
 import ServiceManagement
 
+private struct SupportCredits:Decodable {
+ let supportUrl:URL
+ let supporters:[String]
+ let supportersUrl:URL?
+ private struct SupportersResponse:Decodable{let supporters:[String]}
+
+ func readSupporters() async -> [String] {
+  guard let url=supportersUrl,url.scheme=="https" else{return supporters}
+  do{
+   let (bytes,response)=try await URLSession.shared.bytes(for:URLRequest(url:url,timeoutInterval:4))
+   guard let http=response as? HTTPURLResponse,http.statusCode==200,http.url==url else{return supporters}
+   var data=Data()
+   for try await byte in bytes{
+    guard data.count<65_536 else{return supporters}
+    data.append(byte)
+   }
+   return Array(try JSONDecoder().decode(SupportersResponse.self,from:data).supporters
+    .filter{!$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && $0.utf16.count<=80}.prefix(500))
+  }catch{return supporters}
+ }
+ static let current:Self?={
+  guard let file=Bundle.main.url(forResource:"supporters",withExtension:"json"),let data=try? Data(contentsOf:file) else{return nil}
+  return try? JSONDecoder().decode(Self.self,from:data)
+ }()
+}
+
 struct SettingsView:View {
  @ObservedObject var config:Configuration;@ObservedObject var audio:SystemAudio;@ObservedObject var media:NowPlaying
  @ObservedObject var startup:StartupManager
@@ -11,6 +37,8 @@ struct SettingsView:View {
  @AppStorage("lrclibAppID") private var lrclibAppID=""
  @State var selected="Audio"
  @State private var resetAction: String?
+ @State private var supportersExpanded=false
+ @State private var publicSupporters:[String]?
  private let danger = "Zona de peligro"
  private let all = "Restablecer todos los ajustes"
  private let complete = "Restablecimiento completo"
@@ -89,6 +117,20 @@ struct SettingsView:View {
        Button(L10n.text("Reportar un error en GitHub")) {
         NotificationCenter.default.post(name:Notification.Name("WirePulse.reportBug"),object:nil)
        }
+      }
+     }
+    }
+    if selected=="Inicio",let credits=SupportCredits.current{
+     Section(L10n.text("Apoyo")){
+      Link(L10n.text("Apoyar en Ko-fi"),destination:credits.supportUrl)
+      DisclosureGroup(L10n.text("Quiénes han apoyado en Ko-fi"),isExpanded:$supportersExpanded){
+       let names=publicSupporters ?? credits.supporters
+       if names.isEmpty{Text(L10n.text("Aún no hay agradecimientos públicos.")).foregroundStyle(.secondary)}
+       else{ForEach(names.indices,id:\.self){index in Text(verbatim:names[index])}}
+      }.task(id:supportersExpanded){
+       guard supportersExpanded else{return}
+       let names=await credits.readSupporters()
+       if !Task.isCancelled{publicSupporters=names}
       }
      }
     }

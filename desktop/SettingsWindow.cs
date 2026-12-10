@@ -82,6 +82,20 @@ public sealed class SettingsWindow : Window
             var report=new Button{Content=L10n.Text("Reportar un error en GitHub")};
             report.Click+=(_,_)=>{try{((App?)Application.Current)?.OpenBugReport();}catch(Exception error){Label(error.Message);}};
             content.Children.Add(report);
+            Label("Apoyo");
+            var support=new Button{Content=L10n.Text("Apoyar en Ko-fi")};
+            support.Click+=(_,_)=>{try{SupportCredits.Current.Open();}catch(Exception error){Label(error.Message);}};
+            content.Children.Add(support);
+            var list=new TextBlock{TextWrapping=TextWrapping.Wrap};
+            void ShowSupporters(string[] names) =>
+                list.Text=names.Length==0?L10n.Text("Aún no hay agradecimientos públicos."):string.Join("\n",names);
+            ShowSupporters(SupportCredits.Current.Supporters);
+            var credits=new Expander{Header=L10n.Text("Quiénes han apoyado en Ko-fi"),Content=list};
+            credits.PropertyChanged+=async (_,change)=>{
+                if(change.Property==Expander.IsExpandedProperty&&credits.IsExpanded)
+                    ShowSupporters(await SupportCredits.Current.ReadSupportersAsync());
+            };
+            content.Children.Add(credits);
         }
         if(group is "Orbe" or "Espectro" or "Tarjeta" or "Reloj" or "Fondo animado"){var open=new Button{Content=L10n.Text("Mover, redimensionar o añadir objetos…")};open.Click+=(_,_)=>edit?.Invoke(target,target.Scene?.Items.FirstOrDefault(i=>i.Kind==(group switch{"Orbe"=>"orb","Espectro"=>"spectrum","Tarjeta"=>"card","Reloj"=>"clock",_=>"background"}))?.Id);content.Children.Add(open);}
 

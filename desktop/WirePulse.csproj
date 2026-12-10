@@ -5,7 +5,7 @@
   <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   <ApplicationIcon>Assets/WirePulse.ico</ApplicationIcon><AssemblyName>WirePulse</AssemblyName><Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION').Trim())</Version><AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
  </PropertyGroup>
- <ItemGroup><EmbeddedResource Include="Assets/en.json;Assets/default-scene.json"/></ItemGroup>
+ <ItemGroup><EmbeddedResource Include="Assets/en.json;Assets/default-scene.json;Assets/supporters.json"/></ItemGroup>
  <ItemGroup>
   <PackageReference Include="Avalonia" Version="12.1.6"/><PackageReference Include="Avalonia.Desktop" Version="12.1.6"/>
   <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6"/><PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6"/><PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.1.6"/>

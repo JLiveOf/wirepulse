@@ -305,7 +305,24 @@ class Companion:
    button.get_style_context().add_class('destructive-action')
    self.pack(danger,button)
   else:self.pack(self.page,self.button('Restablecer ajustes',lambda:confirm_reset(group)))
-  if group=='Inicio':self.pack(self.page,self.button('Reportar un error en GitHub',lambda:self.command('report-bug')))
+  if group=='Inicio':
+   self.pack(self.page,self.button('Reportar un error en GitHub',lambda:self.command('report-bug')))
+   support=self.section(self.page,'Apoyo')
+   self.pack(support,self.button('Apoyar en Ko-fi',lambda:self.command('support-ko-fi')))
+   credits=Gtk.Expander(label=self.t('Quiénes han apoyado en Ko-fi'))
+   listing=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5)
+   def show_supporters(result):
+    self.clear(listing)
+    names=result.get('supporters',[])
+    for name in names:
+     entry=Gtk.Label(label=name,xalign=0);entry.set_line_wrap(True);self.pack(listing,entry)
+    if not names:self.pack(listing,self.label('Aún no hay agradecimientos públicos.',dim=True))
+    listing.show_all()
+   def refresh_supporters(expander,_):
+    if expander.get_expanded():self.rpc('refresh-supporters',show_supporters)
+   show_supporters(self.state)
+   credits.connect('notify::expanded',refresh_supporters)
+   credits.add(listing);self.pack(support,credits)
   self.loading=False;self.page.show_all()
  def setting_control(self,box,spec,target):
   self.covered.add(spec['key']);key=spec['key'];value=target.get('values',{}).get(key,spec.get('value',0));kind=spec['kind'];title=spec['title']

@@ -26,7 +26,9 @@ internal sealed class LinuxSettingsHost(Func<JsonObject,JsonNode> handle,Func<Ta
       if(request["desktop"]?.GetValue<bool>()==true)request["asset"]=await DesktopWallpaper.ImportAsync();
       else if(request["path"] is JsonValue mediaPath)request["asset"]=await AssetStore.ImportMediaAsync(mediaPath.GetValue<string>());
     }if(op is "editor-add" or "editor-texture" && request["path"] is JsonValue path){request["asset"]=await Task.Run(()=>AssetStore.Import(path.GetValue<string>(),request["kind"]?.GetValue<string>()=="widget"));}
-    reply=request["op"]?.GetValue<string>()=="reset-complete"&&reset!=null
+    reply=request["op"]?.GetValue<string>()=="refresh-supporters"
+     ? JsonSerializer.SerializeToNode(new {supporters=await SupportCredits.Current.ReadSupportersAsync()})!
+     : request["op"]?.GetValue<string>()=="reset-complete"&&reset!=null
      ? await Dispatcher.UIThread.InvokeAsync(reset)
      : await Dispatcher.UIThread.InvokeAsync(()=>handle(request));
    }catch(Exception e){reply=new JsonObject{["error"]=e.Message};}await writer.WriteLineAsync(reply.ToJsonString());

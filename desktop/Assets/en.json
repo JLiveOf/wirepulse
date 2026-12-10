@@ -1,4 +1,8 @@
 {
+  "Apoyo": "Support",
+  "Apoyar en Ko-fi": "Support on Ko-fi",
+  "Quiénes han apoyado en Ko-fi": "Ko-fi supporters",
+  "Aún no hay agradecimientos públicos.": "There are no public acknowledgements yet.",
   "Mejoras de seguridad": "Security improvements",
   "Refuerza el aislamiento de widgets, la importación de diseños y la protección del token de Cider.": "Strengthens widget isolation, layout imports, and Cider token protection.",
   "El espectro de audio sigue el refresco de pantalla y los ajustes de Windows usan transiciones nativas.": "The audio meter follows the display refresh rate and Windows settings use native transitions.",

@@ -136,7 +136,25 @@ sealed partial class SettingsWindow:Window {
    destructive.Resources["ButtonBackgroundPressed"]=Brush("#8E1D2A");
    Row(danger,destructive);
   }else content.Children.Add(Button("Restablecer ajustes",()=>_=Reset(group)));
-  if(group=="Inicio")content.Children.Add(Button("Reportar un error en GitHub",()=>_=Apply(Command("report-bug"))));
+  if(group=="Inicio"){
+   content.Children.Add(Button("Reportar un error en GitHub",()=>_=Apply(Command("report-bug"))));
+   var support=Section("Apoyo");
+   Row(support,Button("Apoyar en Ko-fi",()=>_=Apply(Command("support-ko-fi"))));
+   var list=new StackPanel{Spacing=5};
+   void ShowSupporters(JsonArray? names){
+    list.Children.Clear();
+    if(names is {Count:>0}){
+     foreach(var name in names)list.Children.Add(Text(name?.GetValue<string>()??"",localize:false));
+    }else list.Children.Add(Text("Aún no hay agradecimientos públicos.",true));
+   }
+   ShowSupporters(state["supporters"]?.AsArray());
+   var credits=new Expander{Header=L10n.Text("Quiénes han apoyado en Ko-fi"),Content=list};
+   credits.Expanding+=async (_,_)=>{
+    try{ShowSupporters((await Request(Command("refresh-supporters")))["supporters"]?.AsArray());}
+    catch(Exception ex){System.Diagnostics.Trace.WriteLine(ex);}
+   };
+   Row(support,credits);
+  }
   UpdateLive();
  }
  void Audio(){var rows=Section("Audio del sistema");Toggle(rows,"Centrar la escucha en la app de música",state["focusMusicAudio"]?.GetValue<bool>()==true,v=>_=Apply(Command("property","FocusMusicAudio",JsonValue.Create(v),true)));audioStatus=Text("");fftStatus=Text("",true);tempo=Text("",true);Row(rows,audioStatus);Row(rows,fftStatus);Row(rows,tempo);Row(rows,Text("Analiza el sonido que reproducen las aplicaciones, en memoria. No usa el micrófono ni guarda grabaciones.",true));var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10};audioButton=Button("Detener captura",()=>_=Apply(Command("audio")));actions.Children.Add(audioButton);actions.Children.Add(Button("Ajustes de audio",()=>OpenUri("ms-settings:sound")));Row(rows,actions);var meter=new Grid{Height=54,ColumnSpacing=2};AutomationProperties.SetName(meter,"Nivel del audio capturado");for(int i=0;i<64;i++){meter.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});meters[i]=new Rectangle{Fill=Brush("#1598FF"),Height=54,VerticalAlignment=VerticalAlignment.Bottom,RenderTransformOrigin=new Windows.Foundation.Point(.5,1),RenderTransform=new ScaleTransform{ScaleY=2.0/54}};Grid.SetColumn(meters[i],i);meter.Children.Add(meters[i]);}meter.Loaded+=(_,_)=>{CompositionTarget.Rendering-=RenderMeters;CompositionTarget.Rendering+=RenderMeters;};meter.Unloaded+=(_,_)=>{if(ReferenceEquals(activeMeter,meter)){CompositionTarget.Rendering-=RenderMeters;activeMeter=null;}};activeMeter=meter;Row(rows,meter);}
