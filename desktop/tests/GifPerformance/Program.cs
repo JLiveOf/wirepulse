@@ -9,7 +9,7 @@ for(int loop=0;loop<3;loop++)for(int i=0;i<count;i++){
  for(int y=0;y<360;y++)for(int x=0;x<640;x++){var a=legacy.GetPixel(x,y);var b=actual.GetPixel(x,y);if(a!=b)throw new Exception($"GIF differs loop={loop} frame={i} at {x},{y}: {a} != {b}");}
 }
 if(frames.CacheHits==0)throw new Exception("Animation did not reuse cached frames");Console.WriteLine($"PASS {count*3} full GIF frame comparisons; old decode {oldMs:F1} ms; new decode {frames.DecodeMilliseconds:F1} ms; decoded={frames.DecodedFrames}; cache hits={frames.CacheHits}");
-using var asyncFrames=new ImageFrames(fixture,asynchronous:true);var watch=Stopwatch.StartNew();for(int i=0;i<200;i++)asyncFrames.Update(.04,false);watch.Stop();if(watch.Elapsed.TotalMilliseconds>100)throw new Exception("UI update blocked on animated decoding");await Task.Delay(300);using var output=new SKBitmap(640,360);using var draw=new SKCanvas(output);asyncFrames.Draw(draw,new(0,0,640,360));if(asyncFrames.DecodedFrames==0)throw new Exception("Background decoder did not complete");Console.WriteLine($"PASS asynchronous UI submission: {watch.Elapsed.TotalMilliseconds:F2} ms for 200 updates; pause, resume and disposal bounded");
+using var asyncFrames=new ImageFrames(fixture,asynchronous:true);var watch=Stopwatch.StartNew();for(int i=0;i<200;i++)asyncFrames.Update(.04,false);watch.Stop();if(watch.Elapsed.TotalMilliseconds>100)throw new Exception("UI update blocked on animated decoding");await Task.Delay(300);using var output=new SKBitmap(640,360);using var draw=new SKCanvas(output);asyncFrames.Draw(draw,new(0,0,640,360));if(asyncFrames.DecodedFrames+asyncFrames.CacheHits==0)throw new Exception("Background decoder did not complete");Console.WriteLine($"PASS asynchronous UI submission: {watch.Elapsed.TotalMilliseconds:F2} ms for 200 updates; pause, resume and disposal bounded");
 
 // Invalid timestamps must not poison the animation clock or prevent later valid frames.
 using var timing=new ImageFrames(fixture);using var timingBitmap=new SKBitmap(640,360);using var timingCanvas=new SKCanvas(timingBitmap);
@@ -35,7 +35,31 @@ try{
  using var expectedBitmap=new SKBitmap(640,360);using(var expectedCanvas=new SKCanvas(expectedBitmap))expected.Draw(expectedCanvas,new(0,0,640,360));
  bool AtExpectedFrame(ImageFrames animation){using var bitmap=new SKBitmap(640,360);using(var target=new SKCanvas(bitmap))animation.Draw(target,new(0,0,640,360));return expectedBitmap.Bytes.AsSpan().SequenceEqual(bitmap.Bytes);}
  var deadline=Stopwatch.StartNew();
- while(animations.Any(x=>x.DecodedFrames<2 || !AtExpectedFrame(x)) && deadline.Elapsed<TimeSpan.FromSeconds(2))await Task.Delay(20);
- if(animations.Any(x=>x.DecodedFrames<2 || !AtExpectedFrame(x)))throw new Exception("Some of the 15 concurrent GIFs stalled or lost normal playback timing");
+ while(animations.Any(x=>x.DecodedFrames+x.CacheHits<2 || !AtExpectedFrame(x)) && deadline.Elapsed<TimeSpan.FromSeconds(2))await Task.Delay(20);
+ if(animations.Any(x=>x.DecodedFrames+x.CacheHits<2 || !AtExpectedFrame(x)))throw new Exception("Some of the 15 concurrent GIFs stalled or lost normal playback timing");
  Console.WriteLine($"PASS {simultaneousGifs} GIFs at {framesPerSecond} FPS for {seconds} s: each advanced at normal playback speed");
 }finally{foreach(var animation in animations)animation.Dispose();}
+
+using var sharedA = new ImageFrames(fixture);
+using var sharedB = new ImageFrames(fixture);
+sharedA.Update(.04, false);
+sharedB.Update(.08, false);
+using var sharedBitmap = new SKBitmap(640, 360);
+using var sharedCanvas = new SKCanvas(sharedBitmap);
+void ExpectSharedFrame(ImageFrames cursor, int expected)
+{
+ codec.GetPixels(legacy.Info, legacy.GetPixels(), new SKCodecOptions(expected));
+ sharedCanvas.Clear(SKColors.Transparent);
+ cursor.Draw(sharedCanvas, new(0,0,640,360));
+ for(int y=0;y<360;y++)for(int x=0;x<640;x++)
+  if (legacy.GetPixel(x,y)!=sharedBitmap.GetPixel(x,y)) throw new Exception($"GIF cursor lost its own frame {expected}");
+}
+ExpectSharedFrame(sharedA, 1);
+ExpectSharedFrame(sharedB, 2);
+sharedA.Update(.04, true);
+sharedB.Update(.04, false);
+ExpectSharedFrame(sharedA, 1);
+ExpectSharedFrame(sharedB, 3);
+if(sharedA.CacheHits==0||sharedB.CacheHits==0) throw new Exception("GIFs did not reuse the existing decoded frames");
+sharedA.Dispose();
+ExpectSharedFrame(sharedB, 3);

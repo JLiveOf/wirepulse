@@ -1,93 +1,337 @@
 using SkiaSharp;
 using System.Diagnostics;
+
 namespace WirePulse;
 
-/// One sequential decoder per animation, immutable reusable frames, bounded shared cache budget.
-/// The UI never waits for animated decoding; it keeps the last complete frame when decoding is late.
-public sealed class ImageFrames:IDisposable {
- // Three animated desktop objects can otherwise evict each other's decoded
- // loops and contend for only two workers on every repeat.
- const long PerImageBudget=128L*1024*1024,GlobalBudget=384L*1024*1024;
- const long TextureBudget=192L*1024*1024;
- static long textureBytes;
- internal static long CachedFrameBytes=>Interlocked.Read(ref cachedBytes);
- internal static long CachedTextureBytes=>Interlocked.Read(ref textureBytes);
- GRContext? textureContext;
- SKImage? texture;
- long textureCost;
- bool triedTexture;
- static long cachedBytes;static readonly SemaphoreSlim workers=new(Math.Clamp(Environment.ProcessorCount/4,1,4));
- readonly SKCodec codec;readonly SKBitmap bitmap;readonly SKCodecFrameInfo[] frames;readonly long[] ends;readonly SKImage?[] cache;readonly object gate=new(),decodeGate=new();readonly bool asynchronous;
- SKImage? image;int front=-1,decoded=-1,wanted,working;double clock;bool disposed;long reserved;
- public int Width{get;}public int Height{get;}public bool Animated=>frames.Length>1;public long DecodedFrames{get;private set;}public long CacheHits{get;private set;}public double DecodeMilliseconds{get;private set;}public event Action? FrameReady;
- public ImageFrames(string path,bool asynchronous=false){this.asynchronous=asynchronous;codec=SKCodec.Create(path)??throw new InvalidDataException("No se puede abrir esta imagen.");Width=codec.Info.Width;Height=codec.Info.Height;if(Width>8192||Height>8192||(long)Width*Height>32_000_000){codec.Dispose();throw new InvalidDataException("La imagen es demasiado grande para animarla.");}bitmap=new SKBitmap(new SKImageInfo(Width,Height,SKColorType.Bgra8888,SKAlphaType.Premul));frames=codec.FrameInfo;ends=new long[Math.Max(1,frames.Length)];cache=new SKImage?[ends.Length];long total=0;for(int i=0;i<ends.Length;i++){total+=Animated?Math.Clamp(frames[i].Duration,20,60000):1000;ends[i]=total;}Update(0,false);}
- public void Update(double dt,bool paused){int next;lock(gate){if(disposed)return;if(!paused&&double.IsFinite(dt)&&dt>0)clock=(clock+(dt%(ends[^1]/1000d)))%(ends[^1]/1000d);double time=clock*1000%ends[^1];next=Array.BinarySearch(ends,(long)time+1);if(next<0)next=~next;wanted=next;if(next==front)return;}
-  if(!asynchronous){Decode(next);return;}if(Interlocked.CompareExchange(ref working,1,0)==0)_=Task.Run(Work);
- }
- async Task Work(){await workers.WaitAsync().ConfigureAwait(false);try{while(true){int next;lock(gate){if(disposed||wanted==front)return;next=wanted;}Decode(next);lock(gate){if(disposed||next==wanted)return;}}}catch(Exception){/* Keep the last valid frame; malformed frames must not crash the compositor. */}finally{workers.Release();Interlocked.Exchange(ref working,0);}}
- SKImage GetDrawImage(SKImage source,GRContext? context)
- {
-  if(Animated||context==null||context.IsAbandoned)return source;
-  if(!ReferenceEquals(textureContext,context)){
-   ReleaseTexture();
-   textureContext=context;
-   triedTexture=false;
-  }
-  if(triedTexture)return texture??source;
-  triedTexture=true;
-  // Charge the full-resolution image plus a complete mip chain.
-  long bytes=(long)Width*Height*16/3+64;
-  if(Interlocked.Add(ref textureBytes,bytes)>TextureBudget){
-   Interlocked.Add(ref textureBytes,-bytes);
-   return source;
-  }
-  try{
-   var candidate=source.ToTextureImage(context,mipmapped:true,budgeted:true);
-   if(candidate!=null&&!ReferenceEquals(candidate,source)){
-    texture=candidate;
-    textureCost=bytes;
-   }
-  }finally{
-   if(texture==null)Interlocked.Add(ref textureBytes,-bytes);
-  }
-  return texture??source;
- }
+/// A playback cursor. Multiple cursors can retain different frames of the same resource.
+public sealed class ImageFrames : IDisposable
+{
+    static readonly SemaphoreSlim Workers = new(Math.Clamp(Environment.ProcessorCount / 4, 1, 4));
+    static readonly SKSamplingOptions Sampling = new(SKFilterMode.Linear, SKMipmapMode.Linear);
+    readonly Resource resource;
+    readonly object gate = new();
+    readonly bool asynchronous;
+    Frame? image;
+    int front = -1, wanted;
+    double clock;
+    bool working, disposed;
 
- void ReleaseTexture()
- {
-  texture?.Dispose();
-  texture=null;
-  textureContext=null;
-  Interlocked.Add(ref textureBytes,-textureCost);
-  textureCost=0;
- }
+    public int Width => resource.Width;
+    public int Height => resource.Height;
+    public bool Animated => resource.Animated;
+    public long DecodedFrames { get; private set; }
+    public long CacheHits { get; private set; }
+    public double DecodeMilliseconds { get; private set; }
+    internal static long CachedFrameBytes => Resource.CachedFrameBytes;
+    internal static long CachedTextureBytes => Resource.CachedTextureBytes;
+    public event Action? FrameReady;
 
- bool Reserve(long bytes){if(reserved+bytes>PerImageBudget)return false;while(true){long current=Interlocked.Read(ref cachedBytes);if(current+bytes>GlobalBudget)return false;if(Interlocked.CompareExchange(ref cachedBytes,current+bytes,current)==current){reserved+=bytes;return true;}}}
- void Decode(int next){bool notify=false;lock(decodeGate){lock(gate){if(disposed)return;if(cache[next] is{} hit){CacheHits++;Install(hit,next);notify=true;}}
-   if(!notify){long start=Stopwatch.GetTimestamp();int prior=Animated&&decoded>=0&&decoded<next&&decoded>=frames[next].RequiredFrame?decoded:-1;var result=codec.GetPixels(bitmap.Info,bitmap.GetPixels(),new SKCodecOptions(next,prior));if(result is not(SKCodecResult.Success or SKCodecResult.IncompleteInput))return;bitmap.NotifyPixelsChanged();var replacement=SKImage.FromBitmap(bitmap);decoded=next;DecodedFrames++;DecodeMilliseconds+=Stopwatch.GetElapsedTime(start).TotalMilliseconds;lock(gate){if(disposed){replacement.Dispose();return;}if(Animated&&Reserve((long)Width*Height*4))cache[next]=replacement;Install(replacement,next);notify=true;}}
-  }if(notify)FrameReady?.Invoke();
- }
- void Install(SKImage replacement,int frame){var old=image;bool retained=front>=0&&ReferenceEquals(cache[front],old);image=replacement;front=frame;if(old!=null&&!retained&&!ReferenceEquals(old,replacement))old.Dispose();}
- static readonly SKSamplingOptions ImageSampling = new(SKFilterMode.Linear, SKMipmapMode.Linear);
+    public ImageFrames(string path, bool asynchronous = false)
+    {
+        this.asynchronous = asynchronous;
+        resource = Resource.Acquire(path);
+        try { Update(0, false); }
+        catch { Dispose(); throw; }
+    }
 
- public void Draw(SKCanvas canvas, SKRect bounds, bool cover = false, SKPaint? paint = null, GRContext? context = null)
- {
-  lock (gate)
-  {
-   if (image == null || disposed) return;
-   var drawing=GetDrawImage(image,context);
-   if (!cover)
-   {
-    canvas.DrawImage(drawing, bounds, ImageSampling, paint);
-    return;
-   }
+    public void Update(double dt, bool paused)
+    {
+        int next;
+        lock (gate)
+        {
+            if (disposed) return;
+            var ends = resource.Ends;
+            double period = ends[^1] / 1000d;
+            if (!paused && double.IsFinite(dt) && dt > 0) clock = (clock + dt % period) % period;
+            next = Array.BinarySearch(ends, (long)(clock * 1000 % ends[^1]) + 1);
+            wanted = next = next < 0 ? ~next : next;
+            if (next == front) return;
+            if (asynchronous)
+            {
+                if (!working)
+                {
+                    working = true;
+                    _ = Task.Run(Work);
+                }
+                return;
+            }
+        }
+        Load(next);
+    }
 
-   float scale = Math.Max(bounds.Width / Width, bounds.Height / Height);
-   float width = bounds.Width / scale, height = bounds.Height / scale;
-   var source = new SKRect((Width - width) / 2, (Height - height) / 2,
-       (Width + width) / 2, (Height + height) / 2);
-   canvas.DrawImage(drawing, source, bounds, ImageSampling, paint);
-  }
- }
- public void Dispose(){lock(decodeGate)lock(gate){if(disposed)return;disposed=true;ReleaseTexture();if(front>=0&&!ReferenceEquals(cache[front],image))image?.Dispose();foreach(var entry in cache)entry?.Dispose();image=null;bitmap.Dispose();codec.Dispose();Interlocked.Add(ref cachedBytes,-reserved);reserved=0;}}
+    async Task Work()
+    {
+        await Workers.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            while (true)
+            {
+                int next;
+                lock (gate)
+                {
+                    if (disposed || wanted == front) { working = false; return; }
+                    next = wanted;
+                }
+                Load(next);
+                lock (gate)
+                {
+                    if (disposed || wanted == next) { working = false; return; }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Keep the last complete frame if a decoder fails.
+            lock (gate) working = false;
+        }
+        finally { Workers.Release(); }
+    }
+
+    void Load(int next)
+    {
+        var frame = resource.Read(next, out bool cached, out double milliseconds);
+        if (frame is null) return;
+        lock (gate)
+        {
+            if (disposed || wanted != next)
+            {
+                frame.Release();
+                return;
+            }
+            if (cached) CacheHits++;
+            else { DecodedFrames++; DecodeMilliseconds += milliseconds; }
+            image?.Release();
+            image = frame;
+            front = next;
+        }
+        FrameReady?.Invoke();
+    }
+
+    public void Draw(SKCanvas canvas, SKRect bounds, bool cover = false, SKPaint? paint = null, GRContext? context = null)
+    {
+        lock (gate)
+        {
+            if (disposed || image is null) return;
+            var drawing = resource.DrawImage(image.Pixels, context);
+            if (!cover)
+            {
+                canvas.DrawImage(drawing, bounds, Sampling, paint);
+                return;
+            }
+            float scale = Math.Max(bounds.Width / Width, bounds.Height / Height);
+            float width = bounds.Width / scale, height = bounds.Height / scale;
+            var source = new SKRect((Width - width) / 2, (Height - height) / 2,
+                (Width + width) / 2, (Height + height) / 2);
+            canvas.DrawImage(drawing, source, bounds, Sampling, paint);
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (gate)
+        {
+            if (disposed) return;
+            disposed = true;
+            image?.Release();
+            image = null;
+        }
+        resource.Release();
+    }
+
+    sealed class Frame(SKImage pixels)
+    {
+        int references = 1;
+        public SKImage Pixels { get; } = pixels;
+        public Frame Retain() { Interlocked.Increment(ref references); return this; }
+        public void Release() { if (Interlocked.Decrement(ref references) == 0) Pixels.Dispose(); }
+    }
+
+    readonly record struct FileKey(string Path, long Size, long Modified, long Created)
+    {
+        public static FileKey Read(string path)
+        {
+            var file = new FileInfo(path);
+            file = file.ResolveLinkTarget(true) as FileInfo ?? file;
+            string canonical = file.FullName;
+            return new(canonical, file.Length, file.LastWriteTimeUtc.Ticks, file.CreationTimeUtc.Ticks);
+        }
+    }
+
+    sealed class Resource
+    {
+        const long PerImageBudget = 128L * 1024 * 1024;
+        const long GlobalBudget = 384L * 1024 * 1024;
+        const long TextureBudget = 192L * 1024 * 1024;
+        static readonly Dictionary<FileKey, Resource> Pool = [];
+        static long cachedBytes, textureBytes;
+        internal static long CachedFrameBytes => Interlocked.Read(ref cachedBytes);
+        internal static long CachedTextureBytes => Interlocked.Read(ref textureBytes);
+
+        readonly FileKey key;
+        readonly SKCodec codec;
+        readonly SKBitmap bitmap;
+        readonly SKCodecFrameInfo[] frames;
+        readonly Frame?[] cache;
+        readonly object decodeGate = new(), textureGate = new();
+        readonly Dictionary<GRContext, SKImage?> textures = new(ReferenceEqualityComparer.Instance);
+        int references = 1, decoded = -1;
+        bool disposed;
+        long reserved;
+        public int Width { get; }
+        public int Height { get; }
+        public bool Animated => frames.Length > 1;
+        public long[] Ends { get; }
+        long TextureCost => (long)Width * Height * 16 / 3 + 64;
+
+        public static Resource Acquire(string path)
+        {
+            var key = FileKey.Read(path);
+            lock (Pool)
+            {
+                if (Pool.TryGetValue(key, out var existing)) { existing.references++; return existing; }
+            }
+            var candidate = new Resource(key, path);
+            lock (Pool)
+            {
+                if (!Pool.TryGetValue(key, out var existing))
+                {
+                    Pool.Add(key, candidate);
+                    return candidate;
+                }
+                existing.references++;
+                candidate.DisposeResources();
+                return existing;
+            }
+        }
+
+        Resource(FileKey key, string path)
+        {
+            this.key = key;
+            codec = SKCodec.Create(path) ?? throw new InvalidDataException("No se puede abrir esta imagen.");
+            try
+            {
+                Width = codec.Info.Width;
+                Height = codec.Info.Height;
+                if (Width <= 0 || Height <= 0 || Width > 8192 || Height > 8192 || (long)Width * Height > 32_000_000)
+                    throw new InvalidDataException("La imagen es demasiado grande para animarla.");
+                frames = codec.FrameInfo;
+                Ends = new long[Math.Max(1, frames.Length)];
+                cache = new Frame?[Ends.Length];
+                long total = 0;
+                for (int i = 0; i < Ends.Length; i++)
+                {
+                    total += Animated ? Math.Clamp(frames[i].Duration, 20, 60000) : 1000;
+                    Ends[i] = total;
+                }
+                bitmap = new SKBitmap(new SKImageInfo(Width, Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+            }
+            catch { codec.Dispose(); throw; }
+        }
+
+        public Frame? Read(int index, out bool cached, out double milliseconds)
+        {
+            lock (decodeGate)
+            {
+                cached = false;
+                milliseconds = 0;
+                if (disposed) return null;
+                if (cache[index] is { } hit)
+                {
+                    cached = true;
+                    return hit.Retain();
+                }
+                long start = Stopwatch.GetTimestamp();
+                int prior = Animated && decoded >= 0 && decoded < index && decoded >= frames[index].RequiredFrame ? decoded : -1;
+                var result = codec.GetPixels(bitmap.Info, bitmap.GetPixels(), new SKCodecOptions(index, prior));
+                if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+                {
+                    decoded = -1;
+                    return null;
+                }
+                bitmap.NotifyPixelsChanged();
+                var frame = new Frame(SKImage.FromBitmap(bitmap));
+                decoded = index;
+                milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                long bytes = (long)Width * Height * 4;
+                if (!Animated || reserved + bytes <= PerImageBudget && Reserve(ref cachedBytes, bytes, GlobalBudget))
+                {
+                    if (Animated) reserved += bytes;
+                    cache[index] = frame.Retain();
+                }
+                return frame;
+            }
+        }
+
+        public SKImage DrawImage(SKImage pixels, GRContext? context)
+        {
+            if (Animated || context == null || context.Handle == IntPtr.Zero || context.IsAbandoned) return pixels;
+            lock (textureGate)
+            {
+                if (textures.TryGetValue(context, out var existing)) return existing ?? pixels;
+                foreach (var old in textures.Keys.Where(c => c.Handle == IntPtr.Zero || c.IsAbandoned).ToArray())
+                {
+                    if (textures.Remove(old, out var stale) && stale != null)
+                    {
+                        stale.Dispose();
+                        Interlocked.Add(ref textureBytes, -TextureCost);
+                    }
+                }
+                if (!Reserve(ref textureBytes, TextureCost, TextureBudget)) return pixels;
+                SKImage? texture = null;
+                try
+                {
+                    var candidate = pixels.ToTextureImage(context, mipmapped: true, budgeted: true);
+                    if (candidate != null && !ReferenceEquals(candidate, pixels)) texture = candidate;
+                    textures.Add(context, texture);
+                    return texture ?? pixels;
+                }
+                finally
+                {
+                    if (texture == null) Interlocked.Add(ref textureBytes, -TextureCost);
+                }
+            }
+        }
+
+        static bool Reserve(ref long counter, long bytes, long limit)
+        {
+            while (true)
+            {
+                long current = Interlocked.Read(ref counter);
+                if (current + bytes > limit) return false;
+                if (Interlocked.CompareExchange(ref counter, current + bytes, current) == current) return true;
+            }
+        }
+
+        public void Release()
+        {
+            lock (Pool)
+            {
+                if (--references != 0) return;
+                Pool.Remove(key);
+            }
+            DisposeResources();
+        }
+
+        void DisposeResources()
+        {
+            lock (decodeGate)
+            {
+                disposed = true;
+                foreach (var frame in cache) frame?.Release();
+                bitmap.Dispose();
+                codec.Dispose();
+                Interlocked.Add(ref cachedBytes, -reserved);
+            }
+            lock (textureGate)
+            {
+                foreach (var texture in textures.Values)
+                {
+                    if (texture == null) continue;
+                    texture.Dispose();
+                    Interlocked.Add(ref textureBytes, -TextureCost);
+                }
+                textures.Clear();
+            }
+        }
+    }
 }

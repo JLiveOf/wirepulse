@@ -8,6 +8,27 @@ final class TimedImageView: NSImageView {
     cache.countLimit = 512
     return cache
   }()
+  private static func key(for url: URL) -> String? {
+    let canonical = url.resolvingSymlinksInPath()
+    guard let info = try? canonical.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey, .fileResourceIdentifierKey]),
+          let size = info.fileSize, let modified = info.contentModificationDate else { return nil }
+    let identity = info.fileResourceIdentifier.map { String(describing: $0) } ?? ""
+    return "\(canonical.absoluteString)|\(size)|\(modified.timeIntervalSinceReferenceDate)|\(identity)"
+  }
+
+  static func stillImage(_ url: URL) -> NSImage? {
+    let key = key(for: url).map { ("\($0)|still") as NSString }
+    if let key, let cached = frames.object(forKey: key) { return cached }
+    guard let image = NSImage(contentsOf: url) else { return nil }
+    let cost = image.representations.reduce(0.0) {
+      $0 + 4 * Double($1.pixelsWide) * Double($1.pixelsHigh)
+    }
+    if let key, cost > 0, cost <= Double(frames.totalCostLimit) {
+      frames.setObject(image, forKey: key, cost: Int(cost))
+    }
+    return image
+  }
+
   private var resourceKey: String?
   private var source: CGImageSource?
   private var frameEnds: [Double] = []
@@ -28,18 +49,19 @@ final class TimedImageView: NSImageView {
     image = nil
     guard !path.isEmpty else { return }
     let url = URL(fileURLWithPath: path)
+    resourceKey = Self.key(for: url)
+    if let stillKey = resourceKey.map({ ("\($0)|still") as NSString }),
+       let cached = Self.frames.object(forKey: stillKey) {
+      image = cached
+      return
+    }
     guard let gif = CGImageSourceCreateWithURL(url as CFURL, nil),
           CGImageSourceGetType(gif) as String? == "com.compuserve.gif",
           CGImageSourceGetCount(gif) > 1 else {
-      image = NSImage(contentsOf: url)
+      image = Self.stillImage(url)
       return
     }
     source = gif
-    let canonical = url.resolvingSymlinksInPath()
-    if let info = try? canonical.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]),
-       let size = info.fileSize, let modified = info.contentModificationDate {
-      resourceKey = "\(canonical.absoluteString)|\(size)|\(modified.timeIntervalSinceReferenceDate)"
-    }
     var end = 0.0
     for index in 0..<CGImageSourceGetCount(gif) {
       let properties = CGImageSourceCopyPropertiesAtIndex(gif, index, nil) as? [String: Any]
