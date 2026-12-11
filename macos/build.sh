@@ -14,7 +14,7 @@ cp "$project_dir/../desktop/Assets/default-scene.json" "$app_dir/Contents/Resour
 cp "$project_dir"/../desktop/Assets/tutorial-mac-*.png "$project_dir"/../desktop/Assets/onboarding-*.png "$app_dir/Contents/Resources/"
 cp "$project_dir/../desktop/Assets/Shutdown.wav" "$app_dir/Contents/Resources/Shutdown.wav"
 cp "$project_dir/../desktop/Assets/Setup-"*.wav "$app_dir/Contents/Resources/"
-cp "$project_dir/../desktop/Assets/whats-new.json" "$app_dir/Contents/Resources/whats-new.json"
+cp "$project_dir/../desktop/Assets/whats-new.json" "$project_dir/../desktop/Assets/whats-new-history.json" "$app_dir/Contents/Resources/"
 cp "$project_dir/../desktop/Assets/Welcome.wav" "$app_dir/Contents/Resources/Welcome.wav"
 cp "$project_dir/Resources/WirePulse.icns" "$app_dir/Contents/Resources/WirePulse.icns"
 xcrun swiftc "${WIREPULSE_SWIFT_OPT:--O}" -swift-version 5 -target arm64-apple-macos14.2 \

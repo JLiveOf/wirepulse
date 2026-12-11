@@ -1,0 +1,77 @@
+[
+  {
+    "checkpoint": 15,
+    "title": "Fluidez y objetivo de FPS",
+    "description": "Estadísticas técnicas separa la fluidez sostenida del porcentaje de objetivo por pantalla. La valoración usa varias muestras y distingue una pausa de una caída de la cadencia."
+  },
+  {
+    "checkpoint": 14,
+    "title": "Imágenes y GIF compartidos",
+    "description": "Windows y Linux comparten los fotogramas decodificados y las texturas compatibles al reutilizar el mismo archivo. macOS añade las imágenes fijas a su caché compartida. Cada GIF conserva su reloj."
+  },
+  {
+    "checkpoint": 13,
+    "title": "Credenciales y renderizado en Linux",
+    "description": "El token de Cider se almacena en Secret Service mediante secret-tool. X11 puede transferir fotogramas por memoria compartida cuando renderiza por software."
+  },
+  {
+    "checkpoint": 12,
+    "title": "Capturas de widgets y borradores",
+    "description": "Windows y Linux reutilizan la imagen de un widget si la captura no cambia. GTK abre el borrador de GitHub con el gestor de enlaces del escritorio y muestra un error si falla."
+  },
+  {
+    "checkpoint": 11,
+    "title": "Recuperación en Windows y Linux",
+    "description": "WinUI y GTK ofrecen reiniciar, abrir en modo seguro o cerrar después de una interrupción. En macOS se corrige el emoji y el texto de los detalles técnicos."
+  },
+  {
+    "checkpoint": 10,
+    "title": "Recuperación en macOS",
+    "description": "Tras un cierre inesperado, WirePulse puede reabrirse en modo seguro, con Ajustes y sin fondo ni captura de audio. Desde la recuperación se puede abrir un borrador de GitHub."
+  },
+  {
+    "checkpoint": 9,
+    "title": "Identificador de versión en el Mac",
+    "description": "El paquete de macOS muestra la versión del checkpoint que contiene la corrección de Apple Music."
+  },
+  {
+    "checkpoint": 8,
+    "title": "Apple Music en modo Automático",
+    "description": "WirePulse reconoce la app Música en macOS como Apple Music y conserva el proveedor cuando faltan los datos de la canción."
+  },
+  {
+    "checkpoint": 7,
+    "title": "Emojis y desplegables de Estadísticas",
+    "description": "Los gestos de los emojis se repiten y la cara dormida indica una pausa. En macOS, la etiqueta y la flecha abren el desplegable."
+  },
+  {
+    "checkpoint": 6,
+    "title": "Estadísticas técnicas en Ajustes",
+    "description": "Nueva categoría nativa en WinUI, GTK y SwiftUI con cadencia de dibujo, estado, información del sistema y recomendaciones a partir de las métricas disponibles."
+  },
+  {
+    "checkpoint": 5,
+    "title": "Texturas persistentes y GIF",
+    "description": "Las fotos conservan texturas de resolución completa. Los GIF agrupan las solicitudes de redibujo y el código de macOS añade fotogramas compartidos. El diagnóstico incluye recuentos de objetos y caché."
+  },
+  {
+    "checkpoint": 4,
+    "title": "Cadencia de dibujo en Windows",
+    "description": "Los visualizadores de escritorio usan un reloj Win32 por pantalla y comprueban las dos texturas compartidas disponibles. El diagnóstico separa actualización, dibujo y tiempos de CPU."
+  },
+  {
+    "checkpoint": 3,
+    "title": "Imagen del instalador",
+    "description": "El instalador nativo de Windows incorpora el fondo de WirePulse. El repositorio incluye el diseño y el script del DMG para Finder."
+  },
+  {
+    "checkpoint": 2,
+    "title": "Iconos y versión de Ajustes",
+    "description": "Los accesos de Ko-fi y GitHub tienen sus propios iconos. Ajustes muestra la versión instalada abajo a la derecha."
+  },
+  {
+    "checkpoint": 1,
+    "title": "Apoyo e informes en Ajustes",
+    "description": "Los accesos de Ko-fi y de informes en GitHub pasan a la barra lateral. Inicio conserva la lista pública de personas que apoyan el proyecto."
+  }
+]

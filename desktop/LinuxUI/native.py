@@ -686,8 +686,21 @@ class Companion:
     self.footer(body,save)
    elif phase=='news':
     title=self.label('Novedades de\nWirePulse',32);title.set_justify(Gtk.Justification.CENTER);title.set_xalign(.5);self.pack(body,title);version=self.label(self.state.get('version',''));version.set_xalign(.5);self.pack(body,version)
+    entries=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=18)
+    history=Gtk.ScrolledWindow()
+    history.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+    history.set_min_content_height(240)
+    history.set_max_content_height(320)
+    history.set_propagate_natural_height(True)
+    history.add(entries)
+    self.pack(body,history,True)
+    checkpoint=None
     for note in self.state.get('notes',[]):
-     row=Gtk.Box(spacing=16);icon={'music':'audio-x-generic-symbolic','update':'view-refresh-symbolic'}.get(note.get('icon'),'starred-symbolic');image=Gtk.Image.new_from_icon_name(icon,Gtk.IconSize.DIALOG);image.set_valign(Gtk.Align.START);self.pack(row,image);copy=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=6);self.pack(copy,self.label(note['title'],18));self.pack(copy,self.label(note['description']));self.pack(row,copy,True);self.pack(body,row)
+     build=note.get('checkpoint')
+     if build is not None and build!=checkpoint:
+      checkpoint=build
+      self.pack(entries,self.label(f'5.3.0-exp.{build:03d}',13,dim=True))
+     row=Gtk.Box(spacing=16);icon={'music':'audio-x-generic-symbolic','update':'view-refresh-symbolic'}.get(note.get('icon'),'starred-symbolic');image=Gtk.Image.new_from_icon_name(icon,Gtk.IconSize.DIALOG);image.set_valign(Gtk.Align.START);self.pack(row,image);copy=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=6);self.pack(copy,self.label(note['title'],18));self.pack(copy,self.label(note['description']));self.pack(row,copy,True);self.pack(entries,row)
     self.footer(body,self.continue_news)
    elif phase=='layout':
     self.pack(body,self.label("¿Cómo empezamos?",29))

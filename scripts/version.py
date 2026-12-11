@@ -16,6 +16,11 @@ if '--check' in sys.argv:
  assert 1<=len(notes['features'])<=8 and all(x.get('title') and x.get('description') for x in notes['features']), 'Release notes need feature titles and descriptions'
  catalog=json.loads((root/'desktop/Assets/en.json').read_text(encoding='utf8'))
  assert all(x['title'] in catalog and x['description'] in catalog for x in notes['features']), 'Translate the release notes into English'
+ history=json.loads((root/'desktop/Assets/whats-new-history.json').read_text(encoding='utf8'))
+ checkpoints=[item['checkpoint'] for item in history]
+ assert checkpoints==sorted(set(checkpoints),reverse=True), 'Order news history from newest to oldest without duplicate checkpoints'
+ assert set(range(1,16)).issubset(checkpoints), 'Preserve experimental checkpoints 001 to 015 in news history'
+ assert all(item.get('title') in catalog and item.get('description') in catalog for item in history), 'Translate all history entries into English'
  assert '../VERSION' in ET.parse(project).findtext('.//Version'), 'Desktop project must read VERSION'
  assert info['CFBundleShortVersionString']==version and info['CFBundleVersion']==version,'macOS version does not match VERSION'
 else:
