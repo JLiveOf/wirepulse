@@ -12,6 +12,7 @@ struct MacTechnicalStatistics: View {
  }
  @Environment(\.accessibilityReduceMotion) private var reduceMotion
  @State private var sample:Sample?
+ @State private var expanded=false
  @State private var faceOffset=0.0,faceAngle=0.0,faceScale=1.0
  private static let gpuName=MTLCreateSystemDefaultDevice()?.name
 
@@ -36,7 +37,7 @@ struct MacTechnicalStatistics: View {
    HStack(spacing:16) {
     Text(health.face).font(.system(size:44)).accessibilityHidden(true)
      .offset(y:faceOffset).rotationEffect(.degrees(faceAngle)).scaleEffect(x:1,y:faceScale)
-     .task(id:health.title){
+     .task(id:health.title+"|"+String(reduceMotion)){
       faceOffset=0;faceAngle=0;faceScale=1
       guard !reduceMotion else{return}
       var blink=false
@@ -90,8 +91,15 @@ struct MacTechnicalStatistics: View {
   }
   Section(L10n.text("Recomendación")){
    Text(L10n.text(health.recommendation))
-   DisclosureGroup(L10n.text("Estados de rendimiento")){
+   DisclosureGroup(isExpanded:$expanded){
     Text(L10n.text("El estado compara el dibujo con el objetivo efectivo de cada pantalla y distingue las pausas de una caída sostenida."))
+   }label:{
+    Button{
+     withAnimation(reduceMotion ? nil : .default){expanded.toggle()}
+    }label:{
+     Text(L10n.text("Estados de rendimiento"))
+      .frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+    }.buttonStyle(.plain)
    }
   }.task{
    let url=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("WirePulse/status.json")
