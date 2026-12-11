@@ -17,6 +17,9 @@ enum EditorDisplayTest {
         let audio = SystemAudio(), media = NowPlaying()
         let editor = SceneEditorWindow(screen: primary, config: source, audio: audio, media: media)
         let target = displayKey(secondary)
+        guard let display = (secondary.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else {
+            throw failure("Cannot identify the secondary display.")
+        }
         defer { editor.close() }
         editor.model.setTransferTarget(target,screen:secondary,profile:destination)
         editor.makeKeyAndOrderFront(nil)
@@ -68,8 +71,8 @@ enum EditorDisplayTest {
         let timer = Date().addingTimeInterval(180)
         while Date() < timer {
             RunLoop.current.run(until:Date().addingTimeInterval(0.2))
-            if !NSScreen.screens.contains(where:{displayKey($0)==target}) {
-                editor.updateSecondaryCanvases(NSScreen.screens.filter{displayKey($0) != displayKey(primary)},audio:audio,media:media)
+            if CGDisplayIsOnline(display) == 0 {
+                editor.updateSecondaryCanvases(NSScreen.screens.filter{displayKey($0) != displayKey(primary) && displayKey($0) != target},audio:audio,media:media)
                 guard !mirror.isVisible, editor.isVisible,
                       editor.model.transferPreview(target)?.scene?.items.first == moved else {
                     throw failure("Disconnect lost the draft or closed the surviving editor.")
