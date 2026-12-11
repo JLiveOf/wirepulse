@@ -8,6 +8,7 @@ internal static class Program
     public static SingleInstance? Singleton;
     public static bool RestartRequested;
     public static bool SafeMode;
+    internal static Action? ConfirmWindowsSessionEnd;
     [STAThread]
     public static int Main(string[] args)
     {
@@ -43,6 +44,7 @@ internal static class Program
              var builder=AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
              var preferences=new Settings();RenderEngines.Configure(Option("--engine")??preferences.WindowsEngine);builder=GraphicsBackend.Configure(builder,SafeMode?"CPU (compatibilidad)":Option("--renderer")??(RenderEngines.Native?"DirectX 11":preferences.WindowsRenderer));
              if (trackSession) recovery.Begin(SafeMode ? L10n.Text("Modo seguro") : $"{RenderEngines.Requested} / {GraphicsBackend.Requested}");
+             if (trackSession && OperatingSystem.IsWindows()) ConfirmWindowsSessionEnd = recovery.Dispose;
              result=builder.StartWithClassicDesktopLifetime(args);
              if (result == 0) recovery.Dispose();
             }
@@ -51,6 +53,7 @@ internal static class Program
             return result;
         }
         catch (Exception e) { recovery?.RecordFailure(e); Console.Error.WriteLine(e.GetType().Name); return 1; }
+        finally { ConfirmWindowsSessionEnd = null; }
     }
     public static string? Option(string key) { int i = Array.IndexOf(Args, key); return i >= 0 && i + 1 < Args.Length ? Args[i + 1] : null; }
 }

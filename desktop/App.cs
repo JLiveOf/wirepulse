@@ -50,7 +50,32 @@ public sealed partial class App : Application
 #endif
             if(Program.Args.Contains("--welcome-smoke-test")){WelcomeSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;}
             if(Program.Args.Contains("--widget-smoke-test")){WidgetSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;}if(Program.Args.Contains("--renderer-smoke-test")){RendererSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;} settings = new();if(!settings.HasSaved)settings.Scene=SceneDocument.CreateDefault();UpdateService.Current.Available+=release=>Dispatcher.UIThread.Post(()=>{pendingUpdate=release;OfferPendingUpdate();});if(!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&!welcomeState.NeedsSetup(settings.StartupAsked)&&!welcomeState.NeedsNews(UpdateService.NewsIdentity))_=Task.Run(async()=>{await Task.Delay(5000);await UpdateService.Current.CheckAsync();}); media = new(settings, BluetoothTrack); spectrum.EstimateBpm=settings.EstimateBpm;spectrum.BassPulses=settings.BassPulses;audio = CreateAudioCapture(); audioPaused = Program.SafeMode; if (!audioPaused) audio.Start();
-            life.Exit += (_, _) => { quitting = true; splashTimer?.Stop();splashSound?.Dispose(); maintenance?.Stop(); foreach (var wall in walls) { wall.Active = false; wall.Timer?.Dispose(); wall.View.Dispose(); } audio.Dispose(); bluetooth.Dispose(); tray?.Dispose(); screenProbe?.Close(); };
+            // The wallpaper HWND is reparented under Explorer. Keep a top-level
+            // HWND to receive session messages even when settings are closed.
+            Window? sessionWindow = null;
+            if (OperatingSystem.IsWindows() && Program.ConfirmWindowsSessionEnd is { } confirmSessionEnd)
+            {
+                sessionWindow = new Window { ShowInTaskbar = false, ShowActivated = false };
+                Win32Properties.AddWndProcHookCallback(sessionWindow, (IntPtr hwnd,uint message,IntPtr wParam,IntPtr lParam,ref bool handled) =>
+                {
+                    const uint QueryEndSession = 0x11, EndSession = 0x16;
+                    if (message == QueryEndSession)
+                    {
+                        handled = true;
+                        return new IntPtr(1);
+                    }
+                    if (message == EndSession && wParam != IntPtr.Zero)
+                    {
+                        // Persist the clean exit before returning to Windows.
+                        confirmSessionEnd();
+                        Program.RestartRequested = false;
+                        Dispatcher.UIThread.Post(() => life.Shutdown());
+                        handled = true;
+                    }
+                    return IntPtr.Zero;
+                });
+            }
+            life.Exit += (_, _) => { sessionWindow?.Close(); quitting = true; splashTimer?.Stop();splashSound?.Dispose(); maintenance?.Stop(); foreach (var wall in walls) { wall.Active = false; wall.Timer?.Dispose(); wall.View.Dispose(); } audio.Dispose(); bluetooth.Dispose(); tray?.Dispose(); screenProbe?.Close(); };
             var menu = new NativeMenu(); var show = new NativeMenuItem(L10n.Text("Ajustes de WirePulse")); show.Click += (_, _) => ShowSettings(); menu.Add(show); var edit=new NativeMenuItem(L10n.Text("Editar escritorio…"));edit.Click+=(_,_)=>ShowEditor(settings,null);if (!Program.SafeMode) menu.Add(edit);
             var pause = new NativeMenuItem(L10n.Text("Pausar / reanudar animación")); pause.Click += (_, _) => { settings.Paused = !settings.Paused; foreach (var p in profiles.Values) p.Paused = settings.Paused; }; menu.Add(pause);
             var exit = new NativeMenuItem(L10n.Text("Salir")); exit.Click += (_, _) => life.Shutdown(); menu.Add(exit);
