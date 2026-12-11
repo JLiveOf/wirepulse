@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fail CI if shared controls and native Swift ranges drift between platforms."""
-import json,pathlib,re
+import json,pathlib,re,subprocess,sys
 root=pathlib.Path(__file__).resolve().parent.parent
 specs=json.loads((root/'desktop/Assets/controls.json').read_text(encoding='utf8'))
 swift=(root/'macos/Sources/Configuration.swift').read_text(encoding='utf8')
@@ -21,7 +21,7 @@ for source in ['desktop/Editor/EditorWindow.cs','desktop/WindowsSettings/NativeE
 for source in ['desktop/WindowsSettings/SettingsWindow.cs','desktop/SettingsWindow.cs','macos/Sources/Settings.swift']:
  text=(root/source).read_text(encoding='utf8')
  for group in ['Audio','Conexiones de terceros','Rendimiento','Inicio']:assert '"'+group+'"' in text,f'{source}: page missing {group}'
-assert re.fullmatch(r'\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?', (root/'VERSION').read_text(encoding='utf8').strip()), 'Invalid release version'
+subprocess.run([sys.executable,str(root/'scripts/version.py'),'--check'],check=True,capture_output=True)
 print(f'PASS {len(specs)} shared controls, settings pages, slider ranges/steps and five providers in all editors')
 
 for file in ["desktop/SettingsWindow.cs","desktop/WindowsSettings/SettingsWindow.cs","macos/Sources/Settings.swift","desktop/WelcomeWindow.cs","macos/Sources/Welcome.swift"]:
@@ -32,7 +32,7 @@ print("PASS splash preference in initial setup and all three settings UIs")
 import ast
 gtk=ast.parse((root/'desktop/LinuxUI/native.py').read_text(encoding='utf8'))
 constants={n.targets[0].id:ast.literal_eval(n.value) for n in gtk.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id in ('GROUPS','ICONS','LAYOUT')}
-assert constants['GROUPS']==['Audio','Conexiones de terceros','Rendimiento','Inicio','Zona de peligro']
+assert constants['GROUPS']==['Audio','Conexiones de terceros','Rendimiento','Estadísticas técnicas','Inicio','Zona de peligro']
 assert set(constants['GROUPS']).issubset(constants['ICONS']), 'GTK category icon missing'
 assert any(isinstance(n,ast.List) and all(isinstance(v,ast.Constant) for v in n.elts) and [v.value for v in n.elts]==providers for n in ast.walk(gtk)), 'GTK media providers differ'
 print('PASS GTK categories, per-category icons and shared provider choices')
