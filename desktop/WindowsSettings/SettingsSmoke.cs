@@ -25,7 +25,7 @@ sealed partial class SettingsWindow {
     checks.Add("Native WinUI page and translated navigation: "+tag);
    }
    if(names.Length==0)throw new Exception("Windows did not expose a display");
-   state=await Request(Command("property","IndependentDisplays",JsonValue.Create(true),true));SyncDisplays();profile=first;displays.SelectedItem=first;navigation.SelectedItem=navigation.MenuItems[0];BuildPage();await Task.Delay(80);
+   state=await Request(Command("display-layout-mode",value:JsonValue.Create("copy")));SyncDisplays();profile=first;displays.SelectedItem=first;navigation.SelectedItem=navigation.MenuItems[0];BuildPage();await Task.Delay(80);
    original=state["displays"]![first]!["values"]!["sensitivity"]!.GetValue<double>();changed=true;
    var slider=Descendants<Slider>(content).First(s=>Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(s)==L10n.Text("Sensibilidad de audio"));
    double testValue=Math.Abs(original-.91)>.001?.91:.73;slider.Value=testValue;await Task.Delay(300);state=await Request(Command("get"));
@@ -39,7 +39,7 @@ sealed partial class SettingsWindow {
    }else checks.Add("WASAPI hardware test skipped: no default output endpoint on this runner");
   }catch(Exception ex){failure=ex.ToString();}
   finally{
-   try{pending.Clear();if(changed){profile=first;await Request(Command("set","sensitivity",JsonValue.Create(original)));}await Request(Command("property","IndependentDisplays",before["independent"]!.DeepClone(),true));if(state["audioRunning"]?.GetValue<bool>()!=before["audioRunning"]?.GetValue<bool>())await Request(Command("audio"));}catch(Exception ex){failure=(failure??"")+" Restore: "+ex;}
+   try{pending.Clear();if(changed){profile=first;await Request(Command("set","sensitivity",JsonValue.Create(original)));}await Request(Command("display-layout-mode",value:JsonValue.Create(before["independent"]!.GetValue<bool>()?"copy":"merge")));if(state["audioRunning"]?.GetValue<bool>()!=before["audioRunning"]?.GetValue<bool>())await Request(Command("audio"));}catch(Exception ex){failure=(failure??"")+" Restore: "+ex;}
   }
   Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(output))!);await File.WriteAllTextAsync(output,JsonSerializer.Serialize(new{valid=failure==null,displays=names,checks,error=failure},new JsonSerializerOptions{WriteIndented=true}));
   await Request(Command("test-finish"));Close();

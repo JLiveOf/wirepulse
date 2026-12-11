@@ -29,13 +29,13 @@ public sealed class SettingsWindow : Window
         DockPanel.SetDock(actions,Dock.Bottom);sidebar.Children.Add(actions);
         sidebar.Children.Add(groups);
         DockPanel.SetDock(sidebar,Dock.Left);root.Children.Add(sidebar);
-        var screens = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 15) }; var editButton=new Button{Content=L10n.Text("✥ Editar escritorio…"),HorizontalAlignment=HorizontalAlignment.Stretch};editButton.Click+=(_,_)=>this.edit?.Invoke(current,null);var transfers=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};var importLayout=new Button{Content=L10n.Text("Importar layout…")};importLayout.Click+=async(_,_)=>await TransferLayout(true);var exportLayout=new Button{Content=L10n.Text("Exportar layout…")};exportLayout.Click+=async(_,_)=>await TransferLayout(false);transfers.Children.Add(mode);transfers.Children.Add(editButton);transfers.Children.Add(importLayout);transfers.Children.Add(exportLayout);screens.Children.Add(transfers);screens.Children.Add(selector); DockPanel.SetDock(screens, Dock.Top); root.Children.Add(screens);
+        var screens = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 15) }; var editButton=new Button{Content=L10n.Text("✥ Editar escritorio…"),HorizontalAlignment=HorizontalAlignment.Stretch};editButton.Click+=(_,_)=>this.edit?.Invoke(current,selector.SelectedItem as string);var transfers=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};var importLayout=new Button{Content=L10n.Text("Importar layout…")};importLayout.Click+=async(_,_)=>await TransferLayout(true);var exportLayout=new Button{Content=L10n.Text("Exportar layout…")};exportLayout.Click+=async(_,_)=>await TransferLayout(false);transfers.Children.Add(mode);transfers.Children.Add(editButton);transfers.Children.Add(importLayout);transfers.Children.Add(exportLayout);screens.Children.Add(transfers);screens.Children.Add(selector); DockPanel.SetDock(screens, Dock.Top); root.Children.Add(screens);
         var version=new TextBlock{Text="WirePulse "+UpdateService.InstalledVersion,FontSize=12,
             HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,0,0),Opacity=.7};
         DockPanel.SetDock(version,Dock.Bottom);root.Children.Add(version);
         root.Children.Add(new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }); Content = root;
         groups.SelectionChanged += (_, _) => ShowGroup(); selector.SelectionChanged += (_, _) => { current = global.IndependentDisplays && selector.SelectedItem is string key && displays.TryGetValue(key, out var profile) ? profile : global; ShowGroup(); };
-        mode.IsChecked = global.IndependentDisplays; mode.IsCheckedChanged += (_, _) => { global.IndependentDisplays = mode.IsChecked == true; global.Save(); RefreshDisplays(); }; RefreshDisplays();
+        mode.IsChecked = global.IndependentDisplays; mode.IsCheckedChanged += async (_, _) => await ChangeDisplayMode(); RefreshDisplays();
         timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Refresh()); timer.Start(); Closed += (_, _) => timer.Stop();
     }
     Button SidebarButton(string title,string asset,Action action)
@@ -53,6 +53,31 @@ public sealed class SettingsWindow : Window
         return button;
     }
 
+    async Task ChangeDisplayMode()
+    {
+        bool independent=mode.IsChecked==true;
+        if(independent==global.IndependentDisplays||Application.Current is not App app)return;
+        mode.IsChecked=global.IndependentDisplays;
+        var dialog=new Window{Title=L10n.Text("Diseño de las pantallas"),Width=480,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        var panel=new StackPanel{Spacing=16,Margin=new Thickness(20)};
+        panel.Children.Add(new TextBlock{Text=L10n.Text(independent?"Elige cómo iniciar las pantallas secundarias. Se guardará una copia de los diseños actuales.":"Usar el diseño de la pantalla seleccionada en todas las pantallas. Se guardará una copia de los diseños actuales."),TextWrapping=TextWrapping.Wrap});
+        var actions=new WrapPanel{ItemSpacing=8};
+        void Choice(string label,string? choice)
+        {
+            var button=new Button{Content=L10n.Text(label),IsCancel=choice is null};
+            button.Click+=(_,_)=>dialog.Close(choice);
+            actions.Children.Add(button);
+        }
+        Choice("Cancelar",null);
+        if(independent)Choice("Empezar vacías","empty");
+        Choice(independent?"Copiar diseño":"Usar diseño seleccionado",independent?"copy":"merge");
+        panel.Children.Add(actions);
+        dialog.Content=panel;
+        if(await dialog.ShowDialog<string?>(this) is not {} choice)return;
+        try{app.ChangeDisplayLayoutMode(choice,selector.SelectedItem as string ?? "");}
+        catch(Exception error){Label(error.Message);}
+        RefreshDisplays();
+    }
     async Task ConfirmReset(string? category,bool complete=false)
     {
         if(Application.Current is not App app)return;
@@ -72,7 +97,7 @@ public sealed class SettingsWindow : Window
         catch(Exception error){Label(error.Message);}
     }
     async Task TransferLayout(bool import){if(canTransferLayout?.Invoke()==false){Label("Guarda o cancela el editor antes de transferir un layout.");return;}try{var target=current;if(import){var files=await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions{Title=L10n.Text("Importar layout"),FileTypeFilter=[new(L10n.Text("Layout de WirePulse")){Patterns=["*.wirepulse","*.zip"]}]});if(files.Count==0||!files[0].Path.IsFile)return;var package=await Task.Run(()=>LayoutPackage.Import(files[0].Path.LocalPath));package.Apply(target);ShowGroup();}else{var file=await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions{Title=L10n.Text("Exportar layout"),SuggestedFileName="WirePulse-layout.wirepulse",FileTypeChoices=[new(L10n.Text("Layout de WirePulse")){Patterns=["*.wirepulse"]}]});if(file==null||!file.Path.IsFile)return;var package=LayoutPackage.Create(target,layoutSize?.Invoke(target)??new Size(1920,1080));await Task.Run(()=>LayoutPackage.Export(file.Path.LocalPath,package));}}catch(Exception e){Label("No se pudo transferir el layout: "+e.Message);}}
-    public void RefreshDisplays() { var selected = selector.SelectedItem as string; var names = global.IndependentDisplays ? displays.Keys.ToArray() : new[] { "Todas las pantallas" }; selector.ItemsSource = names; selector.IsEnabled = global.IndependentDisplays; selector.SelectedItem = names.Contains(selected) ? selected : names.FirstOrDefault(); current = global.IndependentDisplays && selector.SelectedItem is string key && displays.TryGetValue(key, out var profile) ? profile : global; ShowGroup(); }
+    public void RefreshDisplays() { var selected = selector.SelectedItem as string; mode.IsChecked=global.IndependentDisplays; var names=displays.Keys.ToArray(); selector.ItemsSource=names; selector.IsEnabled=names.Length>1; selector.SelectedItem = names.Contains(selected) ? selected : names.FirstOrDefault(); current = global.IndependentDisplays && selector.SelectedItem is string key && displays.TryGetValue(key, out var profile) ? profile : global; ShowGroup(); }
     bool displayedScene;
     void Refresh() { if(displayedScene!=(current.Scene!=null)){ShowGroup();return;}updateStatus.Text=L10n.Text(UpdateService.Current.Status);var s = spectrum.Snapshot(); status.Text = L10n.Text($"{audio()}\n64 bandas · {s.SampleRate:N0} Hz · FFT {s.FftSize} · {(s.FftSize > 0 ? s.SampleRate / (double)s.FftSize : 0):F2} Hz/bin\n{media.Status}\n{performance?.Invoke()}"); performanceText.Text = performance?.Invoke() ?? "";double ciderBpm=PlaybackTempo.FromCider(media.Current);beatText.Text=L10n.Text(ciderBpm>0?$"{ciderBpm:F0} BPM · Cider":s.Age<2&&s.Bpm>0?$"{s.Bpm:F0} BPM estimados":L10n.Text(global.EstimateBpm?"Esperando un ritmo estable":"Estimación de BPM desactivada")); }
     void Label(string text) => content.Children.Add(new TextBlock { Text = L10n.Text(text), TextWrapping = TextWrapping.Wrap });

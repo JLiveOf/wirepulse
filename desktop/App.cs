@@ -156,7 +156,7 @@ bool showingNews=welcomeState.NeedsNews(UpdateService.NewsIdentity);var registra
 #if WINDOWS
         if(ShowWindowsSettings())return;
 #endif
-        if (panel == null) { panel = new SettingsWindow(settings, spectrum, media, () => audio.Status, available, () => string.Join("\n", walls.Select(w => w.Covered ? $"{w.Name}: pausado por {w.SuspensionReason}" : $"{w.Name}: {w.View.Statistics.Fps:F0} FPS de dibujo / objetivo {w.Target:F0} · {w.View.Statistics.DrawMs:F2} ms · {w.View.Statistics.Backend}")),edit:ShowEditor,canTransferLayout:()=>editor==null,layoutSize:target=>walls.FirstOrDefault(w=>ReferenceEquals(w.View.Configuration,target))?.View.Bounds.Size??walls.FirstOrDefault()?.View.Bounds.Size??new Size(1920,1080),toggleAudio:()=>{if(!audioPaused){audio.Dispose();audioPaused=true;}else{audio=CreateAudioCapture();audio.Start();audioPaused=false;}},restart:()=>{Program.RestartRequested=true;(ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();}); panel.Closed += (_, _) => panel = null; } panel.Show(); panel.Activate(); }
+        if (panel == null) { panel = new SettingsWindow(settings, spectrum, media, () => audio.Status, available, () => string.Join("\n", walls.Select(w => w.Covered ? $"{w.Name}: pausado por {w.SuspensionReason}" : $"{w.Name}: {w.View.Statistics.Fps:F0} FPS de dibujo / objetivo {w.Target:F0} · {w.View.Statistics.DrawMs:F2} ms · {w.View.Statistics.Backend}")),edit:(target,selected)=>ShowEditor(target,null,false,display:selected),canTransferLayout:()=>editor==null,layoutSize:target=>walls.FirstOrDefault(w=>ReferenceEquals(w.View.Configuration,target))?.View.Bounds.Size??walls.FirstOrDefault()?.View.Bounds.Size??new Size(1920,1080),toggleAudio:()=>{if(!audioPaused){audio.Dispose();audioPaused=true;}else{audio=CreateAudioCapture();audio.Start();audioPaused=false;}},restart:()=>{Program.RestartRequested=true;(ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();}); panel.Closed += (_, _) => panel = null; } panel.Show(); panel.Activate(); }
     void RequestDesktopEditor()
     {
         if(welcomePending||welcome!=null||walls.Count==0){pendingDesktopEditor=true;return;}
@@ -173,7 +173,7 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
 #endif
 }
 }
-    void ChangeDisplayLayoutMode(string mode,string selectedDisplay)
+    internal void ChangeDisplayLayoutMode(string mode,string selectedDisplay)
     {
         if (editor != null) throw new InvalidOperationException(L10n.Text("Guarda o cancela el editor antes de cambiar el modo de pantallas."));
         bool independent = mode is "copy" or "empty";
