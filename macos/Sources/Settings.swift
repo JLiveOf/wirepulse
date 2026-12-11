@@ -191,6 +191,49 @@ struct DisplaySettingsView:View{
  var edit:(Configuration)->Void = {_ in}
  var tutorial:(Configuration)->Void = {_ in}
  @State private var selected=""
+ let editDisplay:(Configuration,String)->Void
  var activeConfig:Configuration{root.independentDisplays ? (profiles[selected] ?? profiles[NSScreen.screens.first.map{displayKey($0)} ?? ""] ?? root):root}
- var body:some View{VStack(spacing:0){VStack{HStack{Toggle(L10n.text("Ajustar cada pantalla por separado"),isOn:$root.independentDisplays);Spacer();Button(L10n.text("Editar escritorio…")){edit(activeConfig)}.disabled(safeMode);Button(L10n.text("Importar layout…")){activeConfig.transferLayout(importing:true)};Button(L10n.text("Exportar layout…")){activeConfig.transferLayout(importing:false)}}.disabled(activeConfig.layoutTransferRunning);if root.independentDisplays{Picker(L10n.text("Pantalla"),selection:$selected){ForEach(NSScreen.screens,id:\.self){screen in Text(screen.localizedName).tag(displayKey(screen))}}.frame(maxWidth:300)}}.padding();Divider();SettingsView(config:activeConfig,audio:audio,media:media,startup:startup,playback:root,safeMode:safeMode,edit:edit,tutorial:tutorial)}.frame(minWidth:820,minHeight:700).onAppear{if selected.isEmpty{selected=NSScreen.screens.first.map{displayKey($0)} ?? ""}}}
+ private func changeDisplayLayoutMode(_ independent:Bool) {
+  guard root.independentDisplays != independent, let primary=NSScreen.screens.first else{return}
+  guard !NSApp.windows.contains(where:{$0 is SceneEditorWindow && $0.isVisible}) else {
+   let alert=NSAlert()
+   alert.messageText=L10n.text("Guarda o cancela el editor antes de cambiar el modo de pantallas.")
+   alert.runModal()
+   return
+  }
+  let alert=NSAlert()
+  alert.messageText=L10n.text("Diseño de las pantallas")
+  alert.informativeText=L10n.text(independent ? "Elige cómo iniciar las pantallas secundarias. Se guardará una copia de los diseños actuales." : "Usar el diseño de la pantalla seleccionada en todas las pantallas. Se guardará una copia de los diseños actuales.")
+  alert.addButton(withTitle:L10n.text(independent ? "Copiar diseño" : "Usar diseño seleccionado"))
+  if independent{alert.addButton(withTitle:L10n.text("Empezar vacías"))}
+  let cancel=alert.addButton(withTitle:L10n.text("Cancelar"))
+  cancel.keyEquivalent="\u{1b}"
+  let choice=alert.runModal()
+  guard choice == .alertFirstButtonReturn || (independent && choice == .alertSecondButtonReturn) else{return}
+  do {
+   let folder=try FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
+    .appendingPathComponent("WirePulse/LayoutBackups/\(UUID().uuidString)",isDirectory:true)
+   try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+   try LayoutPackage.export(to:folder.appendingPathComponent("shared.wirepulse"),config:root,size:primary.frame.size)
+   for (index,screen) in NSScreen.screens.enumerated(){
+    guard let profile=profiles[displayKey(screen)] else{continue}
+    try LayoutPackage.export(to:folder.appendingPathComponent("display-\(index+1).wirepulse"),config:profile,size:screen.frame.size)
+   }
+   if independent {
+    for screen in NSScreen.screens {
+     guard let profile=profiles[displayKey(screen)] else{continue}
+     profile.copyLayout(from:root)
+     if screen != primary && choice == .alertSecondButtonReturn {
+      var background=SceneDocument.make("background",root,screen.frame.size)
+      background.backgroundMode="desktop"
+      background.asset=""
+      profile.backgroundPath=""
+      profile.scene=SceneDocument(items:[background])
+     }
+    }
+   } else { root.copyLayout(from:activeConfig) }
+   root.independentDisplays=independent
+  } catch { NSAlert(error:L10n.error(error)).runModal() }
+ }
+ var body:some View{VStack(spacing:0){VStack{HStack{Toggle(L10n.text("Ajustar cada pantalla por separado"),isOn:Binding(get:{root.independentDisplays},set:changeDisplayLayoutMode));Spacer();Button(L10n.text("Editar escritorio…")){editDisplay(activeConfig,selected)}.disabled(safeMode);Button(L10n.text("Importar layout…")){activeConfig.transferLayout(importing:true)};Button(L10n.text("Exportar layout…")){activeConfig.transferLayout(importing:false)}}.disabled(activeConfig.layoutTransferRunning);if NSScreen.screens.count>1{Picker(L10n.text("Pantalla"),selection:$selected){ForEach(NSScreen.screens,id:\.self){screen in Text(screen.localizedName).tag(displayKey(screen))}}.frame(maxWidth:300)}}.padding();Divider();SettingsView(config:activeConfig,audio:audio,media:media,startup:startup,playback:root,safeMode:safeMode,edit:edit,tutorial:tutorial)}.frame(minWidth:820,minHeight:700).onAppear{if selected.isEmpty{selected=NSScreen.screens.first.map{displayKey($0)} ?? ""}}}
 }

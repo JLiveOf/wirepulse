@@ -42,6 +42,22 @@ class Companion:
  def command(self,op,refresh=False,**values):
   if op not in ('set','gradient','editor-style','editor-property','get','editor-get'):self.flush(True)
   self.rpc(op,lambda s:self.apply(s,refresh),**values)
+ def change_display_layout_mode(self,switch,*_):
+  if self.loading:return
+  independent=switch.get_active()
+  self.loading=True
+  switch.set_active(bool(self.state.get('independent',False)))
+  self.loading=False
+  dialog=Gtk.MessageDialog(transient_for=self.window,modal=True,message_type=Gtk.MessageType.QUESTION,buttons=Gtk.ButtonsType.NONE,text=self.t('Diseño de las pantallas'))
+  dialog.format_secondary_text(self.t('Elige cómo iniciar las pantallas secundarias. Se guardará una copia de los diseños actuales.' if independent else 'Usar el diseño de la pantalla seleccionada en todas las pantallas. Se guardará una copia de los diseños actuales.'))
+  dialog.add_button(self.t('Cancelar'),Gtk.ResponseType.CANCEL)
+  if independent:dialog.add_button(self.t('Empezar vacías'),Gtk.ResponseType.NO)
+  dialog.add_button(self.t('Copiar diseño' if independent else 'Usar diseño seleccionado'),Gtk.ResponseType.YES)
+  dialog.set_default_response(Gtk.ResponseType.CANCEL)
+  result=dialog.run()
+  dialog.destroy()
+  if result in (Gtk.ResponseType.YES,Gtk.ResponseType.NO):
+   self.command('display-layout-mode',True,value=('copy' if result==Gtk.ResponseType.YES else 'empty') if independent else 'merge')
  def defer(self,op,**values):
   if self.args.mode=='settings':values.setdefault('profile',self.profile)
   self.pending[(op,values.get('key',''))]=(op,values)
@@ -264,12 +280,12 @@ class Companion:
   screen_tools=Gtk.Box(spacing=8);self.pack(header,screen_tools)
   display_group=Gtk.Box(spacing=8);self.pack(screen_tools,display_group,True)
   display_label=self.label('Ajustar cada pantalla por separado');display_label.set_line_wrap(False);display_label.set_ellipsize(Pango.EllipsizeMode.END);self.pack(display_group,display_label,True)
-  display_switch=Gtk.Switch();display_switch.set_valign(Gtk.Align.CENTER);display_switch.set_active(bool(self.state.get('independent',False)));display_switch.connect('notify::active',lambda *_:self.command('property',True,key='IndependentDisplays',value=display_switch.get_active(),**{'global':True}) if not self.loading else None);self.pack(display_group,display_switch)
+  display_switch=Gtk.Switch();display_switch.set_valign(Gtk.Align.CENTER);display_switch.set_active(bool(self.state.get('independent',False)));display_switch.connect('notify::active',self.change_display_layout_mode);self.pack(display_group,display_switch)
   self.pack(screen_tools,self.button('Editar escritorio…',lambda:self.command('edit'), 'document-edit'))
   for importing,title in [(True,'Importar'),(False,'Exportar')]:
    button=self.button(title,lambda v=importing:self.transfer(v));button.set_tooltip_text(self.t(title+' layout…'));self.pack(screen_tools,button)
   displays=list(self.state.get('displays',{}))
-  if self.state.get('independent') and displays:
+  if len(displays)>1:
    if self.profile not in displays:self.profile=displays[0]
    self.choice(header,'Pantalla',displays,self.profile,self.select_profile)
   else:self.profile=''

@@ -120,9 +120,12 @@ public sealed partial class App {
     else if(spec.Kind is "bool" or "toggle")target.Set(key,value!.GetValue<bool>());
     else{string text=value!.GetValue<string>();if(spec.Kind=="color"&&!Avalonia.Media.Color.TryParse(text,out _))throw new ArgumentException("Color inválido");target.Set(key,text);}break;
    }
+   case "display-layout-mode":
+    ChangeDisplayLayoutMode(request["value"]?.GetValue<string>() ?? "",profile);
+    break;
    case "property":{
     string key=request["key"]!.GetValue<string>();
-    string[] allowed=["IndependentDisplays","RenderProfile","SuspendMaximized","SuspendFullscreen","BackgroundStyle","ClockFont","MediaSource","CiderUrl","CiderToken","LrclibAppId","FocusMusicAudio","EstimateBpm","BassPulses","WindowsEngine","WindowsRenderer"];
+    string[] allowed=["RenderProfile","SuspendMaximized","SuspendFullscreen","BackgroundStyle","ClockFont","MediaSource","CiderUrl","CiderToken","LrclibAppId","FocusMusicAudio","EstimateBpm","BassPulses","WindowsEngine","WindowsRenderer"];
     if(!allowed.Contains(key))throw new ArgumentException("Propiedad desconocida");var property=typeof(Settings).GetProperty(key)!;var value=request["value"]!.Deserialize(property.PropertyType);
     if(key=="CiderUrl"&&(!(value is string url)||!Uri.TryCreate(url,UriKind.Absolute,out var uri)||!uri.IsLoopback||uri.Scheme!="http"))throw new ArgumentException("Cider requiere una dirección HTTP local.");
     if(key=="CiderUrl"&&settings.CiderUrl!=(string?)value)settings.CiderToken="";
@@ -131,7 +134,7 @@ public sealed partial class App {
    }
    case "layout-snapshot":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de exportar.");return JsonSerializer.SerializeToNode(LayoutPackage.Create(target,wallSize()),LayoutPackage.Json)!;
    case "layout-apply":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de importar.");request["layout"]!.Deserialize<LayoutPackage>(LayoutPackage.Json)!.Apply(target);break;
-   case "edit":if(Program.SafeMode)throw new InvalidOperationException(L10n.Text("Modo seguro"));ShowEditor(target,null);break;
+   case "edit":if(Program.SafeMode)throw new InvalidOperationException(L10n.Text("Modo seguro"));ShowEditor(target,null,false,display:profile);break;
    case "tutorial-guide":if(!ShowNativeExperience(false,false,target))ShowFallbackGuide(target);break;
    case "tutorial":ShowEditor(target,null,true,request["value"]?.GetValue<bool>()==true);break;
    case "reset-preferences":ResetSettingsOnly(request["category"]?.GetValue<string>());break;

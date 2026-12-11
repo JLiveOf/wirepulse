@@ -866,5 +866,12 @@
   "El manifiesto no corresponde a esta actualización.": "The manifest does not match this update.",
   "Copiar detalles técnicos": "Copy technical details",
   "Excepción": "Exception",
-  "Módulo": "Module"
+  "Módulo": "Module",
+  "Diseño de las pantallas": "Display layout",
+  "Guarda o cancela el editor antes de cambiar el modo de pantallas.": "Save or cancel your edits before changing display mode.",
+  "Elige cómo iniciar las pantallas secundarias. Se guardará una copia de los diseños actuales.": "Choose how to set up the secondary displays. A backup of your current layouts will be saved.",
+  "Usar el diseño de la pantalla seleccionada en todas las pantallas. Se guardará una copia de los diseños actuales.": "Use the selected display’s layout on all displays. A backup of your current layouts will be saved.",
+  "Copiar diseño": "Copy layout",
+  "Empezar vacías": "Start empty",
+  "Usar diseño seleccionado": "Use selected layout"
 }

@@ -84,8 +84,25 @@ sealed partial class SettingsWindow:Window {
  async Task Apply(JsonObject request){try{state=await Request(request);UpdateLive();if(request["op"]?.GetValue<string>() is "startup" or "startup-priority")BuildPage();}catch(Exception ex){Error(ex.Message);}}
  async Task TransferLayout(bool import){try{await sliderWrites;await FlushSliders();if(import){var picker=new FileOpenPicker();InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));picker.FileTypeFilter.Add(".wirepulse");picker.FileTypeFilter.Add(".zip");var file=await picker.PickSingleFileAsync();if(file!=null){await Apply(Command("layout-import",value:JsonValue.Create(file.Path)));BuildPage();}}else{var picker=new FileSavePicker{SuggestedFileName="WirePulse-layout"};picker.FileTypeChoices.Add(L10n.Text("Layout de WirePulse"),new List<string>{".wirepulse"});InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));var file=await picker.PickSaveFileAsync();if(file!=null)await Apply(Command("layout-export",value:JsonValue.Create(file.Path)));}}catch(Exception ex){Error(ex.Message);}}
  void Error(string text){message.Title=L10n.Text("No se pudo aplicar el cambio");message.Message=L10n.Text(text);message.Severity=InfoBarSeverity.Error;message.IsOpen=true;}
- async Task SetIndependent(bool value){if(loading)return;await Apply(Command("property","IndependentDisplays",JsonValue.Create(value),true));SyncDisplays();BuildPage();}
- void SyncDisplays(){bool previous=loading;loading=true;independent.IsChecked=state["independent"]?.GetValue<bool>()==true;var names=state["displays"]?.AsObject().Select(x=>x.Key).ToArray()??[];displays.ItemsSource=names;displays.Visibility=independent.IsChecked==true?Visibility.Visible:Visibility.Collapsed;if(!names.Contains(profile))profile=names.FirstOrDefault()??"";displays.SelectedItem=profile;loading=previous;}
+ async Task SetIndependent(bool value)
+ {
+  if(loading)return;
+  SyncDisplays();
+  var dialog=new ContentDialog{
+   XamlRoot=((FrameworkElement)Content).XamlRoot,
+   Title=L10n.Text("Diseño de las pantallas"),
+   Content=L10n.Text(value?"Elige cómo iniciar las pantallas secundarias. Se guardará una copia de los diseños actuales.":"Usar el diseño de la pantalla seleccionada en todas las pantallas. Se guardará una copia de los diseños actuales."),
+   PrimaryButtonText=L10n.Text(value?"Copiar diseño":"Usar diseño seleccionado"),
+   SecondaryButtonText=value?L10n.Text("Empezar vacías"):"",
+   CloseButtonText=L10n.Text("Cancelar"),
+   DefaultButton=ContentDialogButton.Close
+  };
+  var result=await dialog.ShowAsync();
+  if(result==ContentDialogResult.None)return;
+  await Apply(Command("display-layout-mode",value:JsonValue.Create(value?(result==ContentDialogResult.Primary?"copy":"empty"):"merge")));
+  SyncDisplays();BuildPage();
+ }
+ void SyncDisplays(){bool previous=loading;loading=true;independent.IsChecked=state["independent"]?.GetValue<bool>()==true;var names=state["displays"]?.AsObject().Select(x=>x.Key).ToArray()??[];displays.ItemsSource=names;displays.Visibility=names.Length>1?Visibility.Visible:Visibility.Collapsed;if(!names.Contains(profile))profile=names.FirstOrDefault()??"";displays.SelectedItem=profile;loading=previous;}
  static TextBlock Text(string text,bool secondary=false,bool localize=true)=>new(){Text=localize?L10n.Text(text):text,TextWrapping=TextWrapping.Wrap,FontSize=secondary?12:14,Foreground=Brush(secondary?"#A4A4A4":"#F0F0F0")};
  StackPanel Section(string? title=null){var rows=new StackPanel{Spacing=0};var wrap=new StackPanel{Spacing=10};if(!string.IsNullOrEmpty(title))wrap.Children.Add(new TextBlock{Text=L10n.Text(title),FontSize=15,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Margin=new Thickness(HeadingInset,4,0,0)});wrap.Children.Add(new Border{Child=rows,Background=Brush("#252525"),BorderBrush=Brush("#303030"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12)});content.Children.Add(wrap);return rows;}
  static void Row(StackPanel rows,UIElement child){if(rows.Children.Count>0)rows.Children.Add(new Border{Height=1,Background=Brush("#343434"),Margin=new Thickness(12,0,12,0)});rows.Children.Add(new Border{Padding=new Thickness(16,13,16,13),Child=child});}

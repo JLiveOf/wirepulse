@@ -163,7 +163,7 @@ bool showingNews=welcomeState.NeedsNews(UpdateService.NewsIdentity);var registra
         pendingDesktopEditor=false;ShowEditor(settings,null);
     }
     void ShowEditor(Settings target,string? selected) => ShowEditor(target,selected,false);
-    internal void ShowEditor(Settings target,string? selected,bool tutorial,bool clean=false) { if(resettingEverything||welcomePending)return; if(welcome!=null){welcome.Activate();return;} if(settings.IndependentDisplays&&ReferenceEquals(target,settings))target=walls.FirstOrDefault()?.View.Configuration??target; if(editor!=null){editor.Activate();return;}var wall=walls.FirstOrDefault(w=>ReferenceEquals(w.View.Configuration,target))??walls.FirstOrDefault();if(wall==null||screenProbe==null)return;var screen=screenProbe.Screens.All.FirstOrDefault(s=>s.Bounds==wall.Bounds);if(screen==null)return;editor=new EditorWindow(target,spectrum,media,wall.Bounds,screen.Scaling,wall.Name,selected,tutorial,clean);var editing=editor;ApplyMirroredEditor();editor.Closed+=(_,_)=>{editor=null;ApplyMirroredEditor();Maintain(null,EventArgs.Empty);if(editing.TutorialCompleted)ShowTutorialCompletion(editing.EditingScreen);};editor.Show();editor.Activate();
+    internal void ShowEditor(Settings target,string? selected,bool tutorial,bool clean=false,string? display=null) { if(resettingEverything||welcomePending)return; if(welcome!=null){welcome.Activate();return;} if(settings.IndependentDisplays&&ReferenceEquals(target,settings))target=walls.FirstOrDefault()?.View.Configuration??target; if(editor!=null){editor.Activate();return;}var wall=walls.FirstOrDefault(w=>w.Name==display&&ReferenceEquals(w.View.Configuration,target))??walls.FirstOrDefault(w=>ReferenceEquals(w.View.Configuration,target))??walls.FirstOrDefault();if(wall==null||screenProbe==null)return;var screen=screenProbe.Screens.All.FirstOrDefault(s=>s.Bounds==wall.Bounds);if(screen==null)return;editor=new EditorWindow(target,spectrum,media,wall.Bounds,screen.Scaling,wall.Name,selected,tutorial,clean);var editing=editor;ApplyMirroredEditor();editor.Closed+=(_,_)=>{editor=null;ApplyMirroredEditor();Maintain(null,EventArgs.Empty);if(editing.TutorialCompleted)ShowTutorialCompletion(editing.EditingScreen);};editor.Show();editor.Activate();
 Maintain(null,EventArgs.Empty);
 if(editor.WindowsEditorEnabled){
 #if WINDOWS
@@ -173,6 +173,43 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
 #endif
 }
 }
+    void ChangeDisplayLayoutMode(string mode,string selectedDisplay)
+    {
+        if (editor != null) throw new InvalidOperationException(L10n.Text("Guarda o cancela el editor antes de cambiar el modo de pantallas."));
+        bool independent = mode is "copy" or "empty";
+        if (!independent && mode != "merge") throw new ArgumentException("Modo de pantallas desconocido.");
+        if (settings.IndependentDisplays == independent || walls.Count == 0) return;
+
+        var primary = walls.FirstOrDefault(w => w.Bounds == screenProbe?.Screens.Primary?.Bounds) ?? walls[0];
+        var selected = walls.FirstOrDefault(w => w.Name == selectedDisplay) ?? primary;
+        var folder = Path.Combine(Settings.Folder,"LayoutBackups",Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        void Backup(string name,Settings source,Avalonia.Size size) =>
+            LayoutPackage.Export(Path.Combine(folder,name+".wirepulse"),source,size);
+        Backup("shared",settings,primary.View.Bounds.Size);
+        for (int i=0;i<walls.Count;i++)
+            Backup($"display-{i+1}",available[walls[i].Name],walls[i].View.Bounds.Size);
+
+        if (independent)
+        {
+            foreach (var wall in walls)
+            {
+                var layout = LayoutPackage.Create(settings,wall.View.Bounds.Size);
+                if (mode == "empty" && wall != primary)
+                {
+                    layout.Scene.Items.Clear();
+                    layout.Scene.Items.Add(new SceneItem { Kind="background",Name=L10n.Text("Fondo"),BackgroundMode="desktop",Width=1,Height=1 });
+                }
+                layout.Apply(available[wall.Name]);
+            }
+        }
+        else
+        {
+            LayoutPackage.Create(available[selected.Name],selected.View.Bounds.Size).Apply(settings);
+        }
+        settings.IndependentDisplays=independent;
+        settings.Save();
+    }
     void ApplyMirroredEditor()
     {
         var editing = settings.IndependentDisplays ? null : editor;
