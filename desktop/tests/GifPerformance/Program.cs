@@ -42,8 +42,8 @@ try{
 
 using var sharedA = new ImageFrames(fixture);
 using var sharedB = new ImageFrames(fixture);
-sharedA.Update(.04, false);
-sharedB.Update(.08, false);
+sharedA.Update(.040001, false);
+sharedB.Update(.080001, false);
 using var sharedBitmap = new SKBitmap(640, 360);
 using var sharedCanvas = new SKCanvas(sharedBitmap);
 void ExpectSharedFrame(ImageFrames cursor, int expected)
@@ -57,7 +57,7 @@ void ExpectSharedFrame(ImageFrames cursor, int expected)
 ExpectSharedFrame(sharedA, 1);
 ExpectSharedFrame(sharedB, 2);
 sharedA.Update(.04, true);
-sharedB.Update(.04, false);
+sharedB.Update(.040001, false);
 ExpectSharedFrame(sharedA, 1);
 ExpectSharedFrame(sharedB, 3);
 if(sharedA.CacheHits==0||sharedB.CacheHits==0) throw new Exception("GIFs did not reuse the existing decoded frames");

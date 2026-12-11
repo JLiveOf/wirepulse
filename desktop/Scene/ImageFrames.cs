@@ -93,7 +93,7 @@ public sealed class ImageFrames : IDisposable
         if (frame is null) return;
         lock (gate)
         {
-            if (disposed || wanted != next)
+            if (disposed || wanted != next && (!asynchronous || front == wanted))
             {
                 frame.Release();
                 return;
