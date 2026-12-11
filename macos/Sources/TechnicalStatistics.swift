@@ -12,7 +12,7 @@ struct MacTechnicalStatistics: View {
  }
  @Environment(\.accessibilityReduceMotion) private var reduceMotion
  @State private var sample:Sample?
- @State private var bounce=false
+ @State private var faceOffset=0.0,faceAngle=0.0,faceScale=1.0
  private static let gpuName=MTLCreateSystemDefaultDevice()?.name
 
  private var health:(face:String,title:String,color:Color,reason:String,recommendation:String) {
@@ -20,22 +20,46 @@ struct MacTechnicalStatistics: View {
    return ("😌","Recopilando datos",.secondary,"Esperando mediciones de dibujo.","Espera a que comience el renderizado.")
   }
   let active=displays.filter{!$0.paused && $0.suspensionReason.isEmpty}
-  if active.isEmpty{return ("😴","En reposo",.blue,"La animación está pausada.","Reanuda la animación para volver a medir.")}
+  let paused=displays.allSatisfy{$0.paused || ["pantalla completa","ventana maximizada"].contains($0.suspensionReason)}
+  if paused{return ("😴","En reposo",.blue,"La animación está pausada.","Reanuda la animación para volver a medir.")}
   guard let ratio=active.filter({$0.targetFps>0 && $0.renderedFps>0}).map({$0.renderedFps/Double($0.targetFps)}).min() else{
    return ("😌","Recopilando datos",.secondary,"Esperando mediciones de dibujo.","Espera a que comience el renderizado.")
   }
   if ratio>=0.95{return ("😁","Rendimiento excelente",.green,"El dibujo está cerca del objetivo efectivo.","No necesitas cambiar ningún ajuste.")}
   if ratio>=0.8{return ("😌","Rendimiento correcto",.green,"El dibujo se mantiene cerca del objetivo.","Observa la cadencia si notas tirones.")}
   if ratio>=0.55{return ("😟","Rendimiento mejorable",.orange,"El dibujo está por debajo del objetivo.","Compara los FPS de actualización y dibujo.")}
-  if ratio>=0.25{return ("😴","Rendimiento bajo",.orange,"El dibujo se mantiene lejos del objetivo.","Revisa los objetos activos y el motor gráfico.")}
+  if ratio>=0.25{return ("😣","Rendimiento bajo",.orange,"El dibujo se mantiene lejos del objetivo.","Revisa los objetos activos y el motor gráfico.")}
   return ("😞","Rendimiento crítico",.red,"Llegan pocos dibujos respecto al objetivo.","Revisa los objetos activos y el motor gráfico.")
  }
  var body:some View {
   Section {
    HStack(spacing:16) {
     Text(health.face).font(.system(size:44)).accessibilityHidden(true)
-     .offset(y:bounce ? (health.face=="😁" ? -5 : 3) : 0)
-     .animation(reduceMotion ? nil : .easeInOut(duration:0.17),value:bounce)
+     .offset(y:faceOffset).rotationEffect(.degrees(faceAngle)).scaleEffect(x:1,y:faceScale)
+     .task(id:health.title){
+      faceOffset=0;faceAngle=0;faceScale=1
+      guard !reduceMotion else{return}
+      var blink=false
+      while !Task.isCancelled {
+       let face=health.face
+       withAnimation(.easeInOut(duration:0.14)){
+        if blink || face=="😌"{faceScale=0.83}
+        else if face=="😁"{faceOffset = -8}
+        else if face=="😴"{faceAngle=9}
+        else if face=="😟" || face=="😣"{faceAngle = -9}
+        else {faceOffset=5}
+       }
+       do{try await Task.sleep(nanoseconds:140_000_000)}catch{return}
+       withAnimation(.easeInOut(duration:0.14)){
+        faceAngle = !blink && (face=="😟" || face=="😣") ? 7 : 0
+        faceOffset=0;faceScale=1
+       }
+       do{try await Task.sleep(nanoseconds:140_000_000)}catch{return}
+       withAnimation(.easeOut(duration:0.14)){faceAngle=0}
+       blink.toggle()
+       do{try await Task.sleep(nanoseconds:6_200_000_000)}catch{return}
+      }
+     }
     VStack(alignment:.leading,spacing:4){
      Text(L10n.text(health.title)).font(.title2).foregroundStyle(health.color)
      Text(L10n.text(health.reason)).foregroundStyle(.secondary)
@@ -73,15 +97,9 @@ struct MacTechnicalStatistics: View {
    let url=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("WirePulse/status.json")
    let decoder=JSONDecoder()
    while !Task.isCancelled {
-    let previous=health.title
     if let data=try? Data(contentsOf:url),let next=try? decoder.decode(Sample.self,from:data),
        Date().timeIntervalSince1970-next.timestamp<5 {sample=next}
     else{sample=nil}
-    if previous != health.title && !reduceMotion {
-     bounce=true
-     try? await Task.sleep(nanoseconds:180_000_000)
-     bounce=false
-    }
     try? await Task.sleep(nanoseconds:1_000_000_000)
    }
   }

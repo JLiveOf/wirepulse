@@ -190,13 +190,17 @@ sealed partial class SettingsWindow:Window {
 
  }
  TextBlock? statusFace,statusTitle,statusReason,statusAudio,statusResources,statusRecommendation;
- readonly TranslateTransform statusMotion=new();
+ CompositeTransform statusMotion=new();
+ Storyboard? faceAnimation;
+ long nextFaceMotion;
+ bool blinkInstead;
  string currentHealth="";
  void TechnicalStatistics(){
-  currentHealth="";
+  currentHealth="";nextFaceMotion=0;blinkInstead=false;
+  faceAnimation?.Stop();statusMotion=new CompositeTransform();
   var overview=new StackPanel{Spacing=8};
   var hero=new StackPanel{Orientation=Orientation.Horizontal,Spacing=16};
-  statusFace=new TextBlock{FontFamily=new FontFamily("Segoe UI Emoji"),FontSize=46,MinWidth=64,RenderTransform=statusMotion};
+  statusFace=new TextBlock{FontFamily=new FontFamily("Segoe UI Emoji"),FontSize=46,MinWidth=64,RenderTransform=statusMotion,RenderTransformOrigin=new Windows.Foundation.Point(.5,.5)};
   var title=new StackPanel{Spacing=3};
   statusTitle=Text("");statusTitle.FontSize=22;
   statusReason=Text("",true);
@@ -222,24 +226,50 @@ sealed partial class SettingsWindow:Window {
   var active=displays.Where(d=>d["paused"]?.GetValue<bool>()!=true&&string.IsNullOrEmpty(d["suspended"]?.GetValue<string>())).ToArray();
   var measured=active.Where(d=>(d["target"]?.GetValue<double>()??0)>0&&(d["scheduledFps"]?.GetValue<double>()??0)>0).ToArray();
   double ratio=measured.Select(d=>(d["fps"]?.GetValue<double>()??0)/d["target"]!.GetValue<double>()).DefaultIfEmpty(0).Min();
-  var health=displays.Length>0&&active.Length==0?("😴","En reposo","#9BBFFA","La animación está pausada.","Reanuda la animación para volver a medir."):
+  var paused=displays.Length>0&&displays.All(d=>d["paused"]?.GetValue<bool>()==true||
+   d["suspended"]?.GetValue<string>() is "pantalla completa" or "ventana maximizada");
+  var health=paused?("😴","En reposo","#9BBFFA","La animación está pausada.","Reanuda la animación para volver a medir."):
    measured.Length==0?("😌","Recopilando datos","#A4A4A4","Esperando mediciones de dibujo.","Espera a que comience el renderizado."):
    ratio>=.95?("😁","Rendimiento excelente","#57DD75","El dibujo está cerca del objetivo efectivo.","No necesitas cambiar ningún ajuste."):
    ratio>=.8?("😌","Rendimiento correcto","#79D686","El dibujo se mantiene cerca del objetivo.","Observa la cadencia si notas tirones."):
    ratio>=.55?("😟","Rendimiento mejorable","#FFC466","El dibujo está por debajo del objetivo.","Compara los FPS de actualización y dibujo."):
-   ratio>=.25?("😴","Rendimiento bajo","#FFA26E","El dibujo se mantiene lejos del objetivo.","Revisa los objetos activos y el motor gráfico."):
+   ratio>=.25?("😣","Rendimiento bajo","#FFA26E","El dibujo se mantiene lejos del objetivo.","Revisa los objetos activos y el motor gráfico."):
    ("😞","Rendimiento crítico","#FF8989","Llegan pocos dibujos respecto al objetivo.","Revisa las pantallas y los intentos sin textura libre.");
   statusTitle.Text=L10n.Text(health.Item2);statusTitle.Foreground=Brush(health.Item3);
   statusReason!.Text=L10n.Text(health.Item4);
   statusRecommendation!.Text=L10n.Text(health.Item5);
   statusAudio!.Text=L10n.Text("Procesamiento de audio")+" · "+(state["audio"]?.GetValue<string>()??"");
   statusResources!.Text=string.Format(L10n.Text("Consumo de recursos · CPU {0:0.0}% · RAM {1:0} MiB"),state["cpuPercent"]?.GetValue<double>()??0,state["workingSetMiB"]?.GetValue<double>()??0);
-  if(currentHealth==health.Item2)return;
-  currentHealth=health.Item2;statusFace!.Text=health.Item1;
+  bool changed=currentHealth!=health.Item2;
+  if(changed){
+   currentHealth=health.Item2;statusFace!.Text=health.Item1;
+   blinkInstead=false;nextFaceMotion=0;
+  }
+  long now=Environment.TickCount64;
+  if(now<nextFaceMotion||statusFace?.IsLoaded!=true)return;
+  nextFaceMotion=now+6500;
   if(!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)return;
-  var motion=new DoubleAnimation{From=health.Item1=="😁"?-6:4,To=0,Duration=new Duration(TimeSpan.FromMilliseconds(280)),EnableDependentAnimation=true};
-  Storyboard.SetTarget(motion,statusMotion);Storyboard.SetTargetProperty(motion,"Y");
-  var animation=new Storyboard();animation.Children.Add(motion);animation.Begin();
+  AnimateFace(health.Item1,blinkInstead);
+  blinkInstead=!blinkInstead;
+ }
+ void AnimateFace(string emoji,bool blink){
+  faceAnimation?.Stop();
+  var (property,baseline,peak,mid)=blink||emoji=="😌"
+   ? ("ScaleY",1d,.83d,1d)
+   : emoji switch{
+    "😁"=>("TranslateY",0d,-8d,2d),
+    "😴"=>("Rotation",0d,9d,4d),
+    "😟" or "😣"=>("Rotation",0d,-9d,7d),
+    _=>("TranslateY",0d,5d,2d)
+   };
+  var motion=new DoubleAnimationUsingKeyFrames{EnableDependentAnimation=true};
+  void Key(int ms,double value)=>motion.KeyFrames.Add(new EasingDoubleKeyFrame{
+   KeyTime=KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms)),Value=value,
+   EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseInOut}
+  });
+  Key(0,baseline);Key(140,peak);Key(280,mid);Key(420,baseline);
+  Storyboard.SetTarget(motion,statusMotion);Storyboard.SetTargetProperty(motion,property);
+  faceAnimation=new Storyboard();faceAnimation.Children.Add(motion);faceAnimation.Begin();
  }
  string DisplayStatistics(JsonObject display){
   double Number(string key)=>display[key]?.GetValue<double>()??0;

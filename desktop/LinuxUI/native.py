@@ -314,7 +314,13 @@ class Companion:
    if spec['group']==group and spec['key'] not in LAYOUT and (not target.get('scene') or group in ('Audio','Fondo','Rendimiento')):self.setting_control(controls,spec,target)
   if group=='Estadísticas técnicas':
    hero=Gtk.Box(spacing=15)
-   self.widgets['health_face']=self.pack(hero,self.label('',44))
+   face_box=Gtk.Fixed();face_box.set_size_request(65,64)
+   face=self.label('',44);face_box.put(face,2,0)
+   self.widgets['health_face']=face
+   self.pack(hero,face_box)
+   def start_motion(*_):
+    self.animate_health_face(face)
+   face.connect('map',start_motion)
    details=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
    self.widgets['health_title']=self.pack(details,self.label('',21))
    self.widgets['health_reason']=self.pack(details,self.label('',dim=True))
@@ -376,23 +382,19 @@ class Companion:
   active=[d for d in displays if not d.get('paused') and not d.get('suspended')]
   samples=[d for d in active if d.get('target',0)>0 and d.get('scheduledFps',0)>0]
   ratio=min((d['fps']/d['target'] for d in samples),default=0)
-  if displays and not active:result=('😴','En reposo','#9bbffa','La animación está pausada.','Reanuda la animación para volver a medir.')
+  paused=bool(displays) and all(d.get('paused') or d.get('suspended') in ('pantalla completa','ventana maximizada') for d in displays)
+  if paused:result=('😴','En reposo','#9bbffa','La animación está pausada.','Reanuda la animación para volver a medir.')
   elif not samples:result=('😌','Recopilando datos','#a4a4a4','Esperando mediciones de dibujo.','Espera a que comience el renderizado.')
   elif ratio>=.95:result=('😁','Rendimiento excelente','#57dd75','El dibujo está cerca del objetivo efectivo.','No necesitas cambiar ningún ajuste.')
   elif ratio>=.8:result=('😌','Rendimiento correcto','#79d686','El dibujo se mantiene cerca del objetivo.','Observa la cadencia si notas tirones.')
   elif ratio>=.55:result=('😟','Rendimiento mejorable','#ffc466','El dibujo está por debajo del objetivo.','Compara los FPS de actualización y dibujo.')
-  elif ratio>=.25:result=('😴','Rendimiento bajo','#ffa26e','El dibujo se mantiene lejos del objetivo.','Revisa los objetos activos y el motor gráfico.')
+  elif ratio>=.25:result=('😣','Rendimiento bajo','#ffa26e','El dibujo se mantiene lejos del objetivo.','Revisa los objetos activos y el motor gráfico.')
   else:result=('😞','Rendimiento crítico','#ff8989','Llegan pocos dibujos respecto al objetivo.','Revisa las pantallas y los intentos sin textura libre.')
   emoji,title,color,reason,recommendation=result
   face=self.widgets['health_face']
   if face.get_text()!=emoji:
    face.set_text(emoji)
-   if Gtk.Settings.get_default().get_property('gtk-enable-animations'):
-    face.set_opacity(.65)
-    def fade(step=[0]):
-     if not face.get_mapped():face.set_opacity(1);return False
-     step[0]+=1;face.set_opacity(min(1,.65+step[0]*.05));return step[0]<7
-    GLib.timeout_add(25,fade)
+   self.animate_health_face(face)
   self.widgets['health_title'].set_markup(f'<span foreground="{color}">{GLib.markup_escape_text(self.t(title))}</span>')
   self.widgets['health_reason'].set_text(self.t(reason))
   self.widgets['health_audio'].set_text(self.t('Procesamiento de audio')+' · '+s.get('audio',''))
@@ -406,6 +408,36 @@ class Companion:
   system=[f"{d.get('backend','')} · CPU {d.get('updateCpuMs',0):.2f}/{d.get('drawMs',0):.2f} ms" for d in displays]
   system.append(self.t('Consumo de recursos · CPU {0:0.0}% · RAM {1:0} MiB').replace(':0.0',':.1f').replace(':0','').format(s.get('cpuPercent',0),round(s.get('workingSetMiB',0))))
   self.widgets['health_system'].set_text('\n'.join(system))
+ def animate_health_face(self,face):
+  if not face.get_mapped() or not Gtk.Settings.get_default().get_property('gtk-enable-animations'):return
+  emoji=face.get_text()
+  if not emoji:return
+  generation=getattr(face,'motion_generation',0)+1
+  face.motion_generation=generation
+  def visible():
+   return face.get_mapped() and face.motion_generation==generation and self.widgets.get('health_face') is face
+  blink=False
+  def gesture():
+   nonlocal blink
+   if not visible():return False
+   rhythm=blink or emoji=='😌'
+   blink=not blink
+   anchor=face.get_parent()
+   started=time.monotonic()
+   def step():
+    if not visible():return False
+    progress=min(1,(time.monotonic()-started)/.42)
+    arc=math.sin(progress*math.pi)
+    dy=round((-8 if emoji=='😁' else 5 if emoji=='😞' else 0)*arc) if not rhythm else 0
+    angle=(8*arc if emoji=='😴' else 9*math.sin(progress*2*math.pi) if emoji in ('😣','😟') else 0) if not rhythm else 0
+    face.set_opacity(1-.24*arc if rhythm else 1)
+    face.set_angle(angle)
+    anchor.move(face,2,dy)
+    return progress<1
+   GLib.timeout_add(25,step)
+   return True
+  gesture()
+  GLib.timeout_add_seconds(7,gesture)
  def setting_control(self,box,spec,target):
   self.covered.add(spec['key']);key=spec['key'];value=target.get('values',{}).get(key,spec.get('value',0));kind=spec['kind'];title=spec['title']
   if kind in ('bool','toggle'):self.toggle(box,title,value,lambda v:self.command('set',key=key,value=v))
