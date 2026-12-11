@@ -141,7 +141,7 @@ sealed partial class SettingsWindow:Window {
   if(group=="Audio")Audio();
   if(group=="Inicio"){var welcome=Section("Bienvenida");Row(welcome,Button("Guía de personalización",()=>_=Apply(Command("tutorial-guide"))));Row(welcome,Button("¿Qué hay de nuevo?",()=>_=Apply(Command("show-news"))));Toggle(welcome,"Mostrar la splash en cada inicio",state["showSplash"]?.GetValue<bool>()??false,v=>_=Apply(Command("show-splash",value:JsonValue.Create(v))));var updates=Section("Actualizaciones");Toggle(updates,"Comprobar al iniciar",state["updates"]?["automatic"]?.GetValue<bool>()??true,v=>_=Apply(Command("update-automatic",value:JsonValue.Create(v))));Row(updates,Text("Canal de actualizaciones"));var channel=new ComboBox{ItemsSource=new[]{"Estable","Beta (prereleases)"},ItemTemplate=LocalizedChoices.Template,SelectedIndex=state["updates"]?["channel"]?.GetValue<string>()=="beta"?1:0,HorizontalAlignment=HorizontalAlignment.Stretch};channel.SelectionChanged+=(_,_)=>_=Apply(Command("update-channel",value:JsonValue.Create(channel.SelectedIndex==1?"beta":"stable")));Row(updates,channel);Row(updates,Button("Comprobar ahora",()=>_=Apply(Command("update-check"))));updateStatus=Text(state["updates"]?["status"]?.GetValue<string>()??"",true);Row(updates,updateStatus);var rows=Section("Inicio de sesión");Row(rows,Text("Idioma"));var language=new ComboBox{ItemsSource=new[]{"Idioma del sistema","Español","Inglés"},ItemTemplate=LocalizedChoices.Template,SelectedIndex=Array.IndexOf(new[]{"system","es","en"},L10n.Preference),HorizontalAlignment=HorizontalAlignment.Stretch};language.SelectionChanged+=(_,_)=>{if(language.SelectedIndex>=0)L10n.SetPreference(new[]{"system","es","en"}[language.SelectedIndex]);};Row(rows,language);Row(rows,Text("Reinicia WirePulse para aplicar el idioma.",true));Toggle(rows,"Abrir WirePulse al iniciar sesión",state["startup"]?.GetValue<bool>()==true,v=>_=Apply(Command("startup",value:JsonValue.Create(v))));Row(rows,Text("Se aplica a tu cuenta y a todas las pantallas. Al iniciar sesión el fondo se abre sin mostrar los ajustes.",true));Toggle(rows,"Inicio prioritario",state["startupPriority"]?.GetValue<bool>()==true,v=>_=Apply(Command("startup-priority",value:JsonValue.Create(v))));Row(rows,Text("Activarlo habilita el inicio automático mediante una tarea al iniciar sesión, sin retraso configurado. Windows decide el orden final. No cambia la prioridad de CPU.",true));Row(rows,Button("Gestionar aplicaciones de inicio",()=>OpenUri("ms-settings:startupapps")));}
 
-  if(group=="Conexiones de terceros"){var rows=Section("Cider");Input(rows,"Dirección local de Cider",state["ciderUrl"]?.GetValue<string>()??"","CiderUrl");Input(rows,"Token de la API de Cider",state["ciderToken"]?.GetValue<string>()??"","CiderToken",true);Row(rows,Text("Cider es una aplicación de terceros. WirePulse no está afiliado a Cider ni a Apple.",true));Row(rows,Text("En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros.",true));mediaStatus=Text("",true);Row(rows,mediaStatus);var spotify=Section("LRCLIB");Input(spotify,"ID público de LRCLIB (opcional)",state["lrclibAppId"]?.GetValue<string>()??"","LrclibAppId");Row(spotify,Text("LRCLIB funciona sin clave. Si quieres un ID opcional, crea una aplicación de cliente en lrclib.net/developers y pega su ID público aquí.",true));}
+  if(group=="Conexiones de terceros"){BluetoothControls();var rows=Section("Cider");Input(rows,"Dirección local de Cider",state["ciderUrl"]?.GetValue<string>()??"","CiderUrl");Input(rows,"Token de la API de Cider",state["ciderToken"]?.GetValue<string>()??"","CiderToken",true);Row(rows,Text("Cider es una aplicación de terceros. WirePulse no está afiliado a Cider ni a Apple.",true));Row(rows,Text("En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros.",true));mediaStatus=Text("",true);Row(rows,mediaStatus);var spotify=Section("LRCLIB");Input(spotify,"ID público de LRCLIB (opcional)",state["lrclibAppId"]?.GetValue<string>()??"","LrclibAppId");Row(spotify,Text("LRCLIB funciona sin clave. Si quieres un ID opcional, crea una aplicación de cliente en lrclib.net/developers y pega su ID público aquí.",true));}
   bool scene=CurrentSettings["scene"]?.GetValue<bool>()==true;
   if(group=="Fondo animado"&&!scene){var rows=Section("Material");PropertyChoice(rows,"Tipo",["Estrellas","Malla"],CurrentSettings["backgroundStyle"]?.GetValue<string>()??"Estrellas","BackgroundStyle");tempo=Text("",true);Row(rows,tempo);Row(rows,Text("Sin sonido mantiene la velocidad base. Los beats aceleran el desplazamiento; los BPM se estiman a partir del audio.",true));}
   if(group=="Reloj"&&!scene){var rows=Section("Fuente");using var fonts=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts");string[] names=new[]{"System","Segoe UI","Arial","Consolas"}.Concat(fonts?.GetValueNames().Select(s=>s.Replace(" (TrueType)","").Replace(" (OpenType)",""))??[]).Distinct().Order().ToArray();PropertyChoice(rows,"Fuente del reloj",names,CurrentSettings["clockFont"]?.GetValue<string>()??"System","ClockFont");}
@@ -325,7 +325,49 @@ sealed partial class SettingsWindow:Window {
   bar.Opacity=fresh?.85:.2;
  }
 
- void UpdateLive(){if(updateStatus!=null)updateStatus.Text=L10n.Text(state["updates"]?["status"]?.GetValue<string>()??"");if(audioStatus!=null)audioStatus.Text=L10n.Text(state["audio"]?.GetValue<string>()??"Conectando audio");int rate=state["sampleRate"]?.GetValue<int>()??0,fft=state["fft"]?.GetValue<int>()??0;if(fftStatus!=null)fftStatus.Text=L10n.Text($"64 bandas · FFT {fft} · {(fft>0?rate/(double)fft:0):0.00} Hz/bin · análisis 0–{rate/2:N0} Hz");if(audioButton!=null)audioButton.Content=L10n.Text(state["audioRunning"]?.GetValue<bool>()==true?"Detener captura":"Activar audio del sistema");var bands=state["bands"]?.AsArray();bool fresh=(state["age"]?.GetValue<double>()??99)<.4&&state["audioRunning"]?.GetValue<bool>()==true;UpdateMeterReader();if(audioStatus!=null&&meterReader==null)for(int i=0;i<64;i++)PaintMeter(i,bands!=null&&i<bands.Count?bands[i]?.GetValue<double>()??0:0,fresh);if(tempo!=null){double bpm=state["bpm"]?.GetValue<double>()??0;tempo.Text=L10n.Text(bpm>0?$"{bpm:0} BPM":state["estimateBpm"]?.GetValue<bool>()==false?"Estimación de BPM desactivada":"Esperando un ritmo estable");}if(mediaStatus!=null)mediaStatus.Text=L10n.Text(state["media"]?.GetValue<string>()??"");UpdateHealth();if(performance!=null)performance.Text=string.Join("\n",state["performance"]?.AsArray().OfType<JsonObject>().Select(DisplayStatistics)??[])+
+ ComboBox? bluetoothDevices;
+ TextBlock? bluetoothStatus;
+ Button? bluetoothConnect,bluetoothDisconnect;
+ (string Id,string Name)[] bluetoothList=[];
+ void BluetoothControls()
+ {
+  var rows=Section("Recepción de audio Bluetooth");
+  Toggle(rows,"Activar recepción Bluetooth",state["bluetooth"]?["enabled"]?.GetValue<bool>()==true,
+   value=>_=Apply(Command("bluetooth-enable",value:JsonValue.Create(value))));
+  Row(rows,Text("Empareja el teléfono en los ajustes de Bluetooth del sistema y luego selecciónalo aquí.",true));
+  bluetoothStatus=Text("",true);
+  Row(rows,bluetoothStatus);
+  bluetoothDevices=new ComboBox{HorizontalAlignment=HorizontalAlignment.Stretch,PlaceholderText=L10n.Text("Selecciona un teléfono Bluetooth")};
+  bluetoothList=[];
+  bluetoothDevices.SelectionChanged+=(_,_)=>UpdateBluetooth();
+  Row(rows,bluetoothDevices);
+  bluetoothConnect=Button("Conectar Bluetooth",()=>{
+   int index=bluetoothDevices.SelectedIndex;
+   if(index>=0 && index<bluetoothList.Length)_=Apply(Command("bluetooth-connect",value:JsonValue.Create(bluetoothList[index].Id)));
+  });
+  bluetoothDisconnect=Button("Desconectar Bluetooth",()=>_=Apply(Command("bluetooth-disconnect")));
+  Row(rows,new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={bluetoothConnect,bluetoothDisconnect}});
+ }
+ void UpdateBluetooth()
+ {
+  if(group!="Conexiones de terceros"||bluetoothDevices==null||bluetoothStatus==null||bluetoothConnect==null||bluetoothDisconnect==null)return;
+  var receiver=state["bluetooth"];
+  var list=(receiver?["devices"]?.AsArray()??[]).Where(d=>d!=null)
+   .Select(d=>(Id:d!["id"]!.GetValue<string>(),Name:d!["name"]!.GetValue<string>())).ToArray();
+  string connected=receiver?["connectedId"]?.GetValue<string>()??"";
+  if(!bluetoothList.SequenceEqual(list)){
+   int index=bluetoothDevices.SelectedIndex;
+   string selected=index>=0&&index<bluetoothList.Length?bluetoothList[index].Id:connected;
+   bluetoothList=list;
+   bluetoothDevices.ItemsSource=list.Select(d=>d.Name).ToArray();
+   bluetoothDevices.SelectedIndex=Array.FindIndex(list,d=>d.Id==selected);
+  }
+  string error=receiver?["error"]?.GetValue<string>()??"";
+  bluetoothStatus.Text=error.Length>0?error:receiver?["status"]?.GetValue<string>()??"";
+  bluetoothConnect.IsEnabled=bluetoothDevices.SelectedIndex>=0&&receiver?["enabled"]?.GetValue<bool>()==true;
+  bluetoothDisconnect.IsEnabled=connected.Length>0;
+ }
+ void UpdateLive(){UpdateBluetooth();if(updateStatus!=null)updateStatus.Text=L10n.Text(state["updates"]?["status"]?.GetValue<string>()??"");if(audioStatus!=null)audioStatus.Text=L10n.Text(state["audio"]?.GetValue<string>()??"Conectando audio");int rate=state["sampleRate"]?.GetValue<int>()??0,fft=state["fft"]?.GetValue<int>()??0;if(fftStatus!=null)fftStatus.Text=L10n.Text($"64 bandas · FFT {fft} · {(fft>0?rate/(double)fft:0):0.00} Hz/bin · análisis 0–{rate/2:N0} Hz");if(audioButton!=null)audioButton.Content=L10n.Text(state["audioRunning"]?.GetValue<bool>()==true?"Detener captura":"Activar audio del sistema");var bands=state["bands"]?.AsArray();bool fresh=(state["age"]?.GetValue<double>()??99)<.4&&state["audioRunning"]?.GetValue<bool>()==true;UpdateMeterReader();if(audioStatus!=null&&meterReader==null)for(int i=0;i<64;i++)PaintMeter(i,bands!=null&&i<bands.Count?bands[i]?.GetValue<double>()??0:0,fresh);if(tempo!=null){double bpm=state["bpm"]?.GetValue<double>()??0;tempo.Text=L10n.Text(bpm>0?$"{bpm:0} BPM":state["estimateBpm"]?.GetValue<bool>()==false?"Estimación de BPM desactivada":"Esperando un ritmo estable");}if(mediaStatus!=null)mediaStatus.Text=L10n.Text(state["media"]?.GetValue<string>()??"");UpdateHealth();if(performance!=null)performance.Text=string.Join("\n",state["performance"]?.AsArray().OfType<JsonObject>().Select(DisplayStatistics)??[])+
    "\n"+string.Format(L10n.Text("Caché del proceso: {0:0.0} MiB de fotogramas GIF · {1:0.0} MiB estimados en texturas de imágenes"),
      (state["cachedGifBytes"]?.GetValue<double>()??0)/1048576,
      (state["retainedImageTextureBudgetBytes"]?.GetValue<double>()??0)/1048576);}

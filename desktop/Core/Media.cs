@@ -17,7 +17,7 @@ public static class Commands
 {
     public static async Task<(int Code, string Text)> Run(string file, params string[] args) { using var p = new Process { StartInfo = new() { FileName = file, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false } }; foreach (var a in args) p.StartInfo.ArgumentList.Add(a); try { p.Start(); var stdout = p.StandardOutput.ReadToEndAsync(); var stderr = p.StandardError.ReadToEndAsync(); using var c = new CancellationTokenSource(TimeSpan.FromSeconds(8)); try { await p.WaitForExitAsync(c.Token); } catch { p.Kill(true); return (-1, ""); } await stderr; return (p.ExitCode, (await stdout).Trim()); } catch { return (-1, ""); } }
 }
-public sealed partial class MediaService(Settings settings)
+public sealed partial class MediaService(Settings settings, Func<Track?>? bluetooth=null)
 {
     static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(3) };
     bool ciderAuthorizationRejected;
@@ -27,6 +27,7 @@ public sealed partial class MediaService(Settings settings)
         try
         {
             ciderAuthorizationRejected = false;
+            if (settings.MediaSource == "Automático" && bluetooth?.Invoke() is { } incoming) { Current=incoming; Status="Audio Bluetooth"; return; }
             Track? cider = null; if (settings.MediaSource is "Automático" or "Cider") try { cider = await Cider(); } catch { }
 
             if ((settings.MediaSource == "Cider" || cider?.Playing == true) && cider != null) { Current = cider; Status = "Leyendo Cider"; return; }

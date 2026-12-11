@@ -1,10 +1,10 @@
 {
-  "version": "5.3.0-exp.16",
+  "version": "5.3.0-exp.17",
   "features": [
     {
-      "icon": "update",
-      "title": "Historial de novedades",
-      "description": "Consulta los cambios de las experimentales anteriores en orden, desde la más reciente."
+      "icon": "music",
+      "title": "Recepción de audio Bluetooth",
+      "description": "Windows y Linux pueden recibir audio de teléfonos emparejados. Activa Bluetooth en Conexiones de terceros y selecciona el teléfono."
     }
   ]
 }

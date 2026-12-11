@@ -73,6 +73,7 @@ class Companion:
    for key,value in [('audio',s.get('audio','')),('media',s.get('media','')),('updates',s.get('updates',{}).get('status','')),('performance','\n'.join(f"{p['name']}: {p['fps']:.0f} FPS / {p['target']:.0f} · {p['drawMs']:.2f} ms · {p['backend']}" for p in s.get('performance',[]))),('tempo',f"{s.get('bpm',0):.0f} BPM" if s.get('bpm',0)>0 else ('Esperando un ritmo estable' if s.get('estimateBpm',True) else 'Estimación de BPM desactivada'))]:
     if key in self.widgets:self.widgets[key].set_text(self.t(value))
    if 'health_title' in self.widgets:self.update_health()
+   if 'bluetooth_selector' in self.widgets:self.update_bluetooth()
    if 'fft' in self.widgets:
     rate=s.get('sampleRate',0);fft=s.get('fft',0);self.widgets['fft'].set_text(f"64 bands · FFT {fft} · {rate} Hz · {rate/fft if fft else 0:.2f} Hz/bin" if self.language=='en' else f"64 bandas · FFT {fft} · {rate} Hz · {rate/fft if fft else 0:.2f} Hz/bin")
    if 'capture' in self.widgets:self.widgets['capture'].set_label(self.t('Detener captura' if s.get('audioRunning') else 'Activar audio del sistema'))
@@ -304,6 +305,7 @@ class Companion:
    area=self.section(self.page,'Actualizaciones');self.toggle(area,'Comprobar al iniciar',self.state.get('updates',{}).get('automatic',True),lambda v:self.command('update-automatic',value=v));self.choice(area,'Canal de actualizaciones',['stable','beta'],self.state.get('updates',{}).get('channel','stable'),lambda v:self.command('update-channel',value=v),['Estable','Beta (prereleases)']);self.pack(area,self.button('Comprobar ahora',lambda:self.command('update-check')));self.widgets['updates']=self.pack(area,self.label(self.state.get('updates',{}).get('status',''),dim=True))
    area=self.section(self.page,'Inicio de sesión');self.choice(area,'Idioma',['system','es','en'],self.state.get('languagePreference','system'),lambda v:self.command('language',value=v),['Idioma del sistema','Español','Inglés']);self.pack(area,self.label('Reinicia WirePulse para aplicar el idioma.',dim=True));self.toggle(area,'Abrir WirePulse al iniciar sesión',self.state.get('startup',False),lambda v:self.command('startup',value=v))
   if group=='Conexiones de terceros':
+   self.bluetooth_controls()
    area=self.section(self.page,'Cider');self.pack(area,self.label('Cider es una aplicación de terceros. WirePulse no está afiliado a Cider ni a Apple.',dim=True));self.pack(area,self.label('En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros.',dim=True));self.entry(area,'Dirección local de Cider',self.state.get('ciderUrl',''),lambda v:self.command('property',key='CiderUrl',value=v,**{'global':True}));self.entry(area,'Token de Cider',self.state.get('ciderToken',''),lambda v:self.command('property',key='CiderToken',value=v,**{'global':True}),True);self.widgets['media']=self.pack(area,self.label(self.state.get('media',''),dim=True))
    spotify=self.section(self.page,'LRCLIB');self.pack(spotify,self.label('LRCLIB funciona sin clave. Si quieres un ID opcional, crea una aplicación de cliente en lrclib.net/developers y pega su ID público aquí.',dim=True));self.entry(spotify,'ID público de LRCLIB (opcional)',self.state.get('lrclibAppId',''),lambda v:self.command('property',key='LrclibAppId',value=v,**{'global':True}))
   if group=='Fondo animado' and not target.get('scene'):
@@ -377,6 +379,35 @@ class Companion:
    credits.connect('notify::expanded',refresh_supporters)
    credits.add(listing);self.pack(support,credits)
   self.loading=False;self.page.show_all()
+ def bluetooth_controls(self):
+  receiver=self.state.get('bluetooth',{})
+  area=self.section(self.page,'Recepción de audio Bluetooth')
+  self.toggle(area,'Activar recepción Bluetooth',receiver.get('enabled',False),lambda enabled:self.command('bluetooth-enable',value=enabled))
+  self.pack(area,self.label('Empareja el teléfono en los ajustes de Bluetooth del sistema y luego selecciónalo aquí.',dim=True))
+  self.widgets['bluetooth_status']=self.pack(area,self.label('',dim=True))
+  selector=Gtk.ComboBoxText()
+  selector.connect('changed',lambda *_:self.update_bluetooth())
+  self.pack(area,selector)
+  self.widgets['bluetooth_selector']=selector
+  self.bluetooth_devices=[]
+  actions=Gtk.Box(spacing=8)
+  self.widgets['bluetooth_connect']=self.pack(actions,self.button('Conectar Bluetooth',lambda:self.command('bluetooth-connect',value=selector.get_active_id())))
+  self.widgets['bluetooth_disconnect']=self.pack(actions,self.button('Desconectar Bluetooth',lambda:self.command('bluetooth-disconnect')))
+  self.pack(area,actions)
+  self.update_bluetooth()
+ def update_bluetooth(self):
+  receiver=self.state.get('bluetooth',{})
+  selector=self.widgets['bluetooth_selector']
+  devices=receiver.get('devices',[])
+  if devices!=self.bluetooth_devices:
+   previous=selector.get_active_id() or receiver.get('connectedId')
+   self.bluetooth_devices=devices
+   selector.remove_all()
+   for device in devices:selector.append(device['id'],device['name'])
+   if previous:selector.set_active_id(previous)
+  self.widgets['bluetooth_status'].set_text(receiver.get('error') or receiver.get('status',''))
+  self.widgets['bluetooth_connect'].set_sensitive(receiver.get('enabled',False) and selector.get_active_id() is not None)
+  self.widgets['bluetooth_disconnect'].set_sensitive(bool(receiver.get('connectedId')))
  def update_health(self):
   s=self.state;displays=s.get('performance',[])
   rating=s.get('fluencyRating')

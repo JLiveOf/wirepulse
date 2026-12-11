@@ -24,6 +24,7 @@ public sealed partial class MediaService
     {
         var token = settings.CiderToken;
         var track = Current;
+        if (track is { Provider: "Bluetooth", Title.Length: > 0, Artist.Length: > 0, Duration: > 0 }) return LrclibLyrics(track);
         if (track is { Provider: "Spotify" or "Apple Music", Title.Length: > 0 }) return LrclibLyrics(track);
         CancelLrclibLyrics();
         var instructions = new LyricsDisplay("", L10n.Text(LyricsTokenInstructions), "");

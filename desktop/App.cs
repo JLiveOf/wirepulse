@@ -10,6 +10,7 @@ namespace WirePulse;
 
 public sealed partial class App : Application
 {
+    readonly BluetoothReceiver bluetooth = new();
     DispatcherTimer? splashTimer; WelcomeSound? splashSound;
     bool pendingDesktopEditor;
     WelcomeWindow? welcome; bool welcomePending; readonly WelcomeState welcomeState=new();
@@ -48,8 +49,8 @@ public sealed partial class App : Application
             if(Program.Option("--winui-editor-test-output") is string editorTestOutput){RunWindowsEditorTest(life,editorTestOutput);base.OnFrameworkInitializationCompleted();return;}
 #endif
             if(Program.Args.Contains("--welcome-smoke-test")){WelcomeSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;}
-            if(Program.Args.Contains("--widget-smoke-test")){WidgetSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;}if(Program.Args.Contains("--renderer-smoke-test")){RendererSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;} settings = new();if(!settings.HasSaved)settings.Scene=SceneDocument.CreateDefault();UpdateService.Current.Available+=release=>Dispatcher.UIThread.Post(()=>{pendingUpdate=release;OfferPendingUpdate();});if(!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&!welcomeState.NeedsSetup(settings.StartupAsked)&&!welcomeState.NeedsNews(UpdateService.NewsIdentity))_=Task.Run(async()=>{await Task.Delay(5000);await UpdateService.Current.CheckAsync();}); media = new(settings); spectrum.EstimateBpm=settings.EstimateBpm;spectrum.BassPulses=settings.BassPulses;audio = CreateAudioCapture(); audioPaused = Program.SafeMode; if (!audioPaused) audio.Start();
-            life.Exit += (_, _) => { quitting = true; splashTimer?.Stop();splashSound?.Dispose(); maintenance?.Stop(); foreach (var wall in walls) { wall.Active = false; wall.Timer?.Dispose(); wall.View.Dispose(); } audio.Dispose(); tray?.Dispose(); screenProbe?.Close(); };
+            if(Program.Args.Contains("--widget-smoke-test")){WidgetSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;}if(Program.Args.Contains("--renderer-smoke-test")){RendererSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;} settings = new();if(!settings.HasSaved)settings.Scene=SceneDocument.CreateDefault();UpdateService.Current.Available+=release=>Dispatcher.UIThread.Post(()=>{pendingUpdate=release;OfferPendingUpdate();});if(!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&!welcomeState.NeedsSetup(settings.StartupAsked)&&!welcomeState.NeedsNews(UpdateService.NewsIdentity))_=Task.Run(async()=>{await Task.Delay(5000);await UpdateService.Current.CheckAsync();}); media = new(settings, BluetoothTrack); spectrum.EstimateBpm=settings.EstimateBpm;spectrum.BassPulses=settings.BassPulses;audio = CreateAudioCapture(); audioPaused = Program.SafeMode; if (!audioPaused) audio.Start();
+            life.Exit += (_, _) => { quitting = true; splashTimer?.Stop();splashSound?.Dispose(); maintenance?.Stop(); foreach (var wall in walls) { wall.Active = false; wall.Timer?.Dispose(); wall.View.Dispose(); } audio.Dispose(); bluetooth.Dispose(); tray?.Dispose(); screenProbe?.Close(); };
             var menu = new NativeMenu(); var show = new NativeMenuItem(L10n.Text("Ajustes de WirePulse")); show.Click += (_, _) => ShowSettings(); menu.Add(show); var edit=new NativeMenuItem(L10n.Text("Editar escritorio…"));edit.Click+=(_,_)=>ShowEditor(settings,null);if (!Program.SafeMode) menu.Add(edit);
             var pause = new NativeMenuItem(L10n.Text("Pausar / reanudar animación")); pause.Click += (_, _) => { settings.Paused = !settings.Paused; foreach (var p in profiles.Values) p.Paused = settings.Paused; }; menu.Add(pause);
             var exit = new NativeMenuItem(L10n.Text("Salir")); exit.Click += (_, _) => life.Shutdown(); menu.Add(exit);
@@ -70,11 +71,19 @@ public sealed partial class App : Application
         }
         base.OnFrameworkInitializationCompleted();
     }
-    AudioCapture CreateAudioCapture()=>new(spectrum,settings.FocusMusicAudio,()=>media.Current.Provider);
+    bool BluetoothListening => OperatingSystem.IsWindows() && bluetooth.State.ConnectedId.Length>0;
+    Track? BluetoothTrack()
+    {
+        var current = bluetooth.State;
+        if (!current.Enabled || !BluetoothListening && current.Source.Length==0) return null;
+        return current.Track ?? new Track("Bluetooth","Audio Bluetooth");
+    }
+    AudioCapture CreateAudioCapture()=>new(spectrum,settings.FocusMusicAudio&&!BluetoothListening,
+        ()=>media.Current.Provider,()=>bluetooth.State.Source);
     void ApplyAudioSettings()
     {
         spectrum.EstimateBpm=settings.EstimateBpm;spectrum.BassPulses=settings.BassPulses;
-        if(audioPaused||audio.Focused==settings.FocusMusicAudio)return;
+        if(audioPaused||audio.Focused==(settings.FocusMusicAudio&&!BluetoothListening))return;
         audio.Dispose();spectrum.Reset();audio=CreateAudioCapture();audio.Start();
     }
     void OfferPendingUpdate(){if(welcomePending||welcome!=null||pendingUpdate==null||updatePrompt!=null||editor!=null||ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime life||life.Windows.OfType<StartupPrompt>().Any(w=>w.IsVisible))return;var release=pendingUpdate;pendingUpdate=null;
@@ -241,7 +250,7 @@ w.Covered=w.SuspensionReason.Length>0;w.View.Suspend(w.Covered); if (!w.Covered)
         if (OperatingSystem.IsWindows() && walls.Any(w => !DesktopHost.Alive(w.Window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero))) CreateWalls();
         SampleFluency();
         if ((DateTime.UtcNow - lastStatus).TotalSeconds >= 2) { lastStatus = DateTime.UtcNow; CaptureReportSample(); WriteStatus(); }
-        if (polling) return; polling = true; try { await Task.Run(media.Poll); } catch (Exception error) { Trace.WriteLine(error); } finally { polling = false; }
+        if (polling) return; polling = true; try { await bluetooth.Refresh(); if (!quitting) ApplyAudioSettings(); await Task.Run(media.Poll); } catch (Exception error) { Trace.WriteLine(error); } finally { polling = false; }
     }
     void WriteStatus() { try { var s = spectrum.Snapshot(); using var process = Process.GetCurrentProcess(); double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency, cpu = process.TotalProcessorTime.TotalSeconds; if (lastWall > 0) cpuPercent = 100 * (cpu - lastCpu) / (now - lastWall) / Environment.ProcessorCount; lastWall = now; lastCpu = cpu; var path = Program.Option("--probe-output") ?? Path.Combine(Settings.Folder, "status.json"); Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!); File.WriteAllText(path, JsonSerializer.Serialize(new { engineRequested=RenderEngines.Requested,rendererRequested=GraphicsBackend.Requested,rendererActive=GraphicsBackend.PlatformBackend,audio = audio.Status, rate = s.SampleRate, fft = s.FftSize, peak = s.PeakHz,beat=s.Beat,bpm=s.Bpm,beatConfidence=s.BeatConfidence, frames = s.Frames, age = s.Age, bands = s.Bands, renderFrames = walls.Sum(w => w.View.Frames), provider = media.Current.Provider, title = media.Current.Title, media = media.Status, processCpuPercent = cpuPercent, workingSetMiB = process.WorkingSet64 / 1048576d, widgetSnapshotsReused=HtmlWidget.ReusedSnapshots,cachedGifBytes=ImageFrames.CachedFrameBytes, retainedImageTextureBudgetBytes=ImageFrames.CachedTextureBytes, displays = walls.Select(w => new { name = w.Name,engine=w.View.EngineStatus, refreshHz = w.Hz, targetFps = w.Target,scheduledFps=w.Covered?0:w.Updates.Fps, updateCpuMs=w.Updates.DrawMs, nativeRequests=w.View.Statistics.Requests, nativeAttempts=w.View.Statistics.Attempts, nativeTextureMisses=w.View.Statistics.Unavailable, frameClock=w.IndependentClock?"Win32":"Avalonia", renderedFps = w.Covered ? 0 : w.View.Statistics.Fps, drawMs = w.View.Statistics.DrawMs, objects=w.View.ObjectStatistics, backend = w.View.Statistics.Backend,presentation=w.View.Presenter?.Info??DesktopHost.PresentationInfo(w.Window.TryGetPlatformHandle()?.Handle??IntPtr.Zero), profile = w.View.Configuration.RenderProfile, suspendedFullscreen = w.Covered,suspensionReason=w.SuspensionReason }) }, new JsonSerializerOptions { WriteIndented = true })); } catch { } }
 }

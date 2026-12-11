@@ -1,5 +1,10 @@
 [
   {
+    "checkpoint": 16,
+    "title": "Historial de novedades",
+    "description": "Consulta los cambios de las experimentales anteriores en orden, desde la más reciente."
+  },
+  {
     "checkpoint": 15,
     "title": "Fluidez y objetivo de FPS",
     "description": "Estadísticas técnicas separa la fluidez sostenida del porcentaje de objetivo por pantalla. La valoración usa varias muestras y distingue una pausa de una caída de la cadencia."

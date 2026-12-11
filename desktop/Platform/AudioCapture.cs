@@ -7,7 +7,7 @@ using NAudio.Wave;
 #endif
 namespace WirePulse;
 
-public sealed partial class AudioCapture(Spectrum spectrum, bool focus = false, Func<string>? provider = null) : IDisposable
+public sealed partial class AudioCapture(Spectrum spectrum, bool focus = false, Func<string>? provider = null, Func<string>? bluetoothSource = null) : IDisposable
 {
     int disposedCapture;readonly CancellationTokenSource stop = new(); public string Status { get; private set; } = "Conectando audio del sistema"; Task? worker;
     public bool Focused => focus;
@@ -69,7 +69,9 @@ public sealed partial class AudioCapture(Spectrum spectrum, bool focus = false, 
             try
             {
                 var info = await Commands.Run("pactl", "--format=json", "info"); if (info.Code != 0) throw new Exception("Instala pulseaudio-utils y comprueba PulseAudio/PipeWire."); var name = JsonNode.Parse(info.Text)?["default_sink_name"]?.GetValue<string>(); if (string.IsNullOrWhiteSpace(name)) throw new Exception("No se encuentra la salida de audio predeterminada."); string stream="";
-                if(focus){
+                string incoming=bluetoothSource?.Invoke()??"";
+                if(incoming.Length>0) Status="Audio Bluetooth";
+                else if(focus){
                     var inputs=await Commands.Run("pactl","--format=json","list","sink-inputs");
                     var sources=await Commands.Run("pactl","--format=json","list","sinks");
                     var selected=(JsonNode.Parse(inputs.Code==0?inputs.Text:"[]") as JsonArray??new())
@@ -88,12 +90,13 @@ public sealed partial class AudioCapture(Spectrum spectrum, bool focus = false, 
                     name=output?["name"]?.ToString()??name;stream=selected.Index;
                     Status=$"Escuchando {selected.App}";
                 }
-                if (sink != name || focusedStream!=stream || process == null || process.HasExited)
+                string inputDevice = incoming.Length>0 ? incoming : name+".monitor";
+                if (sink != inputDevice || focusedStream!=stream || process == null || process.HasExited)
                 {
                     await StopRecorder();if(stop.IsCancellationRequested)break;
                     if(focus)spectrum.Reset();focusedStream=stream;
-                    sink = name; int rate = 48000; var list = await Commands.Run("pactl", "--format=json", "list", "sinks"); if (list.Code == 0 && JsonNode.Parse(list.Text) is JsonArray entries) { foreach (var entry in entries) { if (entry?["name"]?.GetValue<string>() != name) continue; var spec = entry["sample_specification"]?.GetValue<string>() ?? ""; var match = System.Text.RegularExpressions.Regex.Match(spec, @"(\d+)Hz"); if (match.Success) rate = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture); } }
-                    captureStop = CancellationTokenSource.CreateLinkedTokenSource(stop.Token); process = new Process { StartInfo = new() { FileName = "parec", RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false } }; foreach (var a in new[] { "--device=" + name + ".monitor", "--format=float32le", "--rate=" + rate, "--channels=2", "--raw", "--latency-msec=25", "--process-time-msec=10", "--client-name=WirePulse" }) process.StartInfo.ArgumentList.Add(a); if(focus)process.StartInfo.ArgumentList.Add("--monitor-stream="+stream);process.Start(); _ = process.StandardError.ReadToEndAsync(); readTask = Read(process, rate, captureStop.Token); if(!focus)Status = $"Monitor {name} · {rate} Hz";
+                    sink = inputDevice; int rate = 48000; var list = await Commands.Run("pactl", "--format=json", "list", incoming.Length>0?"sources":"sinks"); if (list.Code == 0 && JsonNode.Parse(list.Text) is JsonArray entries) { foreach (var entry in entries) { if (entry?["name"]?.GetValue<string>() != (incoming.Length>0?incoming:name)) continue; var spec = entry["sample_specification"]?.GetValue<string>() ?? ""; var match = System.Text.RegularExpressions.Regex.Match(spec, @"(\d+)Hz"); if (match.Success) rate = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture); } }
+                    captureStop = CancellationTokenSource.CreateLinkedTokenSource(stop.Token); process = new Process { StartInfo = new() { FileName = "parec", RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false } }; foreach (var a in new[] { "--device=" + inputDevice, "--format=float32le", "--rate=" + rate, "--channels=2", "--raw", "--latency-msec=25", "--process-time-msec=10", "--client-name=WirePulse" }) process.StartInfo.ArgumentList.Add(a); if(stream.Length>0)process.StartInfo.ArgumentList.Add("--monitor-stream="+stream);process.Start(); _ = process.StandardError.ReadToEndAsync(); readTask = Read(process, rate, captureStop.Token); if(!focus && incoming.Length==0)Status = $"Monitor {name} · {rate} Hz";
                 }
             }
             catch (Exception e) { Status = e.Message; sink = ""; }
