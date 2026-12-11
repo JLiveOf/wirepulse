@@ -5,8 +5,8 @@ import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, Gdk, GLib, Pango, GdkPixbuf
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ICONS={'Zona de peligro':'dialog-warning-symbolic','Audio':'audio-volume-high-symbolic','Fondo':'image-x-generic-symbolic','Fondo animado':'starred-symbolic','Orbe':'web-browser-symbolic','Espectro':'view-sort-ascending-symbolic','Tarjeta':'audio-x-generic-symbolic','Conexiones de terceros':'network-workgroup-symbolic','Reloj':'preferences-system-time-symbolic','Rendimiento':'preferences-system-symbolic','Inicio':'system-shutdown-symbolic'}
-GROUPS = ['Audio','Conexiones de terceros','Rendimiento','Inicio','Zona de peligro']
+ICONS={'Estadísticas técnicas':'utilities-system-monitor-symbolic','Zona de peligro':'dialog-warning-symbolic','Audio':'audio-volume-high-symbolic','Fondo':'image-x-generic-symbolic','Fondo animado':'starred-symbolic','Orbe':'web-browser-symbolic','Espectro':'view-sort-ascending-symbolic','Tarjeta':'audio-x-generic-symbolic','Conexiones de terceros':'network-workgroup-symbolic','Reloj':'preferences-system-time-symbolic','Rendimiento':'preferences-system-symbolic','Inicio':'system-shutdown-symbolic'}
+GROUPS = ['Audio','Conexiones de terceros','Rendimiento','Estadísticas técnicas','Inicio','Zona de peligro']
 LAYOUT = {'sphereX','sphereY','radius','spectrumX','spectrumY','spectrumWidth','spectrumHeight','cardX','cardY','cardscale','clockX','clockY','clocksize'}
 MEDIA = ['*.png','*.jpg','*.jpeg','*.webp','*.bmp','*.gif','*.mp4','*.m4v','*.mov','*.wmv','*.avi','*.webm','*.mkv']
 class Companion:
@@ -72,6 +72,7 @@ class Companion:
    elif old_scene!=self.target().get('scene'):self.build_page()
    for key,value in [('audio',s.get('audio','')),('media',s.get('media','')),('updates',s.get('updates',{}).get('status','')),('performance','\n'.join(f"{p['name']}: {p['fps']:.0f} FPS / {p['target']:.0f} · {p['drawMs']:.2f} ms · {p['backend']}" for p in s.get('performance',[]))),('tempo',f"{s.get('bpm',0):.0f} BPM" if s.get('bpm',0)>0 else ('Esperando un ritmo estable' if s.get('estimateBpm',True) else 'Estimación de BPM desactivada'))]:
     if key in self.widgets:self.widgets[key].set_text(self.t(value))
+   if 'health_title' in self.widgets:self.update_health()
    if 'fft' in self.widgets:
     rate=s.get('sampleRate',0);fft=s.get('fft',0);self.widgets['fft'].set_text(f"64 bands · FFT {fft} · {rate} Hz · {rate/fft if fft else 0:.2f} Hz/bin" if self.language=='en' else f"64 bandas · FFT {fft} · {rate} Hz · {rate/fft if fft else 0:.2f} Hz/bin")
    if 'capture' in self.widgets:self.widgets['capture'].set_label(self.t('Detener captura' if s.get('audioRunning') else 'Activar audio del sistema'))
@@ -311,8 +312,27 @@ class Companion:
   controls=self.section(self.page,group)
   for spec in self.state.get('specs',[]):
    if spec['group']==group and spec['key'] not in LAYOUT and (not target.get('scene') or group in ('Audio','Fondo','Rendimiento')):self.setting_control(controls,spec,target)
+  if group=='Estadísticas técnicas':
+   hero=Gtk.Box(spacing=15)
+   self.widgets['health_face']=self.pack(hero,self.label('',44))
+   details=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4)
+   self.widgets['health_title']=self.pack(details,self.label('',21))
+   self.widgets['health_reason']=self.pack(details,self.label('',dim=True))
+   self.pack(hero,details,True);self.pack(self.page,hero)
+   self.widgets['health_audio']=self.pack(self.page,self.label('',dim=True))
+   self.pack(self.page,self.label('Estabilidad: sin medición continua.',dim=True))
+   screens=self.section(self.page,'Pantallas')
+   self.widgets['health_displays']=self.pack(screens,self.label('',dim=True))
+   system=self.section(self.page,'Sistema')
+   self.widgets['health_system']=self.pack(system,self.label('',dim=True))
+   recommendation=self.section(self.page,'Recomendación')
+   self.widgets['health_recommendation']=self.pack(recommendation,self.label('',dim=True))
+   legend=Gtk.Expander(label=self.t('Estados de rendimiento'))
+   legend.add(self.label('El estado compara el dibujo con el objetivo efectivo de cada pantalla y distingue las pausas de una caída sostenida.',dim=True))
+   self.pack(self.page,legend)
+   self.update_health()
   if group=='Rendimiento':
-   area=self.section(self.page,'Rendimiento');self.choice(area,'Perfil de rendimiento',['Automático','Calidad','Ligero'],target.get('profile','Automático'),lambda v:self.command('property',key='RenderProfile',value=v));self.toggle(area,'Pausar con una ventana maximizada',target.get('suspendMaximized',True),lambda v:self.command('property',key='SuspendMaximized',value=v));self.toggle(area,'Pausar con una app a pantalla completa',target.get('suspendFullscreen',True),lambda v:self.command('property',key='SuspendFullscreen',value=v));self.toggle(area,'Pausar animación',self.state.get('paused',False),lambda v:self.command('pause',value=v));self.widgets['performance']=self.pack(area,self.label('',dim=True))
+   area=self.section(self.page,'Rendimiento');self.choice(area,'Perfil de rendimiento',['Automático','Calidad','Ligero'],target.get('profile','Automático'),lambda v:self.command('property',key='RenderProfile',value=v));self.toggle(area,'Pausar con una ventana maximizada',target.get('suspendMaximized',True),lambda v:self.command('property',key='SuspendMaximized',value=v));self.toggle(area,'Pausar con una app a pantalla completa',target.get('suspendFullscreen',True),lambda v:self.command('property',key='SuspendFullscreen',value=v));self.toggle(area,'Pausar animación',self.state.get('paused',False),lambda v:self.command('pause',value=v))
   full_message='Se borrarán los ajustes, los diseños de todas las pantallas y los archivos importados en WirePulse. La app se reiniciará con la configuración inicial.'
   def confirm_reset(category=None,complete=False):
    title='¿Restablecer WirePulse por completo?' if complete else 'Restablecer todos los ajustes' if category is None else 'Restablecer ajustes'
@@ -351,6 +371,41 @@ class Companion:
    credits.connect('notify::expanded',refresh_supporters)
    credits.add(listing);self.pack(support,credits)
   self.loading=False;self.page.show_all()
+ def update_health(self):
+  s=self.state;displays=s.get('performance',[])
+  active=[d for d in displays if not d.get('paused') and not d.get('suspended')]
+  samples=[d for d in active if d.get('target',0)>0 and d.get('scheduledFps',0)>0]
+  ratio=min((d['fps']/d['target'] for d in samples),default=0)
+  if displays and not active:result=('😴','En reposo','#9bbffa','La animación está pausada.','Reanuda la animación para volver a medir.')
+  elif not samples:result=('😌','Recopilando datos','#a4a4a4','Esperando mediciones de dibujo.','Espera a que comience el renderizado.')
+  elif ratio>=.95:result=('😁','Rendimiento excelente','#57dd75','El dibujo está cerca del objetivo efectivo.','No necesitas cambiar ningún ajuste.')
+  elif ratio>=.8:result=('😌','Rendimiento correcto','#79d686','El dibujo se mantiene cerca del objetivo.','Observa la cadencia si notas tirones.')
+  elif ratio>=.55:result=('😟','Rendimiento mejorable','#ffc466','El dibujo está por debajo del objetivo.','Compara los FPS de actualización y dibujo.')
+  elif ratio>=.25:result=('😴','Rendimiento bajo','#ffa26e','El dibujo se mantiene lejos del objetivo.','Revisa los objetos activos y el motor gráfico.')
+  else:result=('😞','Rendimiento crítico','#ff8989','Llegan pocos dibujos respecto al objetivo.','Revisa las pantallas y los intentos sin textura libre.')
+  emoji,title,color,reason,recommendation=result
+  face=self.widgets['health_face']
+  if face.get_text()!=emoji:
+   face.set_text(emoji)
+   if Gtk.Settings.get_default().get_property('gtk-enable-animations'):
+    face.set_opacity(.65)
+    def fade(step=[0]):
+     if not face.get_mapped():face.set_opacity(1);return False
+     step[0]+=1;face.set_opacity(min(1,.65+step[0]*.05));return step[0]<7
+    GLib.timeout_add(25,fade)
+  self.widgets['health_title'].set_markup(f'<span foreground="{color}">{GLib.markup_escape_text(self.t(title))}</span>')
+  self.widgets['health_reason'].set_text(self.t(reason))
+  self.widgets['health_audio'].set_text(self.t('Procesamiento de audio')+' · '+s.get('audio',''))
+  self.widgets['health_recommendation'].set_text(self.t(recommendation))
+  lines=[]
+  for d in displays:
+   c=d.get('objects') or {}
+   lines.extend((d['name'],self.t('Refresco {0:0} Hz · Objetivo {1:0} FPS · Actualización {2:0} FPS · Dibujo {3:0} FPS').replace(':0','').format(*(round(d.get(k,0)) for k in ('refreshHz','target','scheduledFps','fps')))))
+   if c:lines.append(self.t('Objetos: {0:0} visibles de {1:0} · {2:0} fotos · {3:0} GIF · {4:0} vídeos · {5:0} widgets').replace(':0','').format(*(c.get(k,0) for k in ('visible','total','stillImages','gifs','videos','widgets'))))
+  self.widgets['health_displays'].set_text('\n'.join(lines))
+  system=[f"{d.get('backend','')} · CPU {d.get('updateCpuMs',0):.2f}/{d.get('drawMs',0):.2f} ms" for d in displays]
+  system.append(self.t('Consumo de recursos · CPU {0:0.0}% · RAM {1:0} MiB').replace(':0.0',':.1f').replace(':0','').format(s.get('cpuPercent',0),round(s.get('workingSetMiB',0))))
+  self.widgets['health_system'].set_text('\n'.join(system))
  def setting_control(self,box,spec,target):
   self.covered.add(spec['key']);key=spec['key'];value=target.get('values',{}).get(key,spec.get('value',0));kind=spec['kind'];title=spec['title']
   if kind in ('bool','toggle'):self.toggle(box,title,value,lambda v:self.command('set',key=key,value=v))

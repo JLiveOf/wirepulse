@@ -66,6 +66,7 @@ sealed partial class SettingsWindow:Window {
    "Conexiones de terceros"=>"M4,12 L8,8 L12,8 L16,12 L12,16 L8,16 Z M12,12 L16,8 L20,8 L24,12 L20,16 L16,16 Z",
    "Tarjeta"=>"M10,18 L10,3 L20,1 L20,7 L10,9 M10,18 C7,15 2,18 3,21 C5,25 10,22 10,18",
    "Reloj"=>"M12,1 A11,11 0 1 1 11.99,1 M12,4 L12,12 L6,12",
+   "Estadísticas técnicas"=>"M3,22 L3,14 M9,22 L9,8 M15,22 L15,11 M21,22 L21,3",
    "Rendimiento"=>"M12,1 A11,11 0 1 1 11.99,1 M12,12 L18,6 M5,7 L7,8 M5,16 L7,15 M17,17 L19,18 M11,4 L11,6",
    _=>"M12,1 L12,12 M6,4 A10,10 0 1 0 18,4"
   };
@@ -188,11 +189,57 @@ sealed partial class SettingsWindow:Window {
   else if(kind=="color"){var actions=new Grid();actions.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});actions.ColumnDefinitions.Add(new(){Width=GridLength.Auto});actions.Children.Add(Text(title));var colorButton=Button(value?.GetValue<string>()??"#FFFFFF",async()=>{var picker=new ColorPicker{IsAlphaEnabled=false,IsMoreButtonVisible=false};try{picker.Color=ParseColor(value?.GetValue<string>()??"#FFFFFF");}catch{}var dialog=new ContentDialog{Title=L10n.Text(title),Content=picker,PrimaryButtonText=L10n.Text("Aplicar"),CloseButtonText=L10n.Text("Cancelar"),XamlRoot=((FrameworkElement)Content).XamlRoot};if(await dialog.ShowAsync()==ContentDialogResult.Primary){var c=picker.Color;await Apply(Command("set",key,JsonValue.Create($"#{c.R:X2}{c.G:X2}{c.B:X2}")));BuildPage();}});Grid.SetColumn(colorButton,1);actions.Children.Add(colorButton);Row(rows,actions);Row(rows,GradientControls.Create(CurrentSettings["gradients"]?[key]?.AsObject(),()=>((FrameworkElement)Content).XamlRoot,(g,gesture)=>{_=Apply(Command("gradient",key,g));},Error,value?.GetValue<string>()??"#ffffff",gradientState:on=>actions.Visibility=on?Visibility.Collapsed:Visibility.Visible));}
 
  }
+ TextBlock? statusFace,statusTitle,statusReason,statusAudio,statusResources,statusRecommendation;
+ readonly TranslateTransform statusMotion=new();
+ string currentHealth="";
  void TechnicalStatistics(){
+  currentHealth="";
+  var overview=new StackPanel{Spacing=8};
+  var hero=new StackPanel{Orientation=Orientation.Horizontal,Spacing=16};
+  statusFace=new TextBlock{FontFamily=new FontFamily("Segoe UI Emoji"),FontSize=46,MinWidth=64,RenderTransform=statusMotion};
+  var title=new StackPanel{Spacing=3};
+  statusTitle=Text("");statusTitle.FontSize=22;
+  statusReason=Text("",true);
+  title.Children.Add(statusTitle);title.Children.Add(statusReason);
+  hero.Children.Add(statusFace);hero.Children.Add(title);
+  overview.Children.Add(hero);
+  statusAudio=Text("",true);statusResources=Text("",true);
+  overview.Children.Add(statusAudio);overview.Children.Add(statusResources);
+  overview.Children.Add(Text("Estabilidad: sin medición continua.",true));
+  content.Children.Add(overview);
+  var explanation=Text("El estado compara el dibujo con el objetivo efectivo de cada pantalla y distingue las pausas de una caída sostenida.",true);
+  content.Children.Add(new Expander{Header=L10n.Text("Estados de rendimiento"),Content=explanation});
+  statusRecommendation=Text("",true);
+  var recommendation=Section("Recomendación");Row(recommendation,statusRecommendation);
   var rows=Section("Pantallas");
   performance=Text("",true);
   Row(rows,performance);
   Row(rows,Text("Los tiempos reflejan trabajo medido en CPU. FPS presentados y tiempo de GPU: no disponibles.",true));
+ }
+ void UpdateHealth(){
+  if(group!="Estadísticas técnicas"||statusTitle==null)return;
+  var displays=state["performance"]?.AsArray().OfType<JsonObject>().ToArray()??[];
+  var active=displays.Where(d=>d["paused"]?.GetValue<bool>()!=true&&string.IsNullOrEmpty(d["suspended"]?.GetValue<string>())).ToArray();
+  var measured=active.Where(d=>(d["target"]?.GetValue<double>()??0)>0&&(d["scheduledFps"]?.GetValue<double>()??0)>0).ToArray();
+  double ratio=measured.Select(d=>(d["fps"]?.GetValue<double>()??0)/d["target"]!.GetValue<double>()).DefaultIfEmpty(0).Min();
+  var health=displays.Length>0&&active.Length==0?("😴","En reposo","#9BBFFA","La animación está pausada.","Reanuda la animación para volver a medir."):
+   measured.Length==0?("😌","Recopilando datos","#A4A4A4","Esperando mediciones de dibujo.","Espera a que comience el renderizado."):
+   ratio>=.95?("😁","Rendimiento excelente","#57DD75","El dibujo está cerca del objetivo efectivo.","No necesitas cambiar ningún ajuste."):
+   ratio>=.8?("😌","Rendimiento correcto","#79D686","El dibujo se mantiene cerca del objetivo.","Observa la cadencia si notas tirones."):
+   ratio>=.55?("😟","Rendimiento mejorable","#FFC466","El dibujo está por debajo del objetivo.","Compara los FPS de actualización y dibujo."):
+   ratio>=.25?("😴","Rendimiento bajo","#FFA26E","El dibujo se mantiene lejos del objetivo.","Revisa los objetos activos y el motor gráfico."):
+   ("😞","Rendimiento crítico","#FF8989","Llegan pocos dibujos respecto al objetivo.","Revisa las pantallas y los intentos sin textura libre.");
+  statusTitle.Text=L10n.Text(health.Item2);statusTitle.Foreground=Brush(health.Item3);
+  statusReason!.Text=L10n.Text(health.Item4);
+  statusRecommendation!.Text=L10n.Text(health.Item5);
+  statusAudio!.Text=L10n.Text("Procesamiento de audio")+" · "+(state["audio"]?.GetValue<string>()??"");
+  statusResources!.Text=string.Format(L10n.Text("Consumo de recursos · CPU {0:0.0}% · RAM {1:0} MiB"),state["cpuPercent"]?.GetValue<double>()??0,state["workingSetMiB"]?.GetValue<double>()??0);
+  if(currentHealth==health.Item2)return;
+  currentHealth=health.Item2;statusFace!.Text=health.Item1;
+  if(!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)return;
+  var motion=new DoubleAnimation{From=health.Item1=="😁"?-6:4,To=0,Duration=new Duration(TimeSpan.FromMilliseconds(280)),EnableDependentAnimation=true};
+  Storyboard.SetTarget(motion,statusMotion);Storyboard.SetTargetProperty(motion,"Y");
+  var animation=new Storyboard();animation.Children.Add(motion);animation.Begin();
  }
  string DisplayStatistics(JsonObject display){
   double Number(string key)=>display[key]?.GetValue<double>()??0;
@@ -245,7 +292,7 @@ sealed partial class SettingsWindow:Window {
   bar.Opacity=fresh?.85:.2;
  }
 
- void UpdateLive(){if(updateStatus!=null)updateStatus.Text=L10n.Text(state["updates"]?["status"]?.GetValue<string>()??"");if(audioStatus!=null)audioStatus.Text=L10n.Text(state["audio"]?.GetValue<string>()??"Conectando audio");int rate=state["sampleRate"]?.GetValue<int>()??0,fft=state["fft"]?.GetValue<int>()??0;if(fftStatus!=null)fftStatus.Text=L10n.Text($"64 bandas · FFT {fft} · {(fft>0?rate/(double)fft:0):0.00} Hz/bin · análisis 0–{rate/2:N0} Hz");if(audioButton!=null)audioButton.Content=L10n.Text(state["audioRunning"]?.GetValue<bool>()==true?"Detener captura":"Activar audio del sistema");var bands=state["bands"]?.AsArray();bool fresh=(state["age"]?.GetValue<double>()??99)<.4&&state["audioRunning"]?.GetValue<bool>()==true;UpdateMeterReader();if(audioStatus!=null&&meterReader==null)for(int i=0;i<64;i++)PaintMeter(i,bands!=null&&i<bands.Count?bands[i]?.GetValue<double>()??0:0,fresh);if(tempo!=null){double bpm=state["bpm"]?.GetValue<double>()??0;tempo.Text=L10n.Text(bpm>0?$"{bpm:0} BPM":state["estimateBpm"]?.GetValue<bool>()==false?"Estimación de BPM desactivada":"Esperando un ritmo estable");}if(mediaStatus!=null)mediaStatus.Text=L10n.Text(state["media"]?.GetValue<string>()??"");if(performance!=null)performance.Text=string.Join("\n",state["performance"]?.AsArray().OfType<JsonObject>().Select(DisplayStatistics)??[])+
+ void UpdateLive(){if(updateStatus!=null)updateStatus.Text=L10n.Text(state["updates"]?["status"]?.GetValue<string>()??"");if(audioStatus!=null)audioStatus.Text=L10n.Text(state["audio"]?.GetValue<string>()??"Conectando audio");int rate=state["sampleRate"]?.GetValue<int>()??0,fft=state["fft"]?.GetValue<int>()??0;if(fftStatus!=null)fftStatus.Text=L10n.Text($"64 bandas · FFT {fft} · {(fft>0?rate/(double)fft:0):0.00} Hz/bin · análisis 0–{rate/2:N0} Hz");if(audioButton!=null)audioButton.Content=L10n.Text(state["audioRunning"]?.GetValue<bool>()==true?"Detener captura":"Activar audio del sistema");var bands=state["bands"]?.AsArray();bool fresh=(state["age"]?.GetValue<double>()??99)<.4&&state["audioRunning"]?.GetValue<bool>()==true;UpdateMeterReader();if(audioStatus!=null&&meterReader==null)for(int i=0;i<64;i++)PaintMeter(i,bands!=null&&i<bands.Count?bands[i]?.GetValue<double>()??0:0,fresh);if(tempo!=null){double bpm=state["bpm"]?.GetValue<double>()??0;tempo.Text=L10n.Text(bpm>0?$"{bpm:0} BPM":state["estimateBpm"]?.GetValue<bool>()==false?"Estimación de BPM desactivada":"Esperando un ritmo estable");}if(mediaStatus!=null)mediaStatus.Text=L10n.Text(state["media"]?.GetValue<string>()??"");UpdateHealth();if(performance!=null)performance.Text=string.Join("\n",state["performance"]?.AsArray().OfType<JsonObject>().Select(DisplayStatistics)??[])+
    "\n"+string.Format(L10n.Text("Caché del proceso: {0:0.0} MiB de fotogramas GIF · {1:0.0} MiB estimados en texturas de imágenes"),
      (state["cachedGifBytes"]?.GetValue<double>()??0)/1048576,
      (state["retainedImageTextureBudgetBytes"]?.GetValue<double>()??0)/1048576);}

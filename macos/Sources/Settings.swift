@@ -45,7 +45,7 @@ struct SettingsView:View {
  private let fullResetMessage = "Se borrarán los ajustes, los diseños de todas las pantallas y los archivos importados en WirePulse. La app se reiniciará con la configuración inicial."
  @State var languagePreference=L10n.preference
  @AppStorage("showSplashOnStartup") var showSplashOnStartup=false
- var groups:[String] {["Audio","Conexiones de terceros","Rendimiento","Inicio",danger]}
+ var groups:[String] {["Audio","Conexiones de terceros","Rendimiento","Estadísticas técnicas","Inicio",danger]}
  private func supportLabel(_ title:String,asset:String)->some View {
   Label {
    Text(L10n.text(title))
@@ -58,7 +58,7 @@ struct SettingsView:View {
  }
  var body:some View{
   NavigationSplitView{
-   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(225)
+   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Estadísticas técnicas":"chart.bar.xaxis","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Kaito")).navigationSplitViewColumnWidth(225)
     .safeAreaInset(edge:.bottom,spacing:0){
      VStack(alignment:.leading,spacing:8){
       if let credits=SupportCredits.current{
@@ -119,6 +119,7 @@ struct SettingsView:View {
     }}
     let available=controls.filter{$0.group==selected && !SceneDocument.layoutKeys.contains($0.id) && (config.scene==nil || ["Audio","Fondo","Rendimiento"].contains(selected))}
     if !available.isEmpty {Section(L10n.text(selected)){ForEach(available){spec in row(spec)}}}
+    if selected=="Estadísticas técnicas"{MacTechnicalStatistics()}
     if selected=="Rendimiento"{Section{
      Picker(L10n.text("Perfil de rendimiento"),selection:$config.renderProfile){Text(L10n.text("Automático")).tag("Automático");Text(L10n.text("Calidad")).tag("Calidad");Text(L10n.text("Ligero")).tag("Ligero")}
      Text(L10n.text("Ligero limita el detalle, elimina el resplandor y utiliza hasta 60 FPS.")).font(.caption).foregroundStyle(.secondary)
