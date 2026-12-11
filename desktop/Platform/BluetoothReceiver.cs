@@ -181,20 +181,53 @@ internal sealed class BluetoothReceiver : IDisposable
         var captures = await Commands.Run("pactl","--format=json","list","sources");
         var sources = captures.Code==0 ? JsonNode.Parse(captures.Text) as JsonArray : null;
         var source = sources?.FirstOrDefault(src=>IsIncomingSource(src,address))?["name"]?.ToString() ?? "";
-        Track? track = null;
-        if (source.Length > 0 && objects.FirstOrDefault(p=>p.Key.StartsWith(selected.Key+"/",StringComparison.Ordinal) &&
-            p.Value?["org.bluez.MediaPlayer1"] != null).Value?["org.bluez.MediaPlayer1"] is JsonObject player)
-        {
-            var info = Value(player,"Track");
-            string Text(string key) => Value(info,key)?.ToString() ?? "";
-            double Milliseconds(JsonNode? value) => double.TryParse(value?.ToString(),System.Globalization.CultureInfo.InvariantCulture,out double n) ? n/1000 : 0;
-            if (Text("Title").Length > 0)
-                track = new("Bluetooth",Text("Title"),Text("Artist"),Text("Album"),Milliseconds(Value(info,"Duration")),
-                    Milliseconds(Value(player,"Position")),Value(player,"Status")?.ToString()=="playing");
-        }
+        var track = source.Length>0 ? ReadTrack(objects,selected.Key,selected.Value,state.Track) : null;
         if (!disposed) state = new(true, source.Length>0 ? "Audio Bluetooth disponible" : "Esperando audio Bluetooth del teléfono",
             devices, selected.Key, source, track);
     }
+
+    static Track? ReadTrack(JsonObject objects,string devicePath,JsonNode device,Track? previous)
+    {
+        const string playerInterface = "org.bluez.MediaPlayer1";
+        string prefix = devicePath + "/";
+        string? addressed = Value(device["org.bluez.MediaControl1"],"Player")?.ToString();
+        var players = objects.Where(pair=>pair.Key.StartsWith(prefix,StringComparison.Ordinal))
+            .Select(pair=>(pair.Key,Player:pair.Value?[playerInterface])).Where(pair=>pair.Player!=null)
+            .OrderByDescending(pair=>pair.Key==addressed)
+            .ThenByDescending(pair=>Value(pair.Player,"Status")?.ToString()=="playing");
+        foreach (var (_,player) in players)
+        {
+            var info=Value(player,"Track");
+            string Text(string key)
+            {
+                string text=Value(info,key)?.ToString().Trim()??"";
+                return text.Length>512?text[..512]:text;
+            }
+            var title=Text("Title");
+            if(title.Length==0)continue;
+            string artist=Text("Artist"),album=Text("Album");
+            var position=Seconds(Value(player,"Position"));
+            double duration=Seconds(Value(info,"Duration"))??0;
+            bool playing=Value(player,"Status")?.ToString()=="playing";
+            double elapsed=position??0;
+            var updated=DateTimeOffset.UtcNow;
+            if(playing && position.HasValue && previous is {Playing:true,HasPlaybackPosition:true} &&
+                previous.Title==title && previous.Artist==artist && previous.Album==album &&
+                previous.Duration==duration && previous.Position==elapsed)
+                updated=previous.Updated;
+            return new("Bluetooth",title,artist,album,duration,elapsed,playing)
+            {
+                HasPlaybackPosition=position.HasValue,
+                Updated=updated
+            };
+        }
+        return null;
+    }
+
+    static double? Seconds(JsonNode? milliseconds) =>
+        uint.TryParse(milliseconds?.ToString(), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out uint value) && value!=uint.MaxValue
+            ? value/1000d : null;
 
     static bool IsIncomingSource(JsonNode? source,string address)
     {

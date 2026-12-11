@@ -1,5 +1,11 @@
 [
   {
+    "checkpoint": 17,
+    "icon": "music",
+    "title": "Recepción de audio Bluetooth",
+    "description": "Windows y Linux pueden recibir audio de teléfonos emparejados. Activa Bluetooth en Conexiones de terceros y selecciona el teléfono."
+  },
+  {
     "checkpoint": 16,
     "title": "Historial de novedades",
     "description": "Consulta los cambios de las experimentales anteriores en orden, desde la más reciente."
