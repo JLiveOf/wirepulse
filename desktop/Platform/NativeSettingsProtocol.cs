@@ -44,7 +44,7 @@ public sealed partial class App {
   resettingEverything=true;
   try{
    CloseWalls();
-   await Task.Run(()=>RemoveResetFolder(folder));
+   await Task.Run(async ()=>{ settings.ClearExternalCiderToken(); foreach(var profile in profiles.Values)profile.ClearExternalCiderToken(); await RemoveResetFolder(folder); });
   }catch{
    resettingEverything=false;
    CreateWalls();

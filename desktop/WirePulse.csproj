@@ -7,8 +7,8 @@
  </PropertyGroup>
  <ItemGroup><EmbeddedResource Include="Assets/en.json;Assets/default-scene.json;Assets/supporters.json"/></ItemGroup>
  <ItemGroup>
-  <PackageReference Include="Avalonia" Version="12.1.6"/><PackageReference Include="Avalonia.Desktop" Version="12.1.6"/>
-  <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6"/><PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6"/><PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.1.6"/>
+  <PackageReference Include="Avalonia" Version="12.2.1"/><PackageReference Include="Avalonia.Desktop" Version="12.2.1"/>
+  <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1"/><PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1"/><PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.1"/>
   <InternalsVisibleTo Include="Performance"/><AvaloniaResource Include="Assets/**" Exclude="Assets/*.wav"/><Compile Remove="tests/**/*.cs"/><Compile Remove="WindowsSettings/**/*.cs"/>
  </ItemGroup>
  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'"><ApplicationManifest>Properties/app.manifest</ApplicationManifest></PropertyGroup>

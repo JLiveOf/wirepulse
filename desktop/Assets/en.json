@@ -786,5 +786,6 @@
   "Modo seguro": "Safe mode",
   "WirePulse · Modo seguro": "WirePulse · Safe mode",
   "Reiniciar WirePulse": "Restart WirePulse",
-  "Detalles técnicos": "Technical details"
+  "Detalles técnicos": "Technical details",
+  "No se pudo acceder al almacén de credenciales de Linux. Comprueba Secret Service y secret-tool.": "Could not access the Linux credential store. Check Secret Service and secret-tool."
 }
