@@ -1,10 +1,20 @@
 {
-  "version": "5.3.0-exp.19",
+  "version": "5.3.0-exp.20",
   "features": [
     {
-      "icon": "music",
-      "title": "Nombre del dispositivo en la tarjeta",
-      "description": "Cuando el teléfono no envía el título, la tarjeta muestra Audio de seguido del nombre del dispositivo Bluetooth."
+      "icon": "display",
+      "title": "Editor en varias pantallas",
+      "description": "Edita diseños en varios monitores y mueve o copia objetos entre pantallas independientes."
+    },
+    {
+      "icon": "shield",
+      "title": "Actualizaciones verificadas",
+      "description": "WirePulse comprueba la firma y la integridad de los paquetes estables antes de instalarlos."
+    },
+    {
+      "icon": "power",
+      "title": "Cierre limpio en Windows",
+      "description": "Un apagado confirmado de Windows se registra como un cierre normal de WirePulse."
     }
   ]
 }

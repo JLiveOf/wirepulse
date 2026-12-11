@@ -14,3 +14,5 @@ La firma del manifiesto es independiente de Authenticode y de Developer ID/notar
 ## Validación formal pendiente
 
 Verificar con una clave de prueba separada la firma válida y el rechazo de manifiestos alterados, firmas inválidas, etiquetas incompatibles, archivos truncados, identidades antiguas y discrepancias de tamaño o SHA-256. Confirmar que las compilaciones experimentales no se ofrecen por el actualizador estable y que un fallo en cualquiera de las plataformas impide publicar.
+
+La raíz pública P-256 está aprovisionada y el secreto de Actions existe. La copia local de custodia está cifrada con DPAPI para el usuario de Windows que preparó la clave. En una carpeta de prueba se ejecutó el firmante de producción con artefactos ficticios. OpenSSL aceptó el manifiesto original y rechazó el manifiesto después de modificarlo. La validación no publicó artefactos ni utilizó el secreto de GitHub Actions.

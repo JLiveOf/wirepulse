@@ -10,12 +10,13 @@ if '-beta.' not in version:
 actual={p.name for p in folder.iterdir() if p.is_file() and p.name!='SHA256SUMS.txt'}
 assert actual==expected,f'Incomplete or unexpected release contents: {actual^expected}'
 builds=json.loads((folder/'BUILD-INFO.json').read_text())
+commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
 for name in sorted(expected):
  path=folder/name
  if name=='BUILD-INFO.json':
   import json
   manifest=json.loads(path.read_text());assert set(manifest)==platforms
-  assert all(x['version']==version and len(x['id'])==40 and x['sequence']>0 for x in manifest.values())
+  assert all(x['version']==version and x['id']==commit and x['sequence']>0 for x in manifest.values())
   continue
  assert path.stat().st_size>100_000,f'Empty package: {name}'
  if name.endswith('.exe'):
@@ -42,7 +43,7 @@ for name in sorted(expected):
    assert json.load(t.extractfile(next(x for x in t.getmembers() if x.name.endswith('/Assets/build-info.json'))))==builds['linux'],'Linux source identity does not match manifest'
    exe=next(x for x in t.getmembers() if x.name.endswith('/WirePulse'));assert exe.mode&0o111,'Linux executable permission missing'
  elif name.endswith('.deb'):
-  for field,value in [('Package','wirepulse'),('Architecture','amd64'),('Version',version.replace('-beta.','~beta.'))]:
+  for field,value in [('Package','wirepulse'),('Architecture','amd64'),('Version',version.replace('-beta.','~beta.').replace('-exp.','~exp.'))]:
    actual_value=subprocess.check_output(['dpkg-deb','--field',str(path),field],text=True).strip()
    assert actual_value==value,f'Debian package {field}: expected {value}, got {actual_value}'
   with subprocess.Popen(['dpkg-deb','--fsys-tarfile',str(path)],stdout=subprocess.PIPE) as archive:

@@ -6,6 +6,10 @@ on:
         description: Compile a development branch without functional tests or publication
         type: boolean
         default: false
+      candidate_packages:
+        description: Collect verified prerelease packages from the development build without publishing
+        type: boolean
+        default: false
       approved_commit:
         description: Exact SHA approved by the owner for a stable release
         required: false
@@ -32,10 +36,65 @@ jobs:
       - if: runner.os == 'Windows'
         shell: pwsh
         run: ./desktop/build-windows.ps1
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && !inputs.candidate_packages
         run: dotnet build desktop/WirePulse.csproj -c Release -f net10.0
+      - if: runner.os == 'Linux' && inputs.candidate_packages
+        run: |
+          python scripts/build-info.py desktop/Assets/build-info.json
+          dotnet publish desktop/WirePulse.csproj -c Release -f net10.0 -r linux-x64 --self-contained true -o desktop/publish
       - if: runner.os == 'macOS'
         run: ./macos/build.sh
+      - name: Package Windows and Linux candidate
+        if: inputs.candidate_packages && runner.os != 'macOS'
+        shell: bash
+        run: |
+          version=$(cat VERSION)
+          [[ "$version" == *-exp.* ]]
+          rid=linux-x64
+          if [[ "$RUNNER_OS" == Windows ]]; then rid=win-x64; fi
+          python desktop/packaging/package.py "$rid" "$version" --output candidate-packages
+          rm candidate-packages/SHA256SUMS.txt
+      - name: Package and verify macOS candidate
+        if: inputs.candidate_packages && runner.os == 'macOS'
+        run: |
+          version=$(cat VERSION)
+          [[ "$version" == *-exp.* ]]
+          mkdir -p candidate-packages dmg-root
+          codesign --verify --deep --strict macos/dist/WirePulse.app
+          ditto -c -k --sequesterRsrc --keepParent macos/dist/WirePulse.app "candidate-packages/WirePulse-$version-macOS-arm64.zip"
+          ditto macos/dist/WirePulse.app dmg-root/WirePulse.app
+          ln -s /Applications dmg-root/Applications
+          image="candidate-packages/WirePulse-$version-macOS-arm64.dmg"
+          hdiutil create -volname WirePulse -srcfolder dmg-root -format UDZO "$image"
+          hdiutil verify "$image"
+      - uses: actions/upload-artifact@v6
+        if: inputs.candidate_packages
+        with:
+          name: candidate-${{ matrix.os }}
+          path: candidate-packages/*
+          if-no-files-found: error
+  candidate-validation:
+    if: inputs.build_only && inputs.candidate_packages && github.ref_type == 'branch'
+    needs: development-build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: candidate-*
+          merge-multiple: true
+          path: candidate-packages
+      - run: |
+          python scripts/version.py --check
+          python scripts/check-parity.py
+          python scripts/check-localization.py
+          python scripts/build-info.py candidate-packages/BUILD-INFO.json --manifest
+          python scripts/check-release.py candidate-packages
+      - uses: actions/upload-artifact@v6
+        with:
+          name: WirePulse-candidate
+          path: candidate-packages/*
+          if-no-files-found: error
   version:
     if: '!inputs.build_only'
     runs-on: ubuntu-24.04
@@ -360,7 +419,7 @@ jobs:
           flags=(--latest)
           if [[ "$VERSION" == *-beta.* ]]; then
             beta_number=${VERSION##*.}
-            title="WirePulse $VERSION · Beta Kaito $beta_number"
+            title="WirePulse $VERSION Â· Beta Kaito $beta_number"
             flags=(--prerelease --latest=false)
           fi
           if gh release view "v$VERSION" --json isDraft > release-state.json 2>/dev/null; then

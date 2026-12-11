@@ -875,5 +875,11 @@
   "Empezar vacías": "Start empty",
   "Usar diseño seleccionado": "Use selected layout",
   "Mover a otra pantalla": "Move to another display",
-  "Copiar a otra pantalla": "Copy to another display"
+  "Copiar a otra pantalla": "Copy to another display",
+  "Editor en varias pantallas": "Multi-display editor",
+  "Edita diseños en varios monitores y mueve o copia objetos entre pantallas independientes.": "Edit layouts across monitors and move or copy objects between independent displays.",
+  "Actualizaciones verificadas": "Verified updates",
+  "WirePulse comprueba la firma y la integridad de los paquetes estables antes de instalarlos.": "WirePulse verifies stable update signatures and package integrity before installation.",
+  "Cierre limpio en Windows": "Clean shutdown on Windows",
+  "Un apagado confirmado de Windows se registra como un cierre normal de WirePulse.": "A confirmed Windows shutdown is recorded as a clean WirePulse exit."
 }
