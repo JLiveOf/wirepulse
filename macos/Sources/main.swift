@@ -162,6 +162,10 @@ if CommandLine.arguments.contains("--kaito-self-test") {
  print("PASS Kaito LRC timing, splash geometry and central occlusion restoration")
  exit(0)
 }
+if CommandLine.arguments.contains("--editor-display-self-test"){
+ do {try EditorDisplayTest.run();exit(0)}
+ catch {fputs(error.localizedDescription+"\n",stderr);exit(1)}
+}
 if CommandLine.arguments.contains("--display-surface-self-test"){
  _=NSApplication.shared
  let config=Configuration(profile:"display-surface-test-"+UUID().uuidString,persistent:false)
