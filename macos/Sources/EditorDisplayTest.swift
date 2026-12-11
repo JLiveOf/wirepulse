@@ -68,24 +68,40 @@ enum EditorDisplayTest {
             log("DISPLAY \(screen.localizedName) \(screen.frame) scale=\(screen.backingScaleFactor)")
         }
         log("READY: editing and history passed, disconnect the secondary display now")
-        let timer = Date().addingTimeInterval(180)
-        while Date() < timer {
-            RunLoop.current.run(until:Date().addingTimeInterval(0.2))
-            if CGDisplayIsOnline(display) == 0 {
-                editor.updateSecondaryCanvases(NSScreen.screens.filter{displayKey($0) != displayKey(primary) && displayKey($0) != target},audio:audio,media:media)
-                guard !mirror.isVisible, editor.isVisible,
-                      editor.model.transferPreview(target)?.scene?.items.first == moved else {
-                    throw failure("Disconnect lost the draft or closed the surviving editor.")
+        let deadline = Date().addingTimeInterval(180)
+        var result: Result<Void,Error>?
+        let timer = Timer.scheduledTimer(withTimeInterval:0.25,repeats:true){ timer in
+            let active = NSScreen.screens.filter { screen in
+                guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else { return false }
+                return CGDisplayIsActive(id) != 0
+            }
+            if !active.contains(where:{displayKey($0)==target}) || CGDisplayIsActive(display) == 0 {
+                editor.updateSecondaryCanvases(active.filter{displayKey($0) != displayKey(primary) && displayKey($0) != target},audio:audio,media:media)
+                if mirror.isVisible || !editor.isVisible || editor.model.transferPreview(target)?.scene?.items.first != moved {
+                    result = .failure(failure("Disconnect lost the draft or closed the surviving editor."))
+                } else {
+                    editor.model.save()
+                    if source.scene?.items.isEmpty != true || destination.scene?.items.first != moved {
+                        result = .failure(failure("Saving after disconnect did not commit both drafts."))
+                    } else {
+                        log("PASS: secondary disconnected, editor survived and both drafts saved")
+                        result = .success(())
+                    }
                 }
-                editor.model.save()
-                guard source.scene?.items.isEmpty == true,destination.scene?.items.first == moved else {
-                    throw failure("Saving after disconnect did not commit both drafts.")
+            } else if Date() >= deadline {
+                result = .failure(failure("The secondary display did not disconnect within 180 seconds."))
+            }
+            if result != nil {
+                timer.invalidate()
+                app.stop(nil)
+                if let wake=NSEvent.otherEvent(with:.applicationDefined,location:.zero,modifierFlags:[],timestamp:0,windowNumber:0,context:nil,subtype:0,data1:0,data2:0) {
+                    app.postEvent(wake,atStart:true)
                 }
-                log("PASS: secondary disconnected, editor survived and both drafts saved")
-                return
             }
         }
-        throw failure("The secondary display did not disconnect within 180 seconds.")
+        app.run()
+        timer.invalidate()
+        try (result ?? .failure(failure("The display test was interrupted."))).get()
     }
 
     private static func log(_ text: String) {
