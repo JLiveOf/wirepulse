@@ -76,7 +76,11 @@ public sealed partial class App : Application
     {
         var current = bluetooth.State;
         if (!current.Enabled || !BluetoothListening && current.Source.Length==0) return null;
-        return current.Track ?? new Track("Bluetooth","Audio Bluetooth");
+        if (current.Track is { } track) return track;
+        var name = current.Devices.FirstOrDefault(device=>device.Id==current.ConnectedId)?.Name;
+        return new Track("Bluetooth", string.IsNullOrWhiteSpace(name)
+            ? L10n.Text("Audio Bluetooth")
+            : string.Format(L10n.Text("Audio de {0}"), name.Trim()));
     }
     AudioCapture CreateAudioCapture()=>new(spectrum,settings.FocusMusicAudio&&!BluetoothListening,
         ()=>media.Current.Provider,()=>bluetooth.State.Source);

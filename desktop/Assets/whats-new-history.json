@@ -1,5 +1,10 @@
 [
   {
+    "checkpoint": 18,
+    "title": "Reproductor Bluetooth activo en Linux",
+    "description": "La tarjeta prioriza los metadatos AVRCP del reproductor activo. Las letras sincronizadas requieren una posición de reproducción publicada por el teléfono."
+  },
+  {
     "checkpoint": 17,
     "icon": "music",
     "title": "Recepción de audio Bluetooth",

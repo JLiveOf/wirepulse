@@ -853,5 +853,10 @@
   "Activar recepción Bluetooth": "Enable Bluetooth reception",
   "Empareja el teléfono en los ajustes de Bluetooth del sistema y luego selecciónalo aquí.": "Pair your phone in system Bluetooth settings, then select it here.",
   "Conectar Bluetooth": "Connect Bluetooth",
-  "Desconectar Bluetooth": "Disconnect Bluetooth"
+  "Desconectar Bluetooth": "Disconnect Bluetooth",
+  "Audio de {0}": "Audio from {0}",
+  "Nombre del dispositivo en la tarjeta": "Device name on the media card",
+  "Cuando el teléfono no envía el título, la tarjeta muestra Audio de seguido del nombre del dispositivo Bluetooth.": "When the phone does not send a title, the media card says Audio from followed by the Bluetooth device name.",
+  "Reproductor Bluetooth activo en Linux": "Active Bluetooth player on Linux",
+  "La tarjeta prioriza los metadatos AVRCP del reproductor activo. Las letras sincronizadas requieren una posición de reproducción publicada por el teléfono.": "The media card prefers AVRCP metadata from the active player. Synchronized lyrics require playback position from the phone."
 }

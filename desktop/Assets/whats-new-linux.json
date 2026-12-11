@@ -1,10 +1,10 @@
 {
-  "version": "5.3.0-exp.18",
+  "version": "5.3.0-exp.19",
   "features": [
     {
       "icon": "music",
-      "title": "Recepción de audio Bluetooth",
-      "description": "Windows y Linux pueden recibir audio de teléfonos emparejados. Activa Bluetooth en Conexiones de terceros y selecciona el teléfono."
+      "title": "Nombre del dispositivo en la tarjeta",
+      "description": "Cuando el teléfono no envía el título, la tarjeta muestra Audio de seguido del nombre del dispositivo Bluetooth."
     }
   ]
 }
