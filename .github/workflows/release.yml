@@ -2,6 +2,10 @@ name: Build and publish all platforms
 on:
   workflow_dispatch:
     inputs:
+      build_only:
+        description: Compile a development branch without functional tests or publication
+        type: boolean
+        default: false
       approved_commit:
         description: Exact SHA approved by the owner for a stable release
         required: false
@@ -12,7 +16,28 @@ concurrency:
   group: release-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 jobs:
+  development-build:
+    if: inputs.build_only && github.ref_type == 'branch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        if: runner.os != 'macOS'
+        with:
+          dotnet-version: '10.0.x'
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./desktop/build-windows.ps1
+      - if: runner.os == 'Linux'
+        run: dotnet build desktop/WirePulse.csproj -c Release -f net10.0
+      - if: runner.os == 'macOS'
+        run: ./macos/build.sh
   version:
+    if: '!inputs.build_only'
     runs-on: ubuntu-24.04
     outputs:
       number: ${{ steps.version.outputs.number }}
