@@ -217,6 +217,19 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
         }
         surface.Window.RequestAnimationFrame(_ => Tick());
     }
+    readonly FluencyHistory fluencyHistory = new();
+    int? fluencyRating;
+    string fluencyDisplays = "";
+    void SampleFluency()
+    {
+        var active = walls.Where(w=>!w.Covered && !w.View.Configuration.Paused && w.Target>0 && w.View.MeasuresContinuousDrawing).ToArray();
+        string signature = string.Join("|",active.Select(w=>$"{w.Bounds}:{w.Target}"));
+        if (signature != fluencyDisplays) fluencyHistory.Sample(null);
+        fluencyDisplays = signature;
+        fluencyRating = fluencyHistory.Sample(active.Length==0 ? null :
+            active.Min(w=>w.View.Statistics.Fps * 60 / Math.Min(60,w.Target)));
+    }
+
     async void Maintain(object? sender, EventArgs e)
     {if(resettingEverything)return;OfferPendingUpdate();
         DesktopHost.ReconcileCinnamonDesktop();
@@ -226,6 +239,7 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
 if(editor!=null&&editor.EditingScreen==w.Bounds)w.SuspensionReason="editor de escritorio";
 w.Covered=w.SuspensionReason.Length>0;w.View.Suspend(w.Covered); if (!w.Covered) Schedule(w); if (!w.Covered) w.View.Adapt(w.Target > 0 ? w.Target : 60); }
         if (OperatingSystem.IsWindows() && walls.Any(w => !DesktopHost.Alive(w.Window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero))) CreateWalls();
+        SampleFluency();
         if ((DateTime.UtcNow - lastStatus).TotalSeconds >= 2) { lastStatus = DateTime.UtcNow; CaptureReportSample(); WriteStatus(); }
         if (polling) return; polling = true; try { await Task.Run(media.Poll); } catch (Exception error) { Trace.WriteLine(error); } finally { polling = false; }
     }

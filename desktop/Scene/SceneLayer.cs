@@ -8,6 +8,7 @@ namespace WirePulse;
 
 public sealed class SceneLayer:Panel,IDisposable {
  readonly Settings settings;readonly Spectrum spectrum;readonly MediaService media;readonly Dictionary<string,SceneNode> nodes=[];readonly RenderStatistics stats=new();readonly Counter counter;double previous;bool suspended,splash;
+ internal bool MeasuresContinuousDrawing=>nodes.Values.Any(n=>n.IsVisible && n.Opacity>0 && n.IsAnimatedVisualizer && n.View!=null);
  public RenderStatistics Statistics=>nodes.Values.Where(n=>n.IsVisible&&n.IsAnimatedVisualizer&&n.View!=null).Select(n=>n.View!.Statistics).Where(s=>s.Frames>0).OrderByDescending(s=>s.Frames).FirstOrDefault()??stats;
  internal object ObjectStatistics=>new {
   total=nodes.Count,

@@ -347,6 +347,7 @@ final class SceneRoot: NSView {
       previous = node
     }
   }
+  var measuresDrawing:Bool{nodes.values.contains{$0.metal?.isPaused == false}}
   var frameCount:UInt64{nodes.values.compactMap{$0.renderer?.frameCount}.max() ?? 0}
   var fps:Double{nodes.values.compactMap{$0.renderer?.fps}.max() ?? 0}
   func pause(_ paused: Bool) { suspended=paused;for node in nodes.values { node.suspend(paused) } }

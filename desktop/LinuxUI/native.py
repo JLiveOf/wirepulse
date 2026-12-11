@@ -326,7 +326,7 @@ class Companion:
    self.widgets['health_reason']=self.pack(details,self.label('',dim=True))
    self.pack(hero,details,True);self.pack(self.page,hero)
    self.widgets['health_audio']=self.pack(self.page,self.label('',dim=True))
-   self.pack(self.page,self.label('Estabilidad: sin medición continua.',dim=True))
+   self.pack(self.page,self.label('FPS presentados: sin medición.',dim=True))
    screens=self.section(self.page,'Pantallas')
    self.widgets['health_displays']=self.pack(screens,self.label('',dim=True))
    system=self.section(self.page,'Sistema')
@@ -334,7 +334,7 @@ class Companion:
    recommendation=self.section(self.page,'Recomendación')
    self.widgets['health_recommendation']=self.pack(recommendation,self.label('',dim=True))
    legend=Gtk.Expander(label=self.t('Estados de rendimiento'))
-   legend.add(self.label('El estado compara el dibujo con el objetivo efectivo de cada pantalla y distingue las pausas de una caída sostenida.',dim=True))
+   legend.add(self.label('La fluidez se valora a partir del dibujo sostenido. El objetivo indica cuánto se aprovecha la frecuencia configurada.',dim=True))
    self.pack(self.page,legend)
    self.update_health()
   if group=='Rendimiento':
@@ -379,30 +379,32 @@ class Companion:
   self.loading=False;self.page.show_all()
  def update_health(self):
   s=self.state;displays=s.get('performance',[])
-  active=[d for d in displays if not d.get('paused') and not d.get('suspended')]
-  samples=[d for d in active if d.get('target',0)>0 and d.get('scheduledFps',0)>0]
-  ratio=min((d['fps']/d['target'] for d in samples),default=0)
+  rating=s.get('fluencyRating')
+  has_drawing=any(d.get('measuresDrawing') and not d.get('paused') and not d.get('suspended') for d in displays)
   paused=bool(displays) and all(d.get('paused') or d.get('suspended') in ('pantalla completa','ventana maximizada') for d in displays)
   if paused:result=('😴','En reposo','#9bbffa','La animación está pausada.','Reanuda la animación para volver a medir.')
-  elif not samples:result=('😌','Recopilando datos','#a4a4a4','Esperando mediciones de dibujo.','Espera a que comience el renderizado.')
-  elif ratio>=.95:result=('😁','Rendimiento excelente','#57dd75','El dibujo está cerca del objetivo efectivo.','No necesitas cambiar ningún ajuste.')
-  elif ratio>=.8:result=('😌','Rendimiento correcto','#79d686','El dibujo se mantiene cerca del objetivo.','Observa la cadencia si notas tirones.')
-  elif ratio>=.55:result=('😟','Rendimiento mejorable','#ffc466','El dibujo está por debajo del objetivo.','Compara los FPS de actualización y dibujo.')
-  elif ratio>=.25:result=('😣','Rendimiento bajo','#ffa26e','El dibujo se mantiene lejos del objetivo.','Revisa los objetos activos y el motor gráfico.')
-  else:result=('😞','Rendimiento crítico','#ff8989','Llegan pocos dibujos respecto al objetivo.','Revisa las pantallas y los intentos sin textura libre.')
+  elif displays and not has_drawing:result=('😌','Sin dibujo continuo','#a4a4a4','No hay visualizadores activos con medición continua.','FPS presentados: sin medición.')
+  elif rating is None:result=('😌','Recopilando datos','#a4a4a4','Esperando mediciones de dibujo.','Espera a que comience el renderizado.')
+  elif rating==4:result=('😁','Rendimiento excelente','#57dd75','Dibujo sostenido de alta fluidez.','No necesitas cambiar ningún ajuste.')
+  elif rating==3:result=('😌','Rendimiento correcto','#79d686','Dibujo sostenido con buena fluidez.','Observa la cadencia si notas tirones.')
+  elif rating==2:result=('😟','Rendimiento mejorable','#ffc466','La cadencia de dibujo puede mejorar.','Compara los FPS de actualización y dibujo.')
+  elif rating==1:result=('😣','Rendimiento bajo','#ffa26e','La cadencia de dibujo es baja.','Revisa los objetos activos y el motor gráfico.')
+  else:result=('😞','Rendimiento crítico','#ff8989','La cadencia de dibujo es crítica o se ha detenido.','Revisa las pantallas y los intentos sin textura libre.')
   emoji,title,color,reason,recommendation=result
   face=self.widgets['health_face']
   if face.get_text()!=emoji:
    face.set_text(emoji)
    self.animate_health_face(face)
   self.widgets['health_title'].set_markup(f'<span foreground="{color}">{GLib.markup_escape_text(self.t(title))}</span>')
-  self.widgets['health_reason'].set_text(self.t(reason))
+  self.widgets['health_reason'].set_text(self.t(reason)+(' '+self.t('La cadencia de dibujo ha variado en las últimas muestras.') if s.get('fluencyVariable') else ''))
   self.widgets['health_audio'].set_text(self.t('Procesamiento de audio')+' · '+s.get('audio',''))
   self.widgets['health_recommendation'].set_text(self.t(recommendation))
   lines=[]
   for d in displays:
    c=d.get('objects') or {}
    lines.extend((d['name'],self.t('Refresco {0:0} Hz · Objetivo {1:0} FPS · Actualización {2:0} FPS · Dibujo {3:0} FPS').replace(':0','').format(*(round(d.get(k,0)) for k in ('refreshHz','target','scheduledFps','fps')))))
+   if d.get('target',0)>0 and d.get('measuresDrawing') and not d.get('paused') and not d.get('suspended'):
+    lines.append(self.t('Aprovechamiento del objetivo: {0:0}%').replace(':0','').format(round(100*d.get('fps',0)/d['target'])))
    if c:lines.append(self.t('Objetos: {0:0} visibles de {1:0} · {2:0} fotos · {3:0} GIF · {4:0} vídeos · {5:0} widgets').replace(':0','').format(*(c.get(k,0) for k in ('visible','total','stillImages','gifs','videos','widgets'))))
   self.widgets['health_displays'].set_text('\n'.join(lines))
   system=[f"{d.get('backend','')} · CPU {d.get('updateCpuMs',0):.2f}/{d.get('drawMs',0):.2f} ms" for d in displays]

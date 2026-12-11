@@ -209,9 +209,9 @@ sealed partial class SettingsWindow:Window {
   overview.Children.Add(hero);
   statusAudio=Text("",true);statusResources=Text("",true);
   overview.Children.Add(statusAudio);overview.Children.Add(statusResources);
-  overview.Children.Add(Text("Estabilidad: sin medición continua.",true));
+
   content.Children.Add(overview);
-  var explanation=Text("El estado compara el dibujo con el objetivo efectivo de cada pantalla y distingue las pausas de una caída sostenida.",true);
+  var explanation=Text("La fluidez se valora a partir del dibujo sostenido. El objetivo indica cuánto se aprovecha la frecuencia configurada.",true);
   content.Children.Add(new Expander{Header=L10n.Text("Estados de rendimiento"),Content=explanation});
   statusRecommendation=Text("",true);
   var recommendation=Section("Recomendación");Row(recommendation,statusRecommendation);
@@ -223,20 +223,21 @@ sealed partial class SettingsWindow:Window {
  void UpdateHealth(){
   if(group!="Estadísticas técnicas"||statusTitle==null)return;
   var displays=state["performance"]?.AsArray().OfType<JsonObject>().ToArray()??[];
-  var active=displays.Where(d=>d["paused"]?.GetValue<bool>()!=true&&string.IsNullOrEmpty(d["suspended"]?.GetValue<string>())).ToArray();
-  var measured=active.Where(d=>(d["target"]?.GetValue<double>()??0)>0&&(d["scheduledFps"]?.GetValue<double>()??0)>0).ToArray();
-  double ratio=measured.Select(d=>(d["fps"]?.GetValue<double>()??0)/d["target"]!.GetValue<double>()).DefaultIfEmpty(0).Min();
+  int? rating=state["fluencyRating"]?.GetValue<int>();
+  bool hasDrawing=displays.Any(d=>d["measuresDrawing"]?.GetValue<bool>()==true &&
+   d["paused"]?.GetValue<bool>()!=true && string.IsNullOrEmpty(d["suspended"]?.GetValue<string>()));
   var paused=displays.Length>0&&displays.All(d=>d["paused"]?.GetValue<bool>()==true||
    d["suspended"]?.GetValue<string>() is "pantalla completa" or "ventana maximizada");
   var health=paused?("😴","En reposo","#9BBFFA","La animación está pausada.","Reanuda la animación para volver a medir."):
-   measured.Length==0?("😌","Recopilando datos","#A4A4A4","Esperando mediciones de dibujo.","Espera a que comience el renderizado."):
-   ratio>=.95?("😁","Rendimiento excelente","#57DD75","El dibujo está cerca del objetivo efectivo.","No necesitas cambiar ningún ajuste."):
-   ratio>=.8?("😌","Rendimiento correcto","#79D686","El dibujo se mantiene cerca del objetivo.","Observa la cadencia si notas tirones."):
-   ratio>=.55?("😟","Rendimiento mejorable","#FFC466","El dibujo está por debajo del objetivo.","Compara los FPS de actualización y dibujo."):
-   ratio>=.25?("😣","Rendimiento bajo","#FFA26E","El dibujo se mantiene lejos del objetivo.","Revisa los objetos activos y el motor gráfico."):
-   ("😞","Rendimiento crítico","#FF8989","Llegan pocos dibujos respecto al objetivo.","Revisa las pantallas y los intentos sin textura libre.");
+   displays.Length>0&&!hasDrawing?("😌","Sin dibujo continuo","#A4A4A4","No hay visualizadores activos con medición continua.","Los tiempos reflejan trabajo medido en CPU. FPS presentados y tiempo de GPU: no disponibles."):
+   rating==null?("😌","Recopilando datos","#A4A4A4","Esperando mediciones de dibujo.","Espera a que comience el renderizado."):
+   rating==4?("😁","Rendimiento excelente","#57DD75","Dibujo sostenido de alta fluidez.","No necesitas cambiar ningún ajuste."):
+   rating==3?("😌","Rendimiento correcto","#79D686","Dibujo sostenido con buena fluidez.","Observa la cadencia si notas tirones."):
+   rating==2?("😟","Rendimiento mejorable","#FFC466","La cadencia de dibujo puede mejorar.","Compara los FPS de actualización y dibujo."):
+   rating==1?("😣","Rendimiento bajo","#FFA26E","La cadencia de dibujo es baja.","Revisa los objetos activos y el motor gráfico."):
+   ("😞","Rendimiento crítico","#FF8989","La cadencia de dibujo es crítica o se ha detenido.","Revisa las pantallas y los intentos sin textura libre.");
   statusTitle.Text=L10n.Text(health.Item2);statusTitle.Foreground=Brush(health.Item3);
-  statusReason!.Text=L10n.Text(health.Item4);
+  statusReason!.Text=L10n.Text(health.Item4)+(state["fluencyVariable"]?.GetValue<bool>()==true ? " "+L10n.Text("La cadencia de dibujo ha variado en las últimas muestras.") : "");
   statusRecommendation!.Text=L10n.Text(health.Item5);
   statusAudio!.Text=L10n.Text("Procesamiento de audio")+" · "+(state["audio"]?.GetValue<string>()??"");
   statusResources!.Text=string.Format(L10n.Text("Consumo de recursos · CPU {0:0.0}% · RAM {1:0} MiB"),state["cpuPercent"]?.GetValue<double>()??0,state["workingSetMiB"]?.GetValue<double>()??0);
@@ -283,6 +284,8 @@ sealed partial class SettingsWindow:Window {
   return string.Join("\n",new[]{
    display["name"]?.GetValue<string>()??"",
    string.Format(cadence,Number("refreshHz"),Number("target"),Number("scheduledFps"),Number("fps")),
+   Number("target")>0 && display["measuresDrawing"]?.GetValue<bool>()==true && suspended.Length==0 && display["paused"]?.GetValue<bool>()!=true
+    ?string.Format(L10n.Text("Aprovechamiento del objetivo: {0:0}%"),100*Number("fps")/Number("target")):"",
    counts!=null?string.Format(objects,Count("visible"),Count("total"),Count("stillImages"),Count("gifs"),Count("videos"),Count("widgets")):"",
    string.Format(costs,Number("updateCpuMs"),Number("drawMs")),
    Number("nativeRequests")>0?string.Format(native,Number("nativeRequests"),Number("nativeAttempts"),Number("nativeTextureMisses")):"",

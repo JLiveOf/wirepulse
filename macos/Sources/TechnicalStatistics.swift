@@ -4,6 +4,8 @@ import Metal
 struct MacTechnicalStatistics: View {
  struct Display: Decodable, Identifiable {
   let name:String,refreshHz:Int,renderedFps:Double,suspensionReason:String,targetFps:Int,paused:Bool
+  let measuresDrawing:Bool?
+  var measurable:Bool{measuresDrawing == true && !paused && suspensionReason.isEmpty && targetFps>0}
   let objects:[String:Int]?
   var id:String{name}
  }
@@ -13,6 +15,31 @@ struct MacTechnicalStatistics: View {
  @Environment(\.accessibilityReduceMotion) private var reduceMotion
  @State private var sample:Sample?
  @State private var expanded=false
+ @State private var fluencySamples:[Double]=[]
+ @State private var fluencyRating:Int?
+ @State private var fluencyDisplays:[String]=[]
+ @State private var fluencyVariable=false
+
+ private func trackFluency(_ next:Sample?) {
+  let active=next?.displays.filter { $0.measurable } ?? []
+  let signature=active.map { $0.name + "|" + String($0.targetFps) }
+  if signature != fluencyDisplays || active.isEmpty {
+   fluencySamples=[]
+   fluencyRating=nil
+   fluencyVariable=false
+   fluencyDisplays=signature
+  }
+  guard let equivalent=active.map({$0.renderedFps*60/Double(min($0.targetFps,60))}).min() else{return}
+  fluencySamples.append(equivalent)
+  if fluencySamples.count>5 {fluencySamples.removeFirst()}
+  guard fluencySamples.count>=3 else{return}
+  let ordered=fluencySamples.sorted()
+  let floor=ordered[1]
+  fluencyVariable=ordered.last!-ordered[0] >= max(8,ordered[ordered.count/2]*0.18)
+  let rating=floor>=60 ? 4:floor>=45 ? 3:floor>=30 ? 2:floor>=20 ? 1:0
+  if let old=fluencyRating, rating<old, floor>0, floor >= [0.0,20,30,45,60][old]-2 {return}
+  fluencyRating=rating
+ }
  @State private var faceOffset=0.0
  @State private var faceAngle=0.0
  @State private var faceScale=1.0
@@ -22,17 +49,19 @@ struct MacTechnicalStatistics: View {
   guard let displays=sample?.displays,!displays.isEmpty else{
    return ("😌","Recopilando datos",.secondary,"Esperando mediciones de dibujo.","Espera a que comience el renderizado.")
   }
-  let active=displays.filter{!$0.paused && $0.suspensionReason.isEmpty}
   let paused=displays.allSatisfy{$0.paused || ["pantalla completa","ventana maximizada"].contains($0.suspensionReason)}
   if paused{return ("😴","En reposo",.blue,"La animación está pausada.","Reanuda la animación para volver a medir.")}
-  guard let ratio=active.filter({$0.targetFps>0 && $0.renderedFps>0}).map({$0.renderedFps/Double($0.targetFps)}).min() else{
+  if !displays.contains(where:{$0.measurable}) {
+   return ("😌","Sin dibujo continuo",.secondary,"No hay visualizadores activos con medición continua.","FPS presentados: sin medición.")
+  }
+  guard let rating=fluencyRating else{
    return ("😌","Recopilando datos",.secondary,"Esperando mediciones de dibujo.","Espera a que comience el renderizado.")
   }
-  if ratio>=0.95{return ("😁","Rendimiento excelente",.green,"El dibujo está cerca del objetivo efectivo.","No necesitas cambiar ningún ajuste.")}
-  if ratio>=0.8{return ("😌","Rendimiento correcto",.green,"El dibujo se mantiene cerca del objetivo.","Observa la cadencia si notas tirones.")}
-  if ratio>=0.55{return ("😟","Rendimiento mejorable",.orange,"El dibujo está por debajo del objetivo.","Compara los FPS de actualización y dibujo.")}
-  if ratio>=0.25{return ("😣","Rendimiento bajo",.orange,"El dibujo se mantiene lejos del objetivo.","Revisa los objetos activos y el motor gráfico.")}
-  return ("😞","Rendimiento crítico",.red,"Llegan pocos dibujos respecto al objetivo.","Revisa los objetos activos y el motor gráfico.")
+  if rating==4{return ("😁","Rendimiento excelente",.green,"Dibujo sostenido de alta fluidez.","No necesitas cambiar ningún ajuste.")}
+  if rating==3{return ("😌","Rendimiento correcto",.green,"Dibujo sostenido con buena fluidez.","Observa la cadencia si notas tirones.")}
+  if rating==2{return ("😟","Rendimiento mejorable",.orange,"La cadencia de dibujo puede mejorar.","Compara los FPS de actualización y dibujo.")}
+  if rating==1{return ("😣","Rendimiento bajo",.orange,"La cadencia de dibujo es baja.","Revisa los objetos activos y el motor gráfico.")}
+  return ("😞","Rendimiento crítico",.red,"La cadencia de dibujo es crítica o se ha detenido.","Revisa los objetos activos y el motor gráfico.")
  }
  var body:some View {
   Section {
@@ -66,10 +95,11 @@ struct MacTechnicalStatistics: View {
     VStack(alignment:.leading,spacing:4){
      Text(L10n.text(health.title)).font(.title2).foregroundStyle(health.color)
      Text(L10n.text(health.reason)).foregroundStyle(.secondary)
+     if fluencyVariable { Text(L10n.text("La cadencia de dibujo ha variado en las últimas muestras.")).foregroundStyle(.secondary) }
     }
    }
    LabeledContent(L10n.text("Procesamiento de audio"),value:sample.map{L10n.text($0.audioStatus)} ?? "—")
-   Text(L10n.text("Estabilidad: sin medición continua.")).foregroundStyle(.secondary)
+   Text(L10n.text("FPS presentados: sin medición.")).foregroundStyle(.secondary)
   }
   Section(L10n.text("Pantallas")){
    ForEach(Array((sample?.displays ?? []).enumerated()),id:\.offset){entry in
@@ -78,6 +108,10 @@ struct MacTechnicalStatistics: View {
      Label(display.name,systemImage:"display")
      Text(String(format:L10n.text("Refresco %d Hz · Objetivo %d FPS · Dibujo %.0f FPS"),display.refreshHz,display.targetFps,display.renderedFps))
       .foregroundStyle(.secondary)
+     if display.measurable {
+      Text(String(format:L10n.text("Aprovechamiento del objetivo: %.0f%%"),100*display.renderedFps/Double(display.targetFps)))
+       .foregroundStyle(.secondary)
+     }
      if let counts=display.objects{
       Text(String(format:L10n.text("Objetos visibles: %d de %d · %d fotos · %d GIF · %d vídeos · %d widgets"),
                   counts["visible"] ?? 0, counts["total"] ?? 0, counts["stillImages"] ?? 0,
@@ -94,7 +128,7 @@ struct MacTechnicalStatistics: View {
   Section(L10n.text("Recomendación")){
    Text(L10n.text(health.recommendation))
    DisclosureGroup(isExpanded:$expanded){
-    Text(L10n.text("El estado compara el dibujo con el objetivo efectivo de cada pantalla y distingue las pausas de una caída sostenida."))
+    Text(L10n.text("La fluidez se valora a partir del dibujo sostenido. El objetivo indica cuánto se aprovecha la frecuencia configurada."))
    }label:{
     Button{
      withAnimation(reduceMotion ? nil : .default){expanded.toggle()}
@@ -108,8 +142,10 @@ struct MacTechnicalStatistics: View {
    let decoder=JSONDecoder()
    while !Task.isCancelled {
     if let data=try? Data(contentsOf:url),let next=try? decoder.decode(Sample.self,from:data),
-       Date().timeIntervalSince1970-next.timestamp<5 {sample=next}
-    else{sample=nil}
+       Date().timeIntervalSince1970-next.timestamp<5 {
+     if next.timestamp != sample?.timestamp {trackFluency(next)}
+     sample=next
+    } else {sample=nil;trackFluency(nil)}
     try? await Task.sleep(nanoseconds:1_000_000_000)
    }
   }

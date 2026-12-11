@@ -49,6 +49,7 @@ public sealed class WallpaperView : Panel, IDisposable
         }
     }
     internal object? ObjectStatistics => sceneLayer?.ObjectStatistics;
+    internal bool MeasuresContinuousDrawing => sceneLayer?.MeasuresContinuousDrawing ?? (options.Sphere || options.Spectrum || options.Space?.Visible==true);
     public Settings Configuration => settings; public long Frames => Statistics.Frames; public RenderStatistics Statistics {
         get {
             if(sceneLayer!=null)return sceneLayer.Statistics;

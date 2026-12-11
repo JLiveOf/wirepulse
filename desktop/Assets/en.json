@@ -787,5 +787,18 @@
   "WirePulse · Modo seguro": "WirePulse · Safe mode",
   "Reiniciar WirePulse": "Restart WirePulse",
   "Detalles técnicos": "Technical details",
-  "No se pudo acceder al almacén de credenciales de Linux. Comprueba Secret Service y secret-tool.": "Could not access the Linux credential store. Check Secret Service and secret-tool."
+  "No se pudo acceder al almacén de credenciales de Linux. Comprueba Secret Service y secret-tool.": "Could not access the Linux credential store. Check Secret Service and secret-tool.",
+  "Fluidez y objetivo de FPS": "Smoothness and FPS target",
+  "La fluidez se valora a partir del dibujo sostenido. El objetivo indica cuánto se aprovecha la frecuencia configurada.": "Smoothness is based on sustained drawing. The target shows how much of the configured frame rate is used.",
+  "Aprovechamiento del objetivo: {0:0}%": "Target utilization: {0:0}%",
+  "Aprovechamiento del objetivo: %.0f%%": "Target utilization: %.0f%%",
+  "Dibujo sostenido de alta fluidez.": "Sustained smooth drawing.",
+  "Dibujo sostenido con buena fluidez.": "Sustained drawing with good smoothness.",
+  "La cadencia de dibujo puede mejorar.": "The drawing cadence could improve.",
+  "La cadencia de dibujo es baja.": "Drawing cadence is low.",
+  "La cadencia de dibujo es crítica o se ha detenido.": "Drawing cadence is critically low or has stopped.",
+  "La cadencia de dibujo ha variado en las últimas muestras.": "Drawing cadence has varied across recent samples.",
+  "No hay visualizadores activos con medición continua.": "No active visualizers with continuous measurements.",
+  "Sin dibujo continuo": "No continuous drawing",
+  "FPS presentados: sin medición.": "Presented FPS: not measured."
 }
