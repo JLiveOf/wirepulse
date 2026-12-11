@@ -5,7 +5,10 @@ final class TimedImageView: NSImageView {
   private static let frames: NSCache<NSString, NSImage> = {
     let cache = NSCache<NSString, NSImage>()
     let memory = ProcessInfo.processInfo.physicalMemory
-    cache.totalCostLimit = Int(min(96 * 1024 * 1024, max(24 * 1024 * 1024, memory / 48)))
+    let minimum: UInt64 = 25_165_824
+    let maximum: UInt64 = 100_663_296
+    let budget = Swift.max(minimum, memory / 48)
+    cache.totalCostLimit = Int(Swift.min(maximum, budget))
     cache.countLimit = 512
     return cache
   }()
