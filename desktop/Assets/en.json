@@ -873,5 +873,6 @@
   "Usar el diseño de la pantalla seleccionada en todas las pantallas. Se guardará una copia de los diseños actuales.": "Use the selected display’s layout on all displays. A backup of your current layouts will be saved.",
   "Copiar diseño": "Copy layout",
   "Empezar vacías": "Start empty",
-  "Usar diseño seleccionado": "Use selected layout"
+  "Usar diseño seleccionado": "Use selected layout",
+  "Mover a otra pantalla": "Move to another display"
 }

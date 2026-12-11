@@ -159,6 +159,16 @@ sealed partial class NativeEditorShell {
   var restore = new Button { Content = L10n.Text("Restaurar diales") };
   restore.Click += async (_,_) => {await Drain();await Send(Command("editor-restore-dials", id:item["id"]!.GetValue<string>()));BuildProperties();};
   properties.Children.Add(restore);
+  if(kind!="background"&&item["locked"]?.GetValue<bool>()!=true&&state["transferDisplays"] is JsonArray {Count:>0} destinations){
+   var flyout=new MenuFlyout();
+   foreach(var value in destinations){
+    string display=value!.GetValue<string>();
+    var destination=new MenuFlyoutItem{Text=display};
+    destination.Click+=async(_,_)=>{await Drain();await Send(Command("editor-move-display",value:JsonValue.Create(display),id:item["id"]!.GetValue<string>()));};
+    flyout.Items.Add(destination);
+   }
+   properties.Children.Add(new Button{Content=L10n.Text("Mover a otra pantalla"),Flyout=flyout});
+  }
   TextInput("Nombre","name",item["name"]!.GetValue<string>());Toggle("Visible",item["visible"]!.GetValue<bool>(),"visible");if(kind!="background"){Toggle("Bloquear posición",item["locked"]!.GetValue<bool>(),"locked");Toggle("Mantener proporciones",item["keepAspect"]!.GetValue<bool>(),"keepAspect");
   Range("Ángulo (grados)","rotation",item["rotation"]!.GetValue<double>(),-360,360,1,false);
   var controls=new Grid{ColumnSpacing=6,RowSpacing=6};for(int c=0;c<3;c++)controls.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});for(int r=0;r<3;r++)controls.RowDefinitions.Add(new(){Height=GridLength.Auto});

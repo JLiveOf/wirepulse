@@ -631,6 +631,17 @@ class Companion:
   if not item:self.pack(self.properties,self.label('Selecciona un objeto'));self.properties.show_all();return
   self.loading=True;kind=item['kind'];self.pack(self.properties,self.label('Propiedades generales'));self.entry(self.properties,'Nombre',item.get('name',''),lambda v:self.property('name',v));self.toggle(self.properties,'Visible',item.get('visible',True),lambda v:self.property('visible',v))
   if kind!='background':
+   displays=self.state.get('transferDisplays',[])
+   if displays and not item.get('locked'):
+    move=Gtk.MenuButton(label=self.t('Mover a otra pantalla'))
+    menu=Gtk.Menu()
+    for display in displays:
+     destination=Gtk.MenuItem(label=display)
+     destination.connect('activate',lambda _,name=display:self.command('editor-move-display',True,id=item['id'],value=name))
+     menu.append(destination)
+    menu.show_all()
+    move.set_popup(menu)
+    self.pack(self.properties,move)
    self.toggle(self.properties,'Bloqueado',item.get('locked',False),lambda v:self.property('locked',v));self.toggle(self.properties,'Mantener proporciones',item.get('keepAspect',True),lambda v:self.property('keepAspect',v));self.number(self.properties,'Giro del objeto',item.get('rotation',0),-360,360,1,lambda v,g:self.property('rotation',v,g))
    grid=Gtk.Grid(column_spacing=5,row_spacing=5);angle=item.get('rotation',0)
    for row,col,title,hint,op in [(0,0,'↶ 90°','Girar a la izquierda',lambda:self.property('rotation',angle-90)),(0,1,'↑','Invertir arriba',lambda:self.command('editor-flip',key='up')),(0,2,'↷ 90°','Girar a la derecha',lambda:self.property('rotation',angle+90)),(1,0,'←','Invertir a la izquierda',lambda:self.command('editor-flip',key='left')),(1,1,'0°','Sin giro',lambda:self.property('rotation',0)),(1,2,'→','Invertir a la derecha',lambda:self.command('editor-flip',key='right')),(2,0,'Centrar','Centrar',lambda:self.command('editor-center')),(2,1,'↓','Invertir abajo',lambda:self.command('editor-flip',key='down')),(2,2,'Encajar','Encajar',lambda:self.command('editor-fit'))]:

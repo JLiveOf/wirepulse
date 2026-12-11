@@ -27,7 +27,7 @@ public sealed partial class EditorWindow {
  void WindowsCheckpoint(JsonObject request){string? gesture=request["gesture"]?.GetValue<string>();if(gesture==null||gesture!=windowsGesture)Checkpoint();windowsGesture=gesture;}
  JsonNode WindowsSnapshot()=>JsonSerializer.SerializeToNode(new{
   language=L10n.Language,tutorial=tutorialActive?TutorialHasOrb?2:1:0,mediaSource=original.MediaSource,open=!finished&&IsVisible,savedUnchanged=JsonSerializer.Serialize(original.Scene)==windowsOriginalSnapshot,selectedId=canvas.SelectedId,selected=Selected,dirty=Snapshot()!=initial,revision=windowsInspectorRevision,
-  items=Document.Items.AsEnumerable().Reverse(),defaults=draft.Values,kinds=AvailableKinds(),snap=canvas.Snapping,canUndo=undo.Count>0,canRedo=redo.Count>0,
+  transferDisplays=TransferDisplays,items=Document.Items.AsEnumerable().Reverse(),defaults=draft.Values,kinds=AvailableKinds(),snap=canvas.Snapping,canUndo=undo.Count>0,canRedo=redo.Count>0,
   closeRequested=windowsCloseRequested,owner=TryGetPlatformHandle()?.Handle.ToInt64()??0,hostProcess=Environment.ProcessId,
   screen=new{x=windowsScreen.X,y=windowsScreen.Y,width=windowsScreen.Width,height=windowsScreen.Height,scaling=windowsScaling},
   specs=draft.Specs.Where(s=>(Selected?.ShowsStyle(s.Key)??true)&&!LayoutKeys.Contains(s.Key)&&s.Kind is not("image" or "file")&&s.Key is not("sphere" or "spectrum" or "card" or "clockshow" or "bgshow")).Select(s=>new{key=s.Key,title=s.Title,kind=s.Kind,group=s.Group,min=s.Min,max=s.Max,step=s.Step,value=s.Value}),
@@ -95,6 +95,7 @@ public sealed partial class EditorWindow {
     if(!Document.Items.AsEnumerable().Reverse().Select(x=>x.Id).SequenceEqual(ids)){Checkpoint();Document.Items=ids.Reverse().Select(x=>map[x]).ToList();Changed(true);Inspector();}windowsGesture=null;break;
    }
    case "editor-undo":History(undo,redo);windowsGesture=null;break;case "editor-redo":History(redo,undo);windowsGesture=null;break;
+   case "editor-move-display":MoveToDisplay(item,request["value"]?.GetValue<string>()??"");break;
    case "editor-duplicate":Duplicate();windowsGesture=null;break;case "editor-delete":Delete();windowsGesture=null;break;
    case "editor-flip":Flip(item,request["key"]?.GetValue<string>()??"");windowsGesture=null;break;
    case "editor-restore-dials":if(item!=null)RestoreDials(item);windowsGesture=null;break;
@@ -111,7 +112,7 @@ public sealed partial class EditorWindow {
     var added=SceneDocument.New(kind,canvas.Bounds.Size,draft);if(asset!=null){added.Asset=asset;added.Name=Path.GetFileNameWithoutExtension(asset);if(kind=="image"){using var image=new ImageFrames(asset);added.Height=Math.Min(1,added.Width*canvas.Bounds.Width*image.Height/image.Width/canvas.Bounds.Height);added.Width=added.Height*canvas.Bounds.Height*image.Width/image.Height/canvas.Bounds.Width;}}
     Checkpoint();if(added.IsBackground)Document.Items.Insert(0,added);else Document.Items.Add(added);canvas.SelectedId=added.Id;TrackTutorialOrb(added);Changed(true);Inspector();break;
    }
-   case "editor-save":finished=true;original.Scene=Document.Clone();original.Values["backgroundimage"]=JsonValue.Create("");original.EditorSnap=canvas.Snapping;original.Save();TutorialCompleted=TutorialHasOrb;Close();break;
+   case "editor-save":PersistDesign();finished=true;Close();break;
    case "editor-discard":finished=true;Close();break;
    case "editor-continue":windowsCloseRequested=false;break;
    default:throw new ArgumentException("Acción del editor desconocida");
