@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           version=$(cat VERSION)
-          [[ "$version" == *-exp.* ]]
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           rid=linux-x64
           if [[ "$RUNNER_OS" == Windows ]]; then rid=win-x64; fi
           python desktop/packaging/package.py "$rid" "$version" --output candidate-packages
@@ -58,7 +58,7 @@ jobs:
         if: inputs.candidate_packages && runner.os == 'macOS'
         run: |
           version=$(cat VERSION)
-          [[ "$version" == *-exp.* ]]
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           mkdir -p candidate-packages dmg-root
           codesign --verify --deep --strict macos/dist/WirePulse.app
           ditto -c -k --sequesterRsrc --keepParent macos/dist/WirePulse.app "candidate-packages/WirePulse-$version-macOS-arm64.zip"
