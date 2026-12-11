@@ -93,7 +93,7 @@ public sealed partial class App {
    case "language":L10n.SetPreference(request["value"]!.GetValue<string>());break;
    case "support-ko-fi":SupportCredits.Current.Open();break;
    case "report-bug":OpenBugReport();break;
-   case "show-news":Dispatcher.UIThread.Post(ShowReleaseNotes);break;
+   case "show-news":if(Program.SafeMode)throw new InvalidOperationException(L10n.Text("Modo seguro"));Dispatcher.UIThread.Post(ShowReleaseNotes);break;
    case "update-channel":UpdateService.Current.Configure(channel:request["value"]!.GetValue<string>());break;
    case "show-splash":welcomeState.ShowOnStartup=request["value"]!.GetValue<bool>();break;
    case "update-automatic":UpdateService.Current.Configure(automatic:request["value"]!.GetValue<bool>());break;
@@ -116,14 +116,14 @@ public sealed partial class App {
    }
    case "layout-snapshot":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de exportar.");return JsonSerializer.SerializeToNode(LayoutPackage.Create(target,wallSize()),LayoutPackage.Json)!;
    case "layout-apply":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de importar.");request["layout"]!.Deserialize<LayoutPackage>(LayoutPackage.Json)!.Apply(target);break;
-   case "edit":ShowEditor(target,null);break;
+   case "edit":if(Program.SafeMode)throw new InvalidOperationException(L10n.Text("Modo seguro"));ShowEditor(target,null);break;
    case "tutorial-guide":if(!ShowNativeExperience(false,false,target))ShowFallbackGuide(target);break;
    case "tutorial":ShowEditor(target,null,true,request["value"]?.GetValue<bool>()==true);break;
    case "reset-preferences":ResetSettingsOnly(request["category"]?.GetValue<string>());break;
    case "startup-priority":new StartupRegistration().SetPriority(request["value"]!.GetValue<bool>());settings.StartupAsked=true;settings.Save();break;
    case "startup":new StartupRegistration().SetEnabled(request["value"]!.GetValue<bool>());settings.StartupAsked=true;settings.Save();break;
    case "pause":settings.Paused=request["value"]!.GetValue<bool>();foreach(var p in profiles.Values)p.Paused=settings.Paused;break;
-   case "audio":if(!audioPaused){audio.Dispose();audioPaused=true;}else{audio=CreateAudioCapture();audio.Start();audioPaused=false;}break;
+   case "audio":if(Program.SafeMode)throw new InvalidOperationException(L10n.Text("Modo seguro"));if(!audioPaused){audio.Dispose();audioPaused=true;}else{audio=CreateAudioCapture();audio.Start();audioPaused=false;}break;
    case "restart":Dispatcher.UIThread.Post(()=>{Program.RestartRequested=true;(ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();});break;
    case "test-finish":if(Program.Option("--winui-test-output")==null)throw new InvalidOperationException("Solo disponible en pruebas");Dispatcher.UIThread.Post(()=>(ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown());break;
    case "get":break;

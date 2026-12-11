@@ -7,6 +7,7 @@ internal static class Program
     public static string[] Args = [];
     public static SingleInstance? Singleton;
     public static bool RestartRequested;
+    public static bool SafeMode;
     [STAThread]
     public static int Main(string[] args)
     {
@@ -34,10 +35,16 @@ internal static class Program
 #endif
                 Option("--visual-layout") != null ? "-visual-layout" : "")){
              if (!instance.Owned) { if (!args.Contains("--autostart")) instance.Notify(args.Contains("--edit-desktop")); return 0; }
-             Singleton = instance;if(!args.Contains("--welcome-smoke-test")&&!args.Contains("--renderer-smoke-test")&&!args.Contains("--widget-smoke-test")&&!args.Contains("--windows-video-test"))DesktopHost.Validate();
+             Singleton = instance;
+             bool trackSession = args.All(arg => arg is "--no-settings" or "--autostart" or "--edit-desktop");
+             if (trackSession && !RecoverySession.Continue()) return 0;
+             var recovery = new RecoverySession();
+             if(!SafeMode && !args.Contains("--welcome-smoke-test")&&!args.Contains("--renderer-smoke-test")&&!args.Contains("--widget-smoke-test")&&!args.Contains("--windows-video-test"))DesktopHost.Validate();
              var builder=AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
-             var preferences=new Settings();RenderEngines.Configure(Option("--engine")??preferences.WindowsEngine);builder=GraphicsBackend.Configure(builder,Option("--renderer")??(RenderEngines.Native?"DirectX 11":preferences.WindowsRenderer));
+             var preferences=new Settings();RenderEngines.Configure(Option("--engine")??preferences.WindowsEngine);builder=GraphicsBackend.Configure(builder,SafeMode?"CPU (compatibilidad)":Option("--renderer")??(RenderEngines.Native?"DirectX 11":preferences.WindowsRenderer));
+             if (trackSession) recovery.Begin(SafeMode ? L10n.Text("Modo seguro") : $"{RenderEngines.Requested} / {GraphicsBackend.Requested}");
              result=builder.StartWithClassicDesktopLifetime(args);
+             if (result == 0) recovery.Dispose();
             }
             Singleton=null;
             if(RestartRequested)Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true});

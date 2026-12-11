@@ -854,6 +854,48 @@ class Companion:
    experience=json.loads(path.read_text());assert experience['valid'];self.test_finishing=True;self.rpc('gtk-test-finish',lambda _:self.destroy(),value={'valid':True,'gtk':Gtk.get_major_version(),'controls':sorted(self.covered),'editor':self.smoke_editor,'welcome':experience});return False
   except Exception as e:self.error(str(e));return False
 
+def recovery(payload):
+ import base64, webbrowser
+ data=json.loads(base64.b64decode(payload))
+ Gtk.init(None)
+ dialog=Gtk.Dialog(title='WirePulse')
+ dialog.set_default_size(565, 380)
+ dialog.set_position(Gtk.WindowPosition.CENTER)
+ box=dialog.get_content_area()
+ box.set_border_width(20)
+ box.set_spacing(12)
+ def label(text):
+  item=Gtk.Label(label=text, xalign=0)
+  item.set_line_wrap(True)
+  item.set_max_width_chars(58)
+  return item
+ header=Gtk.Box(spacing=16)
+ face=label('😟')
+ face.override_font(Pango.FontDescription('48'))
+ header.pack_start(face,False,False,0)
+ title=label(data['title'])
+ title.override_font(Pango.FontDescription('Bold 18'))
+ header.pack_start(title,True,True,0)
+ box.pack_start(header,False,False,0)
+ for key in ('description','summary'):
+  box.pack_start(label(data[key]),False,False,0)
+ details=Gtk.Expander(label=data['details'])
+ details.add(label(data['record']))
+ box.pack_start(details,False,False,0)
+ box.pack_start(label(data['privacy']),False,False,0)
+ report=Gtk.Button(label=data['report'])
+ report.connect('clicked',lambda *_:webbrowser.open(data['url']))
+ box.pack_start(report,False,False,0)
+ for key,result in (('close',12),('safe',11),('restart',10)):
+  dialog.add_button(data[key],result)
+ dialog.set_default_response(10)
+ dialog.show_all()
+ choice=dialog.run()
+ dialog.destroy()
+ return choice if choice in (10,11,12) else 12
+
 def main():
+ if len(sys.argv)==3 and sys.argv[1]=='--recovery':
+  sys.exit(recovery(sys.argv[2]))
  parser=argparse.ArgumentParser();parser.add_argument('--socket',required=True);parser.add_argument('--mode',choices=['settings','editor','experience'],required=True);parser.add_argument('--test-output');args=parser.parse_args();Gtk.init(None);app=Companion(args);Gtk.main()
 if __name__=='__main__':main()

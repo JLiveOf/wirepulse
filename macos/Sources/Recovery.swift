@@ -34,17 +34,17 @@ struct RecoveryView: View {
  private var systemLanguage: String { Locale.preferredLanguages.first ?? "und" }
  private var summary: String {
   """
-  WirePulse (session.version)
-  macOS (ProcessInfo.processInfo.operatingSystemVersionString)
-  arm64 Â· Metal
-  (L10n.text("Idioma de WirePulse")): (L10n.language)
-  (L10n.text("Idioma del sistema")): (systemLanguage)
+  WirePulse \(session.version)
+  macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
+  arm64 · Metal
+  \(L10n.text("Idioma de WirePulse")): \(L10n.language)
+  \(L10n.text("Idioma del sistema")): \(systemLanguage)
   """
  }
  var body: some View {
   VStack(alignment: .leading, spacing: 16) {
    HStack(spacing: 16) {
-    Text("ðŸ˜Ÿ").font(.system(size: 48)).accessibilityHidden(true)
+    Text("😟").font(.system(size: 48)).accessibilityHidden(true)
     VStack(alignment: .leading, spacing: 5) {
      Text(L10n.text("WirePulse se ha cerrado inesperadamente")).font(.title2.bold())
      Text(L10n.text("Puedes reiniciar WirePulse o abrir solo los ajustes en modo seguro."))
@@ -56,13 +56,13 @@ struct RecoveryView: View {
    Button {
     withAnimation { details.toggle() }
    } label: {
-    Label(L10n.text("Detalles tÃ©cnicos"), systemImage: details ? "chevron.down" : "chevron.right")
+    Label(L10n.text("Detalles técnicos"), systemImage: details ? "chevron.down" : "chevron.right")
      .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
    }.buttonStyle(.plain)
    VStack {
     VStack(alignment: .leading, spacing: 6) {
-     Text(L10n.text("La sesiÃ³n anterior no registrÃ³ un cierre normal."))
-     Text(L10n.text("Inicio de la sesiÃ³n anterior") + " Â· " + session.started.formatted())
+     Text(L10n.text("La sesión anterior no registró un cierre normal."))
+     Text(L10n.text("Inicio de la sesión anterior") + " · " + session.started.formatted())
      Text(L10n.text("Registro de cierre disponible."))
     }.font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
    }.frame(maxWidth: .infinity, alignment: .leading).opacity(details ? 1 : 0).accessibilityHidden(!details)
