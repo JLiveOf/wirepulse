@@ -52,27 +52,35 @@ ScheduleWindowsPreview();
 RefreshList();Inspector();
  }
  readonly Dictionary<PixelRect,Window> secondaryCanvases=[];
- internal void SetSecondaryCanvases(IEnumerable<(PixelRect Bounds,double Scaling)> screens,Spectrum spectrum,MediaService media)
+ internal void SetSecondaryCanvases(IEnumerable<(PixelRect Bounds,double Scaling,string Name)> screens,Spectrum spectrum,MediaService media)
  {
-  var desired=screens.ToDictionary(screen=>screen.Bounds,screen=>screen.Scaling);
+  var desired=screens.ToDictionary(screen=>screen.Bounds);
   foreach(var bounds in secondaryCanvases.Keys.Where(bounds=>!desired.ContainsKey(bounds)).ToArray()){
    secondaryCanvases[bounds].Close();
    secondaryCanvases.Remove(bounds);
   }
-  foreach(var (bounds,scaling) in desired){
+  foreach(var (bounds,display) in desired){
    if(secondaryCanvases.ContainsKey(bounds))continue;
-   var mirror=new WallpaperView(draft,spectrum,media);
-   var input=new EditorCanvas(()=>Document){SelectedId=canvas.SelectedId,Snapping=canvas.Snapping};
+   var other=TransferPreview(display.Name);
+   var previewConfig=other??draft;
+   double scaling=display.Scaling;
+   var mirror=new WallpaperView(previewConfig,spectrum,media);
+   var input=new EditorCanvas(()=>previewConfig.Scene!){SelectedId=other==null?canvas.SelectedId:null,Snapping=previewConfig.EditorSnap};
+   var commands=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(10)};
+   Button(commands,"↶ Deshacer",()=>History(undo,redo));
+   Button(commands,"↷ Rehacer",()=>History(redo,undo));
+   Button(commands,"Cancelar",()=>Finish(false));
+   Button(commands,"Guardar diseño",()=>Finish(true));
    var root=new Grid();
    root.Children.Add(mirror);
    root.Children.Add(input);
+   root.Children.Add(commands);
    var window=new Window{Title=Title,ShowInTaskbar=false,ShowActivated=false,Topmost=OperatingSystem.IsWindows(),CanResize=false,WindowDecorations=WindowDecorations.None,WindowStartupLocation=WindowStartupLocation.Manual,Position=bounds.Position,Width=bounds.Width/scaling,Height=bounds.Height/scaling,Background=Brushes.Black,Content=root};
    var pacer=new FramePacer();
    double refresh=DisplayTiming.RefreshRate(bounds);
    bool active=true;
    void Synchronize(){
-    input.SelectedId=canvas.SelectedId;
-    input.Snapping=canvas.Snapping;
+    if(other==null){input.SelectedId=canvas.SelectedId;input.Snapping=canvas.Snapping;}
     input.InvalidateVisual();
    }
    void Frame(){
@@ -87,16 +95,16 @@ RefreshList();Inspector();
      Frame();
     });
    }
-   input.SelectionChanged+=()=>{canvas.SelectedId=input.SelectedId;canvas.InvalidateVisual();RefreshList();Inspector();};
+   input.SelectionChanged+=()=>{if(other==null){canvas.SelectedId=input.SelectedId;canvas.InvalidateVisual();RefreshList();Inspector();}};
    input.DragStarted+=()=>dragBefore=Snapshot();
-   input.Changed+=()=>{canvas.InvalidateVisual();draft.Save();};
+   input.Changed+=()=>{if(other==null)canvas.InvalidateVisual();previewConfig.Save();};
    input.DragEnded+=()=>{if(dragBefore is {} before&&before!=Snapshot()){undo.Push(before);redo.Clear();}dragBefore=null;Inspector();};
-   input.PointerPressed+=(_,_)=>{input.Snapping=canvas.Snapping;};
-   draft.Changed+=Synchronize;
-   window.KeyDown+=Keys;
+   input.PointerPressed+=(_,_)=>{input.Snapping=other?.EditorSnap??canvas.Snapping;};
+   previewConfig.Changed+=Synchronize;
+   if(other==null)window.KeyDown+=Keys;
    window.Opened+=(_,_)=>{window.WindowState=WindowState.FullScreen;Frame();};
    window.Closing+=(_,args)=>{if(active&&!finished&&!args.IsProgrammatic&&args.CloseReason==WindowCloseReason.WindowClosing){args.Cancel=true;Finish(false);}};
-   window.Closed+=(_,_)=>{active=false;draft.Changed-=Synchronize;mirror.Dispose();};
+   window.Closed+=(_,_)=>{active=false;previewConfig.Changed-=Synchronize;mirror.Dispose();};
    secondaryCanvases.Add(bounds,window);
    window.Show();
   }
@@ -123,17 +131,16 @@ RefreshList();Inspector();
  }
  internal Settings? TransferPreview(string display)=>transferTargets.TryGetValue(display,out var target)?target.Draft:null;
  string[] TransferDisplays=>transferTargets.Keys.ToArray();
- void MoveToDisplay(SceneItem? item,string display)
+ void TransferToDisplay(SceneItem? item,string display,bool copy)
  {
   if(item is not {IsBackground:false,Locked:false}||!transferTargets.TryGetValue(display,out var target))return;
   var destination=target.Draft.Scene!;
   if(destination.Items.Count>=256)throw new InvalidOperationException(L10n.Text("El diseño admite como máximo 256 objetos"));
   var moved=item.Clone();
-  if(destination.Items.Any(other=>other.Id==moved.Id))moved.Id=Guid.NewGuid().ToString("N");
+  if(copy||destination.Items.Any(other=>other.Id==moved.Id))moved.Id=Guid.NewGuid().ToString("N");
   Checkpoint();
   destination.Items.Add(moved);
-  Document.Items.Remove(item);
-  canvas.SelectedId=null;
+  if(!copy){Document.Items.Remove(item);canvas.SelectedId=null;}
   target.Draft.Save();
   Changed(true);
   Inspector();
@@ -184,15 +191,18 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
   void Toggle(string label,bool value,Action<bool> change){var box=new CheckBox{Content=L10n.Text(label),IsChecked=value};box.IsCheckedChanged+=(_,_)=>{Checkpoint();change(box.IsChecked==true);Changed(true);canvas.InvalidateVisual();};properties.Children.Add(box);}
   Label("Propiedades generales");
   if(!item.Locked&&!item.IsBackground&&TransferDisplays.Length>0){
-   var menu=new ContextMenu();
-   foreach(var display in TransferDisplays){
-    var destination=new MenuItem{Header=display};
-    destination.Click+=async(_,_)=>{try{MoveToDisplay(item,display);}catch(Exception error){await Message("Mover a otra pantalla",error.Message);}};
-    menu.Items.Add(destination);
+   foreach(var copy in new[]{false,true}){
+    var title=copy?"Copiar a otra pantalla":"Mover a otra pantalla";
+    var menu=new ContextMenu();
+    foreach(var display in TransferDisplays){
+     var destination=new MenuItem{Header=display};
+     destination.Click+=async(_,_)=>{try{TransferToDisplay(item,display,copy);}catch(Exception error){await Message(title,error.Message);}};
+     menu.Items.Add(destination);
+    }
+    var transfer=new Button{Content=L10n.Text(title)};
+    transfer.Click+=(_,_)=>menu.Open(transfer);
+    properties.Children.Add(transfer);
    }
-   var move=new Button{Content=L10n.Text("Mover a otra pantalla")};
-   move.Click+=(_,_)=>menu.Open(move);
-   properties.Children.Add(move);
   }
   Text("Nombre",item.Name,x=>item.Name=x);Toggle("Visible",item.Visible,x=>item.Visible=x);if(!item.IsBackground){Toggle("Bloquear posición",item.Locked,x=>item.Locked=x);Toggle("Mantener proporciones",item.KeepAspect,x=>item.KeepAspect=x);
   Range("Ángulo (grados)",item.Rotation,-180,180,1,x=>item.Rotation=x);var rotateButtons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};Button(rotateButtons,"↶ 90°",()=>{Checkpoint();item.Rotation-=90;Changed();Inspector();});Button(rotateButtons,"↷ 90°",()=>{Checkpoint();item.Rotation+=90;Changed();Inspector();});Button(rotateButtons,"Sin giro",()=>{Checkpoint();item.Rotation=0;Changed();Inspector();});properties.Children.Add(rotateButtons);}

@@ -247,13 +247,15 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   DispatchQueue.main.asyncAfter(deadline:.now()+6.2){[weak self] in if self?.splashSound === player{self?.splashSound=nil}}
  };NSApp.activate(ignoringOtherApps:true);editor.makeKeyAndOrderFront(nil);editor.enterEditingPresentation()}
  private func applyMirroredEditor() {
-  for surface in surfaces { surface.setScenePreview(editorWindow?.model.transferPreview(displayKey(surface.screen))) }
   guard let editor=editorWindow else{return}
   let edited=editor.screen.map(displayKey)
-  let secondary=config.independentDisplays || editor.model.tutorialSession ? [] : NSScreen.screens.filter{displayKey($0) != edited}
+  let secondary=editor.model.tutorialSession ? [] : NSScreen.screens.filter{screen in
+   let key=displayKey(screen)
+   return key != edited && (!config.independentDisplays || editor.model.transferPreview(key) != nil)
+  }
   editor.updateSecondaryCanvases(secondary,audio:audio,media:media)
  }
- private func updateSuspensions(){let windows=(CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]]) ?? [];for surface in surfaces{let editing=editorWindow.map{(!config.independentDisplays && !$0.model.tutorialSession) || $0.screen.map(displayKey)==displayKey(surface.screen)} ?? false;surface.suspensionReason=sessionSuspended ? "sesión suspendida":editing ? "editor de escritorio":DisplayPolicy.reason(screen:surface.screen,config:surface.config,windows:windows);surface.suspend(!surface.suspensionReason.isEmpty)}}
+ private func updateSuspensions(){let windows=(CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]]) ?? [];for surface in surfaces{let editing=editorWindow.map{(!$0.model.tutorialSession && (!config.independentDisplays || $0.model.transferPreview(displayKey(surface.screen)) != nil)) || $0.screen.map(displayKey)==displayKey(surface.screen)} ?? false;surface.suspensionReason=sessionSuspended ? "sesión suspendida":editing ? "editor de escritorio":DisplayPolicy.reason(screen:surface.screen,config:surface.config,windows:windows);surface.suspend(!surface.suspensionReason.isEmpty)}}
  @objc func toggleAnimation(){config.paused.toggle();for profile in displayProfiles.values{profile.paused=config.paused}}
  @objc func restartAudio(){audio.start()}
  private func resetSettings(page:String?,all:Bool,complete:Bool) {

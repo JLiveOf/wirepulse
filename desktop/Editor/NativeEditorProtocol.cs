@@ -95,7 +95,7 @@ public sealed partial class EditorWindow {
     if(!Document.Items.AsEnumerable().Reverse().Select(x=>x.Id).SequenceEqual(ids)){Checkpoint();Document.Items=ids.Reverse().Select(x=>map[x]).ToList();Changed(true);Inspector();}windowsGesture=null;break;
    }
    case "editor-undo":History(undo,redo);windowsGesture=null;break;case "editor-redo":History(redo,undo);windowsGesture=null;break;
-   case "editor-move-display":MoveToDisplay(item,request["value"]?.GetValue<string>()??"");break;
+   case "editor-move-display":case "editor-copy-display":TransferToDisplay(item,request["value"]?.GetValue<string>()??"",op=="editor-copy-display");break;
    case "editor-duplicate":Duplicate();windowsGesture=null;break;case "editor-delete":Delete();windowsGesture=null;break;
    case "editor-flip":Flip(item,request["key"]?.GetValue<string>()??"");windowsGesture=null;break;
    case "editor-restore-dials":if(item!=null)RestoreDials(item);windowsGesture=null;break;

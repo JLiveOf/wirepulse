@@ -237,12 +237,12 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
     }
     void ApplyMirroredEditor()
     {
-        foreach(var wall in walls)wall.View.SetScenePreview(editor?.TransferPreview(wall.Name));
         if(editor is not {} editing || screenProbe is null)return;
-        var screens = settings.IndependentDisplays || editing.InTutorial
-            ? []
-            : screenProbe.Screens.All.Where(screen=>screen.Bounds!=editing.EditingScreen)
-                .Select(screen=>(screen.Bounds,screen.Scaling)).ToArray();
+        var screens = editing.InTutorial ? []
+            : (from screen in screenProbe.Screens.All
+               join wall in walls on screen.Bounds equals wall.Bounds
+               where screen.Bounds!=editing.EditingScreen && (!settings.IndependentDisplays || editing.TransferPreview(wall.Name)!=null)
+               select (screen.Bounds,screen.Scaling,wall.Name)).ToArray();
         editing.SetSecondaryCanvases(screens,spectrum,media);
     }
     void CloseWalls()
@@ -322,7 +322,7 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
         MaintainNativeExperience();
         if(pendingDesktopEditor&&!quitting&&!welcomePending&&welcome==null)RequestDesktopEditor();
         if (quitting) return; foreach (var w in walls) { w.Hz=DisplayTiming.RefreshRate(w.Bounds); try{if(w.View.Presenter==null)w.View.UsePresenter(DesktopHost.EnsurePresentation(w.Window.TryGetPlatformHandle()?.Handle??IntPtr.Zero));}catch(Exception error){Trace.WriteLine(error);}w.SuspensionReason=DisplayTiming.CoverageReason(w.Bounds,w.View.Configuration.SuspendFullscreen,w.View.Configuration.SuspendMaximized);
-if(editor!=null&&(editor.EditingScreen==w.Bounds||(!settings.IndependentDisplays&&!editor.InTutorial)))w.SuspensionReason="editor de escritorio";
+if(editor!=null&&(editor.EditingScreen==w.Bounds||(!editor.InTutorial&&(!settings.IndependentDisplays||editor.TransferPreview(w.Name)!=null))))w.SuspensionReason="editor de escritorio";
 w.Covered=w.SuspensionReason.Length>0;w.View.Suspend(w.Covered); if (!w.Covered) Schedule(w); if (!w.Covered) w.View.Adapt(w.Target > 0 ? w.Target : 60); }
         if (OperatingSystem.IsWindows() && walls.Any(w => !DesktopHost.Alive(w.Window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero))) CreateWalls();
         SampleFluency();

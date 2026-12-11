@@ -17,15 +17,17 @@ final class SceneEditorModel: ObservableObject {
   var tutorialHasOrb:Bool{tutorialOrb != nil}
   @Published var tutorialPropertiesRequest=0
   func showTutorialProperties(){if let orb=tutorialOrb{selected=orb.id;inspector=true;tutorialPropertiesRequest+=1}}
-  private struct EditingSnapshot {
+  private struct EditingSnapshot: Equatable {
     let source: SceneDocument
     let destinations: [String:SceneDocument]
   }
   private var undo = [EditingSnapshot](), redo = [EditingSnapshot]()
   private var gestureBefore: EditingSnapshot?
+  weak var globalSession: SceneEditorModel?
   private var transferTargets: [String:(name:String, profile:Configuration, draft:Configuration, baseline:SceneDocument)] = [:]
-  var transferDisplays: [(key:String,name:String)] {
-    transferTargets.map{(key:$0.key,name:$0.value.name)}.sorted{$0.name.localizedStandardCompare($1.name) == .orderedAscending}
+  struct TransferDisplay { let key:String; let name:String }
+  var transferDisplays: [TransferDisplay] {
+    transferTargets.map{TransferDisplay(key:$0.key,name:$0.value.name)}.sorted{$0.name.localizedStandardCompare($1.name) == .orderedAscending}
   }
   var hasTransfers: Bool{transferTargets.values.contains{$0.draft.scene != $0.baseline}}
   func setTransferTarget(_ key:String,screen:NSScreen,profile:Configuration) {
@@ -45,7 +47,7 @@ final class SceneEditorModel: ObservableObject {
     document=previous.source
     if item == nil{selected=nil}
   }
-  func moveToDisplay(_ key:String) {
+  func transferToDisplay(_ key:String,copy:Bool) {
     guard var item=item,!item.isBackground,!item.locked,let target=transferTargets[key],var destination=target.draft.scene else{return}
     guard destination.items.count<256 else{
       let alert=NSAlert()
@@ -55,14 +57,13 @@ final class SceneEditorModel: ObservableObject {
     }
     checkpoint()
     let sourceID=item.id
-    if destination.items.contains(where:{$0.id==sourceID}){item.id=UUID().uuidString}
+    if copy || destination.items.contains(where:{$0.id==sourceID}){item.id=UUID().uuidString}
     destination.items.append(item)
     target.draft.scene=destination
-    document.items.removeAll{$0.id==sourceID}
-    selected=nil
+    if !copy{document.items.removeAll{$0.id==sourceID};selected=nil}
   }
-  func beginGesture(){if gestureBefore==nil{gestureBefore=snapshot()}}
-  func endGesture(){guard let before=gestureBefore else{return};gestureBefore=nil;if before.source != document{undo.append(before);if undo.count>80{undo.removeFirst()};redo=[]}}
+  func beginGesture(){if let globalSession{globalSession.beginGesture();return};if gestureBefore==nil{gestureBefore=snapshot()}}
+  func endGesture(){if let globalSession{globalSession.endGesture();return};guard let before=gestureBefore else{return};gestureBefore=nil;if before != snapshot(){undo.append(before);if undo.count>80{undo.removeFirst()};redo=[]}}
   var document: SceneDocument {
     get { draft.scene! }
     set {
@@ -71,19 +72,20 @@ final class SceneEditorModel: ObservableObject {
     }
   }
   var item: SceneItem? { document.items.first { $0.id == selected } }
-  init(_ config: Configuration, _ size: CGSize, mediaConfiguration: Configuration? = nil) {
+  init(_ config: Configuration, _ size: CGSize, mediaConfiguration: Configuration? = nil, sharedDraft: Configuration? = nil) {
     original = config
     self.mediaConfiguration = mediaConfiguration ?? config
-    draft = config.preview()
+    draft = sharedDraft ?? config.preview()
     self.size = size
     snap = config.editorSnap
-    var scene = config.scene ?? SceneDocument.migrate(config, size)
+    var scene = draft.scene ?? SceneDocument.migrate(config, size)
     scene.migrateMedia(path:config.backgroundPath,dim:config.n("dim"))
     draft.scene = scene
     if scene.items.contains(where: { $0.mediaBackground }) {draft.backgroundPath = ""}
     selected = draft.scene?.items.first { $0.kind == "card" && $0.visible }?.id
   }
   func checkpoint() {
+    if let globalSession{globalSession.checkpoint();return}
     endGesture()
     undo.append(snapshot())
     if undo.count > 80 { undo.removeFirst() }
@@ -96,10 +98,11 @@ final class SceneEditorModel: ObservableObject {
     document = doc
   }
   func change(_ action: (inout SceneItem) -> Void) {
-    if gestureBefore==nil{checkpoint()}
+    if gestureBefore==nil && globalSession?.gestureBefore==nil{checkpoint()}
     update(action)
   }
   func history(_ backwards: Bool) {
+    if let globalSession{globalSession.history(backwards);return}
     endGesture()
     if backwards {
       guard let doc = undo.popLast() else { return }
@@ -694,11 +697,13 @@ struct EditorChrome: View {
         Toggle(L10n.text("Bloquear posición"), isOn: binding(item.locked) { $0.locked = $1 })
         if !item.isBackground {
         if !item.locked && !model.transferDisplays.isEmpty {
-          Menu(L10n.text("Mover a otra pantalla")) {
-            ForEach(model.transferDisplays,id:\.key){destination in
-              Button(destination.name){model.moveToDisplay(destination.key)}
-            }
-          }.fixedSize()
+          ForEach([false,true],id:\.self){copy in
+            Menu(L10n.text(copy ? "Copiar a otra pantalla" : "Mover a otra pantalla")) {
+              ForEach(model.transferDisplays,id:\.key){destination in
+                Button(destination.name){model.transferToDisplay(destination.key,copy:copy)}
+              }
+            }.fixedSize()
+          }
         }
         Toggle(L10n.text("Mantener proporciones"), isOn: binding(item.keepAspect) { $0.keepAspect = $1 })
         Text(L10n.text("Ángulo (°)"))
@@ -969,25 +974,44 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       let window=SecondaryCanvasWindow(contentRect:screen.frame,styleMask:[.borderless],backing:.buffered,defer:false)
       window.isReleasedWhenClosed=false
       window.level = .floating
+      let canvasModel:SceneEditorModel
+      if let target=model.transferPreview(key){
+        let peer=SceneEditorModel(target,screen.frame.size,mediaConfiguration:model.mediaConfiguration,sharedDraft:target)
+        peer.globalSession=model
+        peer.window=window
+        canvasModel=peer
+      } else {
+        canvasModel=model
+      }
       let root=NSView(frame:CGRect(origin:.zero,size:screen.frame.size))
       root.wantsLayer=true
-      root.layer?.backgroundColor=model.draft.color("backgroundcolor").cgColor
+      root.layer?.backgroundColor=canvasModel.draft.color("backgroundcolor").cgColor
       var background: BackgroundMedia?
-      if !model.draft.backgroundPath.isEmpty {
+      if !canvasModel.draft.backgroundPath.isEmpty {
         let view=BackgroundMedia(frame:root.bounds)
         view.autoresizingMask=[.width,.height]
-        view.load(model.draft.backgroundPath)
+        view.load(canvasModel.draft.backgroundPath)
         root.addSubview(view)
         background=view
       }
-      let scene=SceneRoot(frame:root.bounds,config:model.draft,audio:audio,media:media)
+      let scene=SceneRoot(frame:root.bounds,config:canvasModel.draft,audio:audio,media:media)
       scene.autoresizingMask=[.width,.height]
       root.addSubview(scene)
-      let input=EditorCanvasView(model,size:screen.frame.size)
+      let input=EditorCanvasView(canvasModel,size:screen.frame.size)
       input.autoresizingMask=[.width,.height]
       root.addSubview(input)
+      let toolbar=NSHostingView(rootView:HStack{
+        Button(L10n.text("↶ Deshacer")){[weak self] in self?.model.history(true)}
+        Button(L10n.text("↷ Rehacer")){[weak self] in self?.model.history(false)}
+        Button(L10n.text("Cancelar")){[weak self] in self?.finish(false)}
+        Button(L10n.text("Guardar diseño")){[weak self] in self?.finish(true)}.buttonStyle(.borderedProminent)
+      }.padding(8).background(.regularMaterial,in:RoundedRectangle(cornerRadius:10)))
+      toolbar.frame.size=toolbar.fittingSize
+      toolbar.frame.origin=CGPoint(x:(root.bounds.width-toolbar.frame.width)/2,y:12)
+      toolbar.autoresizingMask=[.minXMargin,.maxXMargin,.maxYMargin]
+      root.addSubview(toolbar)
       window.contentView=root
-      let updates=model.objectWillChange.sink{[weak input] _ in DispatchQueue.main.async{input?.needsDisplay=true}}
+      let updates=Publishers.Merge(canvasModel.objectWillChange,canvasModel.draft.objectWillChange).sink{[weak input] _ in DispatchQueue.main.async{input?.needsDisplay=true}}
       secondaryCanvases[key]=(window,scene,background,updates)
       window.orderFront(nil)
     }
