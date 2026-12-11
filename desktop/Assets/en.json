@@ -775,5 +775,16 @@
   "Controles de ajustes corregidos": "Settings controls corrected",
   "El interruptor de pantallas se alinea con los demás y los deslizadores ignoran la rueda del ratón.": "The separate-display switch aligns with other controls, and sliders ignore the mouse wheel.",
   "Compilaciones más limpias": "Cleaner builds",
-  "Actualizadas las acciones de GitHub y eliminados avisos de compatibilidad y métodos obsoletos.": "Updated GitHub Actions and removed platform compatibility and obsolete API warnings."
+  "Actualizadas las acciones de GitHub y eliminados avisos de compatibilidad y métodos obsoletos.": "Updated GitHub Actions and removed platform compatibility and obsolete API warnings.",
+  "WirePulse se ha cerrado inesperadamente": "WirePulse quit unexpectedly",
+  "Puedes reiniciar WirePulse o abrir solo los ajustes en modo seguro.": "You can restart WirePulse or open only Settings in safe mode.",
+  "Idioma de WirePulse": "WirePulse language",
+  "La sesión anterior no registró un cierre normal.": "The previous session did not shut down normally.",
+  "Inicio de la sesión anterior": "Previous session started",
+  "Registro de cierre disponible.": "Session recovery record available.",
+  "El informe se abre como borrador. Puedes revisarlo antes de enviarlo.": "The report opens as a draft. You can review it before submitting.",
+  "Modo seguro": "Safe mode",
+  "WirePulse · Modo seguro": "WirePulse · Safe mode",
+  "Reiniciar WirePulse": "Restart WirePulse",
+  "Detalles técnicos": "Technical details"
 }

@@ -110,7 +110,54 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
  private var finderEditObserver:NSObjectProtocol?
  private var splashStarted:Double?
  private var splashSound:AVAudioPlayer?
+ private var safeMode = false
+ private var ownsRecoverySession = false
+ private func recoveryChoice(for session: RecoverySession.Record) -> RecoveryChoice {
+  var choice = RecoveryChoice.close
+  let panel = NSPanel(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+  panel.title = "WirePulse"
+  let content = NSHostingView(rootView: RecoveryView(session: session) {
+   choice = $0
+   NSApp.stopModal()
+  })
+  panel.contentView = content
+  panel.setContentSize(content.fittingSize)
+  panel.center()
+  panel.makeKeyAndOrderFront(nil)
+  NSApp.activate(ignoringOtherApps: true)
+  NSApp.runModal(for: panel)
+  panel.orderOut(nil)
+  return choice
+ }
  func applicationDidFinishLaunching(_ notification:Notification){
+  let normalLaunch = CommandLine.arguments.dropFirst().allSatisfy { ["--autostart", "--no-settings", "--edit-desktop"].contains($0) }
+  if normalLaunch {
+   if let previous = RecoverySession.interrupted() {
+    switch recoveryChoice(for: previous) {
+    case .close:
+     RecoverySession.end()
+     NSApp.terminate(nil)
+     return
+    case .safeMode: safeMode = true
+    case .restart: break
+    }
+   }
+   RecoverySession.begin()
+   ownsRecoverySession = true
+  }
+  observers.append(NotificationCenter.default.addObserver(forName:Notification.Name("WirePulse.reportBug"),object:nil,queue:.main){[weak self] _ in
+   self?.openBugReport()
+  })
+  observers.append(NotificationCenter.default.addObserver(forName:Notification.Name("WirePulse.resetSettings"),object:nil,queue:.main){[weak self] notification in
+   self?.resetSettings(page:notification.object as? String,all:notification.userInfo?["all"] as? Bool == true,
+                       complete:notification.userInfo?["complete"] as? Bool == true)
+  })
+  if safeMode {
+   for screen in NSScreen.screens { _ = profileFor(screen) }
+   NSApp.setActivationPolicy(.regular)
+   showSettings()
+   return
+  }
   finderEditObserver=DistributedNotificationCenter.default().addObserver(forName:Notification.Name("dev.wirepulse.macos.editDesktop"),object:"WirePulse",queue:.main){[weak self] _ in self?.editDesktop()}
   sliderWheelMonitor=NSEvent.addLocalMonitorForEvents(matching:.scrollWheel){event in
    guard let window=event.window,let content=window.contentView else{return event}
@@ -127,13 +174,6 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   observers.append(NotificationCenter.default.addObserver(forName:Notification.Name("WirePulse.showNews"),object:nil,queue:.main){[weak self] _ in guard let self=self else{return};if let welcome=self.welcome{welcome.window.makeKeyAndOrderFront(nil);return};self.welcome=WelcomeController(audio:self.audio,startup:self.startup,initialSetup:false,playSound:true,showNews:true,directNews:true,onFinish:{[weak self] in self?.welcome=nil});self.welcome?.showNewsPage()})
   lastIndependent=config.independentDisplays;rebuild()
   config.objectWillChange.sink{[weak self] _ in DispatchQueue.main.async{guard let self=self else{return};if self.lastIndependent != self.config.independentDisplays{self.lastIndependent=self.config.independentDisplays;if self.lastIndependent{for p in self.displayProfiles.values{if !p.hasSaved{p.copyLayout(from:self.config)}}};self.rebuild()}else{for surface in self.surfaces{surface.update(config:surface.config)}}}}.store(in:&subscriptions)
-  observers.append(NotificationCenter.default.addObserver(forName:Notification.Name("WirePulse.reportBug"),object:nil,queue:.main){[weak self] _ in
-   self?.openBugReport()
-  })
-  observers.append(NotificationCenter.default.addObserver(forName:Notification.Name("WirePulse.resetSettings"),object:nil,queue:.main){[weak self] notification in
-   self?.resetSettings(page:notification.object as? String,all:notification.userInfo?["all"] as? Bool == true,
-                       complete:notification.userInfo?["complete"] as? Bool == true)
-  })
   observers.append(NotificationCenter.default.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main){[weak self] _ in self?.screenParametersChanged()})
   for name in [NSWorkspace.screensDidSleepNotification,NSWorkspace.sessionDidResignActiveNotification]{observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName:name,object:nil,queue:.main){[weak self] _ in guard let self=self else{return};self.resumeAudio=self.resumeAudio||self.audio.requested;self.audio.stop();self.sessionSuspended=true;self.updateSuspensions()})}
   for name in [NSWorkspace.screensDidWakeNotification,NSWorkspace.sessionDidBecomeActiveNotification]{observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName:name,object:nil,queue:.main){[weak self] _ in guard let self=self else{return};self.sessionSuspended=false;self.updateSuspensions();if self.resumeAudio{self.resumeAudio=false;self.audio.start()}})}
@@ -168,22 +208,23 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   splashSound=try? AVAudioPlayer(contentsOf:url)
   splashSound?.play()
  }
- private func rebuild(){displayGeometry=currentDisplayGeometry();if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}}}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target in self?.showTutorialGuide(target)}))}}
+ private func rebuild(){displayGeometry=currentDisplayGeometry();if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}}}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,safeMode:safeMode,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target in self?.showTutorialGuide(target)}))}}
  private func profileFor(_ screen:NSScreen)->Configuration{let key=displayKey(screen);if let p=displayProfiles[key]{return p};let p=Configuration(profile:key,template:config);displayProfiles[key]=p;p.objectWillChange.sink{[weak self] _ in DispatchQueue.main.async{guard let self=self else{return};for surface in self.surfaces{surface.update(config:surface.config)}}}.store(in:&subscriptions);return p}
  func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool{showSettings();return true}
  @objc func showSettings(){
   if let welcome=welcome{NSApp.activate(ignoringOtherApps:true);welcome.window.makeKeyAndOrderFront(nil);return}
-  if settingsWindow==nil{let window=NSWindow(contentRect:NSRect(x:0,y:0,width:820,height:680),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false);window.title=L10n.text("WirePulse · Kaito · Ajustes");window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target in self?.showTutorialGuide(target)}));window.center();window.isReleasedWhenClosed=false;settingsWindow=window}
+  if settingsWindow==nil{let window=NSWindow(contentRect:NSRect(x:0,y:0,width:820,height:680),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false);window.title=safeMode ? L10n.text("WirePulse · Modo seguro"):L10n.text("WirePulse · Kaito · Ajustes");window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,safeMode:safeMode,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target in self?.showTutorialGuide(target)}));window.center();window.isReleasedWhenClosed=false;settingsWindow=window}
   NSApp.activate(ignoringOtherApps:true);settingsWindow?.makeKeyAndOrderFront(nil)
  }
  private func showTutorialGuide(_ target:Configuration){
+  guard !safeMode else{return}
   if let welcome{welcome.window.makeKeyAndOrderFront(nil);return}
   welcome=WelcomeController(audio:audio,startup:startup,initialSetup:false,startWithLayout:true,onLayoutChoice:{[weak self] clean,tour in
    if tour{self?.openEditor(target,tutorial:true,clean:clean)}
   },onFinish:{[weak self] in self?.welcome=nil})
  }
  @objc func editDesktop(){openEditor(config.independentDisplays ? profileFor(NSScreen.main ?? NSScreen.screens[0]):config)}
- func openEditor(_ target:Configuration,tutorial:Bool=false,clean:Bool=false){if welcome != nil{showSettings();return};if let editor=editorWindow,editor.isVisible{editor.makeKeyAndOrderFront(nil);return};let screen=NSScreen.screens.first{config.independentDisplays && displayProfiles[displayKey($0)] === target} ?? NSScreen.main ?? NSScreen.screens[0];surfaces.first(where:{displayKey($0.screen)==displayKey(screen)})?.suspend(true);let editor=SceneEditorWindow(screen:screen,config:target,mediaConfiguration:config,audio:audio,media:media,tutorial:tutorial,clean:clean);editorWindow=editor;updateSuspensions();editor.onFinish={[weak self] in self?.editorWindow=nil;self?.updateSuspensions()};editor.onTutorialCompleted={[weak self] in
+ func openEditor(_ target:Configuration,tutorial:Bool=false,clean:Bool=false){guard !safeMode else{return};if welcome != nil{showSettings();return};if let editor=editorWindow,editor.isVisible{editor.makeKeyAndOrderFront(nil);return};let screen=NSScreen.screens.first{config.independentDisplays && displayProfiles[displayKey($0)] === target} ?? NSScreen.main ?? NSScreen.screens[0];surfaces.first(where:{displayKey($0.screen)==displayKey(screen)})?.suspend(true);let editor=SceneEditorWindow(screen:screen,config:target,mediaConfiguration:config,audio:audio,media:media,tutorial:tutorial,clean:clean);editorWindow=editor;updateSuspensions();editor.onFinish={[weak self] in self?.editorWindow=nil;self?.updateSuspensions()};editor.onTutorialCompleted={[weak self] in
   guard let self,let surface=self.surfaces.first(where:{displayKey($0.screen)==displayKey(screen)}) else{return}
   self.playSplashSound()
   let player=self.splashSound
@@ -250,7 +291,8 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   }
  }
  @objc func quit(){NSApp.terminate(nil)}
- func applicationWillTerminate(_ notification:Notification){if let finderEditObserver{DistributedNotificationCenter.default().removeObserver(finderEditObserver)};if let sliderWheelMonitor{NSEvent.removeMonitor(sliderWheelMonitor)};audio.stop();for s in surfaces{s.close()};timer?.invalidate();coverageTimer?.invalidate();for observer in observers{NotificationCenter.default.removeObserver(observer);NSWorkspace.shared.notificationCenter.removeObserver(observer)}}
+ func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{safeMode}
+ func applicationWillTerminate(_ notification:Notification){if ownsRecoverySession{RecoverySession.end()};if let finderEditObserver{DistributedNotificationCenter.default().removeObserver(finderEditObserver)};if let sliderWheelMonitor{NSEvent.removeMonitor(sliderWheelMonitor)};audio.stop();for s in surfaces{s.close()};timer?.invalidate();coverageTimer?.invalidate();for observer in observers{NotificationCenter.default.removeObserver(observer);NSWorkspace.shared.notificationCenter.removeObserver(observer)}}
  private var sessionReport=[String]()
  private func captureReportSample() {
   let snapshot=audio.analyzer.snapshot()
