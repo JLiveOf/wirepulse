@@ -13,6 +13,7 @@ namespace WirePulse;
 
 public sealed partial class EditorWindow:Window {
  readonly Settings original,draft;readonly WallpaperView preview;readonly EditorCanvas canvas;readonly ListBox objects=new(){MinHeight=120,MaxHeight=230};readonly StackPanel properties=new(){Spacing=10};readonly Border inspector;readonly Stack<string> undo=[],redo=[];readonly string initial;string? dragBefore;bool updating,finished;string? layerDrag;Border? dropIndicator;bool previewActive=true;readonly FramePacer previewPacer=new();double previewHz,lastHzRead;PixelRect previewScreen;
+ internal Settings PreviewSettings=>draft;
  SceneDocument Document=>draft.Scene!;SceneItem? Selected=>Document.Items.FirstOrDefault(x=>x.Id==canvas.SelectedId);
  public EditorWindow(Settings settings,Spectrum spectrum,MediaService media,PixelRect screen,double scaling,string display,string? selected=null,bool tutorial=false,bool clean=false){tutorialActive=tutorial;original=settings;previewScreen=screen;draft=settings.Preview();var viewport=new Size(screen.Width/scaling,screen.Height/scaling);if(tutorial){
     draft.Scene=SceneDocument.StartingLayout(clean);

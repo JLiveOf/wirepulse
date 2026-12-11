@@ -11,7 +11,7 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        Args = args; try
+        Args = args; RecoverySession? recovery=null; try
         {
             if (Option("--update-preferences-probe") != null) { var prefs=UpdateService.Current.Preferences;Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new{channel=prefs.Channel,automatic=prefs.Automatic,skipped=prefs.Skipped}));return 0; }
             if (args.Contains("--version")) { Console.WriteLine(UpdateService.InstalledVersion); return 0; }
@@ -38,7 +38,7 @@ internal static class Program
              Singleton = instance;
              bool trackSession = args.All(arg => arg is "--no-settings" or "--autostart" or "--edit-desktop");
              if (trackSession && !RecoverySession.Continue()) return 0;
-             var recovery = new RecoverySession();
+             recovery = new RecoverySession();
              if(!SafeMode && !args.Contains("--welcome-smoke-test")&&!args.Contains("--renderer-smoke-test")&&!args.Contains("--widget-smoke-test")&&!args.Contains("--windows-video-test"))DesktopHost.Validate();
              var builder=AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
              var preferences=new Settings();RenderEngines.Configure(Option("--engine")??preferences.WindowsEngine);builder=GraphicsBackend.Configure(builder,SafeMode?"CPU (compatibilidad)":Option("--renderer")??(RenderEngines.Native?"DirectX 11":preferences.WindowsRenderer));
@@ -50,7 +50,7 @@ internal static class Program
             if(RestartRequested)Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true});
             return result;
         }
-        catch (Exception e) { Console.Error.WriteLine(e); return 1; }
+        catch (Exception e) { recovery?.RecordFailure(e); Console.Error.WriteLine(e.GetType().Name); return 1; }
     }
     public static string? Option(string key) { int i = Array.IndexOf(Args, key); return i >= 0 && i + 1 < Args.Length ? Args[i + 1] : null; }
 }

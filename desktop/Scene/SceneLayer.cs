@@ -7,9 +7,9 @@ using Avalonia.Skia;
 namespace WirePulse;
 
 public sealed class SceneLayer:Panel,IDisposable {
- readonly Settings settings;readonly Spectrum spectrum;readonly MediaService media;readonly Dictionary<string,SceneNode> nodes=[];readonly RenderStatistics stats=new();readonly Counter counter;double previous;bool suspended,splash;
- internal bool MeasuresContinuousDrawing=>nodes.Values.Any(n=>n.IsVisible && n.Opacity>0 && n.IsAnimatedVisualizer && n.View!=null);
- public RenderStatistics Statistics=>nodes.Values.Where(n=>n.IsVisible&&n.IsAnimatedVisualizer&&n.View!=null).Select(n=>n.View!.Statistics).Where(s=>s.Frames>0).OrderByDescending(s=>s.Frames).FirstOrDefault()??stats;
+ readonly Settings settings;readonly Spectrum spectrum;readonly MediaService media;readonly Dictionary<string,SceneNode> nodes=[];readonly RenderStatistics stats=new();readonly Counter counter;SceneNode[] playbackNodes=[];double previous;bool suspended,splash;
+ internal bool MeasuresContinuousDrawing=>playbackNodes.Any(n=>n.IsAnimatedVisualizer && n.View!=null);
+ public RenderStatistics Statistics=>playbackNodes.Where(n=>n.IsAnimatedVisualizer&&n.View!=null).Select(n=>n.View!.Statistics).Where(s=>s.Frames>0).OrderByDescending(s=>s.Frames).FirstOrDefault()??stats;
  internal object ObjectStatistics=>new {
   total=nodes.Count,
   visible=nodes.Values.Count(n=>n.IsVisible&&n.Opacity>0),
@@ -21,17 +21,44 @@ public sealed class SceneLayer:Panel,IDisposable {
  public long VideoFrames=>nodes.Values.Sum(n=>n.VideoFrames);
  public string EngineStatus=>string.Join(" | ",nodes.Values.Where(n=>n.View!=null).Select(n=>n.View!.EngineStatus).Distinct());
  public SceneLayer(Settings settings,Spectrum spectrum,MediaService media){this.settings=settings;this.spectrum=spectrum;this.media=media;ClipToBounds=true;counter=new Counter(stats);Children.Add(counter);Refresh();}
- public void Refresh(){var items=settings.Scene?.Items??[];var ids=items.Select(x=>x.Id).ToHashSet();foreach(var id in nodes.Keys.Where(x=>!ids.Contains(x)).ToArray()){Children.Remove(nodes[id]);nodes[id].Dispose();nodes.Remove(id);}int index=0;foreach(var item in items.OrderBy(x=>!x.IsBackground)){if(!nodes.TryGetValue(item.Id,out var node)){node=new SceneNode(item,settings,spectrum,media);nodes[item.Id]=node;}else node.Update(item);node.IsVisible=Shown(item,Bounds.Size);node.Opacity=item.Kind=="image"&&item.Opacity>0 ? 1 : item is { Kind: "orb", OrbMode: "image", Asset.Length: > 0 } && item.Opacity>0 ? 1 : item.Opacity;node.RenderTransformOrigin=RelativePoint.Center;var transform=new MatrixTransform(Matrix.CreateScale(!item.IsBackground&&item.FlipX?-1:1,!item.IsBackground&&item.FlipY?-1:1)*Matrix.CreateRotation(item.IsBackground?0:item.Rotation*Math.PI/180));if(node.RenderTransform?.Value!=transform.Value)node.RenderTransform=transform;if(!Children.Contains(node))Children.Insert(index,node);else if(Children.IndexOf(node)!=index)Children.Move(Children.IndexOf(node),index);node.Suspend(suspended||!item.Visible||item.Opacity<=0);index++;}InvalidateArrange();}
+ public void Refresh(){var items=settings.Scene?.Items??[];var ids=items.Select(x=>x.Id).ToHashSet();foreach(var id in nodes.Keys.Where(x=>!ids.Contains(x)).ToArray()){Children.Remove(nodes[id]);nodes[id].Dispose();nodes.Remove(id);}int index=0;foreach(var item in items.OrderBy(x=>!x.IsBackground)){if(!nodes.TryGetValue(item.Id,out var node)){node=new SceneNode(item,settings,spectrum,media);nodes[item.Id]=node;}else node.Update(item);node.IsVisible=Shown(item,Bounds.Size);node.Opacity=item.Kind=="image"&&item.Opacity>0 ? 1 : item is { Kind: "orb", OrbMode: "image", Asset.Length: > 0 } && item.Opacity>0 ? 1 : item.Opacity;node.RenderTransformOrigin=RelativePoint.Center;var transform=new MatrixTransform(Matrix.CreateScale(!item.IsBackground&&item.FlipX?-1:1,!item.IsBackground&&item.FlipY?-1:1)*Matrix.CreateRotation(item.IsBackground?0:item.Rotation*Math.PI/180));if(node.RenderTransform?.Value!=transform.Value)node.RenderTransform=transform;if(!Children.Contains(node))Children.Insert(index,node);else if(Children.IndexOf(node)!=index)Children.Move(Children.IndexOf(node),index);index++;}RefreshPlayback(Bounds.Size);InvalidateArrange();}
  bool Shown(SceneItem item,Size size)=>item.Visible&&(!splash||item.IsBackground||
      !SceneGeometry.WorldBounds(item.Bounds(size),item.Rotation).Intersects(DesktopSplash.Area(size,splashMessage)));
  bool splashMessage;
  public void SplashVisibility(bool active,bool message=false){
   if(splash==active&&splashMessage==message)return;splash=active;splashMessage=message;
   foreach(var item in settings.Scene?.Items??[])if(nodes.TryGetValue(item.Id,out var node))node.IsVisible=Shown(item,Bounds.Size);
+  RefreshPlayback(Bounds.Size);
  }
- protected override Size ArrangeOverride(Size finalSize){foreach(var item in settings.Scene?.Items??[]){if(nodes.TryGetValue(item.Id,out var node)){node.IsVisible=Shown(item,finalSize);var r=item.Bounds(finalSize);node.Place(r,finalSize);node.Arrange(r);}}counter.Arrange(new Rect(finalSize));return finalSize;}
- public void Advance(double time){double dt=previous==0?1/60d:Math.Max(0,time-previous);previous=time;foreach(var item in settings.Scene?.Items??[]){if(nodes.TryGetValue(item.Id,out var node)&&item.Visible&&item.Opacity>0&&(item.Kind=="orb"||SceneGeometry.WorldBounds(item.Bounds(Bounds.Size),item.Rotation).Intersects(new Rect(Bounds.Size))))node.Advance(time,dt,settings.Paused);else if(node!=null)node.Suspend(true);}stats.Record(0);counter.InvalidateVisual();}
- public void Suspend(bool value){suspended=value;previous=0;foreach(var node in nodes.Values)node.Suspend(value||!node.IsVisible||node.Opacity<=0);}
+ protected override Size ArrangeOverride(Size finalSize){foreach(var item in settings.Scene?.Items??[]){if(nodes.TryGetValue(item.Id,out var node)){node.IsVisible=Shown(item,finalSize);var r=item.Bounds(finalSize);node.Place(r,finalSize);node.Arrange(r);}}counter.Arrange(new Rect(finalSize));RefreshPlayback(finalSize);return finalSize;}
+ void RefreshPlayback(Size size)
+ {
+  var visible=new List<SceneNode>();
+  var viewport=new Rect(size);
+  foreach(var item in settings.Scene?.Items??[]){
+   if(!nodes.TryGetValue(item.Id,out var node))continue;
+   bool visibleForPlayback=node.IsVisible&&item.Opacity>0&&
+    (item.Kind=="orb"||size.Width<=0||size.Height<=0||
+     SceneGeometry.WorldBounds(item.Bounds(size),item.Rotation).Intersects(viewport));
+   node.Suspend(suspended||!visibleForPlayback);
+   if(visibleForPlayback)visible.Add(node);
+  }
+  playbackNodes=visible.ToArray();
+ }
+ public void Advance(double time)
+ {
+  if(suspended)return;
+  double dt=previous==0?1/60d:Math.Max(0,time-previous);
+  previous=time;
+  foreach(var node in playbackNodes)node.Advance(time,dt,settings.Paused);
+ }
+ public void Suspend(bool value)
+ {
+  if(suspended==value)return;
+  suspended=value;
+  previous=0;
+  RefreshPlayback(Bounds.Size);
+ }
  public void SetFrameLimit(double fps,bool independentClock){foreach(var node in nodes.Values)node.View?.SetFrameLimit(fps,independentClock);}
  public void Adapt(double fps){foreach(var node in nodes.Values)node.View?.Adapt(fps);}
  public void Dispose(){foreach(var node in nodes.Values)node.Dispose();nodes.Clear();}

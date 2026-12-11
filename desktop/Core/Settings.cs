@@ -43,7 +43,7 @@ public sealed class Settings
     readonly string file;
     public bool HasSaved => File.Exists(Path.Combine(Folder, file));
     public event Action? Changed;
-    public Settings(string? profile = null, Settings? template = null) { file = profile == null ? "settings.json" : "display-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(profile)))[..16] + ".json"; Reset(false); if (template != null) { Gradients=template.Gradients.ToDictionary(p=>p.Key,p=>p.Value with{});Values = template.Values.ToDictionary(x => x.Key, x => x.Value?.DeepClone()); TopCentered = template.TopCentered; TopMargin = template.TopMargin; Scene=template.Scene?.Clone();EditorSnap=template.EditorSnap;RenderProfile = template.RenderProfile; SuspendFullscreen = template.SuspendFullscreen;SuspendMaximized=template.SuspendMaximized;BackgroundStyle=template.BackgroundStyle;ClockFont=template.ClockFont; } try { var n = JsonNode.Parse(File.ReadAllText(Path.Combine(Folder, file)))!;Gradients=n["gradients"]?.Deserialize<Dictionary<string,GradientSpec>>(Json)??Gradients;Scene=n["scene"]?.Deserialize<SceneDocument>(Json);Scene?.Sanitize();EditorSnap=n["editorSnap"]?.GetValue<bool>()??true;WindowsEngine=RenderEngines.Normalize(n["windowsEngine"]?.GetValue<string>()??WindowsEngine);WindowsRenderer=GraphicsBackend.Normalize(n["windowsRenderer"]?.GetValue<string>()); BackgroundStyle=n["backgroundStyle"]?.GetValue<string>()??BackgroundStyle;ClockFont=n["clockFont"]?.GetValue<string>()??ClockFont;StartupAsked = n["startupAsked"]?.GetValue<bool>() ?? false; SuspendMaximized=n["suspendMaximized"]?.GetValue<bool>()??true; SuspendFullscreen = n["suspendFullscreen"]?.GetValue<bool>() ?? true; RenderProfile = n["renderProfile"]?.GetValue<string>() ?? "Automático"; IndependentDisplays = n["independentDisplays"]?.GetValue<bool>() ?? false; foreach (var kv in n["values"]!.AsObject()) if (Values.ContainsKey(kv.Key)) Values[kv.Key] = kv.Value?.DeepClone(); MediaSource = n["mediaSource"]?.GetValue<string>() ?? "Automático"; TopCentered = n["topCentered"]?.GetValue<bool>() ?? true; TopMargin = n["topMargin"]?.GetValue<double>() ?? 4.8; CiderUrl = n["ciderUrl"]?.GetValue<string>() ?? CiderUrl; FocusMusicAudio = n["focusMusicAudio"]?.GetValue<bool>() ?? false; BassPulses = n["bassPulses"]?.GetValue<bool>() ?? false; EstimateBpm = n["estimateBpm"]?.GetValue<bool>() ?? true; LrclibAppId = n["lrclibAppId"]?.GetValue<string>() ?? ""; ciderToken = ReadCiderToken(n);MigrateCiderToken(n); } catch { } Sanitize(); Scene?.MigrateLegacyBackdrop(this); }
+    public Settings(string? profile = null, Settings? template = null) { file = profile == null ? "settings.json" : "display-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(profile)))[..16] + ".json"; Reset(false); if (template != null) { Gradients=template.Gradients.ToDictionary(p=>p.Key,p=>p.Value with{});Values = template.Values.ToDictionary(x => x.Key, x => x.Value?.DeepClone()); TopCentered = template.TopCentered; TopMargin = template.TopMargin; Scene=template.Scene?.Clone();EditorSnap=template.EditorSnap;RenderProfile = template.RenderProfile; SuspendFullscreen = template.SuspendFullscreen;SuspendMaximized=template.SuspendMaximized;BackgroundStyle=template.BackgroundStyle;ClockFont=template.ClockFont; } try { var n = ReadPreferences();Gradients=n["gradients"]?.Deserialize<Dictionary<string,GradientSpec>>(Json)??Gradients;Scene=n["scene"]?.Deserialize<SceneDocument>(Json);Scene?.Sanitize();EditorSnap=n["editorSnap"]?.GetValue<bool>()??true;WindowsEngine=RenderEngines.Normalize(n["windowsEngine"]?.GetValue<string>()??WindowsEngine);WindowsRenderer=GraphicsBackend.Normalize(n["windowsRenderer"]?.GetValue<string>()); BackgroundStyle=n["backgroundStyle"]?.GetValue<string>()??BackgroundStyle;ClockFont=n["clockFont"]?.GetValue<string>()??ClockFont;StartupAsked = n["startupAsked"]?.GetValue<bool>() ?? false; SuspendMaximized=n["suspendMaximized"]?.GetValue<bool>()??true; SuspendFullscreen = n["suspendFullscreen"]?.GetValue<bool>() ?? true; RenderProfile = n["renderProfile"]?.GetValue<string>() ?? "Automático"; IndependentDisplays = n["independentDisplays"]?.GetValue<bool>() ?? false; foreach (var kv in n["values"]!.AsObject()) if (Values.ContainsKey(kv.Key)) Values[kv.Key] = kv.Value?.DeepClone(); MediaSource = n["mediaSource"]?.GetValue<string>() ?? "Automático"; TopCentered = n["topCentered"]?.GetValue<bool>() ?? true; TopMargin = n["topMargin"]?.GetValue<double>() ?? 4.8; CiderUrl = n["ciderUrl"]?.GetValue<string>() ?? CiderUrl; FocusMusicAudio = n["focusMusicAudio"]?.GetValue<bool>() ?? false; BassPulses = n["bassPulses"]?.GetValue<bool>() ?? false; EstimateBpm = n["estimateBpm"]?.GetValue<bool>() ?? true; LrclibAppId = n["lrclibAppId"]?.GetValue<string>() ?? ""; ciderToken = ReadCiderToken(n);MigrateCiderToken(n); } catch { } Sanitize(); Scene?.MigrateLegacyBackdrop(this); }
     void Sanitize() { Gradients=Gradients.Take(32).ToDictionary(p=>p.Key,p=>p.Value?.Clean()??new()); foreach (var spec in Specs) { var value = Values[spec.Key] as JsonValue; bool valid = false; if (spec.Kind == "slider" && value != null && value.TryGetValue<double>(out var number) && double.IsFinite(number)) { Values[spec.Key] = JsonValue.Create(Math.Clamp(number, spec.Min, spec.Max)); valid = true; } else if (spec.Kind is "bool" or "toggle") valid = value != null && (value.TryGetValue<bool>(out _) || value.TryGetValue<double>(out _)); else if (value != null && value.TryGetValue<string>(out var text)) valid = spec.Kind != "color" || Avalonia.Media.Color.TryParse(text, out _); if (!valid) Values[spec.Key] = spec.Value?.DeepClone(); } if(BackgroundStyle is not("Estrellas" or "Malla"))BackgroundStyle="Estrellas";TopMargin = double.IsFinite(TopMargin) ? Math.Clamp(TopMargin, 0, 80) : 4.8; if (RenderProfile is not ("Automático" or "Calidad" or "Ligero")) RenderProfile = "Automático"; }
     public double N(string key) => Values[key] is JsonValue v && v.TryGetValue<double>(out var d) ? d : 0;
     public bool On(string key) => Values[key] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : N(key) > .5;
@@ -127,13 +127,43 @@ public sealed class Settings
         if (OperatingSystem.IsLinux() && linuxTokenStored) LinuxCiderToken.Write(file, "");
     }
 
+    const long ConfigLimit=16*1024*1024;
+    static JsonObject? ReadDocument(string path)
+    {
+        try {
+            using var stream=File.OpenRead(path);
+            if(stream.Length>ConfigLimit)return null;
+            return JsonNode.Parse(stream) is JsonObject node && node["values"] is JsonObject ? node:null;
+        }catch(Exception e) when (e is IOException or UnauthorizedAccessException or JsonException){return null;}
+    }
+
+    JsonObject ReadPreferences()
+    {
+        string path=Path.Combine(Folder,file);
+        return ReadDocument(path)??ReadDocument(path+".bak")??throw new InvalidDataException("No se pudieron leer los ajustes.");
+    }
+
     static void WritePreferences(string file,string json)
     {
-        string target=Path.Combine(Folder,file),temporary=target+".tmp-"+Guid.NewGuid().ToString("N");
+        string target=Path.Combine(Folder,file);
+        // Keep only a valid previous document, and never copy a legacy token into a backup.
+        if (ReadDocument(target) is { } previous && previous["ciderToken"] is not JsonValue)
+            WriteAtomic(target+".bak",previous.ToJsonString(Json));
+        WriteAtomic(target,json);
+    }
+
+    static void WriteAtomic(string target,string json)
+    {
+        string temporary=target+".tmp-"+Guid.NewGuid().ToString("N");
         var options=new FileStreamOptions{Mode=FileMode.CreateNew,Access=FileAccess.Write,Share=FileShare.None};
         if(!OperatingSystem.IsWindows())options.UnixCreateMode=UnixFileMode.UserRead|UnixFileMode.UserWrite;
         try{
-            using(var output=new StreamWriter(new FileStream(temporary,options)))output.Write(json);
+            using(var stream=new FileStream(temporary,options)){
+                using var output=new StreamWriter(stream,leaveOpen:true);
+                output.Write(json);
+                output.Flush();
+                stream.Flush(flushToDisk:true);
+            }
             File.Move(temporary,target,true);
         }finally{if(File.Exists(temporary))File.Delete(temporary);}
     }

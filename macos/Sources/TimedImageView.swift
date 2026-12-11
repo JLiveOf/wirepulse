@@ -4,7 +4,8 @@ import ImageIO
 final class TimedImageView: NSImageView {
   private static let frames: NSCache<NSString, NSImage> = {
     let cache = NSCache<NSString, NSImage>()
-    cache.totalCostLimit = 96 * 1024 * 1024
+    let memory = ProcessInfo.processInfo.physicalMemory
+    cache.totalCostLimit = Int(min(96 * 1024 * 1024, max(24 * 1024 * 1024, memory / 48)))
     cache.countLimit = 512
     return cache
   }()

@@ -858,5 +858,13 @@
   "Nombre del dispositivo en la tarjeta": "Device name on the media card",
   "Cuando el teléfono no envía el título, la tarjeta muestra Audio de seguido del nombre del dispositivo Bluetooth.": "When the phone does not send a title, the media card says Audio from followed by the Bluetooth device name.",
   "Reproductor Bluetooth activo en Linux": "Active Bluetooth player on Linux",
-  "La tarjeta prioriza los metadatos AVRCP del reproductor activo. Las letras sincronizadas requieren una posición de reproducción publicada por el teléfono.": "The media card prefers AVRCP metadata from the active player. Synchronized lyrics require playback position from the phone."
+  "La tarjeta prioriza los metadatos AVRCP del reproductor activo. Las letras sincronizadas requieren una posición de reproducción publicada por el teléfono.": "The media card prefers AVRCP metadata from the active player. Synchronized lyrics require playback position from the phone.",
+  "Falta el manifiesto firmado de la actualización.": "The signed update manifest is missing.",
+  "Tamaño del manifiesto de actualización no válido.": "Invalid update manifest size.",
+  "No se ha configurado la clave pública de actualizaciones.": "The update public key has not been configured.",
+  "Firma del manifiesto de actualización no válida.": "The update manifest signature is invalid.",
+  "El manifiesto no corresponde a esta actualización.": "The manifest does not match this update.",
+  "Copiar detalles técnicos": "Copy technical details",
+  "Excepción": "Exception",
+  "Módulo": "Module"
 }

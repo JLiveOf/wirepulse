@@ -8,33 +8,39 @@ namespace WirePulse;
 
 internal sealed class RecoverySession : IDisposable
 {
-    internal record Session(string Version, DateTimeOffset Started, string Backend);
+    internal record Failure(string Type,string Module,int Code);
+    internal record Session(string Version, DateTimeOffset Started, string Backend,Failure? Error=null);
     static string Marker => Path.Combine(Settings.Folder, "active-session.json");
-    bool active;
+    Session? session;
 
     public static bool Continue()
     {
         if (!File.Exists(Marker)) return true;
         try
         {
+            if (new FileInfo(Marker).Length>8192) return true;
             var previous = JsonSerializer.Deserialize<Session>(File.ReadAllText(Marker));
             if (previous is null) return true;
             string summary = $"WirePulse {previous.Version}\n{RuntimeInformation.OSDescription}\n{RuntimeInformation.ProcessArchitecture} · {previous.Backend}\n"
                 + $"{L10n.Text("Idioma de WirePulse")}: {L10n.Language}\n{L10n.Text("Idioma del sistema")}: {CultureInfo.InstalledUICulture.Name}";
             string title = L10n.Text("WirePulse se ha cerrado inesperadamente");
+            string record = L10n.Text("Inicio de la sesión anterior") + " · " + previous.Started.ToLocalTime().ToString("g");
+            if (previous.Error is { } failure)
+                record += $"\n{L10n.Text("Excepción")}: {failure.Type}\n{L10n.Text("Módulo")}: {failure.Module}\nHRESULT: 0x{failure.Code:X8}";
             var data = new Dictionary<string, string>
             {
                 ["title"] = title,
                 ["description"] = L10n.Text("Puedes reiniciar WirePulse o abrir solo los ajustes en modo seguro."),
                 ["summary"] = summary,
                 ["details"] = L10n.Text("Detalles técnicos"),
-                ["record"] = L10n.Text("Inicio de la sesión anterior") + " · " + previous.Started.ToLocalTime().ToString("g"),
+                ["record"] = record,
+                ["copy"] = L10n.Text("Copiar detalles técnicos"),
                 ["privacy"] = L10n.Text("El informe se abre como borrador. Puedes revisarlo antes de enviarlo."),
                 ["report"] = L10n.Text("Reportar un error en GitHub"),
                 ["restart"] = L10n.Text("Reiniciar WirePulse"),
                 ["safe"] = L10n.Text("Modo seguro"),
                 ["close"] = L10n.Text("Cerrar"),
-                ["url"] = "https://github.com/JLiveOf/wirepulse/issues/new?body=" + Uri.EscapeDataString($"## {title}\n\n{summary}")
+                ["url"] = "https://github.com/JLiveOf/wirepulse/issues/new?body=" + Uri.EscapeDataString($"## {title}\n\n{summary}\n\n{record}")
             };
             string file = OperatingSystem.IsWindows()
                 ? Path.Combine(AppContext.BaseDirectory, "WindowsSettings", "WirePulse.Settings.exe")
@@ -61,16 +67,42 @@ internal sealed class RecoverySession : IDisposable
         try
         {
             Directory.CreateDirectory(Settings.Folder);
-            File.WriteAllText(Marker + ".tmp", JsonSerializer.Serialize(new Session(UpdateService.InstalledVersion, DateTimeOffset.Now, backend)));
-            File.Move(Marker + ".tmp", Marker, overwrite: true);
-            active = true;
+            var initial = new Session(UpdateService.InstalledVersion, DateTimeOffset.Now, backend);
+            Write(initial);
+            session = initial;
+            AppDomain.CurrentDomain.UnhandledException += RecordUnhandled;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Trace.WriteLine(e); }
     }
 
+    static void Write(Session record)
+    {
+        string temporary=Marker+".tmp-"+Guid.NewGuid().ToString("N");
+        try {
+            File.WriteAllText(temporary,JsonSerializer.Serialize(record));
+            File.Move(temporary,Marker,overwrite:true);
+        } finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    void RecordUnhandled(object sender,UnhandledExceptionEventArgs args)
+    {
+        if(args.IsTerminating && args.ExceptionObject is Exception error)RecordFailure(error);
+    }
+
+    public void RecordFailure(Exception error)
+    {
+        if(session is not { } current)return;
+        static string Diagnostic(string? value)=>new string((value??"").Where(c=>char.IsAsciiLetterOrDigit(c)||c is '.' or '_' or '-' or '+').Take(160).ToArray());
+        var failure=new Failure(Diagnostic(error.GetType().FullName),Diagnostic(error.TargetSite?.Module.Name),error.HResult);
+        try { Write(current with{Error=failure}); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     public void Dispose()
     {
-        if (!active) return;
+        if (session==null) return;
+        session=null;
+        AppDomain.CurrentDomain.UnhandledException -= RecordUnhandled;
         try { File.Delete(Marker); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Trace.WriteLine(e); }
     }

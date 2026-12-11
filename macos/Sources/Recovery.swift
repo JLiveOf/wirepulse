@@ -64,8 +64,13 @@ struct RecoveryView: View {
      Text(L10n.text("La sesión anterior no registró un cierre normal."))
      Text(L10n.text("Inicio de la sesión anterior") + " · " + session.started.formatted())
      Text(L10n.text("Registro de cierre disponible."))
+     Button(L10n.text("Copiar detalles técnicos")) {
+      let clipboard=NSPasteboard.general
+      clipboard.clearContents()
+      clipboard.setString(summary + "\n" + session.started.formatted(),forType:.string)
+     }
     }.font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-   }.frame(maxWidth: .infinity, alignment: .leading).opacity(details ? 1 : 0).accessibilityHidden(!details)
+   }.frame(maxWidth: .infinity, alignment: .leading).opacity(details ? 1 : 0).accessibilityHidden(!details).allowsHitTesting(details)
    Text(L10n.text("El informe se abre como borrador. Puedes revisarlo antes de enviarlo."))
     .font(.callout).foregroundStyle(.secondary)
    Button(action: report) {

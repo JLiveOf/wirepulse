@@ -1,5 +1,6 @@
 using SkiaSharp;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace WirePulse;
 
@@ -24,6 +25,8 @@ public sealed class ImageFrames : IDisposable
     public double DecodeMilliseconds { get; private set; }
     internal static long CachedFrameBytes => Resource.CachedFrameBytes;
     internal static long CachedTextureBytes => Resource.CachedTextureBytes;
+    internal static long FrameBudgetBytes => Resource.GlobalBudget;
+    internal static long TextureBudgetBytes => Resource.TextureBudget;
     public event Action? FrameReady;
 
     public ImageFrames(string path, bool asynchronous = false)
@@ -159,9 +162,13 @@ public sealed class ImageFrames : IDisposable
 
     sealed class Resource
     {
-        const long PerImageBudget = 128L * 1024 * 1024;
-        const long GlobalBudget = 384L * 1024 * 1024;
-        const long TextureBudget = 192L * 1024 * 1024;
+        const long MiB = 1024 * 1024;
+        static readonly long Ram = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        internal static long GlobalBudget { get; } = Math.Clamp(Ram / 24, 48 * MiB, 384 * MiB);
+        static readonly long PerImageBudget = GlobalBudget / 3;
+        internal static long TextureBudget { get; } = Math.Clamp(Ram / 48, 24 * MiB, 192 * MiB);
+        sealed class ContextQuota { public long Used; }
+        static readonly ConditionalWeakTable<GRContext,ContextQuota> ContextQuotas = new();
         static readonly Dictionary<FileKey, Resource> Pool = [];
         static long cachedBytes, textureBytes;
         internal static long CachedFrameBytes => Interlocked.Read(ref cachedBytes);
@@ -273,10 +280,16 @@ public sealed class ImageFrames : IDisposable
                     if (textures.Remove(old, out var stale) && stale != null)
                     {
                         stale.Dispose();
-                        Interlocked.Add(ref textureBytes, -TextureCost);
+                        ReleaseTextureBytes(old);
                     }
                 }
-                if (!Reserve(ref textureBytes, TextureCost, TextureBudget)) return pixels;
+                var quota=ContextQuotas.GetValue(context,_=>new ContextQuota());
+                long budget=Math.Min(TextureBudget,context.GetResourceCacheLimit()/2);
+                if (!Reserve(ref quota.Used,TextureCost,budget)) return pixels;
+                if (!Reserve(ref textureBytes,TextureCost,TextureBudget)) {
+                    Interlocked.Add(ref quota.Used,-TextureCost);
+                    return pixels;
+                }
                 SKImage? texture = null;
                 try
                 {
@@ -287,9 +300,15 @@ public sealed class ImageFrames : IDisposable
                 }
                 finally
                 {
-                    if (texture == null) Interlocked.Add(ref textureBytes, -TextureCost);
+                    if (texture == null) ReleaseTextureBytes(context);
                 }
             }
+        }
+
+        void ReleaseTextureBytes(GRContext context)
+        {
+            Interlocked.Add(ref textureBytes,-TextureCost);
+            if(ContextQuotas.TryGetValue(context,out var quota))Interlocked.Add(ref quota.Used,-TextureCost);
         }
 
         static bool Reserve(ref long counter, long bytes, long limit)
@@ -324,11 +343,11 @@ public sealed class ImageFrames : IDisposable
             }
             lock (textureGate)
             {
-                foreach (var texture in textures.Values)
+                foreach (var (context,texture) in textures)
                 {
                     if (texture == null) continue;
                     texture.Dispose();
-                    Interlocked.Add(ref textureBytes, -TextureCost);
+                    ReleaseTextureBytes(context);
                 }
                 textures.Clear();
             }

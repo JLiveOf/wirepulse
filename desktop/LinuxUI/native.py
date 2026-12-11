@@ -926,10 +926,19 @@ def recovery(payload):
  for key in ('description','summary'):
   box.pack_start(label(data[key]),False,False,0)
  details=Gtk.Expander(label=data['details'])
- details.add(label(data['record']))
+ details_content=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=8)
+ details_content.pack_start(label(data['record']),False,False,0)
+ copy=Gtk.Button(label=data.get('copy','Copy technical details'))
+ copy.connect('clicked',lambda *_:Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(data['summary']+'\n'+data['record'],-1))
+ details_content.pack_start(copy,False,False,0)
+ details.add(details_content)
  box.pack_start(details,False,False,0)
  box.pack_start(label(data['privacy']),False,False,0)
  report=Gtk.Button(label=data['report'])
+ logo=ROOT/'Assets'/'support-github.png'
+ if logo.exists():
+  report.set_image(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(logo),16,16,True)))
+  report.set_always_show_image(True)
  def open_report(_):
   def completed(_source,result):
    try:
