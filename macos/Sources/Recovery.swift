@@ -30,6 +30,7 @@ enum RecoverySession {
 struct RecoveryView: View {
  let session: RecoverySession.Record
  let choose: (RecoveryChoice) -> Void
+ @Environment(\.accessibilityReduceMotion) private var reduceMotion
  @State private var details = false
  private var systemLanguage: String { Locale.preferredLanguages.first ?? "und" }
  private var summary: String {
@@ -54,7 +55,7 @@ struct RecoveryView: View {
    Text(summary).font(.callout).textSelection(.enabled)
     .frame(maxWidth: .infinity, alignment: .leading)
    Button {
-    withAnimation { details.toggle() }
+    withAnimation(reduceMotion ? nil : .easeInOut(duration:0.18)) { details.toggle() }
    } label: {
     Label(L10n.text("Detalles técnicos"), systemImage: details ? "chevron.down" : "chevron.right")
      .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())

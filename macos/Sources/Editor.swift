@@ -370,6 +370,10 @@ final class EditorCanvasView: NSView {
   let model: SceneEditorModel
   var start = CGPoint.zero, initial = CGRect.zero, handle = -1, dragging = false
   private var initialRotation = 0.0
+  private var trackpadRotation: (id: String, start: Double, angle: Double)?
+  private var feedback = EditorHaptics()
+  weak var viewport: EditorViewport?
+  var finishSession: ((Bool) -> Void)?
   private var verticalGuide:CGFloat?, horizontalGuide:CGFloat?
   init(_ model: SceneEditorModel, size: CGSize? = nil) {
     self.model = model
@@ -437,8 +441,138 @@ final class EditorCanvasView: NSView {
     p.close()
     return p
   }
-  override func mouseDown(with event: NSEvent) {
+  override func updateTrackingAreas() {
+    for area in trackingAreas { removeTrackingArea(area) }
+    addTrackingArea(NSTrackingArea(rect:.zero, options:[.activeInKeyWindow,.inVisibleRect,.cursorUpdate,.mouseMoved], owner:self,userInfo:nil))
+    super.updateTrackingAreas()
+  }
+
+  private func object(at point: CGPoint, includingLocked: Bool = false) -> SceneItem? {
+    model.document.items.last {
+      let rect = $0.rect(bounds.size)
+      return $0.visible && (includingLocked || !$0.locked) && !$0.isBackground &&
+        rect.contains(Self.rotate(point,CGPoint(x:rect.midX,y:rect.midY),-$0.rotation))
+    }
+  }
+
+  private func cursor(at point: CGPoint) -> NSCursor {
+    if dragging { return handle == -1 ? .closedHand : .crosshair }
+    if let item = model.item, item.visible, !item.locked, !item.isBackground {
+      let rect = item.rect(bounds.size)
+      let center = CGPoint(x:rect.midX,y:rect.midY)
+      let knob = rotationHandle(rect,item.rotation)
+      if hypot(knob.x-point.x,knob.y-point.y)<11 { return .crosshair }
+      if let index = Self.handles(rect).firstIndex(where:{
+        let handle=Self.rotate($0,center,item.rotation)
+        return hypot(handle.x-point.x,handle.y-point.y)<11
+      }) {
+        if item.rotation == 0 {
+          if index == 1 || index == 5 { return .resizeUpDown }
+          if index == 3 || index == 7 { return .resizeLeftRight }
+        }
+        return .crosshair
+      }
+    }
+    return object(at:point) == nil ? .arrow : .openHand
+  }
+
+  override func cursorUpdate(with event: NSEvent) { cursor(at:convert(event.locationInWindow,from:nil)).set() }
+  override func mouseMoved(with event: NSEvent) { cursorUpdate(with:event) }
+
+  override func magnify(with event: NSEvent) {
+    guard !dragging, event.magnification != 0, !event.phase.contains(.cancelled) else { return }
+    viewport?.magnify(by:1 + event.magnification,at:event.locationInWindow)
+  }
+
+  override func scrollWheel(with event: NSEvent) {
+    guard !dragging else { return }
+    viewport?.scroll(with:event)
+  }
+
+  private func setRotation(_ rawAngle: Double, modifiers: NSEvent.ModifierFlags) {
+    var angle=rawAngle.truncatingRemainder(dividingBy:360)
+    if angle>180 { angle-=360 }
+    if angle < -180 { angle+=360 }
+    let snapped=(angle/15).rounded()*15
+    if model.snap && !modifiers.contains(.option) && abs(angle-snapped)<=4 {
+      angle=snapped
+      feedback.track([.value(snapped)])
+    } else { feedback.clear() }
+    model.update { $0.rotation=angle }
+    needsDisplay=true
+  }
+
+  override func rotate(with event: NSEvent) {
+    guard !dragging else { return }
+    if event.phase.contains(.cancelled) {
+      endTrackpadRotation(cancel:true)
+      return
+    }
+    if trackpadRotation == nil, event.rotation != 0, let item=model.item,
+       item.visible, !item.isBackground, !item.locked {
+      model.beginGesture()
+      feedback.clear()
+      trackpadRotation=(item.id,item.rotation,item.rotation)
+    }
+    if var rotation=trackpadRotation {
+      guard model.item?.id == rotation.id else {
+        endTrackpadRotation()
+        return
+      }
+      rotation.angle-=Double(event.rotation)
+      trackpadRotation=rotation
+      setRotation(rotation.angle,modifiers:event.modifierFlags)
+    }
+    if event.phase.contains(.ended) { endTrackpadRotation() }
+  }
+
+  private func endTrackpadRotation(cancel: Bool = false) {
+    guard let rotation=trackpadRotation else { return }
+    if cancel, model.item?.id == rotation.id { model.update { $0.rotation=rotation.start } }
+    trackpadRotation=nil
+    model.endGesture()
+    feedback.clear()
+  }
+
+  override func endGesture(with event: NSEvent) {
+    endTrackpadRotation()
+    super.endGesture(with:event)
+  }
+
+  override func menu(for event: NSEvent) -> NSMenu? {
     window?.makeFirstResponder(self)
+    let hit=object(at:convert(event.locationInWindow,from:nil),includingLocked:true)
+    if let hit { model.selected=hit.id }
+    let menu=NSMenu()
+    func add(_ title:String,_ action:Selector,_ shortcut:String = "") {
+      let item=NSMenuItem(title:title,action:action,keyEquivalent:shortcut)
+      item.target=self
+      menu.addItem(item)
+    }
+    if let hit {
+      if !hit.locked {
+        add(L10n.text("Duplicar"),#selector(duplicateSelection),"d")
+        add(L10n.text("Eliminar objeto"),#selector(deleteSelection))
+        menu.addItem(.separator())
+      }
+    }
+    let spanish=L10n.language=="es"
+    add(spanish ? "Acercar" : "Zoom In",#selector(zoomIn),"+")
+    add(spanish ? "Alejar" : "Zoom Out",#selector(zoomOut),"-")
+    add(spanish ? "Tamaño real" : "Actual Size",#selector(actualSize),"0")
+    return menu
+  }
+
+  @objc private func duplicateSelection(){model.duplicate()}
+  @objc private func deleteSelection(){model.delete()}
+  @objc private func zoomIn(){viewport?.magnify(by:1.25)}
+  @objc private func zoomOut(){viewport?.magnify(by:0.8)}
+  @objc private func actualSize(){viewport?.resetZoom()}
+
+  override func mouseDown(with event: NSEvent) {
+    endTrackpadRotation()
+    window?.makeFirstResponder(self)
+    feedback.clear()
     let p = convert(event.locationInWindow, from: nil)
     handle = -1
     if let item = model.item, !item.locked, !item.isBackground {
@@ -454,15 +588,7 @@ final class EditorCanvasView: NSView {
       if hypot(knob.x-p.x,knob.y-p.y)<11 { handle = 8 }
     }
     if handle < 0 {
-      let selected =
-        model.document.items.last {
-          $0.visible && !$0.locked && !$0.isBackground
-            && $0.rect(bounds.size).contains(
-              Self.rotate(
-                p, CGPoint(x: $0.rect(bounds.size).midX, y: $0.rect(bounds.size).midY), -$0.rotation
-              ))
-        }?
-        .id
+      let selected=object(at:p)?.id
       if model.selected != selected { model.selected = selected }
     }
     guard let item = model.item, !item.locked, !item.isBackground else {
@@ -474,6 +600,7 @@ final class EditorCanvasView: NSView {
     initialRotation = item.rotation
     dragging = true
     model.beginGesture()
+    cursor(at:p).set()
     needsDisplay = true
   }
   override func mouseDragged(with event: NSEvent) {
@@ -484,13 +611,7 @@ final class EditorCanvasView: NSView {
     if handle == 8 {
       let from = atan2(Double(start.y-initial.midY),Double(start.x-initial.midX))
       let to = atan2(Double(p.y-initial.midY),Double(p.x-initial.midX))
-      var angle = (initialRotation + (to-from)*180/Double.pi).truncatingRemainder(dividingBy:360)
-      if angle > 180 {angle -= 360}
-      if angle < -180 {angle += 360}
-      let snapped = (angle/15).rounded()*15
-      if model.snap && !event.modifierFlags.contains(.option) && abs(angle-snapped)<=4 {angle=snapped}
-      model.update { $0.rotation = angle }
-      needsDisplay = true
+      setRotation(initialRotation+(to-from)*180/Double.pi,modifiers:event.modifierFlags)
       return
     }
     verticalGuide=nil;horizontalGuide=nil
@@ -551,6 +672,10 @@ final class EditorCanvasView: NSView {
       r.origin.x += old.x - new.x
       r.origin.y += old.y - new.y
     }
+    var targets=[EditorHaptics.Target]()
+    if let x=verticalGuide { targets.append(.vertical(Double(x))) }
+    if let y=horizontalGuide { targets.append(.horizontal(Double(y))) }
+    feedback.track(targets)
     model.update { $0.setRect(r, bounds.size) }
     needsDisplay = true
   }
@@ -571,6 +696,8 @@ final class EditorCanvasView: NSView {
   override func mouseUp(with event: NSEvent) {
     dragging=false
     model.endGesture()
+    feedback.clear()
+    cursorUpdate(with:event)
     verticalGuide=nil;horizontalGuide=nil
     needsDisplay=true
   }
@@ -579,8 +706,14 @@ final class EditorCanvasView: NSView {
       switch event.charactersIgnoringModifiers {
       case "z": model.history(!event.modifierFlags.contains(.shift))
       case "d": model.duplicate()
+      case "s": finishSession?(true)
+      case "+", "=": zoomIn()
+      case "-": zoomOut()
+      case "0": actualSize()
       default: super.keyDown(with: event)
       }
+    } else if event.keyCode == 53 {
+      finishSession?(false)
     } else if event.keyCode == 51 || event.keyCode == 117 {
       model.delete()
     } else {
@@ -615,6 +748,7 @@ struct EditorChrome: View {
   @ObservedObject var model: SceneEditorModel
   let finish: (Bool) -> Void
   var availableHeight: CGFloat? = nil
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var tutorialReadyToSave=false
   fileprivate let hitRegions=EditorHitRegions()
   var body: some View {
@@ -637,7 +771,7 @@ struct EditorChrome: View {
           ScrollViewReader{scroll in
             ScrollView{properties}
               .onChange(of:model.tutorialPropertiesRequest){_,_ in
-                DispatchQueue.main.async{withAnimation{scroll.scrollTo("orb-type",anchor:.top)}}
+                DispatchQueue.main.async{withAnimation(reduceMotion ? nil : .easeInOut(duration:0.22)){scroll.scrollTo("orb-type",anchor:.top)}}
               }
           }
         }.padding().frame(width: 290).frame(maxHeight: max(160, (availableHeight ?? model.size.height) - 120)).background(
@@ -656,9 +790,9 @@ struct EditorChrome: View {
           Button(L10n.text("Duplicar")) { model.duplicate() }.disabled(model.item == nil || model.item?.locked == true || model.item?.isBackground == true)
           Button(L10n.text("Eliminar objeto")) { model.delete() }.disabled(
             model.item == nil || model.item?.locked == true)
-          Button(L10n.text("Propiedades")) { model.inspector.toggle() }
-          Button(L10n.text("Cancelar")) { finish(false) }
-          Button(L10n.text("Guardar diseño")) { finish(true) }.buttonStyle(.borderedProminent)
+          Button(L10n.text("Propiedades")) { withAnimation(reduceMotion ? nil : .easeInOut(duration:0.18)){model.inspector.toggle()} }
+          Button(L10n.text("Cancelar")) { finish(false) }.keyboardShortcut(.cancelAction)
+          Button(L10n.text("Guardar diseño")) { finish(true) }.keyboardShortcut("s",modifiers:.command).buttonStyle(.borderedProminent)
         }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14)).editorInteractiveArea().padding()
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }.coordinateSpace(name:"editor-chrome")
@@ -707,7 +841,7 @@ struct EditorChrome: View {
         }
         Toggle(L10n.text("Mantener proporciones"), isOn: binding(item.keepAspect) { $0.keepAspect = $1 })
         Text(L10n.text("Ángulo (°)"))
-        Slider(value:binding(item.rotation){$0.rotation=$1},in: -180...180,step:1,onEditingChanged:gesture)
+        HapticSlider(value:binding(item.rotation){$0.rotation=$1},in: -180...180,step:1,onEditingChanged:gesture)
         Text(String(format:"%.0f°",item.rotation)).monospacedDigit()
         Grid(horizontalSpacing:4,verticalSpacing:4) {
           GridRow {
@@ -722,6 +856,8 @@ struct EditorChrome: View {
           }
           GridRow {
             Button(L10n.text("Centrar")) {
+            guard let item=model.item, item.x != (1-item.width)/2 || item.y != (1-item.height)/2 else{return}
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime:.now)
             model.change {
               $0.x = (1 - $0.width) / 2
               $0.y = (1 - $0.height) / 2
@@ -744,7 +880,7 @@ struct EditorChrome: View {
         }
         }
         Text(L10n.text("Opacidad"))
-        Slider(value: binding(item.opacity) { $0.opacity = $1 }, in: 0...1,onEditingChanged:gesture)
+        HapticSlider(value: binding(item.opacity) { $0.opacity = $1 }, in: 0...1,onEditingChanged:gesture)
         Text(L10n.text("Apariencia y comportamiento")).font(.headline)
         if item.kind == "text" {
           TextEditor(text: binding(item.text) { $0.text = $1 }).frame(height: 80)
@@ -766,7 +902,7 @@ struct EditorChrome: View {
         if item.kind == "lyrics" {
           Toggle(L10n.text("Ocultar si no se encuentra la letra"),isOn:binding(item.hideMissingLyrics){$0.hideMissingLyrics=$1})
           Text(L10n.text("Tamaño de texto (0 = automático)"))
-          Slider(value:binding(item.textSize){$0.textSize=$1},in:0...512,step:1,onEditingChanged:gesture)
+          HapticSlider(value:binding(item.textSize){$0.textSize=$1},in:0...512,step:1,onEditingChanged:gesture)
           ColorPropertyView(title:"Color del texto",color:binding(item.color){$0.color=$1},
             gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},gesture:gesture,inlineGradient:true)
         }
@@ -786,10 +922,10 @@ struct EditorChrome: View {
             Toggle(L10n.text("Pulso de brillo"),isOn:binding(item.mediaPulse){$0.mediaPulse=$1})
             if item.mediaPulse {
               Text(L10n.text("Intensidad"))
-              Slider(value:binding(item.mediaPulseIntensity){$0.mediaPulseIntensity=$1},in:0...100,onEditingChanged:gesture)
+              HapticSlider(value:binding(item.mediaPulseIntensity){$0.mediaPulseIntensity=$1},in:0...100,onEditingChanged:gesture)
             }
             Text(L10n.text("Oscurecimiento"))
-            Slider(value:binding(item.mediaDim){$0.mediaDim=$1},in:0...100,onEditingChanged:gesture)
+            HapticSlider(value:binding(item.mediaDim){$0.mediaDim=$1},in:0...100,onEditingChanged:gesture)
           } else if item.backgroundMode == "custom" {
             GradientEditorView(
               gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},
@@ -797,9 +933,9 @@ struct EditorChrome: View {
           }
           if ["cover","custom"].contains(item.backgroundMode) {
             Text(L10n.text("Brillo del gradiente"))
-            Slider(value:binding(item.coverBrightness){$0.coverBrightness=$1},in:0...100,onEditingChanged:gesture)
+            HapticSlider(value:binding(item.coverBrightness){$0.coverBrightness=$1},in:0...100,onEditingChanged:gesture)
             Text(L10n.text("Velocidad de animación"))
-            Slider(value:binding(item.gradientSpeed){$0.gradientSpeed=$1},in:0.1...3,step:0.1,onEditingChanged:gesture)
+            HapticSlider(value:binding(item.gradientSpeed){$0.gradientSpeed=$1},in:0.1...3,step:0.1,onEditingChanged:gesture)
           }
         }
         if item.kind == "orb" {
@@ -848,12 +984,12 @@ struct EditorChrome: View {
           ) { spec in style(spec) }
         }
         if item.kind=="text"{
-          Text(L10n.text("Tamaño de texto (0 = automático)"));Slider(value:binding(item.textSize){$0.textSize=$1},in:0...512,step:1,onEditingChanged:gesture)
+          Text(L10n.text("Tamaño de texto (0 = automático)"));HapticSlider(value:binding(item.textSize){$0.textSize=$1},in:0...512,step:1,onEditingChanged:gesture)
           Toggle(L10n.text("Negrita"),isOn:binding(item.textBold){$0.textBold=$1});Toggle(L10n.text("Cursiva"),isOn:binding(item.textItalic){$0.textItalic=$1})
           Picker(L10n.text("Alineación"),selection:binding(item.textAlign){$0.textAlign=$1}){Text(L10n.text("Izquierda")).tag("left");Text(L10n.text("Centro")).tag("center");Text(L10n.text("Derecha")).tag("right")}
           Picker(L10n.text("Animación de texto"),selection:binding(item.textAnimation){$0.textAnimation=$1}){Text(L10n.text("Sin animación")).tag("none");Text(L10n.text("Flotar")).tag("float");Text(L10n.text("Pulso")).tag("pulse");Text(L10n.text("Máquina de escribir")).tag("typewriter");Text(L10n.text("Desplazar")).tag("scroll")}
-          Text(L10n.text("Velocidad de animación"));Slider(value:binding(item.textSpeed){$0.textSpeed=$1},in:0.1...5,step:0.1,onEditingChanged:gesture)
-          Text(L10n.text("Distancia de animación"));Slider(value:binding(item.textDistance){$0.textDistance=$1},in:0...200,step:1,onEditingChanged:gesture)
+          Text(L10n.text("Velocidad de animación"));HapticSlider(value:binding(item.textSpeed){$0.textSpeed=$1},in:0.1...5,step:0.1,onEditingChanged:gesture)
+          Text(L10n.text("Distancia de animación"));HapticSlider(value:binding(item.textDistance){$0.textDistance=$1},in:0...200,step:1,onEditingChanged:gesture)
         }
       }
     } else {
@@ -878,7 +1014,7 @@ struct EditorChrome: View {
           }, set: { value in model.change { $0.style[spec.id] = .number(value ? 1 : 0) } }))
     case .slider(let lo, let hi, let step):
       Text(L10n.text(spec.title))
-      Slider(
+      HapticSlider(
         value: Binding(
           get: {
             if case .number(let n) = model.item?.style[spec.id] { return min(hi, max(lo, n)) }
@@ -925,23 +1061,32 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     let root = NSView(frame: CGRect(origin: .zero, size: screen.frame.size))
     root.wantsLayer = true
     root.layer?.backgroundColor = config.color("backgroundcolor").cgColor
+    let viewport=EditorViewport(frame:root.bounds)
+    viewport.autoresizingMask=[.width,.height]
+    root.addSubview(viewport)
+    let document=viewport.document
     if !model.draft.backgroundPath.isEmpty {
-      let media=BackgroundMedia(frame:root.bounds);media.load(model.draft.backgroundPath);root.addSubview(media);previewBackground=media
+      let media=BackgroundMedia(frame:root.bounds);media.autoresizingMask=[.width,.height];media.load(model.draft.backgroundPath);document.addSubview(media);previewBackground=media
       let dim = NSView(frame: root.bounds)
       dim.wantsLayer = true
+      dim.autoresizingMask=[.width,.height]
       dim.layer?.backgroundColor = NSColor.black.withAlphaComponent(config.n("dim") / 100).cgColor
-      root.addSubview(dim)
+      document.addSubview(dim)
     }
     contentView = root
     let preview = NSView(frame: root.bounds)
     preview.autoresizingMask = [.width, .height]
-    root.addSubview(preview)
+    document.addSubview(preview)
     let canvas = EditorCanvasView(model)
-    root.addSubview(canvas)
+    canvas.viewport=viewport
+    canvas.finishSession={[weak self] in self?.finish($0)}
+    canvas.autoresizingMask=[.width,.height]
+    document.addSubview(canvas)
     let frame = Self.editingControlsFrame(screen: screen.frame, safeTop: screen.safeAreaInsets.top)
     let chrome = EditorHostingView(
       rootView: EditorChrome(model: model, finish: { [weak self] save in self?.finish(save) }, availableHeight: frame.height))
     chrome.frame = frame
+    chrome.autoresizingMask=[.width,.height]
     root.addSubview(chrome)
     subscription = model.objectWillChange.sink { [weak canvas] _ in
       DispatchQueue.main.async { canvas?.needsDisplay = true }
@@ -986,20 +1131,26 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       let root=NSView(frame:CGRect(origin:.zero,size:screen.frame.size))
       root.wantsLayer=true
       root.layer?.backgroundColor=canvasModel.draft.color("backgroundcolor").cgColor
+      let viewport=EditorViewport(frame:root.bounds)
+      viewport.autoresizingMask=[.width,.height]
+      root.addSubview(viewport)
+      let document=viewport.document
       var background: BackgroundMedia?
       if !canvasModel.draft.backgroundPath.isEmpty {
         let view=BackgroundMedia(frame:root.bounds)
         view.autoresizingMask=[.width,.height]
         view.load(canvasModel.draft.backgroundPath)
-        root.addSubview(view)
+        document.addSubview(view)
         background=view
       }
       let scene=SceneRoot(frame:root.bounds,config:canvasModel.draft,audio:audio,media:media)
       scene.autoresizingMask=[.width,.height]
-      root.addSubview(scene)
+      document.addSubview(scene)
       let input=EditorCanvasView(canvasModel,size:screen.frame.size)
       input.autoresizingMask=[.width,.height]
-      root.addSubview(input)
+      input.viewport=viewport
+      input.finishSession={[weak self] in self?.finish($0)}
+      document.addSubview(input)
       let toolbar=NSHostingView(rootView:HStack{
         Button(L10n.text("↶ Deshacer")){[weak self] in self?.model.history(true)}
         Button(L10n.text("↷ Rehacer")){[weak self] in self?.model.history(false)}

@@ -172,7 +172,17 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   sliderWheelMonitor=NSEvent.addLocalMonitorForEvents(matching:.scrollWheel){event in
    guard let window=event.window,let content=window.contentView else{return event}
    var target:NSView?=content.hitTest(content.convert(event.locationInWindow,from:nil))
-   while let view=target {if view is NSSlider{return nil};target=view.superview}
+   while let view=target {
+    if view is NSSlider {
+     var ancestor=view.superview
+     while let parent=ancestor {
+      if let scroll=parent as? NSScrollView {scroll.scrollWheel(with:event);break}
+      ancestor=parent.superview
+     }
+     return nil
+    }
+    target=view.superview
+   }
    return event
   }
   audio.preferredMusicProvider = {[weak self] in self?.media.provider ?? ""}

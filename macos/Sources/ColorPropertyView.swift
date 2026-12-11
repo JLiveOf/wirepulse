@@ -59,14 +59,14 @@ struct GradientEditorView: View {
      Button("−"){var next=points;next.remove(at:index);selected=min(index,next.count-1);gradient.stops=next}.disabled(points.count<=2)
     }
     Text(L10n.text("Dirección del gradiente"))
-    Slider(value:$gradient.angle,in:0...360,step:1,onEditingChanged:gesture)
+    HapticSlider(value:$gradient.angle,in:0...360,step:1,onEditingChanged:gesture)
     if !alwaysGradient {
      Toggle(L10n.text("Animar gradiente"),isOn:Binding(get:{gradient.animated ?? false},set:{gradient.animated=$0}))
      Group {
       Toggle(L10n.text("Desplazamiento lineal"),isOn:Binding(get:{gradient.linearMotion ?? false},set:{gradient.linearMotion=$0}))
       Toggle(L10n.text("Invertir animación"),isOn:Binding(get:{gradient.reverse ?? false},set:{gradient.reverse=$0}))
       Text(L10n.text("Velocidad de animación"))
-      Slider(value:Binding(get:{gradient.speed ?? 1},set:{gradient.speed=$0}),in:0.1...3,step:0.1,onEditingChanged:gesture)
+      HapticSlider(value:Binding(get:{gradient.speed ?? 1},set:{gradient.speed=$0}),in:0.1...3,step:0.1,onEditingChanged:gesture)
      }.disabled(gradient.animated != true)
     }
     }.disabled(!gradient.enabled && !alwaysGradient)

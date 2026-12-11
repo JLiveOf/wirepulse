@@ -177,7 +177,7 @@ struct SettingsView:View {
  @ViewBuilder private func row(_ spec:ControlSpec)->some View{
   switch spec.kind{
   case .toggle:Toggle(L10n.text(spec.title),isOn:Binding(get:{config.on(spec.id)},set:{config.values[spec.id]=$0 ? 1:0}))
-  case let .slider(lo,hi,step):VStack(alignment:.leading){HStack{Text(L10n.text(spec.title));Spacer();Text(String(format:step<0.01 ? "%.3f":step<1 ? "%.2f":"%.0f",config.n(spec.id))).foregroundStyle(.secondary).monospacedDigit()};Slider(value:Binding(get:{config.n(spec.id)},set:{config.values[spec.id]=$0}),in:lo...hi,step:step)}
+  case let .slider(lo,hi,step):VStack(alignment:.leading){HStack{Text(L10n.text(spec.title));Spacer();Text(String(format:step<0.01 ? "%.3f":step<1 ? "%.2f":"%.0f",config.n(spec.id))).foregroundStyle(.secondary).monospacedDigit()};HapticSlider(value:Binding(get:{config.n(spec.id)},set:{config.values[spec.id]=$0}),in:lo...hi,step:step)}
   case .color:ColorPropertyView(title:spec.title,color:Binding(get:{config.colors[spec.id] ?? "#ffffff"},set:{config.colors[spec.id]=$0}),gradient:Binding(get:{config.gradient(spec.id)},set:{config.gradients[spec.id]=$0}),supportsOpacity:false)
   case .image:HStack{Text(L10n.text(spec.title));Spacer();Button(L10n.text("Elegir…")){config.chooseImage()};if !config.backgroundPath.isEmpty{Button(L10n.text("Quitar")){config.backgroundPath=""}}}
   }
