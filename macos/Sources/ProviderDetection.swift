@@ -19,6 +19,19 @@ struct BrowserAudioSource {
  }
 }
 enum ProviderDetection {
+ static let appleMusicBundleID = "com.apple.Music"
+ static let spotifyBundleID = "com.spotify.client"
+ private static let ciderBundleIDs = ["sh.cider.electron", "sh.cider", "com.cidercollective.cider"]
+ private static let nativePlayerBundleIDs = ciderBundleIDs + [appleMusicBundleID, spotifyBundleID]
+
+ static func hasAppleMusicOutput(in bundles: [String]) -> Bool {
+  bundles.contains { matchesBundle($0, appleMusicBundleID) }
+ }
+
+ private static func matchesBundle(_ bundle: String, _ prefix: String) -> Bool {
+  let bundle = bundle.lowercased(), prefix = prefix.lowercased()
+  return bundle == prefix || bundle.hasPrefix(prefix + ".")
+ }
  static func hasIncomingAirPlayAudio(in bundles: [String]) -> Bool {
   guard bundles.contains("com.apple.controlcenter") else { return false }
 
@@ -53,20 +66,19 @@ enum ProviderDetection {
   };return bundles
  }
  static func musicOutput(preferred:String)->[AudioObjectID]{
-  let players = ["sh.cider.electron","sh.cider","com.cidercollective.cider","com.apple.Music","com.spotify.client"]
+  let players = nativePlayerBundleIDs
   let browsers = ["com.apple.Safari","com.google.Chrome","com.microsoft.edgemac","com.brave.Browser",
                   "org.mozilla.firefox","company.thebrowser.Browser","com.apple.WebKit.WebContent"]
   let outputs = activeOutputs()
   let prefixes: [String]
   switch preferred {
-  case "Apple Music": prefixes = ["com.apple.Music"]
-  case "Spotify": prefixes = ["com.spotify.client"]
-  case "Cider": prefixes = Array(players.prefix(3))
+  case "Apple Music": prefixes = [appleMusicBundleID]
+  case "Spotify": prefixes = [spotifyBundleID]
+  case "Cider": prefixes = ciderBundleIDs
   default: prefixes = []
   }
   func matching(_ prefix:String)->[AudioObjectID] {
-   outputs.filter { $0.bundle.caseInsensitiveCompare(prefix) == .orderedSame
-    || $0.bundle.lowercased().hasPrefix(prefix.lowercased()+".") }.map(\.id).sorted()
+   outputs.filter { matchesBundle($0.bundle, prefix) }.map(\.id).sorted()
   }
   for prefix in prefixes + players + browsers {
    let matches = matching(prefix)
@@ -79,7 +91,7 @@ enum ProviderDetection {
   let front=NSWorkspace.shared.frontmostApplication?.bundleIdentifier
   let candidates=definitions.filter{d in bundles.contains{$0==d.1 || $0.hasPrefix(d.1+".")}}
   guard let match=candidates.first(where:{$0.1==front}) ?? candidates.first else{
-   let apps=NSWorkspace.shared.runningApplications.filter{app in guard app.activationPolicy == .regular,let id=app.bundleIdentifier else{return false};return bundles.contains{$0==id || $0.hasPrefix(id+".")}}
+   let apps=NSWorkspace.shared.runningApplications.filter{app in guard app.activationPolicy == .regular,let id=app.bundleIdentifier else{return false};return !nativePlayerBundleIDs.contains { matchesBundle(id, $0) } && bundles.contains { matchesBundle($0, id) }}
    guard let app=apps.first(where:{$0.bundleIdentifier==front}) ?? apps.first,let id=app.bundleIdentifier else{return nil}
    return BrowserAudioSource(name:app.localizedName ?? "Audio del sistema",bundleID:id,scriptable:false)
   }

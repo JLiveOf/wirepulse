@@ -35,30 +35,43 @@ final class NowPlaying:ObservableObject {
   let cider = source=="Cider" || source=="Automático" ? CiderReader.read(address:ciderURL,token:ciderToken):nil
   let ciderPlaying = cider?["playing"] as? Bool == true
   let outputs = source=="Automático" && !ciderPlaying ? ProviderDetection.activeOutputBundles() : []
+  let appleMusicOutput = ProviderDetection.hasAppleMusicOutput(in: outputs)
   let airPlay = ProviderDetection.hasIncomingAirPlayAudio(in:outputs)
   let browser=source=="Automático" && !ciderPlaying && !airPlay ? ProviderDetection.browser(from:outputs):nil
   let script="""
   JSON.stringify((function(){
    function read(fn,f){try{return fn();}catch(e){return f;}}
-   function player(kind){try{var a=Application(kind=='Spotify'?'Spotify':'Music');if(!a.running())return null;var t=a.currentTrack(),title=read(function(){return t.name();},'');if(!title)return null;return {provider:kind,kind:'player',title:title,artist:read(function(){return t.artist();},''),album:read(function(){return t.album();},''),id:read(function(){return kind=='Spotify'?t.id():t.persistentID();},''),duration:read(function(){return t.duration()/(kind=='Spotify'?1000:1);},0),position:read(function(){return a.playerPosition();},0),playing:read(function(){return a.playerState()=='playing';},false),art:kind=='Spotify'?read(function(){return t.artworkUrl();},''):''};}catch(e){return null;}}
+   function player(kind){try{var a=Application(kind=='Spotify'?'\(ProviderDetection.spotifyBundleID)':'\(ProviderDetection.appleMusicBundleID)');if(!a.running())return null;var t=a.currentTrack(),title=read(function(){return t.name();},'');if(!title)return null;return {provider:kind,kind:'player',title:title,artist:read(function(){return t.artist();},''),album:read(function(){return t.album();},''),id:read(function(){return kind=='Spotify'?t.id():t.persistentID();},''),duration:read(function(){return t.duration()/(kind=='Spotify'?1000:1);},0),position:read(function(){return a.playerPosition();},0),playing:read(function(){return a.playerState()=='playing';},false),art:kind=='Spotify'?read(function(){return t.artworkUrl();},''):''};}catch(e){return null;}}
    function browser(){\(browser?.script ?? "return null;")}
    if('\(source)'!='Automático')return player('\(source)')||{};
    var candidates=[player('Apple Music'),player('Spotify')].filter(function(p){return p!=null;}),playing=candidates.filter(function(p){return p.playing;});
    if(playing.length)return playing[0];var web=browser();if(web)return web;return candidates[0]||{};
   })())
   """
-   let (data,error)=source=="Cider" || ciderPlaying || browser?.scriptable==false ? (Optional<Data>.none,""):Self.run(arguments:["-l","JavaScript","-e",script]);var info=browser?.scriptable==false ? browser?.fallback : data.flatMap{try? JSONSerialization.jsonObject(with:$0) as? [String:Any]}
+   let useBrowserFallback = browser?.scriptable == false && !appleMusicOutput
+   let (data,error) = source == "Cider" || ciderPlaying || useBrowserFallback
+    ? (Optional<Data>.none, "") : Self.run(arguments: ["-l","JavaScript","-e",script])
+   var info = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String:Any] }
+   let hasPlayingMetadata = info?["kind"] as? String == "player" && info?["playing"] as? Bool == true
+   if appleMusicOutput && !hasPlayingMetadata {
+    if info?["provider"] as? String != "Apple Music" {
+     info = ["provider": "Apple Music", "kind": "player"]
+    }
+    info?["playing"] = true
+   } else if useBrowserFallback {
+    info = browser?.fallback
+   }
    if airPlay && (info?["kind"] as? String != "player" || info?["playing"] as? Bool != true) {
     info=["provider":"AirPlay","kind":"airplay","title":L10n.text("Audio de AirPlay"),"playing":true]
    }
    if let cider {
-    let otherNativePlaying=info?["kind"] as? String=="player" && info?["playing"] as? Bool==true
+    let otherNativePlaying = info?["kind"] as? String == "player" && info?["playing"] as? Bool == true
     if source=="Cider" || cider["playing"] as? Bool==true ||
-       (hadCider && !otherNativePlaying && !airPlay) || info?["title"] as? String==nil {info=cider}
+       (hadCider && !otherNativePlaying && !airPlay) || (!otherNativePlaying && !airPlay && info?["title"] as? String == nil) {info=cider}
    }
    let result=info
    DispatchQueue.main.async{guard let self=self else{return};self.busy=false;guard self.activeSource==source else{return}
-    guard let info=result,(error.isEmpty || ["Cider","AirPlay"].contains(result?["provider"] as? String ?? "")) else{self.note="Autoriza WirePulse en Privacidad y seguridad → Automatización para leer \(source).";return}
+    guard let info=result,(error.isEmpty || ["Cider","AirPlay"].contains(result?["provider"] as? String ?? "") || appleMusicOutput) else{self.note="Autoriza WirePulse en Privacidad y seguridad → Automatización para leer \(source).";return}
     if info["provider"] as? String=="Cider",info["title"]==nil,
        self.provider=="Cider",!self.title.isEmpty {
      self.position=(info["position"] as? Double).flatMap{$0.isFinite && $0>=0 ? $0 : nil} ?? self.elapsed()
