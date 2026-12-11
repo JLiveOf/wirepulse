@@ -12,6 +12,8 @@ cp "$project_dir/../desktop/Assets/en.json" "$app_dir/Contents/Resources/en.json
 cp "$project_dir/../desktop/Assets/supporters.json" "$project_dir"/../desktop/Assets/support-*.png "$app_dir/Contents/Resources/"
 if [[ -f "$project_dir/../desktop/Assets/update-root.pem" ]]; then
  cp "$project_dir/../desktop/Assets/update-root.pem" "$app_dir/Contents/Resources/update-root.pem"
+else
+ rm -f "$app_dir/Contents/Resources/update-root.pem"
 fi
 cp "$project_dir/../desktop/Assets/default-scene.json" "$app_dir/Contents/Resources/default-scene.json"
 cp "$project_dir"/../desktop/Assets/tutorial-mac-*.png "$project_dir"/../desktop/Assets/onboarding-*.png "$app_dir/Contents/Resources/"
