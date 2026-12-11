@@ -3,7 +3,7 @@
 import argparse, concurrent.futures, json, math, mmap, os, pathlib, socket, struct, sys, time, uuid
 import gi
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk, Gdk, GLib, Pango, GdkPixbuf
+from gi.repository import Gtk, Gdk, Gio, GLib, Pango, GdkPixbuf
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ICONS={'Estadísticas técnicas':'utilities-system-monitor-symbolic','Zona de peligro':'dialog-warning-symbolic','Audio':'audio-volume-high-symbolic','Fondo':'image-x-generic-symbolic','Fondo animado':'starred-symbolic','Orbe':'web-browser-symbolic','Espectro':'view-sort-ascending-symbolic','Tarjeta':'audio-x-generic-symbolic','Conexiones de terceros':'network-workgroup-symbolic','Reloj':'preferences-system-time-symbolic','Rendimiento':'preferences-system-symbolic','Inicio':'system-shutdown-symbolic'}
 GROUPS = ['Audio','Conexiones de terceros','Rendimiento','Estadísticas técnicas','Inicio','Zona de peligro']
@@ -855,7 +855,7 @@ class Companion:
   except Exception as e:self.error(str(e));return False
 
 def recovery(payload):
- import base64, webbrowser
+ import base64
  data=json.loads(base64.b64decode(payload))
  Gtk.init(None)
  dialog=Gtk.Dialog(title='WirePulse')
@@ -884,7 +884,17 @@ def recovery(payload):
  box.pack_start(details,False,False,0)
  box.pack_start(label(data['privacy']),False,False,0)
  report=Gtk.Button(label=data['report'])
- report.connect('clicked',lambda *_:webbrowser.open(data['url']))
+ def open_report(_):
+  def completed(_source,result):
+   try:
+    Gio.AppInfo.launch_default_for_uri_finish(result)
+   except GLib.Error as error:
+    message=Gtk.MessageDialog(transient_for=dialog,modal=True,message_type=Gtk.MessageType.ERROR,
+                              buttons=Gtk.ButtonsType.CLOSE,text=str(error))
+    message.run()
+    message.destroy()
+  Gio.AppInfo.launch_default_for_uri_async(data['url'],None,None,completed)
+ report.connect('clicked',open_report)
  box.pack_start(report,False,False,0)
  for key,result in (('close',12),('safe',11),('restart',10)):
   dialog.add_button(data[key],result)
