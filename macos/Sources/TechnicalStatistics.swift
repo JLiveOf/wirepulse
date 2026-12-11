@@ -13,7 +13,9 @@ struct MacTechnicalStatistics: View {
  @Environment(\.accessibilityReduceMotion) private var reduceMotion
  @State private var sample:Sample?
  @State private var expanded=false
- @State private var faceOffset=0.0,faceAngle=0.0,faceScale=1.0
+ @State private var faceOffset=0.0
+ @State private var faceAngle=0.0
+ @State private var faceScale=1.0
  private static let gpuName=MTLCreateSystemDefaultDevice()?.name
 
  private var health:(face:String,title:String,color:Color,reason:String,recommendation:String) {
