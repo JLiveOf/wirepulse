@@ -20,7 +20,8 @@ public sealed class SceneLayer:Panel,IDisposable {
  };
  public long VideoFrames=>nodes.Values.Sum(n=>n.VideoFrames);
  public string EngineStatus=>string.Join(" | ",nodes.Values.Where(n=>n.View!=null).Select(n=>n.View!.EngineStatus).Distinct());
- public SceneLayer(Settings settings,Spectrum spectrum,MediaService media){this.settings=settings;this.spectrum=spectrum;this.media=media;ClipToBounds=true;counter=new Counter(stats);Children.Add(counter);Refresh();}
+ readonly bool editorOverflow;
+ public SceneLayer(Settings settings,Spectrum spectrum,MediaService media,bool editorOverflow=false){this.editorOverflow=editorOverflow;this.settings=settings;this.spectrum=spectrum;this.media=media;ClipToBounds=!editorOverflow;counter=new Counter(stats);Children.Add(counter);Refresh();}
  public void Refresh(){var items=settings.Scene?.Items??[];var ids=items.Select(x=>x.Id).ToHashSet();foreach(var id in nodes.Keys.Where(x=>!ids.Contains(x)).ToArray()){Children.Remove(nodes[id]);nodes[id].Dispose();nodes.Remove(id);}int index=0;foreach(var item in items.OrderBy(x=>!x.IsBackground)){if(!nodes.TryGetValue(item.Id,out var node)){node=new SceneNode(item,settings,spectrum,media);nodes[item.Id]=node;}else node.Update(item);node.IsVisible=Shown(item,Bounds.Size);node.Opacity=item.Kind=="image"&&item.Opacity>0 ? 1 : item is { Kind: "orb", OrbMode: "image", Asset.Length: > 0 } && item.Opacity>0 ? 1 : item.Opacity;node.RenderTransformOrigin=RelativePoint.Center;var transform=new MatrixTransform(Matrix.CreateScale(!item.IsBackground&&item.FlipX?-1:1,!item.IsBackground&&item.FlipY?-1:1)*Matrix.CreateRotation(item.IsBackground?0:item.Rotation*Math.PI/180));if(node.RenderTransform?.Value!=transform.Value)node.RenderTransform=transform;if(!Children.Contains(node))Children.Insert(index,node);else if(Children.IndexOf(node)!=index)Children.Move(Children.IndexOf(node),index);index++;}RefreshPlayback(Bounds.Size);InvalidateArrange();}
  bool Shown(SceneItem item,Size size)=>item.Visible&&(!splash||item.IsBackground||
      !SceneGeometry.WorldBounds(item.Bounds(size),item.Rotation).Intersects(DesktopSplash.Area(size,splashMessage)));
@@ -34,7 +35,7 @@ public sealed class SceneLayer:Panel,IDisposable {
  void RefreshPlayback(Size size)
  {
   var visible=new List<SceneNode>();
-  var viewport=new Rect(size);
+  var viewport=editorOverflow ? new Rect(-size.Width,-size.Height,3*size.Width,3*size.Height) : new Rect(size);
   foreach(var item in settings.Scene?.Items??[]){
    if(!nodes.TryGetValue(item.Id,out var node))continue;
    bool visibleForPlayback=node.IsVisible&&item.Opacity>0&&

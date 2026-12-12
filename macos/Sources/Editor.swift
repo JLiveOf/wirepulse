@@ -1300,6 +1300,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       guard let self, let preview, self.isVisible else { return }
       let scene = SceneRoot(frame: preview.bounds, config: self.model.draft, audio: audio, media: media)
       scene.autoresizingMask = [.width, .height]
+      scene.layer?.masksToBounds=false
       self.previewScene = scene
       preview.addSubview(scene)
       self.editorViewport?.enterEditor()
@@ -1354,6 +1355,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       }
       let scene=SceneRoot(frame:root.bounds,config:canvasModel.draft,audio:audio,media:media)
       scene.autoresizingMask=[.width,.height]
+      scene.layer?.masksToBounds=false
       document.addSubview(scene)
       let input=EditorCanvasView(canvasModel,size:screen.frame.size)
       input.viewport=viewport

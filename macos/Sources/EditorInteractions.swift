@@ -27,6 +27,14 @@ final class EditorViewport: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local=convert(point,from:superview)
+        if bounds.contains(local), !document.frame.contains(local), let input, !input.isHidden {
+            return input
+        }
+        return super.hitTest(point)
+    }
+
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         guard newSize.width > 0, newSize.height > 0 else { return }

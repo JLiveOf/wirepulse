@@ -59,9 +59,9 @@ public sealed class WallpaperView : Panel, IDisposable
             return painter.Statistics;
         }
     }
-    public WallpaperView(Settings settings, Spectrum spectrum, MediaService media,bool transparent=false,bool cardFillsBounds=false)
+    public WallpaperView(Settings settings, Spectrum spectrum, MediaService media,bool transparent=false,bool cardFillsBounds=false,bool editorOverflow=false)
     {
-        this.transparent=transparent;this.cardFillsBounds=cardFillsBounds;this.settings = settings; this.spectrum = spectrum; this.media = media; options = VisualizerOptions.Read(settings); ClipToBounds = true;
+        this.transparent=transparent;this.cardFillsBounds=cardFillsBounds;this.settings = settings; this.spectrum = spectrum; this.media = media; options = VisualizerOptions.Read(settings); ClipToBounds = !editorOverflow;
         mediaBackdrop=new BackdropMedia(settings,!transparent&&settings.Scene==null);dimmer=new(c=>{if(settings.Scene==null&&settings.Text("backgroundimage").Length>0)c.FillRectangle(new SolidColorBrush(Color.FromArgb((byte)(255*settings.N("dim")/100),0,0,0)),new Rect(Bounds.Size));});backdrop = new(c => DrawBackground(c, Bounds.Width, Bounds.Height)); animation = new(c => c.Custom(new VisualizationOperation(painter, VisibleOptions(), AnimationAudio(), settings.Paused, new Rect(Bounds.Size)))); card = new(c => { if (settings.On("card") && (!settings.On("hideidle") || media.Current.Title.Length > 0)) Card(c, Bounds.Width, Bounds.Height); });
         presentation=new Layer(c=>{if(Presenter is{} output)c.Custom(new LayeredFrameOperation(output,new Rect(Bounds.Size)));});clock=new Layer(DrawClock);Children.Add(backdrop);if(!transparent){Children.Add(mediaBackdrop);Children.Add(dimmer);} Children.Add(animation);
 #if WINDOWS
@@ -117,7 +117,7 @@ public sealed class WallpaperView : Panel, IDisposable
         animation.IsVisible=card.IsVisible=clock.IsVisible=!active;
         if(active){
             if(sceneLayer==null){
-                sceneLayer=new SceneLayer(sceneSettings,spectrum,media);
+                sceneLayer=new SceneLayer(sceneSettings,spectrum,media,!ClipToBounds);
                 Children.Insert(Children.IndexOf((Control?)splash??presentation),sceneLayer);
                 sceneLayer.Suspend(suspended);
             }else sceneLayer.Refresh();
