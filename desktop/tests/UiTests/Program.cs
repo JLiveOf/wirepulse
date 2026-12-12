@@ -116,13 +116,20 @@ Console.WriteLine("PASS desktop splash preserves background, peripheral and hidd
 
 static void WaitForEditorClose(Window editor)
 {
-    var timeout = System.Diagnostics.Stopwatch.StartNew();
-    while (editor.IsVisible && timeout.Elapsed < TimeSpan.FromSeconds(5))
-    {
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        Thread.Sleep(10);
-    }
+    if (!editor.IsVisible)
+        return;
 
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    void Closed(object? sender, EventArgs args) => timeout.Cancel();
+    editor.Closed += Closed;
+    try
+    {
+        Avalonia.Threading.Dispatcher.UIThread.MainLoop(timeout.Token);
+    }
+    finally
+    {
+        editor.Closed -= Closed;
+    }
     if (editor.IsVisible)
         throw new TimeoutException("The editor did not close after its desktop transition.");
 }
