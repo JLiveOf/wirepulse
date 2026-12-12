@@ -902,7 +902,7 @@ struct EditorChrome: View {
         }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14)).editorInteractiveArea().padding()
       }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }.coordinateSpace(name:"editor-chrome")
-      .onPreferenceChange(EditorHitAreas.self){hitRegions.areas=$0}
+      .onPreferenceChange(EditorHitAreas.self){hitRegions.areas=$0.filter{$0.minX.isFinite && $0.minY.isFinite && $0.width.isFinite && $0.height.isFinite}}
       .onChange(of:model.tutorialHasOrb){_,hasOrb in if !hasOrb{tutorialReadyToSave=false}}
   }
   private var tutorialCard:some View {
