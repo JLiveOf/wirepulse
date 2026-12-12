@@ -1,20 +1,10 @@
 {
-  "version": "5.3.1",
+  "version": "5.3.2",
   "features": [
     {
       "icon": "display",
-      "title": "Nuevo encuadre del editor",
-      "description": "El escritorio se abre al 68 % y deja espacio para el panel de objetos y la barra de edición."
-    },
-    {
-      "icon": "sparkle",
-      "title": "Giro de la tarjeta en Sidecar",
-      "description": "La tarjeta multimedia conserva su centro y su ángulo al girarla y moverla en macOS."
-    },
-    {
-      "icon": "sparkle",
-      "title": "Controles de giro simplificados",
-      "description": "Gira los objetos con el tirador del recuadro o con los gestos disponibles en tu sistema."
+      "title": "Editor de Windows sin marcos blancos",
+      "description": "Se quitaron los marcos blancos del panel de objetos y de la barra inferior del editor."
     }
   ]
 }

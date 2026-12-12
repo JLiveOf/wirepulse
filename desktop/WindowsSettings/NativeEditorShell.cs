@@ -29,11 +29,20 @@ sealed partial class NativeEditorShell {
  [DllImport("user32.dll")]static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
  [DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr hwnd);
  [DllImport("user32.dll")]static extern bool ReleaseCapture();
+ [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,in uint value,int size);
  [DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr hwnd,uint message,IntPtr w,IntPtr l);
+ static void HideWindowBorder(Window window)
+ {
+  if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
+  const int borderColorAttribute = 34; // DWMWA_BORDER_COLOR
+  const uint noBorder = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+  DwmSetWindowAttribute(WindowNative.GetWindowHandle(window), borderColorAttribute, noBorder, sizeof(uint));
+ }
+
  public NativeEditorShell(string[] args){
   this.args=args;int index=Array.IndexOf(args,"--pipe");pipe=index>=0&&index+1<args.Length?args[index+1]:throw new ArgumentException("Falta la conexión con WirePulse");
   panel.Title=L10n.Text("WirePulse · Objetos");toolbar.Title=L10n.Text("WirePulse · Herramientas del editor");
-  foreach(var window in new[]{panel,toolbar}){window.AppWindow.IsShownInSwitchers=false;if(window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter){presenter.IsResizable=false;presenter.IsMaximizable=false;presenter.IsMinimizable=false;presenter.IsAlwaysOnTop=true;presenter.SetBorderAndTitleBar(false,false);}window.AppWindow.Closing+=async(_,e)=>{if(closing)return;e.Cancel=true;await Cancel();};}
+  foreach(var window in new[]{panel,toolbar}){window.AppWindow.IsShownInSwitchers=false;if(window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter){presenter.IsResizable=false;presenter.IsMaximizable=false;presenter.IsMinimizable=false;presenter.IsAlwaysOnTop=true;presenter.SetBorderAndTitleBar(false,false);}HideWindowBorder(window);window.AppWindow.Closing+=async(_,e)=>{if(closing)return;e.Cancel=true;await Cancel();};}
   panelRoot.Background=Brush("#242424");panelRoot.Padding=new Thickness(16);panelRoot.RowSpacing=12;panelRoot.RequestedTheme=ElementTheme.Dark;
   panelRoot.RowDefinitions.Add(new(){Height=GridLength.Auto});panelRoot.RowDefinitions.Add(new(){Height=GridLength.Auto});panelRoot.RowDefinitions.Add(new(){Height=GridLength.Auto});panelRoot.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
   var header=new StackPanel{Spacing=6};var title=new TextBlock{Text=L10n.Text("Objetos"),FontSize=22,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold};header.Children.Add(title);header.Children.Add(Label("Arrastra para ordenar · arriba queda delante",true));

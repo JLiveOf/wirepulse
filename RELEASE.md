@@ -1,12 +1,6 @@
-# WirePulse 5.3.1 Kaito
+# WirePulse 5.3.2 Kaito
 
-- Show dashed outlines for desktop objects in the editor, including items whose content is temporarily hidden. The outlines appear during editing only.
-- Open the editor at 68% zoom with space for the Objects panel and the editing toolbar.
-- Keep the macOS music card centered and aligned with its selection box while rotating or moving it on a Sidecar display.
-- Remove the object angle slider on all platforms. The selection handle remains available for rotation.
-- Match the macOS editor transition to the display cadence and respect Reduce Motion.
-
-On macOS, drag an empty area of the editor with a pointer to pan. Finger-only panning on the iPad touchscreen in Sidecar has limited verification.
+This patch removes the white window borders around the Objects panel and bottom toolbar in the Windows desktop editor. Object outlines and selection handles remain available. Linux and macOS packages are included with the same stable version number.
 
 ## Downloads
 

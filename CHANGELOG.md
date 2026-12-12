@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.3.2 · Kaito
+
+- Remove the white window borders from the Windows Objects panel and editor toolbar.
+
 ## 5.3.1 · Kaito
 
 - Open the desktop editor at 68% zoom and leave room for the inspector and toolbar.
