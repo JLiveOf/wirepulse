@@ -115,8 +115,14 @@ public sealed class SceneDocument {
 }
 public readonly record struct SnapResult(Rect Rect,double? Vertical,double? Horizontal);
 public static class SceneGeometry {
- public static SnapResult Move(Rect original,Vector delta,Size viewport,IEnumerable<Rect> others,bool snap){var rect=original.Translate(delta);double? vx=null,hy=null;
+ public static SnapResult Move(Rect original,Vector delta,Size viewport,IEnumerable<Rect> others,bool snap,Rect? movementArea=null){var rect=original.Translate(delta);double? vx=null,hy=null;
   if(snap){var xs=new List<double>{0,viewport.Width/2,viewport.Width};var ys=new List<double>{0,viewport.Height/2,viewport.Height};foreach(var box in others){xs.AddRange([box.Left,box.Center.X,box.Right]);ys.AddRange([box.Top,box.Center.Y,box.Bottom]);}var sx=Nearest([rect.Left,rect.Center.X,rect.Right],xs);var sy=Nearest([rect.Top,rect.Center.Y,rect.Bottom],ys);rect=rect.Translate(new Vector(sx.Offset,sy.Offset));vx=sx.Guide;hy=sy.Guide;}
+  if(movementArea is {} area){
+   double keepX=Math.Min(12,Math.Min(rect.Width,area.Width)/2),keepY=Math.Min(12,Math.Min(rect.Height,area.Height)/2);
+   var boundedX=Math.Clamp(rect.X,area.Left+keepX-rect.Width,area.Right-keepX);
+   var boundedY=Math.Clamp(rect.Y,area.Top+keepY-rect.Height,area.Bottom-keepY);
+   return new(new Rect(boundedX,boundedY,rect.Width,rect.Height),boundedX==rect.X?vx:null,boundedY==rect.Y?hy:null);
+  }
   double x=Math.Clamp(rect.X,Math.Min(0,24-rect.Width),Math.Max(0,viewport.Width-24)),y=Math.Clamp(rect.Y,Math.Min(0,24-rect.Height),Math.Max(0,viewport.Height-24));return new(new Rect(x,y,rect.Width,rect.Height),vx,hy);
  }
  static (double Offset,double? Guide) Nearest(double[] edges,List<double> targets){double best=8,offset=0;double? guide=null;foreach(double target in targets)foreach(double edge in edges){double distance=Math.Abs(target-edge);if(distance<best){best=distance;offset=target-edge;guide=target;}}return(offset,guide);}

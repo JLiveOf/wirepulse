@@ -33,6 +33,15 @@ public sealed class EditorCanvas:Control {
   if(e.Key==Key.Escape&&exclusiveId!=null){exclusiveId=null;InvalidateVisual();e.Handled=true;return;}
   base.OnKeyDown(e);
  }public bool Snapping{get;set;}=true;public event Action? Changed;public event Action? SelectionChanged;public event Action? DragStarted;public event Action? DragEnded;
+ Matrix viewTransform=Matrix.Identity;
+ Rect VisibleDesktop=>new(-viewTransform.M31/viewTransform.M11,-viewTransform.M32/viewTransform.M22,
+   Bounds.Width/viewTransform.M11,Bounds.Height/viewTransform.M22);
+ Point DesktopPoint(PointerEventArgs e)
+ {
+  var p=e.GetPosition(this);
+  return new Point((p.X-viewTransform.M31)/viewTransform.M11,(p.Y-viewTransform.M32)/viewTransform.M22);
+ }
+ internal void SetViewport(Matrix transform){viewTransform=transform;InvalidateVisual();}
  const int MoveHandle=-1, RotateHandle=-2;
  double initialRotation, startAngle;
  Point start;Rect initial;int handle=MoveHandle;bool dragging;double? vertical,horizontal;
@@ -51,7 +60,7 @@ public sealed class EditorCanvas:Control {
   return (top,SceneGeometry.Rotate(new Point(rect.Center.X,rect.Y-23),rect.Center,rotation));
  }
  SceneItem? Selected=>document().Items.FirstOrDefault(x=>x.Id==SelectedId);
- protected override void OnPointerPressed(PointerPressedEventArgs e){if(!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)return;Focus();Point point=e.GetPosition(this);
+ protected override void OnPointerPressed(PointerPressedEventArgs e){if(!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)return;Focus();Point point=DesktopPoint(e);
   var hit=document().Items.LastOrDefault(x=>x.Visible&&!x.Locked&&!x.IsBackground&&SceneGeometry.Contains(x.Bounds(Bounds.Size),x.Rotation,point));
   if(e.ClickCount==2&&hit!=null){
    bool leave=exclusiveId==hit.Id;
@@ -64,19 +73,29 @@ public sealed class EditorCanvas:Control {
   else{var handles=SceneGeometry.Handles(rect);for(int i=0;i<handles.Length;i++)if(Distance(SceneGeometry.Rotate(handles[i],rect.Center,selected.Rotation),point)<11){handle=i;break;}}
  }
   if(handle==MoveHandle){if(Exclusive&&hit?.Id!=exclusiveId){e.Handled=true;return;}selected=hit;SelectedId=selected?.Id;SelectionChanged?.Invoke();}if(selected==null||selected.Locked||selected.IsBackground){InvalidateVisual();return;}start=point;initial=selected.Bounds(Bounds.Size);initialRotation=selected.Rotation;startAngle=Angle(initial.Center,point);dragging=true;DragStarted?.Invoke();e.Pointer.Capture(this);e.Handled=true;InvalidateVisual();}
- protected override void OnPointerMoved(PointerEventArgs e){var point=e.GetPosition(this);if(dragging&&Selected is{} item){var delta=point-start;if(handle==RotateHandle){
+ protected override void OnPointerMoved(PointerEventArgs e){var point=DesktopPoint(e);if(dragging&&Selected is{} item){var delta=point-start;if(handle==RotateHandle){
    if(Distance(initial.Center,point)>1){
     var angle=Math.IEEERemainder(initialRotation+Angle(initial.Center,point)-startAngle,360);
     var nearest=Math.Round(angle/15)*15;
     item.Rotation=Snapping&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt)&&Math.Abs(nearest-angle)<=4?nearest:angle;
    }
    vertical=horizontal=null;
-  }else if(handle>=0){item.SetBounds(SceneGeometry.ResizeRotated(initial,delta,handle,item.KeepAspect&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt),item.Rotation),Bounds.Size);vertical=horizontal=null;}else{var others=document().Items.Where(x=>x.Id!=item.Id&&x.Visible).Select(x=>x.Bounds(Bounds.Size));var snap=SceneGeometry.Move(initial,delta,Bounds.Size,others,Snapping&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt));item.SetBounds(snap.Rect,Bounds.Size);vertical=snap.Vertical;horizontal=snap.Horizontal;}Changed?.Invoke();InvalidateVisual();e.Handled=true;return;}
+  }else if(handle>=0){item.SetBounds(SceneGeometry.ResizeRotated(initial,delta,handle,item.KeepAspect&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt),item.Rotation),Bounds.Size);vertical=horizontal=null;}else{var others=document().Items.Where(x=>x.Id!=item.Id&&x.Visible).Select(x=>x.Bounds(Bounds.Size));var snap=SceneGeometry.Move(initial,delta,Bounds.Size,others,Snapping&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt),VisibleDesktop);item.SetBounds(snap.Rect,Bounds.Size);vertical=snap.Vertical;horizontal=snap.Horizontal;}Changed?.Invoke();InvalidateVisual();e.Handled=true;return;}
   if(Selected is{Visible:true,Locked:false,IsBackground:false} rotate&&Distance(RotationGrip(rotate.Bounds(Bounds.Size),rotate.Rotation).Handle,point)<10){Cursor=new Cursor(StandardCursorType.Cross);return;}
   bool resize=Selected is{Visible:true,Locked:false,IsBackground:false} chosen&&SceneGeometry.Handles(chosen.Bounds(Bounds.Size)).Any(p=>Distance(SceneGeometry.Rotate(p,chosen.Bounds(Bounds.Size).Center,chosen.Rotation),point)<11);Cursor=new Cursor(resize?StandardCursorType.SizeAll:document().Items.Any(x=>x.Visible&&!x.Locked&&SceneGeometry.Contains(x.Bounds(Bounds.Size),x.Rotation,point))?StandardCursorType.Hand:StandardCursorType.Arrow);}
  protected override void OnPointerReleased(PointerReleasedEventArgs e){if(!dragging)return;dragging=false;e.Pointer.Capture(null);vertical=horizontal=null;DragEnded?.Invoke();InvalidateVisual();}
  protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e){if(dragging){dragging=false;vertical=horizontal=null;DragEnded?.Invoke();InvalidateVisual();}}
- public override void Render(DrawingContext c){c.FillRectangle(Brushes.Transparent,new Rect(Bounds.Size));if(vertical.HasValue)c.DrawLine(new Pen(Brushes.DeepSkyBlue,1),new Point(vertical.Value,0),new Point(vertical.Value,Bounds.Height));if(horizontal.HasValue)c.DrawLine(new Pen(Brushes.DeepSkyBlue,1),new Point(0,horizontal.Value),new Point(Bounds.Width,horizontal.Value));if(Selected is not{} item||!item.Visible)return;Rect rect=item.Bounds(Bounds.Size);var accent=item.Locked||Exclusive?Brushes.Orange:Brushes.DeepSkyBlue;var pen=new Pen(accent,2);var corners=new[]{rect.TopLeft,rect.TopRight,rect.BottomRight,rect.BottomLeft}.Select(p=>SceneGeometry.Rotate(p,rect.Center,item.Rotation)).ToArray();for(int i=0;i<4;i++)c.DrawLine(pen,corners[i],corners[(i+1)%4]);if(!item.Locked&&!item.IsBackground){
+ public override void Render(DrawingContext c){c.FillRectangle(Brushes.Transparent,new Rect(Bounds.Size));using var transform=c.PushTransform(viewTransform);
+  var desktop=new Rect(Bounds.Size);
+  var outsidePen=new Pen(Brushes.Gray,1,dashStyle:DashStyle.Dash);
+  foreach(var outside in document().Items.Where(x=>x.Visible&&!x.IsBackground&&x.Id!=SelectedId)){
+   var r=outside.Bounds(Bounds.Size);
+   var footprint=SceneGeometry.WorldBounds(r,outside.Rotation);
+   if(desktop.Contains(footprint)||!footprint.Intersects(VisibleDesktop))continue;
+   var vertices=new[]{r.TopLeft,r.TopRight,r.BottomRight,r.BottomLeft}.Select(p=>SceneGeometry.Rotate(p,r.Center,outside.Rotation)).ToArray();
+   for(int i=0;i<4;i++)c.DrawLine(outsidePen,vertices[i],vertices[(i+1)%4]);
+  }
+if(vertical.HasValue)c.DrawLine(new Pen(Brushes.DeepSkyBlue,1),new Point(vertical.Value,0),new Point(vertical.Value,Bounds.Height));if(horizontal.HasValue)c.DrawLine(new Pen(Brushes.DeepSkyBlue,1),new Point(0,horizontal.Value),new Point(Bounds.Width,horizontal.Value));if(Selected is not{} item||!item.Visible)return;Rect rect=item.Bounds(Bounds.Size);var accent=item.Locked||Exclusive?Brushes.Orange:Brushes.DeepSkyBlue;var pen=new Pen(accent,2);var corners=new[]{rect.TopLeft,rect.TopRight,rect.BottomRight,rect.BottomLeft}.Select(p=>SceneGeometry.Rotate(p,rect.Center,item.Rotation)).ToArray();for(int i=0;i<4;i++)c.DrawLine(pen,corners[i],corners[(i+1)%4]);if(!item.Locked&&!item.IsBackground){
   foreach(var p in SceneGeometry.Handles(rect).Select(p=>SceneGeometry.Rotate(p,rect.Center,item.Rotation)))c.DrawRectangle(Brushes.White,pen,new Rect(p.X-4,p.Y-4,8,8),2,2);
   var (anchor,grip)=RotationGrip(rect,item.Rotation);
   c.DrawLine(pen,anchor,grip);

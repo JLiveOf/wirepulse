@@ -374,6 +374,15 @@ final class EditorCanvasView: NSView {
   override var isFlipped: Bool { true }
   override var acceptsFirstResponder: Bool { true }
   let model: SceneEditorModel
+  private(set) var desktopSize: CGSize
+  private var desktopBounds: CGRect {CGRect(origin:.zero,size:desktopSize)}
+
+  func updateViewport(desktop size:CGSize,visible:CGRect) {
+    desktopSize=size
+    frame=visible
+    bounds=CGRect(x:visible.minX,y:size.height-visible.maxY,width:visible.width,height:visible.height)
+    needsDisplay=true
+  }
   var start = CGPoint.zero, initial = CGRect.zero, handle = -1, dragging = false
   private var initialRotation = 0.0
   private enum TrackpadIntent: String { case zoom, rotation, move }
@@ -394,16 +403,16 @@ final class EditorCanvasView: NSView {
   private func resizeExclusive(by factor:CGFloat)->Bool {
     guard let item=exclusiveItem else{return false}
     guard factor.isFinite,factor>0 else{return true}
-    let rect=item.rect(bounds.size)
+    let rect=item.rect(desktopSize)
     guard rect.width>0,rect.height>0 else{return true}
     let minimum=min(1,16/min(rect.width,rect.height))
-    let maximum=max(1,min(2*bounds.width/rect.width,2*bounds.height/rect.height))
+    let maximum=max(1,min(2*desktopSize.width/rect.width,2*desktopSize.height/rect.height))
     let scale=min(maximum,max(minimum,factor))
     guard abs(scale-1)>0.0001 else{return true}
     let width=rect.width*scale,height=rect.height*scale
     let resized=CGRect(x:rect.midX-width/2,y:rect.midY-height/2,width:width,height:height)
-    if pinchResizing { model.update(refreshInspector:false){$0.setRect(resized,bounds.size)} }
-    else { model.change{$0.setRect(resized,bounds.size)} }
+    if pinchResizing { model.update(refreshInspector:false){$0.setRect(resized,desktopSize)} }
+    else { model.change{$0.setRect(resized,desktopSize)} }
     needsDisplay=true
     return true
   }
@@ -418,6 +427,7 @@ final class EditorCanvasView: NSView {
   private var verticalGuide:CGFloat?, horizontalGuide:CGFloat?
   init(_ model: SceneEditorModel, size: CGSize? = nil) {
     self.model = model
+    desktopSize=size ?? model.size
     super.init(frame: CGRect(origin: .zero, size: size ?? model.size))
   }
   required init?(coder: NSCoder) { fatalError() }
@@ -446,8 +456,17 @@ final class EditorCanvasView: NSView {
       }
       guides.stroke()
     }
+    NSColor.secondaryLabelColor.withAlphaComponent(0.65).setStroke()
+    for object in model.document.items where object.id != model.selected && object.visible && !object.isBackground {
+      let rect=object.rect(desktopSize)
+      if !desktopBounds.contains(rect) && rect.intersects(dirtyRect) {
+        let outline=outlinePath(rect,object.rotation)
+        outline.setLineDash([4,3],count:2,phase:0)
+        outline.stroke()
+      }
+    }
     guard let item = model.item, item.visible else { return }
-    let r = item.rect(bounds.size)
+    let r = item.rect(desktopSize)
     let color = item.locked || exclusiveItem != nil ? NSColor.systemOrange : NSColor.systemCyan
     color.setStroke()
     let outline = outlinePath(r, model.item?.rotation ?? 0)
@@ -491,7 +510,7 @@ final class EditorCanvasView: NSView {
 
   private func object(at point: CGPoint, includingLocked: Bool = false) -> SceneItem? {
     model.document.items.last {
-      let rect = $0.rect(bounds.size)
+      let rect = $0.rect(desktopSize)
       return $0.visible && (includingLocked || !$0.locked) && !$0.isBackground &&
         rect.contains(Self.rotate(point,CGPoint(x:rect.midX,y:rect.midY),-$0.rotation))
     }
@@ -500,7 +519,7 @@ final class EditorCanvasView: NSView {
   private func cursor(at point: CGPoint) -> NSCursor {
     if dragging { return handle == -1 ? .closedHand : .crosshair }
     if let item = model.item, item.visible, !item.locked, !item.isBackground {
-      let rect = item.rect(bounds.size)
+      let rect = item.rect(desktopSize)
       let center = CGPoint(x:rect.midX,y:rect.midY)
       let knob = rotationHandle(rect,item.rotation)
       if hypot(knob.x-point.x,knob.y-point.y)<11 { return .crosshair }
@@ -601,7 +620,7 @@ final class EditorCanvasView: NSView {
           let item=exclusiveItem else{return}
     if let current=trackpadMove,current.id != item.id {finishTrackpadGesture();return}
     guard dx != 0 || dy != 0 else{return}
-    let size=bounds.size
+    let size=desktopSize
     guard size.width>0,size.height>0 else{return}
     if trackpadMove == nil {
       let rect=item.rect(size)
@@ -627,7 +646,7 @@ final class EditorCanvasView: NSView {
     feedback.clear()
     needsDisplay=true
     if cancel,model.item?.id==move.id {
-      model.update(refreshInspector:false){$0.setRect(move.initial,bounds.size)}
+      model.update(refreshInspector:false){$0.setRect(move.initial,desktopSize)}
       needsDisplay=true
     }
     model.endGesture()
@@ -732,14 +751,14 @@ final class EditorCanvasView: NSView {
     handle = -1
     if let item = model.item, !item.locked, !item.isBackground {
       handle =
-        Self.handles(item.rect(bounds.size)).map {
+        Self.handles(item.rect(desktopSize)).map {
           Self.rotate(
-            $0, CGPoint(x: item.rect(bounds.size).midX, y: item.rect(bounds.size).midY),
+            $0, CGPoint(x: item.rect(desktopSize).midX, y: item.rect(desktopSize).midY),
             item.rotation)
         }.firstIndex { hypot($0.x - p.x, $0.y - p.y) < 11 } ?? -1
     }
     if let item = model.item, !item.locked, !item.isBackground {
-      let knob = rotationHandle(item.rect(bounds.size),item.rotation)
+      let knob = rotationHandle(item.rect(desktopSize),item.rotation)
       if hypot(knob.x-p.x,knob.y-p.y)<11 { handle = 8 }
     }
     if handle < 0 {
@@ -752,7 +771,7 @@ final class EditorCanvasView: NSView {
       return
     }
     start = p
-    initial = item.rect(bounds.size)
+    initial = item.rect(desktopSize)
     initialRotation = item.rotation
     dragging = true
     model.beginGesture()
@@ -810,12 +829,14 @@ final class EditorCanvasView: NSView {
       r.origin.y += old.y - new.y
     }
     updateGuideFeedback()
-    model.update { $0.setRect(r, bounds.size) }
+    model.update { $0.setRect(r, desktopSize) }
     needsDisplay = true
   }
   private func clampedMove(_ rect:CGRect)->CGRect {
-    CGRect(x:max(min(0,24-rect.width),min(bounds.width-24,rect.minX)),
-           y:max(min(0,24-rect.height),min(bounds.height-24,rect.minY)),
+    let keepX=min(12,rect.width/2,bounds.width/2)
+    let keepY=min(12,rect.height/2,bounds.height/2)
+    return CGRect(x:max(bounds.minX+keepX-rect.width,min(bounds.maxX-keepX,rect.minX)),
+           y:max(bounds.minY+keepY-rect.height,min(bounds.maxY-keepY,rect.minY)),
            width:rect.width,height:rect.height)
   }
 
@@ -824,9 +845,9 @@ final class EditorCanvasView: NSView {
     horizontalGuide=nil
     var adjusted=rect
     if model.snap && !modifiers.contains(.option) {
-      let others=model.document.items.filter{$0.id != item.id && $0.visible}.map{$0.rect(bounds.size)}
-      let xs=[CGFloat(0),bounds.midX,bounds.maxX]+others.flatMap{[$0.minX,$0.midX,$0.maxX]}
-      let ys=[CGFloat(0),bounds.midY,bounds.maxY]+others.flatMap{[$0.minY,$0.midY,$0.maxY]}
+      let others=model.document.items.filter{$0.id != item.id && $0.visible}.map{$0.rect(desktopSize)}
+      let xs=[CGFloat(0),desktopBounds.midX,desktopBounds.maxX]+others.flatMap{[$0.minX,$0.midX,$0.maxX]}
+      let ys=[CGFloat(0),desktopBounds.midY,desktopBounds.maxY]+others.flatMap{[$0.minY,$0.midY,$0.maxY]}
       let x=nearestGuide([rect.minX,rect.midX,rect.maxX],xs)
       let y=nearestGuide([rect.minY,rect.midY,rect.maxY],ys)
       adjusted=rect.offsetBy(dx:x.offset,dy:y.offset)
@@ -1261,8 +1282,8 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     canvas.viewport=viewport
     viewport.input=canvas
     canvas.finishSession={[weak self] in self?.finish($0)}
-    canvas.autoresizingMask=[.width,.height]
     document.addSubview(canvas)
+    viewport.layoutEditorInput()
     let frame = Self.editingControlsFrame(screen: screen.frame, safeTop: screen.safeAreaInsets.top)
     let chrome = EditorHostingView(
       rootView: EditorChrome(model: model, finish: { [weak self] save in self?.finish(save) }, availableHeight: frame.height))
@@ -1335,11 +1356,11 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       scene.autoresizingMask=[.width,.height]
       document.addSubview(scene)
       let input=EditorCanvasView(canvasModel,size:screen.frame.size)
-      input.autoresizingMask=[.width,.height]
       input.viewport=viewport
       viewport.input=input
       input.finishSession={[weak self] in self?.finish($0)}
       document.addSubview(input)
+      viewport.layoutEditorInput()
       let toolbar=NSHostingView(rootView:HStack{
         Button(L10n.text("↶ Deshacer")){[weak self] in self?.model.history(true)}
         Button(L10n.text("↷ Rehacer")){[weak self] in self?.model.history(false)}

@@ -28,7 +28,7 @@ enum EditorDisplayTest {
         guard let mirror = NSApp.windows.first(where: { $0 !== editor && $0.isVisible && $0.screen.map(displayKey) == target }),
               let viewport = mirror.contentView?.subviews.compactMap({$0 as? EditorViewport}).first,
               let canvas = viewport.document.subviews.compactMap({$0 as? EditorCanvasView}).first,
-              mirror.frame == secondary.frame, canvas.bounds.size == secondary.frame.size else {
+              mirror.frame == secondary.frame, canvas.desktopSize == secondary.frame.size else {
             throw failure("The secondary canvas did not occupy the target display.")
         }
 

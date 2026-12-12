@@ -11,6 +11,9 @@ final class EditorViewport: NSView {
     var viewportChanged: (() -> Void)?
     weak var input: EditorCanvasView?
     var documentPointsPerViewPoint: CGFloat {1 / zoom}
+    func layoutEditorInput() {
+        input?.updateViewport(desktop:document.frame.size,visible:bounds)
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -47,6 +50,7 @@ final class EditorViewport: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         bounds = next
+        layoutEditorInput()
         CATransaction.commit()
         viewportChanged?()
     }

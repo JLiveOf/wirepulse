@@ -29,8 +29,8 @@ sealed class EditorViewport : Grid
         document.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Relative);
         document.RenderTransform = transform;
         document.Children.Add(preview);
-        document.Children.Add(input);
         Children.Add(document);
+        Children.Add(input);
         SizeChanged += (_, _) => UpdateTransform();
         DetachedFromVisualTree += (_, _) => StopTransition();
         AddHandler(PointerWheelChangedEvent, Zoom, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -148,6 +148,7 @@ sealed class EditorViewport : Grid
         offset = new Vector(Math.Clamp(offset.X, Math.Min(0,width), Math.Max(0,width)),
                             Math.Clamp(offset.Y, Math.Min(0,height), Math.Max(0,height)));
         transform.Matrix = new Matrix(zoom, 0, 0, zoom, offset.X, offset.Y);
+        canvas.SetViewport(transform.Matrix);
     }
 
     sealed class Mesh : Control
