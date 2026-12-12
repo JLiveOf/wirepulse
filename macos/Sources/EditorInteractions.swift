@@ -7,6 +7,7 @@ final class EditorViewport: NSView {
     let document = NSView()
     private var zoom: CGFloat = 0.9
     var viewportChanged: (() -> Void)?
+    weak var input: EditorCanvasView?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -54,11 +55,14 @@ final class EditorViewport: NSView {
     }
 
     override func magnify(with event: NSEvent) {
+        if let input {input.magnify(with:event);return}
         guard event.magnification != 0, !event.phase.contains(.cancelled) else { return }
         magnify(by: 1 + event.magnification, at: event.locationInWindow)
     }
 
-    override func scrollWheel(with event: NSEvent) { scroll(with: event) }
+    override func scrollWheel(with event: NSEvent) {
+        if let input {input.scrollWheel(with:event)} else {scroll(with:event)}
+    }
 
     func resetZoom() {
         zoom = 1

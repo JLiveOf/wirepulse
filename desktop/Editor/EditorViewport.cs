@@ -11,11 +11,13 @@ sealed class EditorViewport : Grid
 {
     readonly Grid document = new();
     readonly MatrixTransform transform = new();
+    readonly EditorCanvas canvas;
     double zoom = 0.9;
     Vector offset;
 
-    public EditorViewport(Control preview, Control input, Func<bool> fadeMesh)
+    public EditorViewport(Control preview, EditorCanvas input, Func<bool> fadeMesh)
     {
+        canvas = input;
         ClipToBounds = true;
         Background = Brushes.Transparent;
         Children.Add(new Mesh(() => (fadeMesh(), new Rect(offset.X, offset.Y, Bounds.Width * zoom, Bounds.Height * zoom))));
@@ -31,8 +33,10 @@ sealed class EditorViewport : Grid
     void Zoom(object? sender, PointerWheelEventArgs e)
     {
         if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.Delta.Y == 0) return;
+        double factor = Math.Pow(1.15, e.Delta.Y);
+        if (canvas.ResizeExclusive(factor)) { e.Handled = true; return; }
         var point = e.GetPosition(this);
-        var next = Math.Clamp(zoom * Math.Pow(1.15, e.Delta.Y), 0.5, 4);
+        var next = Math.Clamp(zoom * factor, 0.5, 4);
         offset = new Vector(point.X - (point.X - offset.X) * next / zoom,
                             point.Y - (point.Y - offset.Y) * next / zoom);
         zoom = next;

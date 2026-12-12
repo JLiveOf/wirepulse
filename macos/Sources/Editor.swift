@@ -372,6 +372,34 @@ final class EditorCanvasView: NSView {
   private var initialRotation = 0.0
   private var trackpadRotation: (id: String, start: Double, angle: Double)?
   private var feedback = EditorHaptics()
+  private var exclusiveID:String?
+  private var pinchResizing=false
+  private var exclusiveItem:SceneItem? {
+    guard let item=model.item,item.id==exclusiveID,item.visible,!item.locked,!item.isBackground else{return nil}
+    return item
+  }
+  private func resizeExclusive(by factor:CGFloat)->Bool {
+    guard let item=exclusiveItem else{return false}
+    guard factor.isFinite,factor>0 else{return true}
+    let rect=item.rect(bounds.size)
+    guard rect.width>0,rect.height>0 else{return true}
+    let minimum=min(1,16/min(rect.width,rect.height))
+    let maximum=max(1,min(2*bounds.width/rect.width,2*bounds.height/rect.height))
+    let scale=min(maximum,max(minimum,factor))
+    guard abs(scale-1)>0.0001 else{return true}
+    let width=rect.width*scale,height=rect.height*scale
+    let resized=CGRect(x:rect.midX-width/2,y:rect.midY-height/2,width:width,height:height)
+    if pinchResizing { model.update(refreshInspector:false){$0.setRect(resized,bounds.size)} }
+    else { model.change{$0.setRect(resized,bounds.size)} }
+    needsDisplay=true
+    return true
+  }
+  private func endPinchResize() {
+    guard pinchResizing else{return}
+    pinchResizing=false
+    model.endGesture()
+    DispatchQueue.main.async{[weak model] in model?.objectWillChange.send()}
+  }
   weak var viewport: EditorViewport?
   var finishSession: ((Bool) -> Void)?
   private var verticalGuide:CGFloat?, horizontalGuide:CGFloat?
@@ -407,13 +435,14 @@ final class EditorCanvasView: NSView {
     }
     guard let item = model.item, item.visible else { return }
     let r = item.rect(bounds.size)
-    (item.locked ? NSColor.systemOrange : NSColor.systemCyan).setStroke()
+    let color = item.locked || exclusiveItem != nil ? NSColor.systemOrange : NSColor.systemCyan
+    color.setStroke()
     let outline = outlinePath(r, model.item?.rotation ?? 0)
     outline.lineWidth = 2
     outline.stroke()
     if !item.locked && !item.isBackground {
       let knob = rotationHandle(r,item.rotation)
-      NSColor.systemCyan.setFill()
+      color.setFill()
       NSBezierPath(ovalIn:CGRect(x:knob.x-5,y:knob.y-5,width:10,height:10)).fill()
       for p in Self.handles(r).map({ Self.rotate($0, CGPoint(x: r.midX, y: r.midY), item.rotation) }
       ) {
@@ -480,12 +509,25 @@ final class EditorCanvasView: NSView {
   override func mouseMoved(with event: NSEvent) { cursorUpdate(with:event) }
 
   override func magnify(with event: NSEvent) {
-    guard !dragging, event.magnification != 0, !event.phase.contains(.cancelled) else { return }
+    guard !dragging else { return }
+    defer { if !event.phase.intersection([.ended,.cancelled]).isEmpty { endPinchResize() } }
+    guard event.magnification != 0, !event.phase.contains(.cancelled) else { return }
+    if exclusiveItem != nil {
+      if !pinchResizing {model.beginGesture();pinchResizing=true}
+      _=resizeExclusive(by:1 + event.magnification)
+      return
+    }
     viewport?.magnify(by:1 + event.magnification,at:event.locationInWindow)
   }
 
   override func scrollWheel(with event: NSEvent) {
     guard !dragging else { return }
+    if event.modifierFlags.contains(.control),exclusiveItem != nil {
+      guard event.momentumPhase.isEmpty,event.scrollingDeltaY != 0 else{return}
+      let sensitivity:CGFloat=event.hasPreciseScrollingDeltas ? 0.012 : 0.12
+      _=resizeExclusive(by:exp(event.scrollingDeltaY*sensitivity))
+      return
+    }
     viewport?.scroll(with:event)
   }
 
@@ -503,7 +545,7 @@ final class EditorCanvasView: NSView {
   }
 
   override func rotate(with event: NSEvent) {
-    guard !dragging else { return }
+    guard !dragging,!pinchResizing else { return }
     if event.phase.contains(.cancelled) {
       endTrackpadRotation(cancel:true)
       return
@@ -537,6 +579,7 @@ final class EditorCanvasView: NSView {
 
   override func endGesture(with event: NSEvent) {
     endTrackpadRotation()
+    endPinchResize()
     super.endGesture(with:event)
   }
 
@@ -572,9 +615,17 @@ final class EditorCanvasView: NSView {
 
   override func mouseDown(with event: NSEvent) {
     endTrackpadRotation()
+    endPinchResize()
     window?.makeFirstResponder(self)
     feedback.clear()
     let p = convert(event.locationInWindow, from: nil)
+    if event.clickCount==2,let hit=object(at:p) {
+      let leave=exclusiveID==hit.id
+      model.selected=hit.id
+      exclusiveID=leave ? nil : hit.id
+      needsDisplay=true
+      return
+    }
     handle = -1
     if let item = model.item, !item.locked, !item.isBackground {
       handle =
@@ -590,7 +641,8 @@ final class EditorCanvasView: NSView {
     }
     if handle < 0 {
       let selected=object(at:p)?.id
-      if model.selected != selected { model.selected = selected }
+      if exclusiveItem != nil && selected != exclusiveID {return}
+      if model.selected != selected { model.selected = selected;exclusiveID=nil }
     }
     guard let item = model.item, !item.locked, !item.isBackground else {
       needsDisplay = true
@@ -714,7 +766,8 @@ final class EditorCanvasView: NSView {
       default: super.keyDown(with: event)
       }
     } else if event.keyCode == 53 {
-      finishSession?(false)
+      if exclusiveID != nil {exclusiveID=nil;endPinchResize()}
+      else {finishSession?(false)}
     } else if event.keyCode == 51 || event.keyCode == 117 {
       model.delete()
     } else {
@@ -1085,6 +1138,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     document.addSubview(preview)
     let canvas = EditorCanvasView(model)
     canvas.viewport=viewport
+    viewport.input=canvas
     canvas.finishSession={[weak self] in self?.finish($0)}
     canvas.autoresizingMask=[.width,.height]
     document.addSubview(canvas)
@@ -1158,6 +1212,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       let input=EditorCanvasView(canvasModel,size:screen.frame.size)
       input.autoresizingMask=[.width,.height]
       input.viewport=viewport
+      viewport.input=input
       input.finishSession={[weak self] in self?.finish($0)}
       document.addSubview(input)
       let toolbar=NSHostingView(rootView:HStack{
