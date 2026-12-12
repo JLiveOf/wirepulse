@@ -12,8 +12,11 @@ sealed class EditorViewport : Grid
     readonly Grid document = new();
     readonly MatrixTransform transform = new();
     readonly EditorCanvas canvas;
+    readonly Mesh mesh;
     double zoom = 1;
+#if !WINDOWS
     DispatcherTimer? transition;
+#endif
     TaskCompletionSource? transitionCompletion;
     bool returningToDesktop;
     Vector offset;
@@ -25,7 +28,8 @@ sealed class EditorViewport : Grid
         canvas = input;
         ClipToBounds = true;
         Background = Brushes.Transparent;
-        Children.Add(new Mesh(() => (fadeMesh(), new Rect(offset.X, offset.Y, Bounds.Width * zoom, Bounds.Height * zoom))));
+        mesh = new Mesh(() => (fadeMesh(), new Rect(offset.X, offset.Y, Bounds.Width * zoom, Bounds.Height * zoom)));
+        Children.Add(mesh);
         document.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Relative);
         document.RenderTransform = transform;
         document.Children.Add(preview);
@@ -115,32 +119,66 @@ sealed class EditorViewport : Grid
             return Task.CompletedTask;
         }
 #endif
-        if (Math.Abs(zoom - target) < 0.0001)
+        if (Math.Abs(zoom - target) < 0.0001 && offset == TransitionOffset(target, reserveInspector))
             return Task.CompletedTask;
 
+#if !WINDOWS
         var start = Stopwatch.GetTimestamp();
+#endif
         var fromZoom = zoom;
         var fromOffset = offset;
         transitionCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var completion = transitionCompletion.Task;
+#if WINDOWS
+        var root = TopLevel.GetTopLevel(this);
+        TimeSpan? firstFrame = null;
+        void Frame(TimeSpan now)
+        {
+            if (transitionCompletion?.Task != completion) return;
+            firstFrame ??= now;
+            var progress = root == null ? 1 : Math.Clamp((now - firstFrame.Value).TotalSeconds / 0.28, 0, 1);
+#else
         transition = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000d / 60) };
         transition.Tick += (_, _) =>
         {
             var progress = Math.Min(1, Stopwatch.GetElapsedTime(start).TotalSeconds / 0.28);
+#endif
             var eased = progress * progress * (3 - 2 * progress);
             zoom = fromZoom + (target - fromZoom) * eased;
+#if WINDOWS
+            // Match AppKit's bottom-left bounds origin, then project back to
+            // Avalonia's top-left screen coordinates at the current scale.
+            var height = Bounds.Height;
+            var destination = TransitionOffset(target, reserveInspector);
+            var originX = -fromOffset.X / fromZoom;
+            var originY = (fromOffset.Y - height * (1 - fromZoom)) / fromZoom;
+            var endX = -destination.X / target;
+            var endY = (destination.Y - height * (1 - target)) / target;
+            offset = new Vector(-zoom * (originX * (1 - eased) + endX * eased),
+                height * (1 - zoom) + zoom * (originY * (1 - eased) + endY * eased));
+#else
             offset = fromOffset * (1 - eased) + TransitionOffset(target, reserveInspector) * eased;
+#endif
             UpdateTransform();
             if (progress >= 1) StopTransition();
+#if WINDOWS
+            else root?.RequestAnimationFrame(Frame);
+        }
+        if (root == null) Frame(default);
+        else root.RequestAnimationFrame(Frame);
+#else
         };
         transition.Start();
+#endif
         return completion;
     }
 
     void StopTransition()
     {
+#if !WINDOWS
         transition?.Stop();
         transition = null;
+#endif
         transitionCompletion?.TrySetResult();
         transitionCompletion = null;
     }
@@ -153,6 +191,10 @@ sealed class EditorViewport : Grid
                             Math.Clamp(offset.Y, Math.Min(0,height), Math.Max(0,height)));
         transform.Matrix = new Matrix(zoom, 0, 0, zoom, offset.X, offset.Y);
         canvas.SetViewport(transform.Matrix);
+#if WINDOWS
+        // Track the desktop edge and mesh phase on every zoom/pan frame.
+        mesh.InvalidateVisual();
+#endif
     }
 
     sealed class Mesh : Control
@@ -189,6 +231,20 @@ sealed class EditorViewport : Grid
         {
             context.FillRectangle(Background, new Rect(Bounds.Size));
             var phase = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency * (Pitch / 4) % Pitch;
+#if WINDOWS
+            // Each diagonal is x + y = 2 * phase + n * Pitch.
+            var w = Bounds.Width;
+            var h = Bounds.Height;
+            for (double y = phase; y <= h + Pitch; y += Pitch)
+                context.DrawLine(Line, new Point(0, y), new Point(w, y));
+            for (double x = phase; x <= w + Pitch; x += Pitch)
+                context.DrawLine(Line, new Point(x, 0), new Point(x, h));
+            for (double sum = phase * 2 - Pitch; sum <= w + h + Pitch; sum += Pitch)
+            {
+                double left = Math.Max(0, sum - h) - 1, right = Math.Min(sum, w) + 1;
+                if (right > left) context.DrawLine(Line, new Point(left, sum-left), new Point(right, sum-right));
+            }
+#else
             for (double y = phase - 2 * Pitch; y <= Bounds.Height + Pitch; y += Pitch)
             {
                 context.DrawLine(Line, new Point(0, y), new Point(Bounds.Width, y));
@@ -199,6 +255,7 @@ sealed class EditorViewport : Grid
                     context.DrawLine(Line, from, new Point(x + Pitch, y - Pitch));
                 }
             }
+#endif
             var (fade, desktop) = getDesktop();
             if (!fade || desktop.Width <= 0 || desktop.Height <= 0) return;
             const double band = 36;

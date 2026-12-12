@@ -1,6 +1,6 @@
-# WirePulse 5.3.2 Kaito
+# WirePulse 5.3.3 Kaito
 
-This patch removes the white window borders around the Objects panel and bottom toolbar in the Windows desktop editor. Object outlines and selection handles remain available. Linux and macOS packages are included with the same stable version number.
+The Windows editor now follows the curved zoom path used on macOS, with a centered toolbar and borderless panels. On macOS, the editor uses Core Animation for transitions and reuses lyric layouts. Silent spectra avoid repeated empty frames while continuing to monitor audio. Linux is included for version consistency.
 
 ## Downloads
 

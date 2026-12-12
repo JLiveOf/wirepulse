@@ -20,6 +20,7 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
  private var vertices=[WireVertex](),angle:Float=0,last=ProcessInfo.processInfo.systemUptime
  private var buffers=[MTLBuffer?](repeating:nil,count:3),bufferIndex=0
  private let inFlight=DispatchSemaphore(value:3)
+ private var clearedSize: CGSize?
  var frameCount:UInt64=0
  private var sampleTime=ProcessInfo.processInfo.systemUptime,sampleFrames:UInt64=0,lastFrame=0.0,lastFps=0.0
  var fps:Double{ProcessInfo.processInfo.systemUptime-lastFrame>1.5 ? 0:lastFps}
@@ -52,15 +53,19 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   let scale=(view.window?.backingScaleFactor ?? 2)*config.n("quality"),size=CGSize(width:view.bounds.width*scale,height:view.bounds.height*scale)
   if view.drawableSize != size{view.drawableSize=size}
   guard inFlight.wait(timeout:.now()) == .success else{return}
-  guard let descriptor=view.currentRenderPassDescriptor,let drawable=view.currentDrawable else{inFlight.signal();return}
   let now=ProcessInfo.processInfo.systemUptime;let dt=min(0.1,max(0,now-last));last=now
   let started=ProcessInfo.processInfo.systemUptime
   build(width:Float(view.bounds.width),height:Float(view.bounds.height),time:Float(now),dt:Float(dt))
   let elapsed=(ProcessInfo.processInfo.systemUptime-started)*1000;drawMs=drawMs*0.95+elapsed*0.05
   if now-adaptTime>1{adaptTime=now;let budget=1000/Double(max(1,desired));if drawMs>budget*0.65{detail=max(0.5,detail-0.05)}else if drawMs<budget*0.25{detail=min(1,detail+0.025)}}
+  // Present one clear frame after decay, then retain it until new geometry arrives.
+  // Analysis and peak decay still run every display tick, including the first beat.
+  let empty = transparent && vertices.isEmpty
+  if empty && clearedSize == size { inFlight.signal(); return }
+  guard let descriptor=view.currentRenderPassDescriptor,let drawable=view.currentDrawable else{inFlight.signal();return}
   let bg=config.color("backgroundcolor").rgba
   descriptor.colorAttachments[0].clearColor = !transparent && config.backgroundPath.isEmpty ? MTLClearColor(red:Double(bg.x),green:Double(bg.y),blue:Double(bg.z),alpha:1):MTLClearColorMake(0,0,0,0)
-  guard let command=encode(descriptor,reserved:true) else{return};command.present(drawable);command.commit();frameCount+=1;lastFrame=now;if now-sampleTime>=1{lastFps=Double(frameCount-sampleFrames)/(now-sampleTime);sampleTime=now;sampleFrames=frameCount}
+  guard let command=encode(descriptor,reserved:true) else{return};command.present(drawable);command.commit();clearedSize = empty ? size : nil;frameCount+=1;lastFrame=now;if now-sampleTime>=1{lastFps=Double(frameCount-sampleFrames)/(now-sampleTime);sampleTime=now;sampleFrames=frameCount}
  }
  private func encode(_ descriptor:MTLRenderPassDescriptor,reserved:Bool=false)->MTLCommandBuffer?{
   if !reserved && inFlight.wait(timeout:.now()) != .success{return nil};guard let command=commandQueue.makeCommandBuffer(),let encoder=command.makeRenderCommandEncoder(descriptor:descriptor) else{inFlight.signal();return nil}
@@ -92,16 +97,19 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   let radius=min(1.25,min(width,height)/2)
   guard radius>0 else {return}
   let center=SIMD2(x+width/2,y+height/2)
-  let corners=[SIMD2(x+width-radius,y+height-radius),SIMD2(x+radius,y+height-radius),
-               SIMD2(x+radius,y+radius),SIMD2(x+width-radius,y+radius)]
-  var points=[SIMD2<Float>]()
-  for (index,corner) in corners.enumerated() {
-   for step in 0...3 {
-    let angle=(Float(index)+Float(step)/3)*Float.pi/2
-    points.append(corner+SIMD2(cos(angle),sin(angle))*radius)
-   }
+  let right = x+width-radius, bottom = y+height-radius
+  var first = SIMD2<Float>.zero, previous = first
+  for (i,unit) in Self.cornerArc.enumerated() {
+   let corner = SIMD2(i < 4 || i >= 12 ? right : x+radius, i < 8 ? bottom : y+radius)
+   let point = corner + unit*radius
+   if i == 0 { first = point } else { triangle(center,previous,point,color) }
+   previous = point
   }
-  for index in points.indices {triangle(center,points[index],points[(index+1)%points.count],color)}
+  triangle(center,previous,first,color)
+ }
+ private static let cornerArc: [SIMD2<Float>] = (0..<16).map { i in
+  let angle = (Float(i/4)+Float(i%4)/3)*Float.pi/2
+  return SIMD2(cos(angle),sin(angle))
  }
  func rect(_ x:Float,_ y:Float,_ w:Float,_ h:Float,_ color:SIMD4<Float>){guard w>0,h>0 else{return};let a=SIMD2(x,y),b=SIMD2(x+w,y),c=SIMD2(x,y+h),d=SIMD2(x+w,y+h);triangle(a,b,c,color);triangle(c,b,d,color)}
  func line(_ a:SIMD2<Float>,_ b:SIMD2<Float>,_ thickness:Float,_ color:SIMD4<Float>){
@@ -114,26 +122,38 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   let snapshot = analyzer.snapshot()
   let bands = snapshot.levels(channel:config.visualAudioChannel)
   let decay=pow(Float(config.n("smoothing")),dt*60)
-  for i in 0..<64{let input=snapshot.age<0.3 && !config.paused ? bands[i]:0;let v=min(1,max(0,input-Float(config.n("gate")))*Float(config.n("sensitivity"))*((snapshot.ranges.indices.contains(i) && snapshot.ranges[i].upperBound>20 && snapshot.ranges[i].lowerBound<160) ? Float(config.n("bass")):1));smooth[i]=v+(smooth[i]-v)*decay;if smooth[i]<0.0001{smooth[i]=0}}
-  useGradient("backgroundcolor");if !transparent && config.backgroundPath.isEmpty && config.gradient("backgroundcolor").enabled{var color=config.color("backgroundcolor").rgba;color.w=1;rect(0,0,width,height,color)};useGradient("")
+  // Snapshot published controls once per frame, outside the band and geometry loops.
+  let live = snapshot.age < 0.3 && !config.paused
+  let gate = Float(config.n("gate")), sensitivity = Float(config.n("sensitivity")), bass = Float(config.n("bass"))
+  for i in 0..<64 {
+   let input: Float = live ? bands[i] : 0
+   let low = snapshot.ranges.indices.contains(i) && snapshot.ranges[i].upperBound > 20 && snapshot.ranges[i].lowerBound < 160
+   let v = min(1,max(0,input-gate)*sensitivity*(low ? bass:1))
+   smooth[i] = v+(smooth[i]-v)*decay
+   if smooth[i]<0.0001 { smooth[i]=0 }
+  }
+  if !transparent && config.backgroundPath.isEmpty && config.gradient("backgroundcolor").enabled{useGradient("backgroundcolor");var color=config.color("backgroundcolor").rgba;color.w=1;rect(0,0,width,height,color)};useGradient("")
   if !config.backgroundPath.isEmpty{rect(0,0,width,height,SIMD4(0,0,0,Float(config.n("dim")/100)))}
   let ciderBpm=media?.tempoBpm ?? 0
   let beat=config.paused ? 0 : snapshot.onsetPulse()
-  useGradient("bgcolor")
-  drawSpace(time:time,dt:dt,beat:beat,bpm:ciderBpm>0 ? ciderBpm : snapshot.bpm)
-  useGradient("wirecolor")
+  if config.on("bgshow") {
+   useGradient("bgcolor")
+   drawSpace(time:time,dt:dt,beat:beat,bpm:ciderBpm>0 ? ciderBpm : snapshot.bpm)
+  }
   if !config.paused{angle += dt*Float(config.n("rotation"))}
   if config.on("sphere"){
+   useGradient("wirecolor")
    let wanted=Int(config.n("density")),n=config.renderProfile=="Ligero" ? min(24,wanted):config.renderProfile=="Automático" ? max(min(12,wanted),Int(Double(wanted)*detail)):wanted;if n != density{makeMesh(n)}
    let bassLevel=snapshot.orbBassLevel(smooth)
    let radius=height*Float(config.n("radius")/100)*(1+bassLevel*Float(config.n("pulse"))),cx=width*Float(config.n("sphereX")/100),cy=height*Float(config.n("sphereY")/100),full=config.on("fullmesh"),deformation=Float(config.n("deformation"))
    let ca=cos(angle),sa=sin(angle),ct=cos(Float(0.23)),st=sin(Float(0.23))
-   visibility.prepare(bands:smooth,angle:angle,radius:radius,center:SIMD2(cx,cy),deformation:deformation,full:full,width:width,height:height,margin:Float(config.n("glow")+config.n("linewidth")+2),enabled:config.on("orboptimized") && !testDisablePatchCulling)
+   let optimized = config.on("orboptimized")
+   visibility.prepare(bands:smooth,angle:angle,radius:radius,center:SIMD2(cx,cy),deformation:deformation,full:full,width:width,height:height,margin:Float(config.n("glow")+config.n("linewidth")+2),enabled:optimized && !testDisablePatchCulling)
    for i in mesh.indices where visibility.vertex(i){let p=mesh[i];let e=smooth[p.bin],ripple=sin(p.phase+time*1.7)*e,d:Float=1+deformation*(e*(full ? 0.22:0.045)+ripple*(full ? 0.16:0.025));let x=(p.x*ca-p.z*sa)*d,y=p.y*d,z=(p.x*sa+p.z*ca)*d;projected[i]=SIMD3(cx+x*radius,cy+(y*ct-z*st)*radius,z*ct+y*st)}
    let base=config.color("wirecolor").rgba,opacity=Float(config.n("opacity")),thickness=Float(config.n("linewidth")),glow=config.renderProfile=="Ligero" ? 0:Float(config.n("glow")) * (config.renderProfile=="Automático" ? Float(detail*detail):1)
-   for pass in (config.on("orboptimized") ? 1:0)...1{
+   for pass in (optimized ? 1:0)...1{
     var c=base;c.w=(activeGradient != nil ? 1:base.w)*opacity*(pass==1 ? 0.85:0.24)
-    for (index,edge) in edges.enumerated(){if !visibility.edge(index){continue};let (a,b)=edge;var p=projected[a],q=projected[b];if config.on("orboptimized") && !OrbVisibility.clipFront(&p,&q){continue};let z=(p.z+q.z)*0.5;if !full && abs(z)>0.25{continue};if (z>0) != (pass==1){continue};let aa=SIMD2(p.x,p.y),bb=SIMD2(q.x,q.y)
+    for (index,edge) in edges.enumerated(){if !visibility.edge(index){continue};let (a,b)=edge;var p=projected[a],q=projected[b];if optimized && !OrbVisibility.clipFront(&p,&q){continue};let z=(p.z+q.z)*0.5;if !full && abs(z)>0.25{continue};if (z>0) != (pass==1){continue};let aa=SIMD2(p.x,p.y),bb=SIMD2(q.x,q.y)
      if glow>0{var halo=c;halo.w *= 0.06;line(aa,bb,thickness+glow,halo);halo.w *= 1.5;line(aa,bb,thickness+glow*0.4,halo)}
      line(aa,bb,thickness,c)
     }
@@ -143,24 +163,27 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   useGradient("")
   if config.on("spectrum"){
    let firstSpectrumVertex = vertices.count
+   let segmented = config.on("segmented")
+   let minimalColor = config.minimalSpectrumColor.map { NSColor(hex:$0).rgba }
+   let flipX = config.spectrumFlipX, flipY = config.spectrumFlipY
    let x=width*Float(config.n("spectrumX")/100),y=height*Float(config.n("spectrumY")/100),h=height*Float(config.n("spectrumHeight")/100),maximum=width*Float(config.n("spectrumWidth")/100),row=h/64,step=max(4,width/240),barHeight=max(1,row*0.68)
    for i in 0..<64{let length=smooth[63-i]*maximum;peaks[i]=max(length,peaks[i]-dt*maximum*0.25)
-    if let hex = config.minimalSpectrumColor {
-     if length > 0 {rect(x,y+Float(i)*row,length,barHeight,NSColor(hex:hex).rgba)}
+    if let minimalColor {
+     if length > 0 {rect(x,y+Float(i)*row,length,barHeight,minimalColor)}
      continue
     }
     if length>0{var offset:Float=0;while offset<length{let f=offset/max(1,length);let color:SIMD4<Float>;if f<0.4{let t=f/0.4;color=SIMD4(0.34+0.38*t,1-0.14*t,0,1)}else if f<0.75{let t=(f-0.4)/0.35;color=SIMD4(0.72+0.28*t,0.86-0.47*t,0,1)}else{let t=(f-0.75)/0.25;color=SIMD4(1,0.39*(1-t),0.16*t,1)}
-     let segmentWidth=min(config.on("segmented") ? step-1:step,length-offset)
-     if config.on("segmented"){spectrumSegment(x+offset,y+Float(i)*row,segmentWidth,barHeight,color)}
+     let segmentWidth=min(segmented ? step-1:step,length-offset)
+     if segmented{spectrumSegment(x+offset,y+Float(i)*row,segmentWidth,barHeight,color)}
      else {rect(x+offset,y+Float(i)*row,segmentWidth,barHeight,color)}
      offset+=step
     }}
     if peaks[i]>3{rect(x+peaks[i],y+Float(i)*row,1,barHeight,SIMD4(1,0.15,0.2,0.45))}
    }
-   if config.spectrumFlipX || config.spectrumFlipY {
+   if flipX || flipY {
     for index in firstSpectrumVertex..<vertices.count {
-     if config.spectrumFlipX {vertices[index].position.x *= -1}
-     if config.spectrumFlipY {vertices[index].position.y *= -1}
+     if flipX {vertices[index].position.x *= -1}
+     if flipY {vertices[index].position.y *= -1}
     }
    }
   }

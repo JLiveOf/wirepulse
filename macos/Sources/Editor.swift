@@ -6,7 +6,15 @@ import UniformTypeIdentifiers
 final class SceneEditorModel: ObservableObject {
   let original: Configuration, draft: Configuration, mediaConfiguration: Configuration, size: CGSize
   weak var window: NSWindow?
-  @Published var selected: String?
+  weak var selectionCanvas: EditorCanvasView?
+  @Published var selected: String? {
+    didSet {
+      guard oldValue != selected, let canvas = selectionCanvas, canvas.window?.isVisible == true else { return }
+      // Draw the overlay before SwiftUI lays out the new inspector.
+      canvas.needsDisplay = true
+      canvas.displayIfNeeded()
+    }
+  }
   @Published var snap: Bool
   @Published var inspector = true
   @Published var tutorial = false
@@ -517,9 +525,10 @@ final class EditorCanvasView: NSView {
 
   private func object(at point: CGPoint, includingLocked: Bool = false) -> SceneItem? {
     model.document.items.last {
+      guard $0.visible, includingLocked || !$0.locked, !$0.isBackground else { return false }
       let rect = $0.rect(desktopSize)
-      return $0.visible && (includingLocked || !$0.locked) && !$0.isBackground &&
-        rect.contains(Self.rotate(point,CGPoint(x:rect.midX,y:rect.midY),-$0.rotation))
+      if $0.rotation == 0 { return rect.contains(point) }
+      return rect.contains(Self.rotate(point,CGPoint(x:rect.midX,y:rect.midY),-$0.rotation))
     }
   }
 
@@ -785,16 +794,11 @@ final class EditorCanvasView: NSView {
     }
     handle = -1
     if let item = model.item, !item.locked, !item.isBackground {
-      handle =
-        Self.handles(item.rect(desktopSize)).map {
-          Self.rotate(
-            $0, CGPoint(x: item.rect(desktopSize).midX, y: item.rect(desktopSize).midY),
-            item.rotation)
-        }.firstIndex { hypot($0.x - p.x, $0.y - p.y) < 11 } ?? -1
-    }
-    if let item = model.item, !item.locked, !item.isBackground {
-      let knob = rotationHandle(item.rect(desktopSize),item.rotation)
-      if hypot(knob.x-p.x,knob.y-p.y)<11 { handle = 8 }
+      let rect = item.rect(desktopSize)
+      let center = CGPoint(x: rect.midX, y: rect.midY)
+      let local = Self.rotate(p, center, -item.rotation)
+      handle = Self.handles(rect).firstIndex { hypot($0.x-local.x, $0.y-local.y) < 11 } ?? -1
+      if hypot(rect.midX-local.x, rect.minY-25-local.y) < 11 { handle = 8 }
     }
     if handle < 0 {
       let selected=object(at:p)?.id
@@ -979,7 +983,16 @@ private extension View {
 }
 
 struct EditorChrome: View {
-  static let fonts=NSFontManager.shared.availableFontFamilies.sorted()
+  static let fonts = NSFontManager.shared.availableFontFamilies.sorted()
+  private struct FontChoices: View {
+    @Binding var selection: String
+    var body: some View {
+      Picker(L10n.text("Fuente"), selection: $selection) {
+        Text(L10n.text("Sistema")).tag("System")
+        ForEach(EditorChrome.fonts, id: \.self) { Text($0).tag($0) }
+      }
+    }
+  }
   @ObservedObject var model: SceneEditorModel
   let finish: (Bool) -> Void
   var availableHeight: CGFloat? = nil
@@ -1119,12 +1132,7 @@ struct EditorChrome: View {
           ColorPropertyView(title:"Color",color:binding(item.color){$0.color=$1},gradient:binding(item.gradients["color"] ?? GradientSpec()){$0.gradients["color"]=$1},gesture:gesture,inlineGradient:true)
         }
         if item.kind == "text" || item.kind == "clock" || item.kind == "lyrics" {
-          Picker(L10n.text("Fuente"), selection: binding(item.font) { $0.font = $1 }) {
-            Text(L10n.text("Sistema")).tag("System")
-            ForEach(Self.fonts, id: \.self) {
-              Text($0).tag($0)
-            }
-          }
+          FontChoices(selection: binding(item.font) { $0.font = $1 })
         }
         if item.kind == "card" {
           Picker(L10n.text("Leer metadatos de"), selection: Binding(get:{model.mediaConfiguration.mediaSource},set:{model.mediaConfiguration.mediaSource=$0;model.draft.mediaSource=$0})) {
@@ -1325,13 +1333,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     document.addSubview(canvas)
     viewport.layoutEditorInput()
     let frame = Self.editingControlsFrame(screen: screen.frame, safeTop: screen.safeAreaInsets.top)
-    let chrome = EditorHostingView(
-      rootView: EditorChrome(model: model, finish: { [weak self] save in self?.finish(save) }, availableHeight: frame.height))
-    chrome.sizingOptions=[]
-    chrome.frame = frame
-    chrome.autoresizingMask=[.width,.height]
-    root.addSubview(chrome)
-    editorChrome=chrome
+    model.selectionCanvas = canvas
     subscription = model.objectWillChange.sink { [weak canvas] _ in
       DispatchQueue.main.async { canvas?.needsDisplay = true }
     }
@@ -1343,7 +1345,16 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       scene.layer?.masksToBounds=false
       self.previewScene = scene
       preview.addSubview(scene)
-      self.editorViewport?.enterEditor()
+      self.editorViewport?.enterEditor { [weak self] in
+        guard let self, !self.closingEditor, let root = self.contentView else { return }
+        let chrome = EditorHostingView(
+          rootView: EditorChrome(model: self.model, finish: { [weak self] save in self?.finish(save) }, availableHeight: frame.height))
+        chrome.sizingOptions=[]
+        chrome.frame = frame
+        chrome.autoresizingMask=[.width,.height]
+        root.addSubview(chrome)
+        self.editorChrome=chrome
+      }
     }
   }
   private final class SecondaryCanvasWindow: NSWindow { override var canBecomeKey: Bool { true } }

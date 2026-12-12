@@ -1,10 +1,20 @@
 {
-  "version": "5.3.2",
+  "version": "5.3.3",
   "features": [
     {
       "icon": "display",
-      "title": "Editor de Windows sin marcos blancos",
-      "description": "Se quitaron los marcos blancos del panel de objetos y de la barra inferior del editor."
+      "title": "Transiciones del editor",
+      "description": "El escritorio sigue una trayectoria curva al entrar y salir del editor en Windows y macOS."
+    },
+    {
+      "icon": "display",
+      "title": "Paneles de Windows",
+      "description": "La barra inferior queda centrada y los paneles pierden los marcos blancos."
+    },
+    {
+      "icon": "display",
+      "title": "Menos trabajo en macOS",
+      "description": "WirePulse reutiliza las medidas de las letras y evita dibujar espectros vacíos una y otra vez."
     }
   ]
 }

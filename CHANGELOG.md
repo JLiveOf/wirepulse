@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.3.3 · Kaito
+
+- Animate the Windows editor along the same curved path as macOS and align its toolbar. Remove the remaining native panel borders.
+- Animate the live macOS desktop with Core Animation and draw selection feedback before laying out the inspector.
+- Reuse lyric layouts, pause covered animations and avoid redundant Metal submissions for silent spectra.
+
 ## 5.3.2 · Kaito
 
 - Remove the white window borders from the Windows Objects panel and editor toolbar.

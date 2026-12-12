@@ -80,3 +80,17 @@ La prueba inicial de 2.5 abría una ventana normal; no certificaba que su imagen
 En el escritorio elevado, CPU y WGL mantienen sus contextos y sus DC originales, sin forzarles `WS_EX_LAYERED`. Una ventana nativa independiente sin `CS_OWNDC` presenta los fotogramas completos mediante una capa opaca y blits redirigidos. El ejecutable declara compatibilidad con Windows 8/8.1/10/11, necesaria para las capas hijas. El fondo incluye tarjeta, portada y reloj porque se captura después de dibujar toda la escena.
 
 Los búferes se reutilizan y las presentaciones se agrupan para no acumular tareas si el escritorio va más lento. La copia adicional tiene un coste, especialmente en OpenGL por la lectura GPU→CPU: es una ruta de compatibilidad, sin promesa de superar Vulkan. Vulkan y DirectX 11 conservan su presentación directa. El diagnóstico `presentation` registra el modo, los fotogramas presentados, el tiempo de copia y cualquier error.
+
+### Editor de macOS · mantenimiento Kaito (12 de diciembre de 2026)
+
+MacBook Air M1, macOS 27.2.1, escritorio lógico de 1440 × 900. Dos aperturas por proceso con compilaciones instrumentadas optimizadas de la base 5.3.2 y del cambio local. Se inició el editor desde la aplicación, se seleccionaron orbe, reloj y tarjeta por modelo y se canceló sin guardar. El trabajo inicial de SwiftUI se pospone hasta terminar o interrumpir la transición de 280 ms. La enumeración de fuentes queda en una vista separada.
+
+- Entrada en openEditor hasta el primer callback de animación en ms, antes 214 y 170, después 34 y 44. Último callback a los 457 y 428 ms frente a 306 y 313 ms. Intervalo medio de 18,7 y 18,5 ms frente a 18,1 y 18,0 ms.
+- Desde el cambio de selección hasta la entrada en draw, 65–169 ms frente a 0,17–0,47 ms. El dibujo inmediato precede al inspector. La primera tarea en cola tras agregar los controles se ejecutó a los 460 y 405 ms desde la apertura. Queda latencia tras la transición.
+- 18 muestras por proceso, CPU media 48,0 % y 50,2 %, RSS máximo observado 208 y 175 MiB. Dos ejecuciones cortas no demuestran una tendencia de consumo. No se midieron GPU, presentación física, interacción táctil ni latencia del clic real. Captura propia del editor, sin sesión VNC autenticada.
+
+### Transiciones con música y consumo · 12 de diciembre de 2026
+
+El escritorio cubierto por el editor suspende las animaciones de letras, tarjeta y degradado del reloj. Se comparten hasta 24 diseños de texto. Metal conserva el último fotograma transparente de los espectros vacíos y sigue evaluando cada tick de audio. El editor de macOS anima la capa mediante Core Animation. En Windows, RequestAnimationFrame controla el zoom y se transforma el origen inferior del lienzo para conservar la trayectoria de AppKit.
+
+En tres entradas con música en el M1, los intervalos entre callbacks se estabilizaron alrededor de 17 ms después del inicio. Persistieron intervalos iniciales de hasta 58 ms. No se midió la presentación física. La CPU de los ciclos de 14 s varió con el contenido musical, sin reducción concluyente entre las variantes. No se verificaron 165 FPS físicos en Windows.

@@ -21,22 +21,29 @@ sealed partial class NativeEditorShell {
  readonly Window panel=new(),toolbar=new();readonly Grid panelRoot=new();readonly StackPanel properties=new(){Spacing=14};readonly Grid orderActions=new(){ColumnSpacing=8};
  readonly ListView layers=new(){SelectionMode=ListViewSelectionMode.Single,CanReorderItems=true,CanDragItems=true,AllowDrop=true,MaxHeight=242};
  readonly StackPanel tutorial=new(){Spacing=7};readonly TextBlock tutorialHint=Label(""),tutorialTitle=Label(""),tutorialReport=Label("Si algo no va como debería, usa «Reportar un error en GitHub» en la barra lateral de Ajustes. Se agradece mucho la información que puedas aportar.",true);readonly Image tutorialImage=new(){Height=85,Stretch=Stretch.Uniform};readonly Button tutorialProperties=new(),tutorialNext=new();AppBarButton? tutorialAdd,tutorialSave;ComboBox? orbModePicker;int tutorialStep,liveTutorialStep;bool tutorialDismissed,tutorialReadyToSave;
- readonly InfoBar error=new(){IsOpen=false,IsClosable=true};readonly CommandBar commands=new(){IsDynamicOverflowEnabled=true,DefaultLabelPosition=CommandBarDefaultLabelPosition.Right};
+ readonly InfoBar error=new(){IsOpen=false,IsClosable=true};readonly CommandBar commands=new(){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,IsDynamicOverflowEnabled=true,DefaultLabelPosition=CommandBarDefaultLabelPosition.Right};
  readonly DispatcherTimer poll=new(){Interval=TimeSpan.FromMilliseconds(150)},flush=new(){Interval=TimeSpan.FromMilliseconds(60)};
  readonly SemaphoreSlim transport=new(1);readonly Dictionary<string,JsonObject> pending=[];readonly string pipe;readonly string[] args;
  JsonObject state=new();Task writes=Task.CompletedTask;bool updating,closing,busy,confirming;string selected="",layerKey="";int revision=-1,hostProcess;AppBarButton? undoButton,redoButton;AppBarToggleButton? snapButton;
- [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW",SetLastError=true)]static extern IntPtr SetOwner(IntPtr hwnd,int index,IntPtr value);
+ [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW",SetLastError=true)]static extern IntPtr SetWindowLongPtr(IntPtr hwnd,int index,IntPtr value);
  [DllImport("user32.dll")]static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
  [DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr hwnd);
  [DllImport("user32.dll")]static extern bool ReleaseCapture();
- [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,in uint value,int size);
+ [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW",SetLastError=true)]static extern IntPtr GetWindowLongPtr(IntPtr hwnd,int index);
  [DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr hwnd,uint message,IntPtr w,IntPtr l);
  static void HideWindowBorder(Window window)
  {
-  if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
-  const int borderColorAttribute = 34; // DWMWA_BORDER_COLOR
-  const uint noBorder = 0xFFFFFFFE; // DWMWA_COLOR_NONE
-  DwmSetWindowAttribute(WindowNative.GetWindowHandle(window), borderColorAttribute, noBorder, sizeof(uint));
+  var handle = WindowNative.GetWindowHandle(window);
+  const int styleIndex = -16, extendedStyleIndex = -20;
+  const long captionFrame = 0x00C00000; // WS_BORDER | WS_DLGFRAME
+  const long extendedFrame = 0x00000301; // WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE
+  var style = GetWindowLongPtr(handle, styleIndex).ToInt64();
+  var extendedStyle = GetWindowLongPtr(handle, extendedStyleIndex).ToInt64();
+  if ((style & captionFrame) == 0 && (extendedStyle & extendedFrame) == 0) return;
+  SetWindowLongPtr(handle, styleIndex, new IntPtr(style & ~captionFrame));
+  SetWindowLongPtr(handle, extendedStyleIndex, new IntPtr(extendedStyle & ~extendedFrame));
+  const uint refreshFrame = 0x0037; // Keep bounds, Z order and activation, recalculate the frame.
+  SetWindowPos(handle, IntPtr.Zero, 0, 0, 0, 0, refreshFrame);
  }
 
  public NativeEditorShell(string[] args){
@@ -71,8 +78,8 @@ sealed partial class NativeEditorShell {
   state=await Request(Command("editor-get"));if(state["open"]?.GetValue<bool>()!=true){CloseAll();return;}hostProcess=state["hostProcess"]!.GetValue<int>();
   var screen=state["screen"]!;double scaling=screen["scaling"]!.GetValue<double>();int x=screen["x"]!.GetValue<int>(),y=screen["y"]!.GetValue<int>(),w=screen["width"]!.GetValue<int>(),h=screen["height"]!.GetValue<int>();int margin=(int)Math.Round(16*scaling),width=Math.Min(w-margin*2,(int)Math.Round(340*scaling)),height=Math.Max(240,h-(int)Math.Round(120*scaling));
   panel.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x+w-width-margin,y+margin,width,height));int barWidth=Math.Min(w-margin*2,(int)Math.Round(1080*scaling)),barHeight=(int)Math.Round(76*scaling);toolbar.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x+(w-barWidth)/2,y+h-barHeight-margin,barWidth,barHeight));
-  var owner=new IntPtr(state["owner"]!.GetValue<long>());foreach(var window in new[]{panel,toolbar})SetOwner(WindowNative.GetWindowHandle(window),-8,owner);
-  BuildToolbar();Apply(state);ShowProperties();toolbar.AppWindow.Show();toolbar.Activate();poll.Start();flush.Start();
+  var owner=new IntPtr(state["owner"]!.GetValue<long>());foreach(var window in new[]{panel,toolbar})SetWindowLongPtr(WindowNative.GetWindowHandle(window),-8,owner);
+  BuildToolbar();Apply(state);ShowProperties();toolbar.AppWindow.Show();toolbar.Activate();HideWindowBorder(toolbar);poll.Start();flush.Start();
   int test=Array.IndexOf(args,"--editor-smoke-output");if(test>=0&&test+1<args.Length)await Smoke(args[test+1]);
  }catch(Exception ex){File.WriteAllText(IOPath.Combine(IOPath.GetTempPath(),"WirePulse-editor-error.txt"),ex.ToString());Error(ex.Message);ShowProperties();}}
  bool HostAlive(){try{return hostProcess==0||!Process.GetProcessById(hostProcess).HasExited;}catch{return false;}}
@@ -274,7 +281,7 @@ sealed partial class NativeEditorShell {
   else if(e.OriginalSource is not TextBox&&e.Key is Windows.System.VirtualKey.Z or Windows.System.VirtualKey.Y){e.Handled=true;await Drain();await Send(Command(e.Key==Windows.System.VirtualKey.Z?"editor-undo":"editor-redo"));}
  }
  void ToggleProperties(){if(IsWindowVisible(WindowNative.GetWindowHandle(panel))){panel.AppWindow.Hide();WritePanelStatus();}else ShowProperties();}
- void ShowProperties(){panel.AppWindow.Show();SetWindowPos(WindowNative.GetWindowHandle(panel),new IntPtr(-1),0,0,0,0,0x0013);panel.Activate();WritePanelStatus();}
+ void ShowProperties(){panel.AppWindow.Show();SetWindowPos(WindowNative.GetWindowHandle(panel),new IntPtr(-1),0,0,0,0,0x0013);panel.Activate();HideWindowBorder(panel);WritePanelStatus();}
  void WritePanelStatus(){try{File.WriteAllText(IOPath.Combine(IOPath.GetTempPath(),"WirePulse-editor-state.json"),new JsonObject{["visible"]=IsWindowVisible(WindowNative.GetWindowHandle(panel)),["x"]=panel.AppWindow.Position.X,["y"]=panel.AppWindow.Position.Y,["width"]=panel.AppWindow.Size.Width,["height"]=panel.AppWindow.Size.Height,["selected"]=selected,["controls"]=properties.Children.Count,["error"]=error.IsOpen?error.Message:null}.ToJsonString());}catch{}}
  void CloseAll(){if(closing)return;closing=true;poll.Stop();flush.Stop();panel.Close();toolbar.Close();}
 }

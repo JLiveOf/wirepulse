@@ -320,7 +320,8 @@ private final class LyricTextLayout {
  }
 }
 
-private final class LyricLayoutCache {
+@MainActor private final class LyricLayoutCache {
+ static let shared = LyricLayoutCache()
  private var layouts:[LyricTextLayout.Key:LyricTextLayout]=[:]
  func layout(_ key:LyricTextLayout.Key)->LyricTextLayout {
   if let layout=layouts[key] {return layout}
@@ -331,15 +332,19 @@ private final class LyricLayoutCache {
  }
 }
 
+final class LyricPlayback: ObservableObject {
+ @Published var suspended = false
+}
+
 struct SceneLyricsView: View {
  @ObservedObject var media:NowPlaying
  @ObservedObject var config:Configuration
+ @ObservedObject var playback: LyricPlayback
  let item:SceneItem
  @AppStorage("lrclibAppID") private var appID=""
  @State private var lyrics=SongLyrics()
  @State private var motion=LyricMotion(lines:[],duration:0)
  @State private var loadedKey:[String]?
- @State private var textLayouts=LyricLayoutCache()
  private var gradient:GradientSpec {item.gradients["color"] ?? GradientSpec()}
  static let tokenInstructions="En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros."
 
@@ -350,12 +355,14 @@ struct SceneLyricsView: View {
  var body:some View {
   let key=requestKey
   return GeometryReader { geometry in
-   DisplayFrames(active:(media.playing || gradient.isMoving) && !config.paused) { frame in
+   let supported = media.title.isEmpty || ["Cider","Spotify","Apple Music"].contains(media.provider)
+   let synced = supported && loadedKey == key && lyrics.timed && !lyrics.lines.isEmpty && !lyrics.instrumental && !lyrics.needsToken
+   let hidden = supported && (loadedKey != key ? media.title.isEmpty : (!lyrics.needsToken && item.hideMissingLyrics && (lyrics.instrumental || lyrics.lines.isEmpty)))
+   DisplayFrames(active: !playback.suspended && !config.paused && !hidden && ((media.playing && synced) || gradient.isMoving)) { frame in
     let ink=gradient.shape(NSColor(hex:item.color),at:frame)
     let size=item.textSize>0 ? item.textSize : max(8,min(geometry.size.height*0.155,geometry.size.width*0.075))
-    let elapsed=media.elapsed()
     Group {
-     if !media.title.isEmpty && !["Cider","Spotify","Apple Music"].contains(media.provider) {
+     if !supported {
       Text(L10n.text("La letra solo es compatible con Cider, Spotify y Apple Music"))
      } else if loadedKey != key {
       if !media.title.isEmpty {Text(L10n.text("Buscando letra…"))}
@@ -370,7 +377,7 @@ struct SceneLyricsView: View {
      } else if !lyrics.timed {
       Text(L10n.text("Estos lyrics no tienen seguimiento"))
      } else {
-      timedLines(elapsed:elapsed,viewport:geometry.size,ink:ink)
+      timedLines(elapsed:media.elapsed(),viewport:geometry.size,ink:ink)
      }
     }
     .font(.system(size:size)).minimumScaleFactor(0.25).multilineTextAlignment(.center)
@@ -414,7 +421,7 @@ struct SceneLyricsView: View {
      case .lyric(let line):
       let width=viewport.width*0.94
       if width>0 && spacing>0 {
-       let layout=textLayouts.layout(.init(text:line.text,width:width,height:spacing,font:item.font,
+       let layout=LyricLayoutCache.shared.layout(.init(text:line.text,width:width,height:spacing,font:item.font,
         size:item.textSize,italic:item.textItalic,alignment:item.textAlign))
        Rectangle().fill(ink).mask {
         Canvas { context,_ in

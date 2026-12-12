@@ -889,5 +889,11 @@
   "Controles de giro simplificados": "Simpler rotation controls",
   "Gira los objetos con el tirador del recuadro o con los gestos disponibles en tu sistema.": "Rotate objects using the selection handle or the gestures available on your system.",
   "Editor de Windows sin marcos blancos": "Windows editor chrome",
-  "Se quitaron los marcos blancos del panel de objetos y de la barra inferior del editor.": "Removed the white window borders from the Objects panel and the editor toolbar."
+  "Se quitaron los marcos blancos del panel de objetos y de la barra inferior del editor.": "Removed the white window borders from the Objects panel and the editor toolbar.",
+  "Transiciones del editor": "Editor transitions",
+  "El escritorio sigue una trayectoria curva al entrar y salir del editor en Windows y macOS.": "The desktop follows a curved path when entering and leaving the editor on Windows and macOS.",
+  "Paneles de Windows": "Windows panels",
+  "La barra inferior queda centrada y los paneles pierden los marcos blancos.": "The bottom toolbar is centered and the panels lose their white borders.",
+  "Menos trabajo en macOS": "Less work on macOS",
+  "WirePulse reutiliza las medidas de las letras y evita dibujar espectros vacíos una y otra vez.": "WirePulse reuses lyric measurements and avoids repeatedly drawing empty spectra."
 }

@@ -364,7 +364,14 @@ final class SceneRoot: NSView {
 final class SceneNode: NSView {
   override var isFlipped: Bool { true }
   private var suspended=false
-  func suspend(_ value:Bool){suspended=value;let offscreen=superview.map{parent in let area=metal.map{$0.convert($0.bounds,to:parent)} ?? convert(bounds,to:parent);return !area.intersects(parent.bounds)} ?? false;let paused=value || root.paused || isHidden || alphaValue<=0 || offscreen;widget?.suspend(paused);(child as? BackgroundMedia)?.suspend(paused);(child as? PulsingOrbView)?.setPaused(paused);(child as? AnimatedTextView)?.pause(paused);if metal?.isPaused != paused{metal?.isPaused=paused};(child as? TimedImageView)?.suspend(paused)}
+  private let lyricPlayback = LyricPlayback()
+  func suspend(_ value:Bool){suspended=value;let offscreen=superview.map{parent in let area=metal.map{$0.convert($0.bounds,to:parent)} ?? convert(bounds,to:parent);return !area.intersects(parent.bounds)} ?? false;let paused=value || root.paused || isHidden || alphaValue<=0 || offscreen
+    // The editor covers the original scene. Stop its display links as well as Metal.
+    if item?.kind == "lyrics", lyricPlayback.suspended != paused { lyricPlayback.suspended = paused }
+    if item?.kind == "clock" || item?.kind == "card" {
+      if proxy.paused != paused { proxy.paused = paused }
+    }
+    widget?.suspend(paused);(child as? BackgroundMedia)?.suspend(paused);(child as? PulsingOrbView)?.setPaused(paused);(child as? AnimatedTextView)?.pause(paused);if metal?.isPaused != paused{metal?.isPaused=paused};(child as? TimedImageView)?.suspend(paused)}
   var sceneRect=CGRect.null,sceneAngle=Double.nan
   let root: Configuration, proxy: Configuration, audio: SystemAudio, media: NowPlaying
   var metal: MTKView?, renderer: WallpaperRenderer?, widget: NativeWidget?
@@ -417,7 +424,7 @@ final class SceneNode: NSView {
     if proxy.values != values{proxy.values=values};if proxy.colors != colors{proxy.colors=colors}
     if proxy.renderProfile != root.renderProfile{proxy.renderProfile=root.renderProfile}
     if proxy.clockFont != next.font{proxy.clockFont=next.font}
-    if proxy.paused != root.paused{proxy.paused=root.paused}
+    if next.kind != "clock" && next.kind != "card" && proxy.paused != root.paused{proxy.paused=root.paused}
     if rebuild {
       self.signature = signature;previousSize = .zero;previousFrame = .null
       child?.removeFromSuperview();metal?.isPaused=true;metal=nil;renderer=nil;widget=nil;child=nil
@@ -455,7 +462,7 @@ final class SceneNode: NSView {
         view.imageScaling = .scaleAxesIndependently
         child = view
       } else if next.kind == "lyrics" {
-        child = NSHostingView(rootView:SceneLyricsView(media:media,config:root,item:next))
+        child = NSHostingView(rootView:SceneLyricsView(media:media,config:root,playback:lyricPlayback,item:next))
       } else if next.kind == "text" {
         let view = AnimatedTextView()
         view.update(next)
@@ -488,7 +495,7 @@ final class SceneNode: NSView {
       host.rootView = SceneGradientBackground(media:media,audio:audio.analyzer,item:next)
     }
     if let host = child as? NSHostingView<SceneLyricsView>, host.rootView.item != next {
-      host.rootView = SceneLyricsView(media:media,config:root,item:next)
+      host.rootView = SceneLyricsView(media:media,config:root,playback:lyricPlayback,item:next)
     }
     suspend(suspended)
     if let text=child as? NSTextField {
@@ -593,17 +600,25 @@ struct SceneMusicCard: View {
           Text(media.provider=="Audio del sistema" ? L10n.text(media.provider):media.provider).font(.system(size: max(7, h * 0.09))).padding(6).background(
             .white.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
         }
-        if media.provider != "AirPlay" { DisplayFrames(active:!config.paused && (media.playing || config.gradient("accent").isMoving)) { frame in
-          let ink=config.gradient("accent").shape(config.color("accent"),at:frame)
+        if media.provider != "AirPlay" {
+          let accent = config.gradient("accent")
+          let color = config.color("accent")
           VStack(spacing: 4) {
-            GeometryReader{p in ZStack(alignment:.leading){Capsule().fill(.white.opacity(0.18));Capsule().fill(ink).frame(width:p.size.width*(media.duration>0 ? min(1,media.elapsed()/media.duration):0))}}.frame(height:max(2,h*0.025))
-            HStack {
-              Text(stamp(media.elapsed()))
-              Spacer()
-              Text(media.duration > 0 ? "−" + stamp(media.duration - media.elapsed()) : "—")
-            }.font(.system(size: max(7, h * 0.1)))
+            DisplayFrames(active: !config.paused && (media.playing && media.duration > 0 || accent.isMoving)) { frame in
+              let ink = accent.shape(color, at: frame)
+              GeometryReader{p in ZStack(alignment:.leading){Capsule().fill(.white.opacity(0.18));Capsule().fill(ink).frame(width:p.size.width*(media.duration>0 ? min(1,media.elapsed()/media.duration):0))}}
+            }.frame(height:max(2,h*0.025))
+            // Timestamp labels only change once a second. Keep them out of the display link.
+            TimelineView(.animation(minimumInterval: 1, paused: !media.playing || config.paused)) { _ in
+              let elapsed = media.elapsed()
+              HStack {
+                Text(stamp(elapsed))
+                Spacer()
+                Text(media.duration > 0 ? "−" + stamp(media.duration - elapsed) : "—")
+              }.font(.system(size: max(7, h * 0.1)))
+            }
           }
-        }}
+        }
       }.padding(p).frame(width: g.size.width, height: g.size.height).background(
         .ultraThinMaterial, in: RoundedRectangle(cornerRadius: p * 1.4)
       ).overlay(RoundedRectangle(cornerRadius: p * 1.4).stroke(.white.opacity(0.25)))

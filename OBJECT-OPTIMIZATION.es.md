@@ -26,3 +26,23 @@ Las pruebas autorizadas de la 004 mostraron ~15 cambios visibles por segundo con
 ## Validación pendiente
 
 El cambio de resolución de la propuesta inicial se retiró antes de publicar. No se hicieron pruebas funcionales de la 005 ni se ejecutó GitHub Actions. No se ha medido la mejora de la nueva caché ni verificado su equivalencia píxel a píxel. Para aprobarla, repetir la captura de la misma región sobre el diseño original, comparar imágenes con recursos y posiciones iguales, y revisar el coste de carga inicial y el consumo de RAM/VRAM durante sesiones largas. Probar por separado 1, 5, 10 y 20 GIF, mezclas de GIF repetidos y distintos, cambio de DPI, reutilización en varios monitores y cierre del editor. La compilación macOS, la ejecución Intel/Catalina y las pruebas de Linux en sesiones X11/Wayland quedan pendientes.
+
+## Validación de la 005 autorizada en el equipo Windows
+
+Se compararon la 004 (`2a5ea7c`) y la 005 (`1b1d987`) con el diseño completo de 13 objetos y Direct3D 11. Cada proceso usó un archivo de estado independiente y se verificó la identidad de ambos. El diseño original mantuvo el mismo SHA-256. Tras la comparación se volvió a iniciar la 005.
+
+| Métrica | Experimental 004 | Experimental 005 |
+| --- | ---: | ---: |
+| Cambios visibles/s en la región DXGI de 200 × 190 del orbe, 7 s | 30,7 | 105,8 |
+| Última lectura del contador de dibujo | 30,2 | 120,2 |
+| Última lectura del reloj de escena | 164,0 | 165,0 |
+| Intentos sin textura libre desde el inicio de la sonda | 2465 de 3057 | 875 de 3081 |
+| Periodo mediano del GIF medido con hashes recurrentes | 1,721 s | 1,721 s |
+
+La tasa de cambios DXGI se refiere a los píxeles de la región capturada en la salida del monitor. No equivale al refresco físico ni a la cadencia de todos los objetos. La comparación emparejada registró 740 cambios frente a 215 en 6,994 s, aproximadamente 3,44×.
+
+**Fotos.** Con Ajustes cerrado se hicieron tres capturas por versión y se cotejaron cinco áreas, una por fotografía. Los 179.571 píxeles RGB comparados coincidieron exactamente, con diferencia máxima de 0 en cualquier canal. No se afirma una comparación de todos los píxeles de la escena ni de otras escalas de pantalla.
+
+**GIF.** Se capturaron unos ocho segundos por versión sin incluir el cursor ni insertar fotogramas duplicados. Se encontraron 43 huellas de cuadro idénticas entre ambas versiones y el mismo periodo mediano del bucle. Hubo más cambios visibles en la 005 (27,6/s frente a 24,8/s), con diferencias de qué cuadros coinciden con la captura. La prueba confirma el periodo y los cuadros emparejados, no el cotejo exhaustivo de los 86 cuadros fuente.
+
+Este resultado se obtuvo solamente en el Windows y el monitor indicados. Quedan pendientes otras configuraciones, los diseños con múltiples GIF y las sesiones prolongadas. Este informe local amplía el que se adjuntó al checkpoint, sin reemplazar los artefactos publicados.

@@ -28,7 +28,7 @@ final class BackgroundMedia:NSView {
   updateEffectTimer()
  }
  private func updateShade(){
-  let snapshot=audio?.snapshot()
+  let snapshot = pulse > 0 && !paused ? audio?.snapshot() : nil
   let beat=paused ? 0 : (snapshot?.onsetPulse(maximumAge:0.45,decay:8) ?? 0)
   CATransaction.begin();CATransaction.setDisableActions(true)
   shade.opacity=Float(dim)
@@ -42,6 +42,6 @@ final class BackgroundMedia:NSView {
    RunLoop.main.add(timer,forMode:.common);effectTimer=timer
   }
  }
- func suspend(_ value:Bool){paused=value;updateShade();updateEffectTimer();image.suspend(value);if value{queue?.pause()}else{queue?.play()}}
+ func suspend(_ value:Bool){guard paused != value else{return};paused=value;updateShade();updateEffectTimer();image.suspend(value);if value{queue?.pause()}else{queue?.play()}}
  deinit{effectTimer?.invalidate();queue?.pause();looper?.disableLooping()}
 }

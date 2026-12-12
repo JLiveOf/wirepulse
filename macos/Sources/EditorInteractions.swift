@@ -9,6 +9,8 @@ final class EditorViewport: NSView {
     private var transition: CADisplayLink?
     private var transitionTick: ((CFTimeInterval) -> Void)?
     private var transitioningOut = false
+    private var pendingOrigin: CGPoint?
+    private static let motionKey = "WirePulse.viewport"
     var viewportChanged: (() -> Void)?
     weak var input: EditorCanvasView?
     var documentPointsPerViewPoint: CGFloat {1 / zoom}
@@ -50,6 +52,11 @@ final class EditorViewport: NSView {
                 y: frame.height * (1 - 1 / scale) * 0.693)
     }
 
+    var animatedDesktop: CGRect? {
+        guard let point = pendingOrigin else { return nil }
+        return CGRect(x:-point.x*zoom, y:-point.y*zoom, width:frame.width*zoom, height:frame.height*zoom)
+    }
+
     private func updateBounds(origin: CGPoint) {
         let extent = CGSize(width: frame.width / zoom, height: frame.height / zoom)
         func limit(_ value: CGFloat, _ document: CGFloat, _ visible: CGFloat) -> CGFloat {
@@ -62,14 +69,17 @@ final class EditorViewport: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         bounds = next
-        layoutEditorInput()
+        // The overlay already covers the full travel during a transition.
+        if transition == nil { layoutEditorInput() }
         CATransaction.commit()
         viewportChanged?()
     }
 
-    func enterEditor(reserveInspector: Bool = true) {
+    private var showControls: (() -> Void)?
+    func enterEditor(reserveInspector: Bool = true, controls: (() -> Void)? = nil) {
         guard !transitioningOut else { return }
         animate(to: Self.initialZoom, reserveInspector: reserveInspector)
+        if transition == nil { controls?() } else { showControls = controls }
     }
 
     func returnToDesktop(completion: (() -> Void)? = nil) {
@@ -87,23 +97,68 @@ final class EditorViewport: NSView {
             completion?()
             return
         }
-        let start=ProcessInfo.processInfo.systemUptime
+        // Keep the backing store stable instead of allocating a larger Retina
+        // canvas on every tick. The viewport clips the unused margins.
+        if let input, !input.isHidden {
+            let end = CGRect(origin: transitionOrigin(at: target, reserveInspector: reserveInspector),
+                             size: CGSize(width: frame.width/target, height: frame.height/target))
+            input.updateViewport(desktop: document.frame.size, visible: bounds.union(end))
+        }
+        // Animate a live layer tree. AppKit only needs the final coordinate
+        // change, so video, Metal and SwiftUI do not relayout at each scale.
+        let camera = document.layer
+        var start: CFTimeInterval?
         let fromZoom=zoom
         let fromOrigin=bounds.origin
         transitionTick = { [weak self] timestamp in
             guard let self else { return }
-            let progress=min(1,max(0,(timestamp-start)/0.28))
+            // Start the full duration on the first display callback, after initial layout.
+            let origin = start ?? timestamp
+            if start == nil, let camera {
+                let anchor = CGPoint(x: camera.position.x, y: camera.position.y)
+                let end = self.transitionOrigin(at: target, reserveInspector: reserveInspector)
+                let motion = CAKeyframeAnimation(keyPath: "transform")
+                motion.values = (0...60).map { step -> NSValue in
+                    let t = CGFloat(step)/60
+                    let e = t*t*(3-2*t)
+                    let ratio = 1 + (target/fromZoom-1)*e
+                    let x = fromOrigin.x + (end.x-fromOrigin.x)*e
+                    let y = fromOrigin.y + (end.y-fromOrigin.y)*e
+                    var m = CATransform3DMakeScale(ratio, ratio, 1)
+                    m.m41 = fromOrigin.x + (anchor.x-x)*ratio - anchor.x
+                    m.m42 = fromOrigin.y + (anchor.y-y)*ratio - anchor.y
+                    return NSValue(caTransform3D: m)
+                }
+                motion.duration = 0.28
+                motion.beginTime = camera.convertTime(origin, from:nil)
+                motion.fillMode = .both
+                motion.isRemovedOnCompletion = false
+                if let link = self.transition { motion.preferredFrameRateRange = link.preferredFrameRateRange }
+                camera.add(motion, forKey:Self.motionKey)
+            }
+            start = origin
+            let progress=min(1,max(0,(timestamp-origin)/0.28))
             let eased=CGFloat(progress*progress*(3-2*progress))
             self.zoom=fromZoom+(target-fromZoom)*eased
             let destination=self.transitionOrigin(at: target, reserveInspector: reserveInspector)
-            self.updateBounds(origin:CGPoint(x:fromOrigin.x*(1-eased)+destination.x*eased,
-                                             y:fromOrigin.y*(1-eased)+destination.y*eased))
+            let point = CGPoint(x:fromOrigin.x*(1-eased)+destination.x*eased,
+                                y:fromOrigin.y*(1-eased)+destination.y*eased)
+            if camera != nil {
+                self.pendingOrigin = point
+                self.viewportChanged?()
+            } else {
+                self.updateBounds(origin:point)
+            }
             if progress>=1 {
                 self.stopTransition()
                 completion?()
             }
         }
         let link = displayLink(target: self, selector: #selector(advanceTransition(_:)))
+        if let hz = window?.screen?.maximumFramesPerSecond, hz > 0 {
+            let rate = Float(hz)
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, rate), maximum: rate, preferred: rate)
+        }
         transition = link
         link.add(to: .main, forMode: .common)
     }
@@ -118,9 +173,21 @@ final class EditorViewport: NSView {
     }
 
     private func stopTransition() {
+        let wasAnimating = transition != nil
         transition?.invalidate()
         transition = nil
         transitionTick = nil
+        if let point = pendingOrigin {
+            pendingOrigin = nil
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            document.layer?.removeAnimation(forKey: Self.motionKey)
+            updateBounds(origin: point)
+            CATransaction.commit()
+        } else if wasAnimating, window != nil, !transitioningOut { layoutEditorInput() }
+        let reveal = showControls
+        showControls = nil
+        if !transitioningOut, window != nil { reveal?() }
     }
 
     func magnify(by factor: CGFloat, at windowPoint: CGPoint? = nil) {
@@ -283,6 +350,7 @@ final class EditorMeshView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func fade(around rect: CGRect, enabled: Bool) {
+        if !enabled && edges.allSatisfy({ $0.isHidden }) { return }
         let band: CGFloat = 36
         let layout: [(CGRect, CGPoint, CGPoint)] = [
             (CGRect(x:rect.minX-band,y:rect.minY-band,width:band,height:rect.height+2*band),CGPoint(x:1,y:0.5),CGPoint(x:0,y:0.5)),
@@ -309,7 +377,9 @@ final class EditorMeshView: NSView {
         }
         viewport.viewportChanged = { [weak self,weak viewport,weak draft] in
             guard let self,let viewport,let draft else{return}
-            self.fade(around:self.convert(viewport.document.bounds,from:viewport.document),enabled:usesMesh(draft.scene))
+            let area = viewport.animatedDesktop.map { self.convert($0, from:viewport.superview) }
+                ?? self.convert(viewport.document.bounds,from:viewport.document)
+            self.fade(around:area,enabled:usesMesh(draft.scene))
         }
         viewport.viewportChanged?()
         return draft.$scene.map(usesMesh).removeDuplicates().dropFirst().sink { [weak viewport] _ in
