@@ -268,7 +268,23 @@ if CommandLine.arguments.contains("--editor-self-test"){
  let displayFrame=CGRect(x:-1920,y:100,width:1920,height:1080)
  let editingFrame=SceneEditorWindow.editingControlsFrame(screen:displayFrame,safeTop:32)
  precondition(editingFrame == CGRect(x:0,y:0,width:1920,height:1048),"Hidden Dock still offsets the editing toolbar")
- let actualEditor=SceneEditorWindow(screen:NSScreen.main ?? NSScreen.screens[0],config:source,audio:SystemAudio(),media:NowPlaying());precondition(actualEditor.contentView!.subviews.count==3);var editorFinished=false;actualEditor.onFinish={editorFinished=true};actualEditor.finish(true);precondition(editorFinished,"Closing editor failed to resume wallpapers")
+ let actualEditor=SceneEditorWindow(screen:NSScreen.main ?? NSScreen.screens[0],config:source,audio:SystemAudio(),media:NowPlaying())
+ let editorRoot = actualEditor.contentView!
+ precondition(editorRoot.subviews.contains { $0 is EditorViewport } && editorRoot.subviews.contains { $0 is EditorMeshView })
+ func waitForEditor(_ condition: () -> Bool) -> Bool {
+  let deadline = ProcessInfo.processInfo.systemUptime + 5
+  while !condition() && ProcessInfo.processInfo.systemUptime < deadline {
+   RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+  }
+  return condition()
+ }
+ var editorFinished = false
+ actualEditor.onFinish = { editorFinished = true }
+ actualEditor.makeKeyAndOrderFront(nil)
+ precondition(waitForEditor { editorRoot.subviews.contains { $0 is EditorHostingView } }, "Editor controls missing after entrance")
+ precondition(editorRoot.subviews.count == 3, "Unexpected editor layer count")
+ actualEditor.finish(true)
+ precondition(waitForEditor { editorFinished }, "Closing editor failed to resume wallpapers")
  let orbConfig=source.preview();orbConfig.scene=SceneDocument(items:[SceneItem(kind:"orb",x:0.3,y:0.2,width:0.3,height:0.5)]);let orbRoot=SceneRoot(frame:CGRect(origin:.zero,size:size),config:orbConfig,audio:SystemAudio(),media:NowPlaying());let orb=orbRoot.subviews.first as! SceneNode;precondition(orb.metal!.frame.width>orb.bounds.width && abs(orb.proxy.n("radius")/100*orb.metal!.frame.height-150)<1,"Orb deformation clipped or nominal radius changed")
  orbConfig.scene!.items[0].x=0.9;orbConfig.scene!.items[0].rotation=90;orbRoot.refresh();precondition(orb.metal!.frame.width>orb.metal!.frame.height,"Offscreen rotated orb clipped before rotation")
  let retainedMetal=orb.metal!,retainedRenderer=orb.renderer!
