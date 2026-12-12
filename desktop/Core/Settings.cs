@@ -29,7 +29,7 @@ public sealed class Settings
     public bool EditorSnap{get;set;}=true;
     public bool Ephemeral{get;set;}
     public string WindowsEngine{get;set;}=RenderEngines.Default;
-    public string WindowsRenderer {get;set;}="Automático";
+    public string WindowsRenderer {get;set;}=GraphicsBackend.Default;
     public string RenderProfile { get; set; } = "Automático";
     public bool SuspendMaximized {get;set;}=true;
     public bool SuspendFullscreen { get; set; } = true;
@@ -66,7 +66,8 @@ public sealed class Settings
             case "Rendimiento":
                 Paused = false;
                 SuspendMaximized = SuspendFullscreen = true;
-                RenderProfile = WindowsRenderer = "Automático";
+                RenderProfile = "Automático";
+                WindowsRenderer = GraphicsBackend.Default;
                 WindowsEngine = RenderEngines.Default;
                 break;
         }

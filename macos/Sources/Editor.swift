@@ -523,7 +523,6 @@ final class EditorCanvasView: NSView {
   override func beginGesture(with event: NSEvent) {
     finishTrackpadGesture()
     inTrackpadGesture=true
-    super.beginGesture(with:event)
   }
 
   private func accepts(_ intent: TrackpadIntent, phase: NSEvent.Phase, ready: Bool)->Bool {
@@ -629,12 +628,12 @@ final class EditorCanvasView: NSView {
     trackpadRotation=nil
     model.endGesture()
     feedback.clear()
-    DispatchQueue.main.async{[weak model] in model?.objectWillChange.send()}
+    // The draft drives rendering. Keep the SwiftUI inspector out of the
+    // window-server gesture transaction; the next inspector interaction refreshes it.
   }
 
   override func endGesture(with event: NSEvent) {
     finishTrackpadGesture(cancel:event.phase.contains(.cancelled))
-    super.endGesture(with:event)
   }
 
   override func menu(for event: NSEvent) -> NSMenu? {
@@ -1205,6 +1204,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     let frame = Self.editingControlsFrame(screen: screen.frame, safeTop: screen.safeAreaInsets.top)
     let chrome = EditorHostingView(
       rootView: EditorChrome(model: model, finish: { [weak self] save in self?.finish(save) }, availableHeight: frame.height))
+    chrome.sizingOptions=[]
     chrome.frame = frame
     chrome.autoresizingMask=[.width,.height]
     root.addSubview(chrome)
@@ -1285,6 +1285,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
         Button(L10n.text("Guardar diseño")){[weak self] in self?.finish(true)}.buttonStyle(.borderedProminent)
       }.padding(8).background(.regularMaterial,in:RoundedRectangle(cornerRadius:10)))
       toolbar.frame.size=toolbar.fittingSize
+      toolbar.sizingOptions=[]
       toolbar.frame.origin=CGPoint(x:(root.bounds.width-toolbar.frame.width)/2,y:12)
       toolbar.autoresizingMask=[.minXMargin,.maxXMargin,.maxYMargin]
       root.addSubview(toolbar)
