@@ -1,10 +1,12 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The viewport changes only the presentation. Scene geometry remains in canvas points.
 final class EditorViewport: NSView {
     let document = NSView()
     private var zoom: CGFloat = 0.9
+    var viewportChanged: (() -> Void)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -38,6 +40,7 @@ final class EditorViewport: NSView {
         CATransaction.setDisableActions(true)
         bounds = next
         CATransaction.commit()
+        viewportChanged?()
     }
 
     func magnify(by factor: CGFloat, at windowPoint: CGPoint? = nil) {
@@ -158,6 +161,7 @@ struct HapticSlider: View {
 /// A repeating triangular mesh behind the editor preview, driven only by time.
 final class EditorMeshView: NSView {
     private let mesh = CAShapeLayer()
+    private var edges: [CAGradientLayer] = []
     private let pitch: CGFloat = 44
 
     override init(frame: NSRect) {
@@ -167,12 +171,54 @@ final class EditorMeshView: NSView {
         layer?.backgroundColor = NSColor(calibratedRed:0.035,green:0.05,blue:0.08,alpha:1).cgColor
         layer?.masksToBounds = true
         layer?.addSublayer(mesh)
+        for _ in 0..<4 {
+            let shade=CAGradientLayer()
+            shade.colors=[NSColor.black.cgColor,NSColor.black.withAlphaComponent(0).cgColor]
+            shade.isHidden=true
+            layer?.addSublayer(shade)
+            edges.append(shade)
+        }
         mesh.fillColor = nil
         mesh.strokeColor = NSColor(calibratedRed:0.16,green:0.29,blue:0.43,alpha:1).cgColor
         mesh.lineWidth = 0.85
     }
     required init?(coder: NSCoder) { fatalError() }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func fade(around rect: CGRect, enabled: Bool) {
+        let band: CGFloat = 36
+        let layout: [(CGRect, CGPoint, CGPoint)] = [
+            (CGRect(x:rect.minX-band,y:rect.minY-band,width:band,height:rect.height+2*band),CGPoint(x:1,y:0.5),CGPoint(x:0,y:0.5)),
+            (CGRect(x:rect.maxX,y:rect.minY-band,width:band,height:rect.height+2*band),CGPoint(x:0,y:0.5),CGPoint(x:1,y:0.5)),
+            (CGRect(x:rect.minX,y:rect.minY-band,width:rect.width,height:band),CGPoint(x:0.5,y:1),CGPoint(x:0.5,y:0)),
+            (CGRect(x:rect.minX,y:rect.maxY,width:rect.width,height:band),CGPoint(x:0.5,y:0),CGPoint(x:0.5,y:1))
+        ]
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (shade, geometry) in zip(edges, layout) {
+            shade.isHidden = !enabled
+            shade.frame = geometry.0
+            shade.startPoint = geometry.1
+            shade.endPoint = geometry.2
+        }
+        CATransaction.commit()
+    }
+
+    func bind(to viewport: EditorViewport, draft: Configuration) -> AnyCancellable {
+        func usesMesh(_ scene: SceneDocument?) -> Bool {
+            scene?.items.contains {
+                $0.isBackground && $0.visible && $0.opacity > 0 && $0.backgroundMode == "mesh"
+            } ?? false
+        }
+        viewport.viewportChanged = { [weak self,weak viewport,weak draft] in
+            guard let self,let viewport,let draft else{return}
+            self.fade(around:self.convert(viewport.document.bounds,from:viewport.document),enabled:usesMesh(draft.scene))
+        }
+        viewport.viewportChanged?()
+        return draft.$scene.map(usesMesh).removeDuplicates().dropFirst().sink { [weak viewport] _ in
+            DispatchQueue.main.async{[weak viewport] in viewport?.viewportChanged?()}
+        }
+    }
     override func layout() {
         super.layout()
         let path = CGMutablePath()
@@ -195,6 +241,7 @@ final class EditorMeshView: NSView {
             drift.fromValue = CGPoint.zero
             drift.toValue = CGPoint(x:pitch,y:-pitch)
             drift.duration = 4
+            drift.timingFunction = CAMediaTimingFunction(name:.linear)
             drift.repeatCount = .infinity
             mesh.add(drift,forKey:"drift")
         } else if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {

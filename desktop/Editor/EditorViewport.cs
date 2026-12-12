@@ -14,11 +14,11 @@ sealed class EditorViewport : Grid
     double zoom = 0.9;
     Vector offset;
 
-    public EditorViewport(Control preview, Control input)
+    public EditorViewport(Control preview, Control input, Func<bool> fadeMesh)
     {
         ClipToBounds = true;
         Background = Brushes.Transparent;
-        Children.Add(new Mesh());
+        Children.Add(new Mesh(() => (fadeMesh(), new Rect(offset.X, offset.Y, Bounds.Width * zoom, Bounds.Height * zoom))));
         document.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Relative);
         document.RenderTransform = transform;
         document.Children.Add(preview);
@@ -54,10 +54,25 @@ sealed class EditorViewport : Grid
         const double Pitch = 44;
         static readonly Pen Line = new(new SolidColorBrush(Color.Parse("#29486d")), 0.85);
         static readonly IBrush Background = new SolidColorBrush(Color.Parse("#090d14"));
+        static readonly IBrush LeftShade = Shade(1,0.5,0,0.5);
+        static readonly IBrush RightShade = Shade(0,0.5,1,0.5);
+        static readonly IBrush TopShade = Shade(0.5,1,0.5,0);
+        static readonly IBrush BottomShade = Shade(0.5,0,0.5,1);
+
+        static IBrush Shade(double x1,double y1,double x2,double y2) => new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(x1,y1,RelativeUnit.Relative),
+            EndPoint = new RelativePoint(x2,y2,RelativeUnit.Relative),
+            GradientStops = [new(Colors.Black, 0), new(Color.FromArgb(0,0,0,0), 1)]
+        };
+
         readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
 
-        public Mesh()
+        readonly Func<(bool Fade, Rect Desktop)> getDesktop;
+
+        public Mesh(Func<(bool, Rect)> getDesktop)
         {
+            this.getDesktop = getDesktop;
             IsHitTestVisible = false;
             timer.Tick += (_, _) => InvalidateVisual();
             AttachedToVisualTree += (_, _) => timer.Start();
@@ -78,6 +93,13 @@ sealed class EditorViewport : Grid
                     context.DrawLine(Line, from, new Point(x + Pitch, y - Pitch));
                 }
             }
+            var (fade, desktop) = getDesktop();
+            if (!fade || desktop.Width <= 0 || desktop.Height <= 0) return;
+            const double band = 36;
+            context.FillRectangle(LeftShade,new Rect(desktop.X-band,desktop.Y-band,band,desktop.Height+2*band));
+            context.FillRectangle(RightShade,new Rect(desktop.Right,desktop.Y-band,band,desktop.Height+2*band));
+            context.FillRectangle(TopShade,new Rect(desktop.X,desktop.Y-band,desktop.Width,band));
+            context.FillRectangle(BottomShade,new Rect(desktop.X,desktop.Bottom,desktop.Width,band));
         }
     }
 }

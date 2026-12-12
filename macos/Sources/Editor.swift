@@ -1030,6 +1030,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
   private var previewScene:SceneRoot?,previewBackground:BackgroundMedia?
   let model: SceneEditorModel
   var subscription: AnyCancellable?
+  private var backdropSubscription:AnyCancellable?
   var onFinish:(()->Void)?
   var onTutorialCompleted:(()->Void)?
   private let initial: SceneDocument
@@ -1061,7 +1062,8 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     title = L10n.text("WirePulse · Editar escritorio")
     let root = NSView(frame: CGRect(origin: .zero, size: screen.frame.size))
     root.wantsLayer = true
-    root.addSubview(EditorMeshView(frame:root.bounds))
+    let backdrop=EditorMeshView(frame:root.bounds)
+    root.addSubview(backdrop)
     let viewport=EditorViewport(frame:root.bounds)
     viewport.autoresizingMask=[.width,.height]
     root.addSubview(viewport)
@@ -1077,6 +1079,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       document.addSubview(dim)
     }
     contentView = root
+    backdropSubscription=backdrop.bind(to:viewport,draft:model.draft)
     let preview = NSView(frame: root.bounds)
     preview.autoresizingMask = [.width, .height]
     document.addSubview(preview)
@@ -1104,7 +1107,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     }
   }
   private final class SecondaryCanvasWindow: NSWindow { override var canBecomeKey: Bool { true } }
-  private var secondaryCanvases: [String:(window: NSWindow, scene: SceneRoot, background: BackgroundMedia?, updates: AnyCancellable)] = [:]
+  private var secondaryCanvases: [String:(window: NSWindow, scene: SceneRoot, background: BackgroundMedia?, updates: AnyCancellable, backdrop: AnyCancellable)] = [:]
   func updateSecondaryCanvases(_ screens: [NSScreen],audio: SystemAudio,media: NowPlaying) {
     let desired=Dictionary(uniqueKeysWithValues:screens.map{(displayKey($0),$0)})
     for key in Array(secondaryCanvases.keys) where desired[key] == nil {
@@ -1133,7 +1136,8 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       }
       let root=NSView(frame:CGRect(origin:.zero,size:screen.frame.size))
       root.wantsLayer=true
-      root.addSubview(EditorMeshView(frame:root.bounds))
+      let backdrop=EditorMeshView(frame:root.bounds)
+      root.addSubview(backdrop)
       let viewport=EditorViewport(frame:root.bounds)
       viewport.autoresizingMask=[.width,.height]
       root.addSubview(viewport)
@@ -1168,7 +1172,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       root.addSubview(toolbar)
       window.contentView=root
       let updates=Publishers.Merge(canvasModel.objectWillChange,canvasModel.draft.objectWillChange).sink{[weak input] _ in DispatchQueue.main.async{input?.needsDisplay=true}}
-      secondaryCanvases[key]=(window,scene,background,updates)
+      secondaryCanvases[key]=(window,scene,background,updates,backdrop.bind(to:viewport,draft:canvasModel.draft))
       window.orderFront(nil)
     }
   }
