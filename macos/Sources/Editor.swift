@@ -386,7 +386,7 @@ final class EditorCanvasView: NSView {
   private var feedback = EditorHaptics()
   private var exclusiveID:String?
   private var pinchResizing=false
-  private var trackpadMove: (id:String, initial:CGRect)?
+  private var trackpadMove: (id:String, initial:CGRect, unsnapped:CGRect)?
   private var exclusiveItem:SceneItem? {
     guard let item=model.item,item.id==exclusiveID,item.visible,!item.locked,!item.isBackground else{return nil}
     return item
@@ -603,14 +603,18 @@ final class EditorCanvasView: NSView {
     guard dx != 0 || dy != 0 else{return}
     let size=bounds.size
     guard size.width>0,size.height>0 else{return}
-    var rect=item.rect(size)
     if trackpadMove == nil {
+      let rect=item.rect(size)
       model.beginGesture()
-      trackpadMove=(item.id,rect)
+      feedback.clear()
+      trackpadMove=(item.id,rect,rect)
     }
+    guard var movement=trackpadMove else{return}
     let scale=viewport?.documentPointsPerViewPoint ?? 1
-    rect.origin.x=max(min(0,24-rect.width),min(size.width-24,rect.minX+dx*scale))
-    rect.origin.y=max(min(0,24-rect.height),min(size.height-24,rect.minY+dy*scale))
+    movement.unsnapped=clampedMove(movement.unsnapped.offsetBy(dx:dx*scale,dy:dy*scale))
+    trackpadMove=movement
+    let rect=magneticMove(movement.unsnapped,item:item,modifiers:event.modifierFlags)
+    updateGuideFeedback()
     model.update(refreshInspector:false){$0.setRect(rect,size)}
     needsDisplay=true
   }
@@ -618,6 +622,10 @@ final class EditorCanvasView: NSView {
   private func endTrackpadMove(cancel:Bool) {
     guard let move=trackpadMove else{return}
     trackpadMove=nil
+    verticalGuide=nil
+    horizontalGuide=nil
+    feedback.clear()
+    needsDisplay=true
     if cancel,model.item?.id==move.id {
       model.update(refreshInspector:false){$0.setRect(move.initial,bounds.size)}
       needsDisplay=true
@@ -767,26 +775,7 @@ final class EditorCanvasView: NSView {
     if handle < 0 {
       r.origin.x += dx
       r.origin.y += dy
-      if model.snap && !event.modifierFlags.contains(.option) {
-        let others = model.document.items.filter { $0.id != item.id && $0.visible }.map {
-          $0.rect(bounds.size)
-        }
-        let xs: [CGFloat] =
-          [0, bounds.midX, bounds.maxX] + others.flatMap { [$0.minX, $0.midX, $0.maxX] }
-        let ys: [CGFloat] =
-          [0, bounds.midY, bounds.maxY] + others.flatMap { [$0.minY, $0.midY, $0.maxY] }
-        let x=nearestGuide([r.minX,r.midX,r.maxX],xs)
-        let y=nearestGuide([r.minY,r.midY,r.maxY],ys)
-        r.origin.x += x.offset
-        r.origin.y += y.offset
-        verticalGuide=x.target
-        horizontalGuide=y.target
-      }
-      let clampedX=max(min(0,24-r.width),min(bounds.width-24,r.minX))
-      let clampedY=max(min(0,24-r.height),min(bounds.height-24,r.minY))
-      if clampedX != r.minX {verticalGuide=nil}
-      if clampedY != r.minY {horizontalGuide=nil}
-      r.origin=CGPoint(x:clampedX,y:clampedY)
+      r=magneticMove(r,item:item,modifiers:event.modifierFlags)
     } else {
       let local = Self.rotate(CGPoint(x: dx, y: dy), .zero, -item.rotation)
       let dx = local.x
@@ -820,13 +809,43 @@ final class EditorCanvasView: NSView {
       r.origin.x += old.x - new.x
       r.origin.y += old.y - new.y
     }
+    updateGuideFeedback()
+    model.update { $0.setRect(r, bounds.size) }
+    needsDisplay = true
+  }
+  private func clampedMove(_ rect:CGRect)->CGRect {
+    CGRect(x:max(min(0,24-rect.width),min(bounds.width-24,rect.minX)),
+           y:max(min(0,24-rect.height),min(bounds.height-24,rect.minY)),
+           width:rect.width,height:rect.height)
+  }
+
+  private func magneticMove(_ rect:CGRect,item:SceneItem,modifiers:NSEvent.ModifierFlags)->CGRect {
+    verticalGuide=nil
+    horizontalGuide=nil
+    var adjusted=rect
+    if model.snap && !modifiers.contains(.option) {
+      let others=model.document.items.filter{$0.id != item.id && $0.visible}.map{$0.rect(bounds.size)}
+      let xs=[CGFloat(0),bounds.midX,bounds.maxX]+others.flatMap{[$0.minX,$0.midX,$0.maxX]}
+      let ys=[CGFloat(0),bounds.midY,bounds.maxY]+others.flatMap{[$0.minY,$0.midY,$0.maxY]}
+      let x=nearestGuide([rect.minX,rect.midX,rect.maxX],xs)
+      let y=nearestGuide([rect.minY,rect.midY,rect.maxY],ys)
+      adjusted=rect.offsetBy(dx:x.offset,dy:y.offset)
+      verticalGuide=x.target
+      horizontalGuide=y.target
+    }
+    let clamped=clampedMove(adjusted)
+    if clamped.minX != adjusted.minX {verticalGuide=nil}
+    if clamped.minY != adjusted.minY {horizontalGuide=nil}
+    return clamped
+  }
+
+  private func updateGuideFeedback() {
     var targets=[EditorHaptics.Target]()
     if let x=verticalGuide { targets.append(.vertical(Double(x))) }
     if let y=horizontalGuide { targets.append(.horizontal(Double(y))) }
     feedback.track(targets)
-    model.update { $0.setRect(r, bounds.size) }
-    needsDisplay = true
   }
+
   func nearest(_ edges: [CGFloat], _ targets: [CGFloat]) -> CGFloat {
     nearestGuide(edges,targets).offset
   }
