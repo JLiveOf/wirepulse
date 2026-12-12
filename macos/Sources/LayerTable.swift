@@ -14,12 +14,25 @@ struct LayerTable:NSViewRepresentable {
   table.delegate=context.coordinator;table.dataSource=context.coordinator;table.registerForDraggedTypes([Coordinator.format]);table.setDraggingSourceOperationMask(.move,forLocal:true);table.draggingDestinationFeedbackStyle = .gap
   let scroll=LayerScrollView();scroll.documentView=table;scroll.hasVerticalScroller=true;scroll.drawsBackground=false;context.coordinator.table=table;context.coordinator.sync();return scroll
  }
- func updateNSView(_ view:NSScrollView,context:Context){context.coordinator.sync()}
+ func sizeThatFits(_ proposal:ProposedViewSize,nsView:NSScrollView,context:Context)->CGSize? {
+  CGSize(width:proposal.width ?? 290,height:proposal.height ?? 180)
+ }
+ func updateNSView(_ view:NSScrollView,context:Context){context.coordinator.queueSync()}
  final class Coordinator:NSObject,NSTableViewDataSource,NSTableViewDelegate {
   static let format=NSPasteboard.PasteboardType("dev.wirepulse.layer")
   struct Row:Equatable{var id:String,name:String;var visible:Bool,locked:Bool}
   let model:SceneEditorModel;weak var table:NSTableView?;var rows=[Row]();var updating=false
+  private var syncQueued=false
   init(_ model:SceneEditorModel){self.model=model}
+  func queueSync(){
+   guard !syncQueued else{return}
+   syncQueued=true
+   DispatchQueue.main.async{[weak self] in
+    guard let self else{return}
+    self.syncQueued=false
+    self.sync()
+   }
+  }
   func sync(){guard let table=table else{return};updating=true;defer{updating=false};let next=model.document.items.reversed().map{Row(id:$0.id,name:$0.name,visible:$0.visible,locked:$0.locked)}
    if next != rows{rows=next;table.reloadData()}
    let selected=rows.firstIndex{$0.id==model.selected} ?? -1

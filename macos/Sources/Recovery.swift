@@ -17,12 +17,44 @@ enum RecoverySession {
         NSRunningApplication(processIdentifier: record.pid)?.bundleIdentifier != Bundle.main.bundleIdentifier else { return nil }
   return record
  }
+ static let log = marker.deletingLastPathComponent().appendingPathComponent("session.log")
+ static let previousLog = marker.deletingLastPathComponent().appendingPathComponent("previous-session.log")
+ private static var writer: FileHandle?
+ static func append(_ message: String) {
+  try? writer?.write(contentsOf:Data((message+"\n").utf8))
+ }
+ static func crashReport(for session:Record)->URL? {
+  let directory=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
+  let files=(try? FileManager.default.contentsOfDirectory(at:directory,includingPropertiesForKeys:[.contentModificationDateKey,.fileSizeKey])) ?? []
+  return files.filter{$0.lastPathComponent.hasPrefix("WirePulse-") && $0.pathExtension=="ips"}.sorted{$0.lastPathComponent>$1.lastPathComponent}.first{file in
+   guard let values=try? file.resourceValues(forKeys:[.contentModificationDateKey,.fileSizeKey]),
+         let date=values.contentModificationDate,date>=session.started,(values.fileSize ?? 0)<16*1024*1024,
+         let data=try? Data(contentsOf:file),let line=data.firstIndex(of:10),
+         let report=try? JSONSerialization.jsonObject(with:Data(data[(line+1)...])) as? [String:Any] else{return false}
+   return (report["pid"] as? Int32)==session.pid
+  }
+ }
  static func begin() {
   let record = Record(pid: ProcessInfo.processInfo.processIdentifier,
                       version: UpdateManager.buildVersion, started: Date())
   guard let data = try? JSONEncoder().encode(record) else { return }
   try? FileManager.default.createDirectory(at: marker.deletingLastPathComponent(), withIntermediateDirectories: true)
   try? data.write(to: marker, options: .atomic)
+  if FileManager.default.fileExists(atPath:log.path){
+   try? FileManager.default.removeItem(at:previousLog)
+   try? FileManager.default.moveItem(at:log,to:previousLog)
+  }
+  if FileManager.default.createFile(atPath:log.path,contents:nil,attributes:[.posixPermissions:0o600]){
+   writer=try? FileHandle(forWritingTo:log)
+   append("[\(record.started.ISO8601Format())] WirePulse \(record.version) pid=\(record.pid)")
+   if let writer {
+    fflush(stdout);fflush(stderr)
+    _=dup2(writer.fileDescriptor,STDOUT_FILENO)
+    _=dup2(writer.fileDescriptor,STDERR_FILENO)
+    _=setvbuf(stdout,nil,_IONBF,0)
+    _=setvbuf(stderr,nil,_IONBF,0)
+   }
+  }
  }
  static func end() { try? FileManager.default.removeItem(at: marker) }
 }
@@ -64,7 +96,16 @@ struct RecoveryView: View {
     VStack(alignment: .leading, spacing: 6) {
      Text(L10n.text("La sesión anterior no registró un cierre normal."))
      Text(L10n.text("Inicio de la sesión anterior") + " · " + session.started.formatted())
-     Text(L10n.text("Registro de cierre disponible."))
+     if FileManager.default.fileExists(atPath:RecoverySession.log.path) {
+      Button(L10n.language=="es" ? "Abrir registro completo de la sesión" : "Open full session log"){
+       NSWorkspace.shared.open(RecoverySession.log)
+      }
+     }
+     if let crash=RecoverySession.crashReport(for:session) {
+      Button(L10n.language=="es" ? "Abrir informe de fallo de macOS" : "Open macOS crash report"){
+       NSWorkspace.shared.open(crash)
+      }
+     }
      Button(L10n.text("Copiar detalles técnicos")) {
       let clipboard=NSPasteboard.general
       clipboard.clearContents()

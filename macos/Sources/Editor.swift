@@ -91,11 +91,11 @@ final class SceneEditorModel: ObservableObject {
     if undo.count > 80 { undo.removeFirst() }
     redo = []
   }
-  func update(_ change: (inout SceneItem) -> Void) {
+  func update(refreshInspector: Bool = true, _ change: (inout SceneItem) -> Void) {
     guard let i = document.items.firstIndex(where: { $0.id == selected }) else { return }
     var doc = document
     change(&doc.items[i])
-    document = doc
+    if refreshInspector {document = doc} else {draft.scene = doc}
   }
   func change(_ action: (inout SceneItem) -> Void) {
     if gestureBefore==nil && globalSession?.gestureBefore==nil{checkpoint()}
@@ -498,7 +498,7 @@ final class EditorCanvasView: NSView {
       angle=snapped
       feedback.track([.value(snapped)])
     } else { feedback.clear() }
-    model.update { $0.rotation=angle }
+    model.update(refreshInspector:trackpadRotation == nil) { $0.rotation=angle }
     needsDisplay=true
   }
 
@@ -528,10 +528,11 @@ final class EditorCanvasView: NSView {
 
   private func endTrackpadRotation(cancel: Bool = false) {
     guard let rotation=trackpadRotation else { return }
-    if cancel, model.item?.id == rotation.id { model.update { $0.rotation=rotation.start } }
+    if cancel, model.item?.id == rotation.id { model.update(refreshInspector:false) { $0.rotation=rotation.start } }
     trackpadRotation=nil
     model.endGesture()
     feedback.clear()
+    DispatchQueue.main.async{[weak model] in model?.objectWillChange.send()}
   }
 
   override func endGesture(with event: NSEvent) {
@@ -1060,11 +1061,13 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     title = L10n.text("WirePulse · Editar escritorio")
     let root = NSView(frame: CGRect(origin: .zero, size: screen.frame.size))
     root.wantsLayer = true
-    root.layer?.backgroundColor = config.color("backgroundcolor").cgColor
+    root.addSubview(EditorMeshView(frame:root.bounds))
     let viewport=EditorViewport(frame:root.bounds)
     viewport.autoresizingMask=[.width,.height]
     root.addSubview(viewport)
     let document=viewport.document
+    document.wantsLayer=true
+    document.layer?.backgroundColor=model.draft.color("backgroundcolor").cgColor
     if !model.draft.backgroundPath.isEmpty {
       let media=BackgroundMedia(frame:root.bounds);media.autoresizingMask=[.width,.height];media.load(model.draft.backgroundPath);document.addSubview(media);previewBackground=media
       let dim = NSView(frame: root.bounds)
@@ -1130,11 +1133,13 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       }
       let root=NSView(frame:CGRect(origin:.zero,size:screen.frame.size))
       root.wantsLayer=true
-      root.layer?.backgroundColor=canvasModel.draft.color("backgroundcolor").cgColor
+      root.addSubview(EditorMeshView(frame:root.bounds))
       let viewport=EditorViewport(frame:root.bounds)
       viewport.autoresizingMask=[.width,.height]
       root.addSubview(viewport)
       let document=viewport.document
+      document.wantsLayer=true
+      document.layer?.backgroundColor=canvasModel.draft.color("backgroundcolor").cgColor
       var background: BackgroundMedia?
       if !canvasModel.draft.backgroundPath.isEmpty {
         let view=BackgroundMedia(frame:root.bounds)

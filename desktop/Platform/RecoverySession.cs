@@ -11,7 +11,15 @@ internal sealed class RecoverySession : IDisposable
     internal record Failure(string Type,string Module,int Code);
     internal record Session(string Version, DateTimeOffset Started, string Backend,Failure? Error=null);
     static string Marker => Path.Combine(Settings.Folder, "active-session.json");
+    static string Log => Path.Combine(Settings.Folder, "session.log");
+    static TextWriter? writer;
     Session? session;
+
+    internal static void Append(string message)
+    {
+        try { writer?.WriteLine(message); }
+        catch (IOException) { }
+    }
 
     public static bool Continue()
     {
@@ -35,6 +43,8 @@ internal sealed class RecoverySession : IDisposable
                 ["details"] = L10n.Text("Detalles técnicos"),
                 ["record"] = record,
                 ["copy"] = L10n.Text("Copiar detalles técnicos"),
+                ["log"] = File.Exists(Log) ? Log : "",
+                ["openLog"] = L10n.Language == "es" ? "Abrir registro completo de la sesión" : "Open full session log",
                 ["privacy"] = L10n.Text("El informe se abre como borrador. Puedes revisarlo antes de enviarlo."),
                 ["report"] = L10n.Text("Reportar un error en GitHub"),
                 ["restart"] = L10n.Text("Reiniciar WirePulse"),
@@ -70,6 +80,13 @@ internal sealed class RecoverySession : IDisposable
             var initial = new Session(UpdateService.InstalledVersion, DateTimeOffset.Now, backend);
             Write(initial);
             session = initial;
+            if (File.Exists(Log)) File.Move(Log,Path.Combine(Settings.Folder,"previous-session.log"),true);
+            var options = new FileStreamOptions{Mode=FileMode.CreateNew,Access=FileAccess.Write,Share=FileShare.Read};
+            if (!OperatingSystem.IsWindows()) options.UnixCreateMode=UnixFileMode.UserRead|UnixFileMode.UserWrite;
+            writer = TextWriter.Synchronized(new StreamWriter(new FileStream(Log,options)){AutoFlush=true});
+            Console.SetOut(writer);
+            Console.SetError(writer);
+            Append($"[{initial.Started:O}] WirePulse {initial.Version} {initial.Backend}");
             AppDomain.CurrentDomain.UnhandledException += RecordUnhandled;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Trace.WriteLine(e); }
@@ -93,6 +110,7 @@ internal sealed class RecoverySession : IDisposable
     {
         if(session is not { } current)return;
         static string Diagnostic(string? value)=>new string((value??"").Where(c=>char.IsAsciiLetterOrDigit(c)||c is '.' or '_' or '-' or '+').Take(160).ToArray());
+        Append(error.ToString());
         var failure=new Failure(Diagnostic(error.GetType().FullName),Diagnostic(error.TargetSite?.Module.Name),error.HResult);
         try { Write(current with{Error=failure}); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }

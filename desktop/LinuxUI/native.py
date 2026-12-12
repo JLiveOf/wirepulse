@@ -959,6 +959,10 @@ def recovery(payload):
  copy=Gtk.Button(label=data.get('copy','Copy technical details'))
  copy.connect('clicked',lambda *_:Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(data['summary']+'\n'+data['record'],-1))
  details_content.pack_start(copy,False,False,0)
+ if data.get('log') and pathlib.Path(data['log']).is_file():
+  open_log=Gtk.Button(label=data['openLog'])
+  open_log.connect('clicked',lambda *_:Gio.AppInfo.launch_default_for_uri(pathlib.Path(data['log']).as_uri(),None))
+  details_content.pack_start(open_log,False,False,0)
  details.add(details_content)
  box.pack_start(details,False,False,0)
  box.pack_start(label(data['privacy']),False,False,0)

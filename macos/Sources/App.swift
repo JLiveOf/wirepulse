@@ -336,6 +336,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   let sample="[\(Date().ISO8601Format())] rate=\(Int(snapshot.sampleRate)) fft=\(snapshot.fftSize) focus=\(audio.focusMusic) provider=\(provider) playing=\(media.playing) displays=\(surfaces.count) fps=\(Int(fps))"
   if sessionReport.count>=10 {sessionReport.removeFirst()}
   sessionReport.append(sample)
+  RecoverySession.append(sample)
  }
  private func openBugReport() {
   captureReportSample()

@@ -32,6 +32,11 @@ sealed class RecoveryWindow : Window
    Clipboard.SetContent(package);
   };
   var details=new StackPanel{Spacing=8,Children={Text("record"),copy}};
+  if(data.TryGetValue("log",out var log)&&File.Exists(log)){
+   var openLog=new Button{Content=data["openLog"]};
+   openLog.Click+=(_,_)=>Process.Start(new ProcessStartInfo(log){UseShellExecute=true});
+   details.Children.Add(openLog);
+  }
   rows.Children.Add(new Expander { Header = data["details"], Content = details, HorizontalAlignment = HorizontalAlignment.Stretch });
   rows.Children.Add(Text("privacy"));
   var report = new Button { Content = data["report"] };

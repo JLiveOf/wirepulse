@@ -4,7 +4,7 @@ import SwiftUI
 /// The viewport changes only the presentation. Scene geometry remains in canvas points.
 final class EditorViewport: NSView {
     let document = NSView()
-    private var zoom: CGFloat = 1
+    private var zoom: CGFloat = 0.9
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -13,6 +13,7 @@ final class EditorViewport: NSView {
         autoresizesSubviews = false
         document.frame = CGRect(origin: .zero, size: frame.size)
         addSubview(document)
+        updateBounds(origin: .zero)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -62,6 +63,12 @@ final class EditorViewport: NSView {
     }
 
     func scroll(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) {
+            guard event.momentumPhase.isEmpty, event.scrollingDeltaY != 0 else { return }
+            let scale: CGFloat = event.hasPreciseScrollingDeltas ? 0.012 : 0.12
+            magnify(by: exp(event.scrollingDeltaY * scale), at: event.locationInWindow)
+            return
+        }
         guard zoom > 1 else { return }
         let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 16
         var dx = event.scrollingDeltaX
@@ -144,6 +151,54 @@ struct HapticSlider: View {
             Slider(value: trackedValue, in: range, step: step, onEditingChanged: editingChanged)
         } else {
             Slider(value: trackedValue, in: range, onEditingChanged: editingChanged)
+        }
+    }
+}
+
+/// A repeating triangular mesh behind the editor preview, driven only by time.
+final class EditorMeshView: NSView {
+    private let mesh = CAShapeLayer()
+    private let pitch: CGFloat = 44
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        autoresizingMask = [.width,.height]
+        wantsLayer = true
+        layer?.backgroundColor = NSColor(calibratedRed:0.035,green:0.05,blue:0.08,alpha:1).cgColor
+        layer?.masksToBounds = true
+        layer?.addSublayer(mesh)
+        mesh.fillColor = nil
+        mesh.strokeColor = NSColor(calibratedRed:0.16,green:0.29,blue:0.43,alpha:1).cgColor
+        mesh.lineWidth = 0.85
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func layout() {
+        super.layout()
+        let path = CGMutablePath()
+        let cols = Int(ceil(bounds.width/pitch))+3
+        let rows = Int(ceil(bounds.height/pitch))+3
+        for row in -2...rows {
+            let y = CGFloat(row)*pitch
+            path.move(to:CGPoint(x:-2*pitch,y:y))
+            path.addLine(to:CGPoint(x:CGFloat(cols)*pitch,y:y))
+            for col in -2...cols {
+                let x = CGFloat(col)*pitch
+                path.move(to:CGPoint(x:x,y:y))
+                path.addLine(to:CGPoint(x:x,y:y+pitch))
+                path.addLine(to:CGPoint(x:x+pitch,y:y))
+            }
+        }
+        mesh.path = path
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && mesh.animation(forKey:"drift") == nil {
+            let drift = CABasicAnimation(keyPath:"position")
+            drift.fromValue = CGPoint.zero
+            drift.toValue = CGPoint(x:pitch,y:-pitch)
+            drift.duration = 4
+            drift.repeatCount = .infinity
+            mesh.add(drift,forKey:"drift")
+        } else if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            mesh.removeAnimation(forKey:"drift")
         }
     }
 }
