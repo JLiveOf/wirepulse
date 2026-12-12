@@ -10,6 +10,7 @@ final class EditorViewport: NSView {
     private var transitioningOut = false
     var viewportChanged: (() -> Void)?
     weak var input: EditorCanvasView?
+    var documentPointsPerViewPoint: CGFloat {1 / zoom}
 
     override init(frame: NSRect) {
         super.init(frame: frame)

@@ -376,7 +376,7 @@ final class EditorCanvasView: NSView {
   let model: SceneEditorModel
   var start = CGPoint.zero, initial = CGRect.zero, handle = -1, dragging = false
   private var initialRotation = 0.0
-  private enum TrackpadIntent { case zoom, rotate }
+  private enum TrackpadIntent: String { case zoom, rotation, move }
   private var trackpadIntent: TrackpadIntent?
   private var inTrackpadGesture = false
   private var gestureTimeout: Timer?
@@ -386,6 +386,7 @@ final class EditorCanvasView: NSView {
   private var feedback = EditorHaptics()
   private var exclusiveID:String?
   private var pinchResizing=false
+  private var trackpadMove: (id:String, initial:CGRect)?
   private var exclusiveItem:SceneItem? {
     guard let item=model.item,item.id==exclusiveID,item.visible,!item.locked,!item.isBackground else{return nil}
     return item
@@ -540,7 +541,7 @@ final class EditorCanvasView: NSView {
     if let trackpadIntent{return trackpadIntent==intent}
     guard ready,!phase.contains(.ended) else{return false}
     trackpadIntent=intent
-    RecoverySession.append("Editor gesture: "+(intent == .zoom ? "zoom" : "rotation"))
+    RecoverySession.append("Editor gesture: "+intent.rawValue)
     return true
   }
 
@@ -553,6 +554,7 @@ final class EditorCanvasView: NSView {
     rotationEvidence=0
     endTrackpadRotation(cancel:cancel)
     endPinchResize()
+    endTrackpadMove(cancel:cancel)
   }
 
   override func magnify(with event: NSEvent) {
@@ -579,7 +581,48 @@ final class EditorCanvasView: NSView {
       _=resizeExclusive(by:exp(event.scrollingDeltaY*sensitivity))
       return
     }
+    if event.hasPreciseScrollingDeltas, exclusiveItem != nil {
+      moveExclusive(with:event)
+      return
+    }
     viewport?.scroll(with:event)
+  }
+
+  private func moveExclusive(with event:NSEvent) {
+    // Momentum belongs to viewport scrolling. Objects stop when the fingers lift.
+    guard event.momentumPhase.isEmpty else{return}
+    if event.phase.contains(.began), trackpadIntent == .move { finishTrackpadGesture() }
+    defer {
+      if trackpadIntent == .move && event.phase.contains(.ended) {finishTrackpadGesture()}
+    }
+    let dx=event.scrollingDeltaX,dy=event.scrollingDeltaY
+    guard dx.isFinite,dy.isFinite,
+          accepts(.move,phase:event.phase,ready:dx != 0 || dy != 0),
+          let item=exclusiveItem else{return}
+    if let current=trackpadMove,current.id != item.id {finishTrackpadGesture();return}
+    guard dx != 0 || dy != 0 else{return}
+    let size=bounds.size
+    guard size.width>0,size.height>0 else{return}
+    var rect=item.rect(size)
+    if trackpadMove == nil {
+      model.beginGesture()
+      trackpadMove=(item.id,rect)
+    }
+    let scale=viewport?.documentPointsPerViewPoint ?? 1
+    rect.origin.x=max(min(0,24-rect.width),min(size.width-24,rect.minX+dx*scale))
+    rect.origin.y=max(min(0,24-rect.height),min(size.height-24,rect.minY+dy*scale))
+    model.update(refreshInspector:false){$0.setRect(rect,size)}
+    needsDisplay=true
+  }
+
+  private func endTrackpadMove(cancel:Bool) {
+    guard let move=trackpadMove else{return}
+    trackpadMove=nil
+    if cancel,model.item?.id==move.id {
+      model.update(refreshInspector:false){$0.setRect(move.initial,bounds.size)}
+      needsDisplay=true
+    }
+    model.endGesture()
   }
 
   private func setRotation(_ rawAngle: Double, modifiers: NSEvent.ModifierFlags) {
@@ -604,7 +647,7 @@ final class EditorCanvasView: NSView {
       rotationEvidence+=delta
     }
     let first=trackpadIntent == nil
-    guard accepts(.rotate,phase:event.phase,ready:abs(rotationEvidence)>=0.7) else{return}
+    guard accepts(.rotation,phase:event.phase,ready:abs(rotationEvidence)>=0.7) else{return}
     if trackpadRotation == nil, let item=model.item,
        item.visible, !item.isBackground, !item.locked, item.rotation.isFinite {
       model.beginGesture()
