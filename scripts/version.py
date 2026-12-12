@@ -17,7 +17,9 @@ if '--check' in sys.argv:
  catalog=json.loads((root/'desktop/Assets/en.json').read_text(encoding='utf8'))
  assert all(x['title'] in catalog and x['description'] in catalog for x in notes['features']), 'Translate the release notes into English'
  history=json.loads((root/'desktop/Assets/whats-new-history.json').read_text(encoding='utf8'))
- checkpoints=[item['checkpoint'] for item in history]
+ checkpoints=[item['checkpoint'] for item in history if 'checkpoint' in item]
+ releases=[tuple(map(int,item['release'].split('.'))) for item in history if 'release' in item]
+ assert releases==sorted(releases,reverse=True) and all(item.get('release')!=version for item in history), 'Keep prior releases newest first'
  assert checkpoints==sorted(set(checkpoints),reverse=True), 'Order news history from newest to oldest without duplicate checkpoints'
  assert set(range(1,16)).issubset(checkpoints), 'Preserve experimental checkpoints 001 to 015 in news history'
  assert all(item.get('title') in catalog and item.get('description') in catalog for item in history), 'Translate all history entries into English'

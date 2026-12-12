@@ -1,5 +1,299 @@
 [
   {
+    "release": "5.3.3",
+    "icon": "display",
+    "title": "Transiciones del editor",
+    "description": "El escritorio sigue una trayectoria curva al entrar y salir del editor en Windows y macOS."
+  },
+  {
+    "release": "5.3.3",
+    "icon": "display",
+    "title": "Paneles de Windows",
+    "description": "La barra inferior queda centrada y los paneles pierden los marcos blancos."
+  },
+  {
+    "release": "5.3.3",
+    "icon": "display",
+    "title": "Menos trabajo en macOS",
+    "description": "WirePulse reutiliza las medidas de las letras y evita dibujar espectros vacíos una y otra vez."
+  },
+  {
+    "release": "5.3.2",
+    "icon": "display",
+    "title": "Editor de Windows sin marcos blancos",
+    "description": "Se quitaron los marcos blancos del panel de objetos y de la barra inferior del editor."
+  },
+  {
+    "release": "5.3.1",
+    "icon": "display",
+    "title": "Nuevo encuadre del editor",
+    "description": "El escritorio se abre al 68 % y deja espacio para el panel de objetos y la barra de edición."
+  },
+  {
+    "release": "5.3.1",
+    "icon": "sparkle",
+    "title": "Giro de la tarjeta en Sidecar",
+    "description": "La tarjeta multimedia conserva su centro y su ángulo al girarla y moverla en macOS."
+  },
+  {
+    "release": "5.3.1",
+    "icon": "sparkle",
+    "title": "Controles de giro simplificados",
+    "description": "Gira los objetos con el tirador del recuadro o con los gestos disponibles en tu sistema."
+  },
+  {
+    "release": "5.3.0",
+    "icon": "display",
+    "title": "Editor en varias pantallas",
+    "description": "Edita diseños en varios monitores y mueve o copia objetos entre pantallas independientes."
+  },
+  {
+    "release": "5.3.0",
+    "icon": "shield",
+    "title": "Actualizaciones verificadas",
+    "description": "WirePulse comprueba la firma y la integridad de los paquetes estables antes de instalarlos."
+  },
+  {
+    "release": "5.3.0",
+    "icon": "power",
+    "title": "Cierre limpio en Windows",
+    "description": "Un apagado confirmado de Windows se registra como un cierre normal de WirePulse."
+  },
+  {
+    "release": "5.2.14",
+    "title": "Mejoras de seguridad",
+    "description": "Refuerza el aislamiento de widgets, la importación de diseños y la protección del token de Cider."
+  },
+  {
+    "release": "5.2.13",
+    "title": "Mejoras de seguridad",
+    "description": "Refuerza el aislamiento de widgets, la importación de diseños y la protección del token de Cider."
+  },
+  {
+    "release": "5.2.12",
+    "title": "Mejoras de seguridad",
+    "description": "Refuerza el aislamiento de widgets, la importación de diseños y la protección del token de Cider."
+  },
+  {
+    "release": "5.2.11",
+    "title": "Mejoras de seguridad",
+    "description": "Refuerza el aislamiento de widgets, la importación de diseños y la protección del token de Cider."
+  },
+  {
+    "release": "5.2.10",
+    "title": "Personaliza tu escritorio",
+    "description": "Añade tu orbe, prueba su color, textura y canal de audio, y guarda el diseño para ver el mensaje final en tu escritorio."
+  },
+  {
+    "release": "5.2.10",
+    "title": "Novedades a tu ritmo",
+    "description": "El botón de silencio de Novedades conserva tu elección al actualizar."
+  },
+  {
+    "release": "5.2.10",
+    "title": "Ajustes más fluidos",
+    "description": "El espectro de audio sigue el refresco de pantalla y los ajustes de Windows usan transiciones nativas."
+  },
+  {
+    "release": "5.2.9",
+    "title": "Personaliza tu escritorio",
+    "description": "Prueba la guía interactiva, elige un diseño inicial y añade tu primer orbe en el editor."
+  },
+  {
+    "release": "5.2.9",
+    "title": "Novedades a tu ritmo",
+    "description": "El botón de silencio de Novedades conserva tu elección al actualizar."
+  },
+  {
+    "release": "5.2.9",
+    "title": "Ajustes más fluidos",
+    "description": "El espectro de audio sigue el refresco de pantalla y los ajustes de Windows usan transiciones nativas."
+  },
+  {
+    "release": "5.2.8",
+    "title": "Gradientes en movimiento",
+    "description": "Anima los gradientes de los objetos con giro o desplazamiento lineal, ajusta la velocidad de los fondos y restaura los diales de cada objeto."
+  },
+  {
+    "release": "5.2.7",
+    "title": "Gradientes en movimiento",
+    "description": "Anima los gradientes de los objetos con giro o desplazamiento lineal, ajusta la velocidad de los fondos y restaura los diales de cada objeto."
+  },
+  {
+    "release": "5.2.6",
+    "title": "Gradientes en movimiento",
+    "description": "Anima los gradientes de los objetos con giro o desplazamiento lineal, ajusta la velocidad de los fondos y restaura los diales de cada objeto."
+  },
+  {
+    "release": "5.2.5",
+    "title": "Correcciones del escritorio",
+    "description": "Un fondo por escritorio. En macOS se corrigen los saltos del fondo al cambiar el Dock, la velocidad de los GIF y el recorte del reloj."
+  },
+  {
+    "release": "5.2.4",
+    "title": "Editar desde el escritorio",
+    "description": "Abre el editor desde el menú contextual del escritorio en Windows 11 y Linux Mint; Finder ofrece la acción en el Mac."
+  },
+  {
+    "release": "5.2.4",
+    "title": "Ajustes más claros",
+    "description": "Audio, conexiones, rendimiento e inicio reúnen los ajustes generales; el proveedor musical y la fuente de letras se eligen en el editor."
+  },
+  {
+    "release": "5.2.4",
+    "title": "Linux Mint más estable",
+    "description": "Se corrigió un fallo al colocar el fondo detrás de los iconos del escritorio en Cinnamon."
+  },
+  {
+    "release": "5.2.3",
+    "title": "Ajustes más claros",
+    "description": "Audio, conexiones, rendimiento e inicio reúnen los ajustes generales; el proveedor musical y la fuente de letras se eligen en el editor."
+  },
+  {
+    "release": "5.2.3",
+    "title": "Linux Mint más estable",
+    "description": "Se corrigió un fallo al colocar el fondo detrás de los iconos del escritorio en Cinnamon."
+  },
+  {
+    "release": "5.2.2",
+    "title": "Iconos visibles en Linux Mint",
+    "description": "El fondo animado queda detrás de los iconos de Nemo, sin recortes."
+  },
+  {
+    "release": "5.2.2",
+    "title": "Controles de ajustes corregidos",
+    "description": "El interruptor de pantallas se alinea con los demás y los deslizadores ignoran la rueda del ratón."
+  },
+  {
+    "release": "5.2.1",
+    "title": "Iconos visibles en Linux Mint",
+    "description": "El fondo animado queda detrás de los iconos de Nemo, sin recortes."
+  },
+  {
+    "release": "5.2.1",
+    "title": "Controles de ajustes corregidos",
+    "description": "El interruptor de pantallas se alinea con los demás y los deslizadores ignoran la rueda del ratón."
+  },
+  {
+    "release": "5.2.0",
+    "title": "Editor de macOS más fluido",
+    "description": "Abre el editor y cambia de objeto con menos trabajo. La barra se alinea al borde inferior cuando se oculta el Dock."
+  },
+  {
+    "release": "5.2.0",
+    "title": "Letras de Cider sincronizadas",
+    "description": "El barrido en macOS sigue las marcas de cada palabra y carga la letra de la canción correcta al cambiar de pista."
+  },
+  {
+    "release": "5.2.0",
+    "title": "Nuevo diseño predeterminado",
+    "description": "El diseño inicial incluye dos espectros, reloj, tarjeta, letras y orbe sobre el fondo del sistema."
+  },
+  {
+    "release": "5.2.0",
+    "title": "Pausas desde la configuración inicial",
+    "description": "Elige por separado si WirePulse pausa el fondo con ventanas maximizadas o apps a pantalla completa."
+  },
+  {
+    "release": "5.1.0",
+    "title": "Editor de macOS más fluido",
+    "description": "Abre el editor y cambia de objeto con menos trabajo. La barra se alinea al borde inferior cuando se oculta el Dock."
+  },
+  {
+    "release": "5.1.0",
+    "title": "Letras de Cider sincronizadas",
+    "description": "El barrido en macOS sigue las marcas de cada palabra y carga la letra de la canción correcta al cambiar de pista."
+  },
+  {
+    "release": "5.1.0",
+    "title": "Nuevo diseño predeterminado",
+    "description": "El diseño inicial incluye dos espectros, reloj, tarjeta, letras y orbe sobre el fondo del sistema."
+  },
+  {
+    "release": "5.1.0",
+    "title": "Pausas desde la configuración inicial",
+    "description": "Elige por separado si WirePulse pausa el fondo con ventanas maximizadas o apps a pantalla completa."
+  },
+  {
+    "release": "5.0.1",
+    "title": "Vídeos de fondo sin límite de tamaño",
+    "description": "Importa vídeos de fondo grandes en Windows, Linux y macOS."
+  },
+  {
+    "release": "5.0.0",
+    "title": "Paridad en Windows, Linux y macOS",
+    "description": "Importa y exporta diseños de escritorio entre Windows, Linux y macOS."
+  },
+  {
+    "release": "5.0.0",
+    "title": "Splash integrada en el escritorio",
+    "description": "La animación de inicio ocurre sobre el fondo y restaura la escena al terminar."
+  },
+  {
+    "release": "5.0.0",
+    "title": "Gradiente continuo y reactivo",
+    "description": "El fondo de portada se mezcla en tiempo real y sus colores se intensifican brevemente con el pulso del audio."
+  },
+  {
+    "release": "5.0.0",
+    "title": "Respuesta de audio de WirePulse 4.5.1",
+    "description": "El espectro recupera la calibración estable y el orbe vuelve a pulsar con los graves suavizados."
+  },
+  {
+    "release": "4.5.1",
+    "icon": "update",
+    "title": "Los hotfixes también cuentan",
+    "description": "El actualizador distingue nuevas compilaciones aunque mantengan el mismo número de versión, de forma independiente para cada sistema."
+  },
+  {
+    "release": "4.5.1",
+    "icon": "music",
+    "title": "El mismo cierre, también con la X",
+    "description": "Al cerrar las novedades con la X se corta la música y suena el efecto de apagado de tele antigua, sin fade-out."
+  },
+  {
+    "release": "4.5.1",
+    "icon": "sparkles",
+    "title": "Ventanas que se mantienen a la vista",
+    "description": "La splash y las novedades permanecen por encima de las ventanas normales. En macOS, sus esquinas siguen el marco nativo del sistema."
+  },
+  {
+    "release": "4.5.0",
+    "icon": "sparkles",
+    "title": "Novedades siempre a mano",
+    "description": "Abre esta pantalla desde Inicio con el botón ¿Qué hay de nuevo?."
+  },
+  {
+    "release": "4.5.0",
+    "icon": "update",
+    "title": "Ventanas nativas en Windows",
+    "description": "La bienvenida, la splash, las novedades y el aviso de actualización utilizan WinUI y un fondo acrílico transparente."
+  },
+  {
+    "release": "4.5.0",
+    "icon": "music",
+    "title": "Más contraste y un nuevo cierre",
+    "description": "Los textos del cristal de macOS se leen mejor. Al terminar la bienvenida suena un efecto de apagado de tele antigua."
+  },
+  {
+    "release": "4.4.0",
+    "icon": "sparkles",
+    "title": "Las novedades, a primera vista",
+    "description": "Descubre los cambios de cada versión en una pantalla dedicada, con la misma transición de cristal de la bienvenida."
+  },
+  {
+    "release": "4.4.0",
+    "icon": "music",
+    "title": "Una banda sonora que continúa",
+    "description": "La música empieza una vez y enlaza con un bucle continuo mientras configuras WirePulse o lees las novedades."
+  },
+  {
+    "release": "4.4.0",
+    "icon": "update",
+    "title": "Un inicio para cada ocasión",
+    "description": "En una instalación nueva verás primero los ajustes. Tras actualizar, irás directamente a las novedades sin repetir tu configuración."
+  },
+  {
     "checkpoint": 19,
     "icon": "music",
     "title": "Nombre del dispositivo en la tarjeta",

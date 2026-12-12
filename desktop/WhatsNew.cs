@@ -1,6 +1,9 @@
 using System.Text.Json;
 namespace WirePulse;
-public sealed record WhatsNewFeature(string Icon,string Title,string Description,int? Checkpoint=null);
+public sealed record WhatsNewFeature(string Icon,string Title,string Description,int? Checkpoint=null,string? Release=null)
+{
+ public string? HistoryVersion=>Release ?? (Checkpoint is int build ? $"5.3.0-exp.{build:000}" : null);
+}
 public sealed record WhatsNewContent(string Version,WhatsNewFeature[] Features)
 {
  static readonly JsonSerializerOptions NoteOptions=new(){PropertyNameCaseInsensitive=true};
@@ -12,8 +15,8 @@ public sealed record WhatsNewContent(string Version,WhatsNewFeature[] Features)
  {
   try {
    var history=JsonSerializer.Deserialize<WhatsNewFeature[]>(File.ReadAllText(Path.Combine(Assets,"whats-new-history.json")),NoteOptions);
-   return history?.Where(x=>x.Checkpoint>0 && !string.IsNullOrWhiteSpace(x.Title) && !string.IsNullOrWhiteSpace(x.Description))
-    .OrderByDescending(x=>x.Checkpoint).ToArray() ?? [];
+   return history?.Where(x=>(x.Checkpoint>0 || (x.Release!=null && x.Release!=Current.Version)) && !string.IsNullOrWhiteSpace(x.Title) && !string.IsNullOrWhiteSpace(x.Description))
+    .ToArray() ?? [];
   } catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return []; }
  }
 

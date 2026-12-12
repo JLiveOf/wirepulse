@@ -1,20 +1,15 @@
 {
-  "version": "5.3.3",
+  "version": "5.3.4",
   "features": [
     {
       "icon": "display",
-      "title": "Transiciones del editor",
-      "description": "El escritorio sigue una trayectoria curva al entrar y salir del editor en Windows y macOS."
+      "title": "Zoom más fluido en Windows",
+      "description": "Al entrar y salir del editor, el escritorio sigue una curva suave y queda alineado con los contornos de los objetos."
     },
     {
-      "icon": "display",
-      "title": "Paneles de Windows",
-      "description": "La barra inferior queda centrada y los paneles pierden los marcos blancos."
-    },
-    {
-      "icon": "display",
-      "title": "Menos trabajo en macOS",
-      "description": "WirePulse reutiliza las medidas de las letras y evita dibujar espectros vacíos una y otra vez."
+      "icon": "update",
+      "title": "Historial de novedades",
+      "description": "Consulta los cambios de las versiones estables y experimentales en el desplegable de abajo."
     }
   ]
 }

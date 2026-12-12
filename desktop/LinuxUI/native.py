@@ -753,13 +753,19 @@ class Companion:
     history.set_propagate_natural_height(True)
     history.add(entries)
     self.pack(body,history,True)
-    checkpoint=None
+    archive=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=18)
+    previous=None
     for note in self.state.get('notes',[]):
-     build=note.get('checkpoint')
-     if build is not None and build!=checkpoint:
-      checkpoint=build
-      self.pack(entries,self.label(f'5.3.0-exp.{build:03d}',13,dim=True))
-     row=Gtk.Box(spacing=16);icon={'music':'audio-x-generic-symbolic','update':'view-refresh-symbolic'}.get(note.get('icon'),'starred-symbolic');image=Gtk.Image.new_from_icon_name(icon,Gtk.IconSize.DIALOG);image.set_valign(Gtk.Align.START);self.pack(row,image);copy=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=6);self.pack(copy,self.label(note['title'],18));self.pack(copy,self.label(note['description']));self.pack(row,copy,True);self.pack(entries,row)
+     version=note.get('historyVersion')
+     target=archive if version else entries
+     if version and version!=previous:
+      previous=version
+      self.pack(target,self.label(version,13,dim=True))
+     row=Gtk.Box(spacing=16);icon={'music':'audio-x-generic-symbolic','update':'view-refresh-symbolic'}.get(note.get('icon'),'starred-symbolic');image=Gtk.Image.new_from_icon_name(icon,Gtk.IconSize.DIALOG);image.set_valign(Gtk.Align.START);self.pack(row,image);copy=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=6);self.pack(copy,self.label(note['title'],18));self.pack(copy,self.label(note['description']));self.pack(row,copy,True);self.pack(target,row)
+    if previous:
+     toggle=Gtk.Expander(label=self.t('Cambios de versiones anteriores'))
+     toggle.add(archive)
+     self.pack(entries,toggle)
     self.footer(body,self.continue_news)
    elif phase=='layout':
     self.pack(body,self.label("¿Cómo empezamos?",29))

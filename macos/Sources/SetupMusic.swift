@@ -33,15 +33,18 @@ struct WhatsNewContent:Decodable {
  struct Feature:Decodable {
   let icon:String,title:String,description:String
   let checkpoint:Int?
+  let release:String?
+  var historyVersion:String? { release ?? checkpoint.map { String(format:"5.3.0-exp.%03d",$0) } }
   init(icon:String,title:String,description:String) {
-   self.icon=icon;self.title=title;self.description=description;self.checkpoint=nil
+   self.icon=icon;self.title=title;self.description=description;self.checkpoint=nil;self.release=nil
   }
-  private enum CodingKeys:String,CodingKey {case icon,title,description,checkpoint}
+  private enum CodingKeys:String,CodingKey {case icon,title,description,checkpoint,release}
   init(from decoder:Decoder)throws {
    let fields=try decoder.container(keyedBy:CodingKeys.self)
    icon=try fields.decodeIfPresent(String.self,forKey:.icon) ?? "sparkles"
    title=try fields.decode(String.self,forKey:.title)
    description=try fields.decode(String.self,forKey:.description)
+   release=try fields.decodeIfPresent(String.self,forKey:.release)
    checkpoint=try fields.decodeIfPresent(Int.self,forKey:.checkpoint)
   }
  }
@@ -51,8 +54,7 @@ struct WhatsNewContent:Decodable {
   guard let url=Bundle.main.url(forResource:"whats-new-history",withExtension:"json"),
         let data=try? Data(contentsOf:url),
         let history=try? JSONDecoder().decode([Feature].self,from:data) else{return current.features}
-  return current.features + history.filter{($0.checkpoint ?? 0)>0}
-   .sorted{($0.checkpoint ?? 0)>($1.checkpoint ?? 0)}
+  return current.features + history.filter{$0.historyVersion != nil && $0.release != current.version}
  }()
 
 }

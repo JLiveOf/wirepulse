@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Avalonia.Rendering.Composition;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -16,6 +17,8 @@ sealed class EditorViewport : Grid
     double zoom = 1;
 #if !WINDOWS
     DispatcherTimer? transition;
+#else
+    Action? stopMotion;
 #endif
     TaskCompletionSource? transitionCompletion;
     bool returningToDesktop;
@@ -131,42 +134,87 @@ sealed class EditorViewport : Grid
         var completion = transitionCompletion.Task;
 #if WINDOWS
         var root = TopLevel.GetTopLevel(this);
-        TimeSpan? firstFrame = null;
-        void Frame(TimeSpan now)
+        void Begin(TimeSpan _)
         {
             if (transitionCompletion?.Task != completion) return;
-            firstFrame ??= now;
-            var progress = root == null ? 1 : Math.Clamp((now - firstFrame.Value).TotalSeconds / 0.28, 0, 1);
+            var visual = ElementComposition.GetElementVisual(document);
+            var height = Bounds.Height;
+            var destination = TransitionOffset(target, reserveInspector);
+            if (visual == null || height <= 0)
+            {
+                zoom = target;
+                offset = destination;
+                UpdateTransform();
+                StopTransition();
+                return;
+            }
+
+            // Sample the AppKit arc once. The compositor interpolates at display
+            // cadence independently of the editor's preview and inspector.
+            (double Scale, Vector Position) Pose(double t)
+            {
+                var eased = t * t * (3 - 2 * t);
+                var scale = fromZoom + (target - fromZoom) * eased;
+                var originX = -fromOffset.X / fromZoom;
+                var originY = (fromOffset.Y - height * (1 - fromZoom)) / fromZoom;
+                var endX = -destination.X / target;
+                var endY = (destination.Y - height * (1 - target)) / target;
+                return (scale, new Vector(-scale * (originX * (1 - eased) + endX * eased),
+                    height * (1 - scale) + scale * (originY * (1 - eased) + endY * eased)));
+            }
+
+            var scaleKeys = visual.Compositor.CreateVector3DKeyFrameAnimation();
+            var positionKeys = visual.Compositor.CreateVector3DKeyFrameAnimation();
+            var duration = TimeSpan.FromMilliseconds(280);
+            scaleKeys.Duration = positionKeys.Duration = duration;
+            for (int i = 0; i <= 64; i++)
+            {
+                var t = i / 64f;
+                var (scale, position) = Pose(t);
+                scaleKeys.InsertKeyFrame(t, new Vector3D(scale, scale, 1));
+                positionKeys.InsertKeyFrame(t, new Vector3D(position.X, position.Y, 0));
+            }
+            transform.Matrix = Matrix.Identity;
+            canvas.IsVisible = false;
+            visual.StartAnimation(nameof(visual.Scale), scaleKeys);
+            visual.StartAnimation(nameof(visual.Offset), positionKeys);
+            var start = Stopwatch.GetTimestamp();
+            double Progress() => Math.Min(1, Stopwatch.GetElapsedTime(start) / duration);
+            stopMotion = () =>
+            {
+                visual.StopAnimation(nameof(visual.Scale));
+                visual.StopAnimation(nameof(visual.Offset));
+                // StopAnimation leaves the server-side pose in place. Force a
+                // property commit even when the UI-side value is still identity.
+                visual.Scale = new Vector3D(2, 2, 1);
+                visual.Offset = new Vector3D(1, 1, 0);
+                visual.Scale = new Vector3D(1, 1, 1);
+                visual.Offset = default;
+                (zoom, offset) = Pose(Progress());
+                canvas.IsVisible = !returningToDesktop;
+                UpdateTransform();
+            };
+            void FinishFrame(TimeSpan timestamp)
+            {
+                if (transitionCompletion?.Task != completion) return;
+                (zoom, offset) = Pose(Progress());
+                if (Stopwatch.GetElapsedTime(start) >= duration) StopTransition();
+                else root!.RequestAnimationFrame(FinishFrame);
+            }
+            root!.RequestAnimationFrame(FinishFrame);
+        }
+        if (root == null) StopTransition();
+        else root.RequestAnimationFrame(Begin);
 #else
         transition = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000d / 60) };
         transition.Tick += (_, _) =>
         {
             var progress = Math.Min(1, Stopwatch.GetElapsedTime(start).TotalSeconds / 0.28);
-#endif
             var eased = progress * progress * (3 - 2 * progress);
             zoom = fromZoom + (target - fromZoom) * eased;
-#if WINDOWS
-            // Match AppKit's bottom-left bounds origin, then project back to
-            // Avalonia's top-left screen coordinates at the current scale.
-            var height = Bounds.Height;
-            var destination = TransitionOffset(target, reserveInspector);
-            var originX = -fromOffset.X / fromZoom;
-            var originY = (fromOffset.Y - height * (1 - fromZoom)) / fromZoom;
-            var endX = -destination.X / target;
-            var endY = (destination.Y - height * (1 - target)) / target;
-            offset = new Vector(-zoom * (originX * (1 - eased) + endX * eased),
-                height * (1 - zoom) + zoom * (originY * (1 - eased) + endY * eased));
-#else
             offset = fromOffset * (1 - eased) + TransitionOffset(target, reserveInspector) * eased;
-#endif
             UpdateTransform();
             if (progress >= 1) StopTransition();
-#if WINDOWS
-            else root?.RequestAnimationFrame(Frame);
-        }
-        if (root == null) Frame(default);
-        else root.RequestAnimationFrame(Frame);
-#else
         };
         transition.Start();
 #endif
@@ -178,6 +226,9 @@ sealed class EditorViewport : Grid
 #if !WINDOWS
         transition?.Stop();
         transition = null;
+#else
+        stopMotion?.Invoke();
+        stopMotion = null;
 #endif
         transitionCompletion?.TrySetResult();
         transitionCompletion = null;

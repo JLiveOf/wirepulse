@@ -1,6 +1,6 @@
-# WirePulse 5.3.3 Kaito
+# WirePulse 5.3.4 Kaito
 
-The Windows editor now follows the curved zoom path used on macOS, with a centered toolbar and borderless panels. On macOS, the editor uses Core Animation for transitions and reuses lyric layouts. Silent spectra avoid repeated empty frames while continuing to monitor audio. Linux is included for version consistency.
+The Windows editor now uses the compositor for smoother curved zoom transitions and keeps the desktop aligned with object outlines. On Windows, macOS and Linux, What’s New shows the current changes first. Expand the history below to browse 25 previous stable releases and 19 experimental builds.
 
 ## Downloads
 

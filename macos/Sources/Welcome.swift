@@ -97,21 +97,43 @@ final class WelcomeController:NSObject,NSWindowDelegate {
   expanded=true;timer?.invalidate()
   if phase=="setup"{timer=Timer.scheduledTimer(withTimeInterval:0.5,repeats:true){[weak self] _ in self?.refreshPermission()}}
  }
+ @objc private func toggleHistory(_ sender:NSButton) {
+  guard let scroll=sender.enclosingScrollView,let rows=scroll.documentView as? NSStackView,
+        let index=rows.arrangedSubviews.firstIndex(of:sender) else{return}
+  let hidden=sender.tag==1
+  sender.tag=hidden ? 0:1
+  sender.title=(hidden ? "▸ ":"▾ ")+L10n.text("Cambios de versiones anteriores")
+  let clip=scroll.contentView
+  let top=rows.isFlipped ? clip.bounds.minY : rows.bounds.height-clip.bounds.maxY
+  for view in rows.arrangedSubviews.dropFirst(index+1) {view.isHidden=hidden}
+  rows.layoutSubtreeIfNeeded()
+  rows.setFrameSize(NSSize(width:548,height:max(320,rows.fittingSize.height)))
+  let limit=rows.bounds.height-clip.bounds.height
+  clip.scroll(to:NSPoint(x:0,y:min(limit,max(0,rows.isFlipped ? top:limit-top))))
+  scroll.reflectScrolledClipView(clip)
+ }
  func showNewsPage(){guard phase != "news" else{return};phase="news";music.muted=UserDefaults.standard.bool(forKey:Self.newsMusicMutedKey);clearForm();permissionStatus=nil;form.spacing=18
   let title=label("Novedades de\nWirePulse",32);title.font = .systemFont(ofSize:32,weight:.bold);title.alignment = .center;title.widthAnchor.constraint(equalToConstant:548).isActive=true;form.addArrangedSubview(title)
   let version=label(UpdateManager.installed,13);version.textColor=NSColor(calibratedRed:1,green:0.65,blue:0.75,alpha:1);version.alignment = .center;version.widthAnchor.constraint(equalToConstant:548).isActive=true;form.addArrangedSubview(version)
   let rows=NSStackView();rows.orientation = .vertical;rows.alignment = .leading;rows.spacing=22
-  var checkpoint:Int?
+  rows.detachesHiddenViews=false
+  var previous:String?
+  let toggle=NSButton(title:"▸ "+L10n.text("Cambios de versiones anteriores"),target:self,action:#selector(toggleHistory(_:)))
+  toggle.isBordered=false;toggle.alignment = .left
   for feature in WhatsNewContent.entries{
-   if let build=feature.checkpoint,build != checkpoint {
-    checkpoint=build
-    let heading=label(String(format:"5.3.0-exp.%03d",build),13)
+   if let version=feature.historyVersion,version != previous {
+    if previous == nil {rows.addArrangedSubview(toggle)}
+    previous=version
+    let heading=label(version,13)
     heading.font = .systemFont(ofSize:13,weight:.semibold)
     rows.addArrangedSubview(heading)
    }
    let symbol=feature.icon=="music" ? "music.note":feature.icon=="update" ? "arrow.triangle.2.circlepath":"sparkles";let icon=NSImageView(image:NSImage(systemSymbolName:symbol,accessibilityDescription:L10n.text(feature.title)) ?? NSImage());icon.contentTintColor = .systemPink;icon.imageScaling = .scaleProportionallyUpOrDown;icon.widthAnchor.constraint(equalToConstant:32).isActive=true;icon.heightAnchor.constraint(equalToConstant:36).isActive=true
    let copy=NSStackView();copy.orientation = .vertical;copy.alignment = .leading;copy.spacing=5;let heading=label(feature.title,18);heading.font = .systemFont(ofSize:18,weight:.semibold);let detail=label(feature.description,14);detail.textColor=NSColor(white:0.92,alpha:1);for text in [heading,detail]{text.preferredMaxLayoutWidth=498;text.widthAnchor.constraint(equalToConstant:498).isActive=true;copy.addArrangedSubview(text)}
    let row=NSStackView(views:[icon,copy]);row.orientation = .horizontal;row.alignment = .top;row.spacing=18;row.widthAnchor.constraint(equalToConstant:548).isActive=true;rows.addArrangedSubview(row)
+  }
+  if let index=rows.arrangedSubviews.firstIndex(of:toggle) {
+   for view in rows.arrangedSubviews.dropFirst(index+1) {view.isHidden=true}
   }
   let scroll=NSScrollView(frame:NSRect(x:0,y:0,width:548,height:320));scroll.drawsBackground=false;scroll.hasVerticalScroller=true;scroll.autohidesScrollers=true;scroll.borderType = .noBorder;rows.layoutSubtreeIfNeeded();rows.frame=NSRect(x:0,y:0,width:548,height:max(320,rows.fittingSize.height));scroll.documentView=rows;scroll.widthAnchor.constraint(equalToConstant:548).isActive=true;scroll.heightAnchor.constraint(equalToConstant:320).isActive=true;scroll.contentView.scroll(to:NSPoint(x:0,y:rows.isFlipped ? 0:max(0,rows.frame.height-320)));form.addArrangedSubview(scroll);let finish=button("Continuar",#selector(finishNews));finish.keyEquivalent="\r";form.addArrangedSubview(footer(finish));expand()
  }

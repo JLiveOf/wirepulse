@@ -815,7 +815,7 @@
   "Imagen del instalador": "Installer artwork",
   "Iconos y versión de Ajustes": "Settings icons and version",
   "Apoyo e informes en Ajustes": "Support and reporting in Settings",
-  "Historial de novedades": "What's New history",
+  "Historial de novedades": "Release history",
   "Consulta los cambios de las experimentales anteriores en orden, desde la más reciente.": "Browse changes from earlier experimental builds, newest first.",
   "Estadísticas técnicas separa la fluidez sostenida del porcentaje de objetivo por pantalla. La valoración usa varias muestras y distingue una pausa de una caída de la cadencia.": "Technical Statistics separates sustained smoothness from target utilization per display. It uses several samples and distinguishes pauses from drops in drawing cadence.",
   "Windows y Linux comparten los fotogramas decodificados y las texturas compatibles al reutilizar el mismo archivo. macOS añade las imágenes fijas a su caché compartida. Cada GIF conserva su reloj.": "Windows and Linux share decoded frames and compatible textures for objects using the same file. macOS adds still images to its shared cache. Each GIF keeps its own playback clock.",
@@ -895,5 +895,9 @@
   "Paneles de Windows": "Windows panels",
   "La barra inferior queda centrada y los paneles pierden los marcos blancos.": "The bottom toolbar is centered and the panels lose their white borders.",
   "Menos trabajo en macOS": "Less work on macOS",
-  "WirePulse reutiliza las medidas de las letras y evita dibujar espectros vacíos una y otra vez.": "WirePulse reuses lyric measurements and avoids repeatedly drawing empty spectra."
+  "WirePulse reutiliza las medidas de las letras y evita dibujar espectros vacíos una y otra vez.": "WirePulse reuses lyric measurements and avoids repeatedly drawing empty spectra.",
+  "Cambios de versiones anteriores": "Changes in previous versions",
+  "Zoom más fluido en Windows": "Smoother zoom on Windows",
+  "Al entrar y salir del editor, el escritorio sigue una curva suave y queda alineado con los contornos de los objetos.": "The desktop follows a smooth curve when entering and leaving the editor and stays aligned with object outlines.",
+  "Consulta los cambios de las versiones estables y experimentales en el desplegable de abajo.": "Expand the section below to browse changes in previous stable and experimental versions."
 }

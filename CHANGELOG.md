@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.3.4 · Kaito
+
+- Animate Windows editor zoom on the compositor and keep the preview aligned with selection outlines.
+- Keep current release notes visible and group previous stable and experimental notes in a collapsed section on all three platforms.
+
 ## 5.3.3 · Kaito
 
 - Animate the Windows editor along the same curved path as macOS and align its toolbar. Remove the remaining native panel borders.
