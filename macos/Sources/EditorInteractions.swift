@@ -31,11 +31,15 @@ final class EditorViewport: NSView {
         updateBounds(origin: bounds.origin)
     }
 
+    private func centeredOrigin(at scale:CGFloat)->CGPoint {
+        CGPoint(x:frame.width*(1-1/scale)/2,y:frame.height*(1-1/scale)/2)
+    }
+
     private func updateBounds(origin: CGPoint) {
         let extent = CGSize(width: frame.width / zoom, height: frame.height / zoom)
         func limit(_ value: CGFloat, _ document: CGFloat, _ visible: CGFloat) -> CGFloat {
             let remainder = document - visible
-            return remainder < 0 ? remainder / 2 : min(remainder, max(0, value))
+            return min(max(0,remainder),max(min(0,remainder),value))
         }
         let next = CGRect(x: limit(origin.x, document.frame.width, extent.width),
                           y: limit(origin.y, document.frame.height, extent.height),
@@ -64,7 +68,7 @@ final class EditorViewport: NSView {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
               abs(zoom-target)>0.0001 else {
             zoom=target
-            updateBounds(origin:.zero)
+            updateBounds(origin:centeredOrigin(at:target))
             completion?()
             return
         }
@@ -76,7 +80,9 @@ final class EditorViewport: NSView {
             let progress=min(1,(ProcessInfo.processInfo.systemUptime-start)/0.28)
             let eased=CGFloat(progress*progress*(3-2*progress))
             self.zoom=fromZoom+(target-fromZoom)*eased
-            self.updateBounds(origin:CGPoint(x:fromOrigin.x*(1-eased),y:fromOrigin.y*(1-eased)))
+            let destination=self.centeredOrigin(at:target)
+            self.updateBounds(origin:CGPoint(x:fromOrigin.x*(1-eased)+destination.x*eased,
+                                             y:fromOrigin.y*(1-eased)+destination.y*eased))
             if progress>=1 {
                 timer.invalidate()
                 self.transition=nil
@@ -128,7 +134,9 @@ final class EditorViewport: NSView {
             magnify(by: exp(event.scrollingDeltaY * scale), at: event.locationInWindow)
             return
         }
-        guard zoom > 1 else { return }
+        guard zoom != 1 else { return }
+        transition?.invalidate()
+        transition=nil
         let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 16
         var dx = event.scrollingDeltaX
         var dy = event.scrollingDeltaY

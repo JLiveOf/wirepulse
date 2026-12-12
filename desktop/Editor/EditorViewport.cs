@@ -17,6 +17,8 @@ sealed class EditorViewport : Grid
     TaskCompletionSource? transitionCompletion;
     bool returningToDesktop;
     Vector offset;
+    IPointer? panPointer;
+    Point panPosition;
 
     public EditorViewport(Control preview, EditorCanvas input, Func<bool> fadeMesh)
     {
@@ -32,7 +34,42 @@ sealed class EditorViewport : Grid
         SizeChanged += (_, _) => UpdateTransform();
         DetachedFromVisualTree += (_, _) => StopTransition();
         AddHandler(PointerWheelChangedEvent, Zoom, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, BeginPan, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, Pan, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, EndPan, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        PointerCaptureLost += (_, e) => { if(panPointer == e.Pointer)panPointer=null; };
     }
+
+    void BeginPan(object? sender, PointerPressedEventArgs e)
+    {
+        if (returningToDesktop || panPointer != null || !e.KeyModifiers.HasFlag(KeyModifiers.Control) ||
+            e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
+        StopTransition();
+        panPointer = e.Pointer;
+        panPosition = e.GetPosition(this);
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    void Pan(object? sender, PointerEventArgs e)
+    {
+        if (panPointer != e.Pointer) return;
+        var point = e.GetPosition(this);
+        offset += point - panPosition;
+        panPosition = point;
+        UpdateTransform();
+        e.Handled = true;
+    }
+
+    void EndPan(object? sender, PointerReleasedEventArgs e)
+    {
+        if (panPointer != e.Pointer || e.InitialPressMouseButton != MouseButton.Left) return;
+        panPointer = null;
+        e.Pointer.Capture(null);
+        e.Handled = true;
+    }
+
+    Vector Center(double scale) => new(Bounds.Width * (1 - scale) / 2, Bounds.Height * (1 - scale) / 2);
 
     void Zoom(object? sender, PointerWheelEventArgs e)
     {
@@ -69,7 +106,7 @@ sealed class EditorViewport : Grid
         if (!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
         {
             zoom = target;
-            offset = default;
+            offset = Center(target);
             UpdateTransform();
             return Task.CompletedTask;
         }
@@ -88,7 +125,7 @@ sealed class EditorViewport : Grid
             var progress = Math.Min(1, Stopwatch.GetElapsedTime(start).TotalSeconds / 0.28);
             var eased = progress * progress * (3 - 2 * progress);
             zoom = fromZoom + (target - fromZoom) * eased;
-            offset = fromOffset * (1 - eased);
+            offset = fromOffset * (1 - eased) + Center(target) * eased;
             UpdateTransform();
             if (progress >= 1) StopTransition();
         };
@@ -108,8 +145,8 @@ sealed class EditorViewport : Grid
     {
         var width = Bounds.Width * (1 - zoom);
         var height = Bounds.Height * (1 - zoom);
-        offset = new Vector(width > 0 ? width / 2 : Math.Clamp(offset.X, width, 0),
-                            height > 0 ? height / 2 : Math.Clamp(offset.Y, height, 0));
+        offset = new Vector(Math.Clamp(offset.X, Math.Min(0,width), Math.Max(0,width)),
+                            Math.Clamp(offset.Y, Math.Min(0,height), Math.Max(0,height)));
         transform.Matrix = new Matrix(zoom, 0, 0, zoom, offset.X, offset.Y);
     }
 
