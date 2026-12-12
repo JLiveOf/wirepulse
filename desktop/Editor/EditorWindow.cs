@@ -20,7 +20,7 @@ public sealed partial class EditorWindow:Window {
     draft.Values["backgroundimage"]=JsonValue.Create("");
   }else draft.Scene??=SceneDocument.Migrate(settings,viewport);initial=Snapshot();Title=L10n.Text("WirePulse · Editar escritorio · ")+display;WindowDecorations=WindowDecorations.None;ShowInTaskbar=false;Topmost=true;CanResize=false;Position=screen.Position;Width=viewport.Width;Height=viewport.Height;Background=Brushes.Black;
   windowsScreen=screen;windowsScaling=scaling;windowsOriginalSnapshot=JsonSerializer.Serialize(original.Scene);useWindowsEditor=OperatingSystem.IsWindows()?File.Exists(Path.Combine(AppContext.BaseDirectory,"WindowsSettings","WirePulse.Settings.exe")):OperatingSystem.IsLinux()&&LinuxSettingsHost.Available;Topmost=OperatingSystem.IsWindows();
-  preview=new WallpaperView(draft,spectrum,media);canvas=new EditorCanvas(()=>Document){Snapping=settings.EditorSnap,SelectedId=selected??draft.Scene.Items.FirstOrDefault(i=>i.Kind=="card"&&i.Visible)?.Id};var root=new Grid();root.Children.Add(new EditorViewport(preview,canvas,()=>UsesMesh(Document)));
+  preview=new WallpaperView(draft,spectrum,media);canvas=new EditorCanvas(()=>Document){Snapping=settings.EditorSnap,SelectedId=selected??draft.Scene.Items.FirstOrDefault(i=>i.Kind=="card"&&i.Visible)?.Id};var root=new Grid();var editorViewport=new EditorViewport(preview,canvas,()=>UsesMesh(Document));root.Children.Add(editorViewport);
   var panel=new DockPanel{Margin=new Thickness(16)};var heading=new StackPanel{Spacing=8};heading.Children.Add(new TextBlock{Text=L10n.Text("Objetos"),FontSize=20,FontWeight=FontWeight.Bold});heading.Children.Add(new TextBlock{Text=L10n.Text("Arrastra ⠿ para ordenar capas · arriba queda delante"),TextWrapping=TextWrapping.Wrap,Foreground=Brushes.LightGray});heading.Children.Add(objects);DockPanel.SetDock(heading,Dock.Top);panel.Children.Add(heading);panel.Children.Add(new ScrollViewer{Content=properties});inspector=new Border{Width=300,MaxHeight=Math.Max(200,viewport.Height-120),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(16),Background=new SolidColorBrush(Color.Parse("#f21a202b")),BorderBrush=new SolidColorBrush(Color.Parse("#55667788")),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14),Child=panel};root.Children.Add(inspector);
 inspector.IsVisible=!useWindowsEditor;
   var bar=new WrapPanel{Orientation=Orientation.Horizontal,ItemSpacing=8,LineSpacing=8};var add=new Button{Content=L10n.Text("＋ Añadir")};var menu=new ContextMenu();foreach(var pair in AvailableKinds()){string kind=pair.Key;var item=new MenuItem{Header=L10n.Text(pair.Value),IsEnabled=CanAddInSession(kind)};item.Click+=async(_,_)=>await Add(kind);menu.Items.Add(item);}var widgetFolder=new MenuItem{Header=L10n.Text("Widget desde carpeta…"),IsEnabled=CanAddInSession("widget")};widgetFolder.Click+=async(_,_)=>{var folders=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions{Title=L10n.Text("Carpeta del widget"),AllowMultiple=false});if(folders.Count>0)await Add("widget",folders[0].TryGetLocalPath());};menu.Items.Add(widgetFolder);add.Click+=(_,_)=>menu.Open(add);bar.Children.Add(add);
@@ -42,7 +42,7 @@ if(tutorial&&!useWindowsEditor){
   tutorialChanged=UpdateHint;
  }
 Content=root;
-  Opened+=(_,_)=>WindowState=WindowState.FullScreen;
+  Opened+=(_,_)=>{WindowState=WindowState.FullScreen;editorViewport.EnterEditor();};
   objects.SelectionChanged+=(_,_)=>{if(updating)return;canvas.SelectedId=(objects.SelectedItem as SceneItem)?.Id;canvas.InvalidateVisual();Inspector();draft.Save();};canvas.SelectionChanged+=()=>{RefreshList();Inspector();draft.Save();};canvas.DragStarted+=()=>dragBefore=Snapshot();canvas.Changed+=()=>draft.Save();canvas.DragEnded+=()=>{if(dragBefore!=null&&dragBefore!=Snapshot()){undo.Push(dragBefore);redo.Clear();}dragBefore=null;Inspector();};KeyDown+=Keys;Closed+=(_,_)=>{previewActive=false;
 foreach(var secondary in secondaryCanvases.Values)secondary.Close();
 secondaryCanvases.Clear();
@@ -72,7 +72,8 @@ RefreshList();Inspector();
    Button(commands,"Cancelar",()=>Finish(false));
    Button(commands,"Guardar diseño",()=>Finish(true));
    var root=new Grid();
-   root.Children.Add(new EditorViewport(mirror,input,()=>UsesMesh(previewConfig.Scene!)));
+   var editorViewport=new EditorViewport(mirror,input,()=>UsesMesh(previewConfig.Scene!));
+   root.Children.Add(editorViewport);
    root.Children.Add(commands);
    var window=new Window{Title=Title,ShowInTaskbar=false,ShowActivated=false,Topmost=OperatingSystem.IsWindows(),CanResize=false,WindowDecorations=WindowDecorations.None,WindowStartupLocation=WindowStartupLocation.Manual,Position=bounds.Position,Width=bounds.Width/scaling,Height=bounds.Height/scaling,Background=Brushes.Black,Content=root};
    var pacer=new FramePacer();
@@ -101,7 +102,7 @@ RefreshList();Inspector();
    input.PointerPressed+=(_,_)=>{input.Snapping=other?.EditorSnap??canvas.Snapping;};
    previewConfig.Changed+=Synchronize;
    if(other==null)window.KeyDown+=Keys;
-   window.Opened+=(_,_)=>{window.WindowState=WindowState.FullScreen;Frame();};
+   window.Opened+=(_,_)=>{window.WindowState=WindowState.FullScreen;editorViewport.EnterEditor();Frame();};
    window.Closing+=(_,args)=>{if(active&&!finished&&!args.IsProgrammatic&&args.CloseReason==WindowCloseReason.WindowClosing){args.Cancel=true;Finish(false);}};
    window.Closed+=(_,_)=>{active=false;previewConfig.Changed-=Synchronize;mirror.Dispose();};
    secondaryCanvases.Add(bounds,window);
@@ -309,6 +310,31 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
  void Keys(object? sender,KeyEventArgs e){if(e.Source is Avalonia.Visual source&&(source is TextBox or NumericUpDown||Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(source).Any(x=>x is TextBox or NumericUpDown)))return;bool control=e.KeyModifiers.HasFlag(KeyModifiers.Control);
 if(useWindowsEditor&&e.Key==Key.Escape){windowsCloseRequested=true;e.Handled=true;return;}
 if(e.Key==Key.Escape){Finish(false);e.Handled=true;return;}if(control&&e.Key==Key.S){Finish(true);e.Handled=true;}else if(control&&e.Key==Key.D){Duplicate();e.Handled=true;}else if(control&&e.Key==Key.Z){History(undo,redo);e.Handled=true;}else if(control&&e.Key==Key.Y){History(redo,undo);e.Handled=true;}else if(e.Key is Key.Delete or Key.Back){Delete();e.Handled=true;}else if(Selected is{Locked:false} item&&e.Key is Key.Left or Key.Right or Key.Up or Key.Down){Checkpoint();double step=e.KeyModifiers.HasFlag(KeyModifiers.Shift)?10:1;var delta=e.Key switch{Key.Left=>new Vector(-step,0),Key.Right=>new Vector(step,0),Key.Up=>new Vector(0,-step),_=>new Vector(0,step)};item.SetBounds(item.Bounds(canvas.Bounds.Size).Translate(delta),canvas.Bounds.Size);Changed();e.Handled=true;}}
- async void Finish(bool save){if(finished)return;if(!save&&initial!=Snapshot()){var confirm=new Window{Title=L10n.Text("Descartar cambios"),Width=360,Height=170,WindowStartupLocation=WindowStartupLocation.CenterOwner,CanResize=false};var p=new StackPanel{Margin=new Thickness(20),Spacing=12};p.Children.Add(new TextBlock{Text=L10n.Text("¿Descartar los cambios de este diseño?"),TextWrapping=TextWrapping.Wrap});var buttons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};Button(buttons,"Seguir editando",()=>confirm.Close(false));Button(buttons,"Descartar",()=>confirm.Close(true));p.Children.Add(buttons);confirm.Content=p;if(!await confirm.ShowDialog<bool>(this))return;}finished=true;if(save)PersistDesign();Close();}
+ Task CompleteEditing(bool save)
+ {
+  if(finished)return Task.CompletedTask;
+  if(save)PersistDesign();
+  else{
+   draft.Scene=original.Scene?.Clone()??SceneDocument.Migrate(original,canvas.Bounds.Size);
+   draft.Save();
+   foreach(var target in transferTargets.Values){target.Draft.Scene=target.Baseline.Clone();target.Draft.Save();}
+  }
+  finished=true;
+  var animations=new List<Task>();
+  foreach(var window in secondaryCanvases.Values.Append(this)){
+   if(window.Content is not Grid root)continue;
+   foreach(var child in root.Children){
+    if(child is EditorViewport viewport)animations.Add(viewport.ReturnToDesktop());
+    else child.IsVisible=false;
+   }
+  }
+  return CloseAfterTransition(animations);
+ }
+ async Task CloseAfterTransition(List<Task> animations)
+ {
+  await Task.WhenAll(animations);
+  if(IsVisible)Close();
+ }
+ async void Finish(bool save){if(finished)return;if(!save&&initial!=Snapshot()){var confirm=new Window{Title=L10n.Text("Descartar cambios"),Width=360,Height=170,WindowStartupLocation=WindowStartupLocation.CenterOwner,CanResize=false};var p=new StackPanel{Margin=new Thickness(20),Spacing=12};p.Children.Add(new TextBlock{Text=L10n.Text("¿Descartar los cambios de este diseño?"),TextWrapping=TextWrapping.Wrap});var buttons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};Button(buttons,"Seguir editando",()=>confirm.Close(false));Button(buttons,"Descartar",()=>confirm.Close(true));p.Children.Add(buttons);confirm.Content=p;if(!await confirm.ShowDialog<bool>(this))return;}await CompleteEditing(save);}
  async Task Message(string title,string message){var dialog=new Window{Title=L10n.Text(title),Width=440,Height=200,WindowStartupLocation=WindowStartupLocation.CenterOwner};var p=new StackPanel{Margin=new Thickness(20),Spacing=14};p.Children.Add(new TextBlock{Text=L10n.Text(message),TextWrapping=TextWrapping.Wrap});Button(p,"Aceptar",()=>dialog.Close());dialog.Content=p;await dialog.ShowDialog(this);}
 }

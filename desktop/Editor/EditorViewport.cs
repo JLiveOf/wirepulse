@@ -12,7 +12,10 @@ sealed class EditorViewport : Grid
     readonly Grid document = new();
     readonly MatrixTransform transform = new();
     readonly EditorCanvas canvas;
-    double zoom = 0.9;
+    double zoom = 1;
+    DispatcherTimer? transition;
+    TaskCompletionSource? transitionCompletion;
+    bool returningToDesktop;
     Vector offset;
 
     public EditorViewport(Control preview, EditorCanvas input, Func<bool> fadeMesh)
@@ -27,12 +30,14 @@ sealed class EditorViewport : Grid
         document.Children.Add(input);
         Children.Add(document);
         SizeChanged += (_, _) => UpdateTransform();
+        DetachedFromVisualTree += (_, _) => StopTransition();
         AddHandler(PointerWheelChangedEvent, Zoom, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
     void Zoom(object? sender, PointerWheelEventArgs e)
     {
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.Delta.Y == 0) return;
+        if (returningToDesktop || !e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.Delta.Y == 0) return;
+        StopTransition();
         double factor = Math.Pow(1.15, e.Delta.Y);
         if (canvas.ResizeExclusive(factor)) { e.Handled = true; return; }
         var point = e.GetPosition(this);
@@ -42,6 +47,61 @@ sealed class EditorViewport : Grid
         zoom = next;
         UpdateTransform();
         e.Handled = true;
+    }
+
+    internal void EnterEditor()
+    {
+        if (!returningToDesktop) _ = Animate(0.9);
+    }
+
+    internal Task ReturnToDesktop()
+    {
+        returningToDesktop = true;
+        canvas.IsVisible = false;
+        IsHitTestVisible = false;
+        return Animate(1);
+    }
+
+    Task Animate(double target)
+    {
+        StopTransition();
+#if WINDOWS
+        if (!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
+        {
+            zoom = target;
+            offset = default;
+            UpdateTransform();
+            return Task.CompletedTask;
+        }
+#endif
+        if (Math.Abs(zoom - target) < 0.0001)
+            return Task.CompletedTask;
+
+        var start = Stopwatch.GetTimestamp();
+        var fromZoom = zoom;
+        var fromOffset = offset;
+        transitionCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = transitionCompletion.Task;
+        transition = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000d / 60) };
+        transition.Tick += (_, _) =>
+        {
+            var progress = Math.Min(1, Stopwatch.GetElapsedTime(start).TotalSeconds / 0.28);
+            var eased = progress * progress * (3 - 2 * progress);
+            zoom = fromZoom + (target - fromZoom) * eased;
+            offset = fromOffset * (1 - eased);
+            UpdateTransform();
+            if (progress >= 1) StopTransition();
+        };
+        transition.Start();
+        return completion;
+    }
+
+    void StopTransition()
+    {
+        transition?.Stop();
+        transition = null;
+        transitionCompletion?.TrySetResult();
+        transitionCompletion = null;
     }
 
     void UpdateTransform()

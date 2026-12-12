@@ -5,7 +5,9 @@ import SwiftUI
 /// The viewport changes only the presentation. Scene geometry remains in canvas points.
 final class EditorViewport: NSView {
     let document = NSView()
-    private var zoom: CGFloat = 0.9
+    private var zoom: CGFloat = 1
+    private var transition: Timer?
+    private var transitioningOut = false
     var viewportChanged: (() -> Void)?
     weak var input: EditorCanvasView?
 
@@ -44,8 +46,52 @@ final class EditorViewport: NSView {
         viewportChanged?()
     }
 
+    func enterEditor() {
+        guard !transitioningOut else { return }
+        animate(to:0.9)
+    }
+
+    func returnToDesktop(completion: (() -> Void)? = nil) {
+        transitioningOut = true
+        input?.isHidden = true
+        animate(to:1,completion:completion)
+    }
+
+    private func animate(to target: CGFloat, completion: (() -> Void)? = nil) {
+        transition?.invalidate()
+        transition = nil
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              abs(zoom-target)>0.0001 else {
+            zoom=target
+            updateBounds(origin:.zero)
+            completion?()
+            return
+        }
+        let start=ProcessInfo.processInfo.systemUptime
+        let fromZoom=zoom
+        let fromOrigin=bounds.origin
+        let timer=Timer(timeInterval:1.0/60,repeats:true){[weak self] timer in
+            guard let self else{timer.invalidate();return}
+            let progress=min(1,(ProcessInfo.processInfo.systemUptime-start)/0.28)
+            let eased=CGFloat(progress*progress*(3-2*progress))
+            self.zoom=fromZoom+(target-fromZoom)*eased
+            self.updateBounds(origin:CGPoint(x:fromOrigin.x*(1-eased),y:fromOrigin.y*(1-eased)))
+            if progress>=1 {
+                timer.invalidate()
+                self.transition=nil
+                completion?()
+            }
+        }
+        transition=timer
+        RunLoop.main.add(timer,forMode:.common)
+    }
+
+    deinit { transition?.invalidate() }
+
     func magnify(by factor: CGFloat, at windowPoint: CGPoint? = nil) {
-        guard factor.isFinite && factor > 0 else { return }
+        guard !transitioningOut, factor.isFinite && factor > 0 else { return }
+        transition?.invalidate()
+        transition=nil
         let anchor = windowPoint.map { convert($0, from: nil) } ?? CGPoint(x: bounds.midX, y: bounds.midY)
         let previous = zoom
         zoom = min(4, max(0.5, zoom * factor))
@@ -65,11 +111,15 @@ final class EditorViewport: NSView {
     }
 
     func resetZoom() {
+        guard !transitioningOut else{return}
+        transition?.invalidate()
+        transition=nil
         zoom = 1
         updateBounds(origin: .zero)
     }
 
     func scroll(with event: NSEvent) {
+        guard !transitioningOut else{return}
         if event.modifierFlags.contains(.control) {
             guard event.momentumPhase.isEmpty, event.scrollingDeltaY != 0 else { return }
             let scale: CGFloat = event.hasPreciseScrollingDeltas ? 0.012 : 0.12

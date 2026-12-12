@@ -38,6 +38,12 @@ final class SceneEditorModel: ObservableObject {
     if scene.items.contains(where:{$0.mediaBackground}){target.backgroundPath=""}
     transferTargets[key]=(screen.localizedName,profile,target,scene)
   }
+  func restoreForDiscard() {
+    var saved=original.scene ?? SceneDocument.migrate(original,size)
+    saved.migrateMedia(path:original.backgroundPath,dim:original.n("dim"))
+    document=saved
+    for target in transferTargets.values {target.draft.scene=target.baseline}
+  }
   func transferPreview(_ key:String)->Configuration?{transferTargets[key]?.draft}
   private func snapshot()->EditingSnapshot {
     EditingSnapshot(source:document,destinations:transferTargets.mapValues{$0.draft.scene!})
@@ -1084,6 +1090,9 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
   let model: SceneEditorModel
   var subscription: AnyCancellable?
   private var backdropSubscription:AnyCancellable?
+  private weak var editorViewport:EditorViewport?
+  private weak var editorChrome:NSView?
+  private var closingEditor=false
   var onFinish:(()->Void)?
   var onTutorialCompleted:(()->Void)?
   private let initial: SceneDocument
@@ -1118,6 +1127,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     let backdrop=EditorMeshView(frame:root.bounds)
     root.addSubview(backdrop)
     let viewport=EditorViewport(frame:root.bounds)
+    editorViewport=viewport
     viewport.autoresizingMask=[.width,.height]
     root.addSubview(viewport)
     let document=viewport.document
@@ -1148,6 +1158,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     chrome.frame = frame
     chrome.autoresizingMask=[.width,.height]
     root.addSubview(chrome)
+    editorChrome=chrome
     subscription = model.objectWillChange.sink { [weak canvas] _ in
       DispatchQueue.main.async { canvas?.needsDisplay = true }
     }
@@ -1158,10 +1169,11 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       scene.autoresizingMask = [.width, .height]
       self.previewScene = scene
       preview.addSubview(scene)
+      self.editorViewport?.enterEditor()
     }
   }
   private final class SecondaryCanvasWindow: NSWindow { override var canBecomeKey: Bool { true } }
-  private var secondaryCanvases: [String:(window: NSWindow, scene: SceneRoot, background: BackgroundMedia?, updates: AnyCancellable, backdrop: AnyCancellable)] = [:]
+  private var secondaryCanvases: [String:(window: NSWindow, scene: SceneRoot, background: BackgroundMedia?, updates: AnyCancellable, backdrop: AnyCancellable, viewport: EditorViewport, toolbar: NSView)] = [:]
   func updateSecondaryCanvases(_ screens: [NSScreen],audio: SystemAudio,media: NowPlaying) {
     let desired=Dictionary(uniqueKeysWithValues:screens.map{(displayKey($0),$0)})
     for key in Array(secondaryCanvases.keys) where desired[key] == nil {
@@ -1172,6 +1184,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       }
     }
     for (key,screen) in desired {
+      guard !closingEditor else{continue}
       if let existing=secondaryCanvases[key] {
         existing.window.setFrame(screen.frame,display:true)
         continue
@@ -1227,8 +1240,9 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       root.addSubview(toolbar)
       window.contentView=root
       let updates=Publishers.Merge(canvasModel.objectWillChange,canvasModel.draft.objectWillChange).sink{[weak input] _ in DispatchQueue.main.async{input?.needsDisplay=true}}
-      secondaryCanvases[key]=(window,scene,background,updates,backdrop.bind(to:viewport,draft:canvasModel.draft))
+      secondaryCanvases[key]=(window,scene,background,updates,backdrop.bind(to:viewport,draft:canvasModel.draft),viewport,toolbar)
       window.orderFront(nil)
+      viewport.enterEditor()
     }
   }
   func windowShouldClose(_ sender:NSWindow)->Bool{finish(false);return false}
@@ -1239,6 +1253,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
   override var canBecomeKey: Bool { true }
   override var canBecomeMain: Bool { true }
   func finish(_ save: Bool) {
+    guard !closingEditor else{return}
     if !save && (model.document != initial || model.hasTransfers) {
       let alert = NSAlert()
       alert.messageText = L10n.text("¿Descartar los cambios del diseño?")
@@ -1246,11 +1261,22 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       alert.addButton(withTitle: L10n.text("Descartar"))
       if alert.runModal() != .alertSecondButtonReturn { return }
     }
+    closingEditor=true
     let completedTutorial=save && model.tutorialHasOrb
-    if save { model.save() }
-    orderOut(nil)
-    close()
-    if completedTutorial{onTutorialCompleted?()}
+    if !save {model.restoreForDiscard()}
+    editorChrome?.isHidden=true
+    for entry in secondaryCanvases.values {
+      entry.toolbar.isHidden=true
+      entry.viewport.returnToDesktop()
+    }
+    let complete:()->Void = {[weak self] in
+      guard let self else{return}
+      if save {self.model.save()}
+      self.orderOut(nil)
+      self.close()
+      if completedTutorial{self.onTutorialCompleted?()}
+    }
+    if let editorViewport {editorViewport.returnToDesktop(completion:complete)} else {complete()}
   }
 }
 

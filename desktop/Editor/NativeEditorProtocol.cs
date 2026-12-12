@@ -34,6 +34,7 @@ public sealed partial class EditorWindow {
   rendererIdentity=preview.GetVisualDescendants().OfType<SceneNode>().FirstOrDefault(n=>n.View?.Configuration.On("sphere")==true)?.View is{} view?System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(view):0
  },WindowsJson)!;
  internal JsonNode WindowsRequest(JsonObject request){
+  if(finished)return WindowsSnapshot();
   string op=request["op"]?.GetValue<string>()??"editor-get";
   string? id=request["id"]?.GetValue<string>();var item=id==null?Selected:Document.Items.FirstOrDefault(x=>x.Id==id);
   switch(op){
@@ -112,8 +113,8 @@ public sealed partial class EditorWindow {
     var added=SceneDocument.New(kind,canvas.Bounds.Size,draft);if(asset!=null){added.Asset=asset;added.Name=Path.GetFileNameWithoutExtension(asset);if(kind=="image"){using var image=new ImageFrames(asset);added.Height=Math.Min(1,added.Width*canvas.Bounds.Width*image.Height/image.Width/canvas.Bounds.Height);added.Width=added.Height*canvas.Bounds.Height*image.Width/image.Height/canvas.Bounds.Width;}}
     Checkpoint();if(added.IsBackground)Document.Items.Insert(0,added);else Document.Items.Add(added);canvas.SelectedId=added.Id;TrackTutorialOrb(added);Changed(true);Inspector();break;
    }
-   case "editor-save":PersistDesign();finished=true;Close();break;
-   case "editor-discard":finished=true;Close();break;
+   case "editor-save":_=CompleteEditing(true);break;
+   case "editor-discard":_=CompleteEditing(false);break;
    case "editor-continue":windowsCloseRequested=false;break;
    default:throw new ArgumentException("Acción del editor desconocida");
   }
