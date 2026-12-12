@@ -93,6 +93,7 @@ final class EditorViewport: NSView {
         transition?.invalidate()
         transition=nil
         let anchor = windowPoint.map { convert($0, from: nil) } ?? CGPoint(x: bounds.midX, y: bounds.midY)
+        guard anchor.x.isFinite,anchor.y.isFinite else{return}
         let previous = zoom
         zoom = min(4, max(0.5, zoom * factor))
         let ratio = previous / zoom
@@ -130,6 +131,7 @@ final class EditorViewport: NSView {
         let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 16
         var dx = event.scrollingDeltaX
         var dy = event.scrollingDeltaY
+        guard dx.isFinite,dy.isFinite else{return}
         if !event.hasPreciseScrollingDeltas && dx == 0 && event.modifierFlags.contains(.shift) {
             dx = dy
             dy = 0

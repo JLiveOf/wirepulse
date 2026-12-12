@@ -376,6 +376,12 @@ final class EditorCanvasView: NSView {
   let model: SceneEditorModel
   var start = CGPoint.zero, initial = CGRect.zero, handle = -1, dragging = false
   private var initialRotation = 0.0
+  private enum TrackpadIntent { case zoom, rotate }
+  private var trackpadIntent: TrackpadIntent?
+  private var inTrackpadGesture = false
+  private var gestureTimeout: Timer?
+  private var zoomEvidence: CGFloat = 0
+  private var rotationEvidence: CGFloat = 0
   private var trackpadRotation: (id: String, start: Double, angle: Double)?
   private var feedback = EditorHaptics()
   private var exclusiveID:String?
@@ -514,16 +520,56 @@ final class EditorCanvasView: NSView {
   override func cursorUpdate(with event: NSEvent) { cursor(at:convert(event.locationInWindow,from:nil)).set() }
   override func mouseMoved(with event: NSEvent) { cursorUpdate(with:event) }
 
+  override func beginGesture(with event: NSEvent) {
+    finishTrackpadGesture()
+    inTrackpadGesture=true
+    super.beginGesture(with:event)
+  }
+
+  private func accepts(_ intent: TrackpadIntent, phase: NSEvent.Phase, ready: Bool)->Bool {
+    if phase.contains(.cancelled) {
+      if trackpadIntent==intent {finishTrackpadGesture(cancel:true)}
+      return false
+    }
+    if !inTrackpadGesture {
+      gestureTimeout?.invalidate()
+      // Some Sidecar streams omit the enclosing begin/end events.
+      let timer=Timer(timeInterval:0.25,repeats:false){[weak self] _ in self?.finishTrackpadGesture()}
+      gestureTimeout=timer
+      RunLoop.main.add(timer,forMode:.common)
+    }
+    if let trackpadIntent{return trackpadIntent==intent}
+    guard ready,!phase.contains(.ended) else{return false}
+    trackpadIntent=intent
+    RecoverySession.append("Editor gesture: "+(intent == .zoom ? "zoom" : "rotation"))
+    return true
+  }
+
+  private func finishTrackpadGesture(cancel:Bool=false) {
+    gestureTimeout?.invalidate()
+    gestureTimeout=nil
+    inTrackpadGesture=false
+    trackpadIntent=nil
+    zoomEvidence=0
+    rotationEvidence=0
+    endTrackpadRotation(cancel:cancel)
+    endPinchResize()
+  }
+
   override func magnify(with event: NSEvent) {
-    guard !dragging else { return }
-    defer { if !event.phase.intersection([.ended,.cancelled]).isEmpty { endPinchResize() } }
-    guard event.magnification != 0, !event.phase.contains(.cancelled) else { return }
+    let delta=event.magnification
+    guard !dragging,delta.isFinite else{return}
+    if trackpadIntent == nil {zoomEvidence+=delta}
+    let first=trackpadIntent == nil
+    guard accepts(.zoom,phase:event.phase,ready:abs(zoomEvidence)>=0.007) else{return}
+    let amount=first ? zoomEvidence : delta
+    guard amount != 0 else{return}
     if exclusiveItem != nil {
       if !pinchResizing {model.beginGesture();pinchResizing=true}
-      _=resizeExclusive(by:1 + event.magnification)
+      _=resizeExclusive(by:1 + amount)
       return
     }
-    viewport?.magnify(by:1 + event.magnification,at:event.locationInWindow)
+    viewport?.magnify(by:1 + amount,at:event.locationInWindow)
   }
 
   override func scrollWheel(with event: NSEvent) {
@@ -538,6 +584,7 @@ final class EditorCanvasView: NSView {
   }
 
   private func setRotation(_ rawAngle: Double, modifiers: NSEvent.ModifierFlags) {
+    guard rawAngle.isFinite else{return}
     var angle=rawAngle.truncatingRemainder(dividingBy:360)
     if angle>180 { angle-=360 }
     if angle < -180 { angle+=360 }
@@ -551,27 +598,29 @@ final class EditorCanvasView: NSView {
   }
 
   override func rotate(with event: NSEvent) {
-    guard !dragging,!pinchResizing else { return }
-    if event.phase.contains(.cancelled) {
-      endTrackpadRotation(cancel:true)
-      return
+    let delta=CGFloat(event.rotation)
+    guard !dragging,delta.isFinite else{return}
+    if trackpadIntent == nil {
+      guard let item=model.item,item.visible,!item.isBackground,!item.locked,item.rotation.isFinite else{return}
+      rotationEvidence+=delta
     }
-    if trackpadRotation == nil, event.rotation != 0, let item=model.item,
-       item.visible, !item.isBackground, !item.locked {
+    let first=trackpadIntent == nil
+    guard accepts(.rotate,phase:event.phase,ready:abs(rotationEvidence)>=0.7) else{return}
+    if trackpadRotation == nil, let item=model.item,
+       item.visible, !item.isBackground, !item.locked, item.rotation.isFinite {
       model.beginGesture()
       feedback.clear()
       trackpadRotation=(item.id,item.rotation,item.rotation)
     }
-    if var rotation=trackpadRotation {
-      guard model.item?.id == rotation.id else {
-        endTrackpadRotation()
-        return
-      }
-      rotation.angle-=Double(event.rotation)
-      trackpadRotation=rotation
-      setRotation(rotation.angle,modifiers:event.modifierFlags)
+    guard var rotation=trackpadRotation else{return}
+    guard model.item?.id == rotation.id else {
+      endTrackpadRotation()
+      return
     }
-    if event.phase.contains(.ended) { endTrackpadRotation() }
+    rotation.angle-=Double(first ? rotationEvidence : delta)
+    guard rotation.angle.isFinite else{return}
+    trackpadRotation=rotation
+    setRotation(rotation.angle,modifiers:event.modifierFlags)
   }
 
   private func endTrackpadRotation(cancel: Bool = false) {
@@ -584,8 +633,7 @@ final class EditorCanvasView: NSView {
   }
 
   override func endGesture(with event: NSEvent) {
-    endTrackpadRotation()
-    endPinchResize()
+    finishTrackpadGesture(cancel:event.phase.contains(.cancelled))
     super.endGesture(with:event)
   }
 
@@ -620,8 +668,7 @@ final class EditorCanvasView: NSView {
   @objc private func actualSize(){viewport?.resetZoom()}
 
   override func mouseDown(with event: NSEvent) {
-    endTrackpadRotation()
-    endPinchResize()
+    finishTrackpadGesture()
     window?.makeFirstResponder(self)
     feedback.clear()
     let p = convert(event.locationInWindow, from: nil)
@@ -901,7 +948,10 @@ struct EditorChrome: View {
         }
         Toggle(L10n.text("Mantener proporciones"), isOn: binding(item.keepAspect) { $0.keepAspect = $1 })
         Text(L10n.text("Ángulo (°)"))
-        HapticSlider(value:binding(item.rotation){$0.rotation=$1},in: -180...180,step:1,onEditingChanged:gesture)
+        HapticSlider(value:Binding(get:{
+          let angle=model.item?.rotation ?? 0
+          return angle.isFinite ? min(180,max(-180,angle)) : 0
+        },set:{angle in if angle.isFinite{model.change{$0.rotation=angle}}}),in: -180...180,step:1,onEditingChanged:gesture)
         Text(String(format:"%.0f°",item.rotation)).monospacedDigit()
         Grid(horizontalSpacing:4,verticalSpacing:4) {
           GridRow {
