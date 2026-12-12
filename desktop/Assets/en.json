@@ -881,5 +881,11 @@
   "Actualizaciones verificadas": "Verified updates",
   "WirePulse comprueba la firma y la integridad de los paquetes estables antes de instalarlos.": "WirePulse verifies stable update signatures and package integrity before installation.",
   "Cierre limpio en Windows": "Clean shutdown on Windows",
-  "Un apagado confirmado de Windows se registra como un cierre normal de WirePulse.": "A confirmed Windows shutdown is recorded as a clean WirePulse exit."
+  "Un apagado confirmado de Windows se registra como un cierre normal de WirePulse.": "A confirmed Windows shutdown is recorded as a clean WirePulse exit.",
+  "Nuevo encuadre del editor": "New editor framing",
+  "El escritorio se abre al 68 % y deja espacio para el panel de objetos y la barra de edición.": "The desktop opens at 68% zoom, leaving room for the Objects panel and editor toolbar.",
+  "Giro de la tarjeta en Sidecar": "Music card rotation in Sidecar",
+  "La tarjeta multimedia conserva su centro y su ángulo al girarla y moverla en macOS.": "The music card keeps its center and angle when rotated and moved on macOS.",
+  "Controles de giro simplificados": "Simpler rotation controls",
+  "Gira los objetos con el tirador del recuadro o con los gestos disponibles en tu sistema.": "Rotate objects using the selection handle or the gestures available on your system."
 }

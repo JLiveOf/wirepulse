@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.3.1 · Kaito
+
+- Open the desktop editor at 68% zoom and leave room for the inspector and toolbar.
+- Show dashed object outlines in the editor, including items whose content is currently hidden.
+- Keep the macOS music card centered and aligned with its selection box when it is rotated and moved in Sidecar.
+- Remove the object angle slider from the editor on Windows, Linux, and macOS.
+
 ## 5.2.14 · Kaito
 
 - Leave only Orb enabled in the Add menu during the tutorial.

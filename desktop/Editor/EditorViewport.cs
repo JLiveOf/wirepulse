@@ -69,7 +69,11 @@ sealed class EditorViewport : Grid
         e.Handled = true;
     }
 
-    Vector Center(double scale) => new(Bounds.Width * (1 - scale) / 2, Bounds.Height * (1 - scale) / 2);
+    // Keep the larger margins on the inspector and toolbar sides.
+    const double InitialZoom = 0.68;
+    Vector TransitionOffset(double scale, bool reserveInspector) =>
+        new(Bounds.Width * (1 - scale) * (reserveInspector ? 0.20 : 0.50),
+            Bounds.Height * (1 - scale) * 0.307);
 
     void Zoom(object? sender, PointerWheelEventArgs e)
     {
@@ -86,9 +90,9 @@ sealed class EditorViewport : Grid
         e.Handled = true;
     }
 
-    internal void EnterEditor()
+    internal void EnterEditor(bool reserveInspector = true)
     {
-        if (!returningToDesktop) _ = Animate(0.9);
+        if (!returningToDesktop) _ = Animate(InitialZoom, reserveInspector);
     }
 
     internal Task ReturnToDesktop()
@@ -99,14 +103,14 @@ sealed class EditorViewport : Grid
         return Animate(1);
     }
 
-    Task Animate(double target)
+    Task Animate(double target, bool reserveInspector = false)
     {
         StopTransition();
 #if WINDOWS
         if (!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
         {
             zoom = target;
-            offset = Center(target);
+            offset = TransitionOffset(target, reserveInspector);
             UpdateTransform();
             return Task.CompletedTask;
         }
@@ -125,7 +129,7 @@ sealed class EditorViewport : Grid
             var progress = Math.Min(1, Stopwatch.GetElapsedTime(start).TotalSeconds / 0.28);
             var eased = progress * progress * (3 - 2 * progress);
             zoom = fromZoom + (target - fromZoom) * eased;
-            offset = fromOffset * (1 - eased) + Center(target) * eased;
+            offset = fromOffset * (1 - eased) + TransitionOffset(target, reserveInspector) * eased;
             UpdateTransform();
             if (progress >= 1) StopTransition();
         };

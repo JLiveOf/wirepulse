@@ -326,7 +326,16 @@ final class SceneRoot: NSView {
         nodes[item.id] = node
       }
       let geometry=item.kind == "background" ? bounds : item.rect(bounds.size)
-      if node.sceneRect != geometry || node.sceneAngle != item.rotation {node.frameCenterRotation=0;node.frame=geometry;node.sceneRect=geometry;node.sceneAngle=item.rotation}
+      // Keep the SwiftUI music card in an unrotated AppKit layout coordinate
+      // space. The backing layer rotates the finished card about its center.
+      let cardRotation = item.kind == "card"
+      let angle = cardRotation ? 0 : item.rotation
+      if node.sceneRect != geometry || node.sceneAngle != angle {
+        node.frameCenterRotation = 0
+        node.frame = geometry
+        node.sceneRect = geometry
+        node.sceneAngle = angle
+      }
       if node.superview !== self || orderChanged
       {
         addSubview(node, positioned: .above, relativeTo: previous)
@@ -342,7 +351,7 @@ final class SceneRoot: NSView {
         if envelope.intersects(splashArea) {displayed.visible=false}
       }
       node.apply(displayed)
-      if node.frameCenterRotation != CGFloat(item.rotation){node.frameCenterRotation=CGFloat(item.rotation)}
+      if node.frameCenterRotation != CGFloat(angle) { node.frameCenterRotation = CGFloat(angle) }
       node.suspend(suspended)
       previous = node
     }
@@ -381,8 +390,8 @@ final class SceneNode: NSView {
     background.load(NSWorkspace.shared.desktopImageURL(for:screen)?.path ?? "")
   }
   func apply(_ input: SceneItem) {var next=input;next.cleanEffects()
-    clipsToBounds = next.kind != "orb"
-    layer?.masksToBounds = next.kind != "orb"
+    clipsToBounds = next.kind != "orb" && next.kind != "card"
+    layer?.masksToBounds = clipsToBounds
     if isHidden == next.visible{isHidden = !next.visible}
     // MTKView owns its drawable layer. Mirror spectrum vertices in its
     // viewport so AppKit clipping and hit testing keep their original bounds.
@@ -496,8 +505,17 @@ final class SceneNode: NSView {
   private func updateMirroring(_ item:SceneItem){
     let horizontal=item.kind != "spectrum" && item.flipX
     let vertical=item.kind != "spectrum" && item.flipY
-    let affine=CGAffineTransform(translationX:horizontal ? bounds.width:0,y:vertical ? bounds.height:0)
+    var affine=CGAffineTransform(translationX:horizontal ? bounds.width:0,y:vertical ? bounds.height:0)
       .scaledBy(x:horizontal ? -1:1,y:vertical ? -1:1)
+    // AppKit owns the backing layer's transform and can reset it on a frame
+    // change. Rotate hosted card content without rotating its AppKit frame.
+    if item.kind == "card", item.rotation != 0 {
+      let rotation = CGAffineTransform(translationX: bounds.midX, y: bounds.midY)
+        .rotated(by: CGFloat(item.rotation * .pi / 180))
+        .translatedBy(x: -bounds.midX, y: -bounds.midY)
+      affine = affine.concatenating(rotation)
+    }
+
     CATransaction.begin();CATransaction.setDisableActions(true)
     layer?.sublayerTransform=CATransform3DMakeAffineTransform(affine)
     CATransaction.commit()

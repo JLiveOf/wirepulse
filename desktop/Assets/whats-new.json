@@ -1,20 +1,20 @@
 {
-  "version": "5.3.0",
+  "version": "5.3.1",
   "features": [
     {
       "icon": "display",
-      "title": "Editor en varias pantallas",
-      "description": "Edita diseños en varios monitores y mueve o copia objetos entre pantallas independientes."
+      "title": "Nuevo encuadre del editor",
+      "description": "El escritorio se abre al 68 % y deja espacio para el panel de objetos y la barra de edición."
     },
     {
-      "icon": "shield",
-      "title": "Actualizaciones verificadas",
-      "description": "WirePulse comprueba la firma y la integridad de los paquetes estables antes de instalarlos."
+      "icon": "sparkle",
+      "title": "Giro de la tarjeta en Sidecar",
+      "description": "La tarjeta multimedia conserva su centro y su ángulo al girarla y moverla en macOS."
     },
     {
-      "icon": "power",
-      "title": "Cierre limpio en Windows",
-      "description": "Un apagado confirmado de Windows se registra como un cierre normal de WirePulse."
+      "icon": "sparkle",
+      "title": "Controles de giro simplificados",
+      "description": "Gira los objetos con el tirador del recuadro o con los gestos disponibles en tu sistema."
     }
   ]
 }

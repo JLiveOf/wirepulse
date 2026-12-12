@@ -643,7 +643,7 @@ class Companion:
      menu.show_all()
      transfer.set_popup(menu)
      self.pack(self.properties,transfer)
-   self.toggle(self.properties,'Bloqueado',item.get('locked',False),lambda v:self.property('locked',v));self.toggle(self.properties,'Mantener proporciones',item.get('keepAspect',True),lambda v:self.property('keepAspect',v));self.number(self.properties,'Giro del objeto',item.get('rotation',0),-360,360,1,lambda v,g:self.property('rotation',v,g))
+   self.toggle(self.properties,'Bloqueado',item.get('locked',False),lambda v:self.property('locked',v));self.toggle(self.properties,'Mantener proporciones',item.get('keepAspect',True),lambda v:self.property('keepAspect',v))
    grid=Gtk.Grid(column_spacing=5,row_spacing=5);angle=item.get('rotation',0)
    for row,col,title,hint,op in [(0,0,'↶ 90°','Girar a la izquierda',lambda:self.property('rotation',angle-90)),(0,1,'↑','Invertir arriba',lambda:self.command('editor-flip',key='up')),(0,2,'↷ 90°','Girar a la derecha',lambda:self.property('rotation',angle+90)),(1,0,'←','Invertir a la izquierda',lambda:self.command('editor-flip',key='left')),(1,1,'0°','Sin giro',lambda:self.property('rotation',0)),(1,2,'→','Invertir a la derecha',lambda:self.command('editor-flip',key='right')),(2,0,'Centrar','Centrar',lambda:self.command('editor-center')),(2,1,'↓','Invertir abajo',lambda:self.command('editor-flip',key='down')),(2,2,'Encajar','Encajar',lambda:self.command('editor-fit'))]:
     button=self.button(title,op);button.set_tooltip_text(self.t(hint));button.set_hexpand(True);grid.attach(button,col,row,1,1)

@@ -6,7 +6,8 @@ import SwiftUI
 final class EditorViewport: NSView {
     let document = NSView()
     private var zoom: CGFloat = 1
-    private var transition: Timer?
+    private var transition: CADisplayLink?
+    private var transitionTick: ((CFTimeInterval) -> Void)?
     private var transitioningOut = false
     var viewportChanged: (() -> Void)?
     weak var input: EditorCanvasView?
@@ -42,8 +43,11 @@ final class EditorViewport: NSView {
         updateBounds(origin: bounds.origin)
     }
 
-    private func centeredOrigin(at scale:CGFloat)->CGPoint {
-        CGPoint(x:frame.width*(1-1/scale)/2,y:frame.height*(1-1/scale)/2)
+    // AppKit measures the vertical gutter from the bottom edge.
+    private static let initialZoom: CGFloat = 0.68
+    private func transitionOrigin(at scale: CGFloat, reserveInspector: Bool) -> CGPoint {
+        CGPoint(x: frame.width * (1 - 1 / scale) * (reserveInspector ? 0.20 : 0.50),
+                y: frame.height * (1 - 1 / scale) * 0.693)
     }
 
     private func updateBounds(origin: CGPoint) {
@@ -63,9 +67,9 @@ final class EditorViewport: NSView {
         viewportChanged?()
     }
 
-    func enterEditor() {
+    func enterEditor(reserveInspector: Bool = true) {
         guard !transitioningOut else { return }
-        animate(to:0.9)
+        animate(to: Self.initialZoom, reserveInspector: reserveInspector)
     }
 
     func returnToDesktop(completion: (() -> Void)? = nil) {
@@ -74,43 +78,54 @@ final class EditorViewport: NSView {
         animate(to:1,completion:completion)
     }
 
-    private func animate(to target: CGFloat, completion: (() -> Void)? = nil) {
-        transition?.invalidate()
-        transition = nil
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+    private func animate(to target: CGFloat, reserveInspector: Bool = false, completion: (() -> Void)? = nil) {
+        stopTransition()
+        guard window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
               abs(zoom-target)>0.0001 else {
             zoom=target
-            updateBounds(origin:centeredOrigin(at:target))
+            updateBounds(origin:transitionOrigin(at: target, reserveInspector: reserveInspector))
             completion?()
             return
         }
         let start=ProcessInfo.processInfo.systemUptime
         let fromZoom=zoom
         let fromOrigin=bounds.origin
-        let timer=Timer(timeInterval:1.0/60,repeats:true){[weak self] timer in
-            guard let self else{timer.invalidate();return}
-            let progress=min(1,(ProcessInfo.processInfo.systemUptime-start)/0.28)
+        transitionTick = { [weak self] timestamp in
+            guard let self else { return }
+            let progress=min(1,max(0,(timestamp-start)/0.28))
             let eased=CGFloat(progress*progress*(3-2*progress))
             self.zoom=fromZoom+(target-fromZoom)*eased
-            let destination=self.centeredOrigin(at:target)
+            let destination=self.transitionOrigin(at: target, reserveInspector: reserveInspector)
             self.updateBounds(origin:CGPoint(x:fromOrigin.x*(1-eased)+destination.x*eased,
                                              y:fromOrigin.y*(1-eased)+destination.y*eased))
             if progress>=1 {
-                timer.invalidate()
-                self.transition=nil
+                self.stopTransition()
                 completion?()
             }
         }
-        transition=timer
-        RunLoop.main.add(timer,forMode:.common)
+        let link = displayLink(target: self, selector: #selector(advanceTransition(_:)))
+        transition = link
+        link.add(to: .main, forMode: .common)
     }
 
-    deinit { transition?.invalidate() }
+    @objc private func advanceTransition(_ link: CADisplayLink) {
+        transitionTick?(link.targetTimestamp)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { stopTransition() }
+    }
+
+    private func stopTransition() {
+        transition?.invalidate()
+        transition = nil
+        transitionTick = nil
+    }
 
     func magnify(by factor: CGFloat, at windowPoint: CGPoint? = nil) {
         guard !transitioningOut, factor.isFinite && factor > 0 else { return }
-        transition?.invalidate()
-        transition=nil
+        stopTransition()
         let anchor = windowPoint.map { convert($0, from: nil) } ?? CGPoint(x: bounds.midX, y: bounds.midY)
         guard anchor.x.isFinite,anchor.y.isFinite else{return}
         let previous = zoom
@@ -132,10 +147,16 @@ final class EditorViewport: NSView {
 
     func resetZoom() {
         guard !transitioningOut else{return}
-        transition?.invalidate()
-        transition=nil
+        stopTransition()
         zoom = 1
         updateBounds(origin: .zero)
+    }
+
+    func pan(byWindowDelta delta: CGVector) {
+        guard !transitioningOut, zoom != 1, delta.dx.isFinite, delta.dy.isFinite else { return }
+        stopTransition()
+        updateBounds(origin: CGPoint(x: bounds.minX - delta.dx / zoom,
+                                     y: bounds.minY - delta.dy / zoom))
     }
 
     func scroll(with event: NSEvent) {
@@ -147,8 +168,7 @@ final class EditorViewport: NSView {
             return
         }
         guard zoom != 1 else { return }
-        transition?.invalidate()
-        transition=nil
+        stopTransition()
         let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 16
         var dx = event.scrollingDeltaX
         var dy = event.scrollingDeltaY

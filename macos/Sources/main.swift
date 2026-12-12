@@ -234,6 +234,30 @@ if CommandLine.arguments.contains("--editor-self-test"){
  let root=SceneRoot(frame:CGRect(origin:.zero,size:size),config:model.draft,audio:SystemAudio(),media:NowPlaying());root.refresh();precondition(root.subviews.count==2);let originalNodes=root.subviews;model.update{$0.x=0.3};root.refresh();precondition(root.subviews[0] === originalNodes[0] && root.subviews[1] === originalNodes[1],"Dragging recreated views")
  model.update{$0.rotation=90};root.refresh();let rotatedNode=root.subviews.first!,r0=model.item!.rect(size),tip=rotatedNode.convert(CGPoint(x:rotatedNode.bounds.maxX,y:rotatedNode.bounds.midY),to:root)
  precondition(abs(tip.x-r0.midX)<0.01 && abs(tip.y-(r0.midY+r0.width/2))<0.01,"Native object rotation disagrees with editor handles")
+ let cardConfig=source.preview()
+ cardConfig.scene=SceneDocument(items:[SceneItem(kind:"card",x:0.2,y:0.3,width:0.24,height:0.12)])
+ let cardRoot=SceneRoot(frame:CGRect(origin:.zero,size:size),config:cardConfig,audio:SystemAudio(),media:NowPlaying())
+ let cardWindow=NSWindow(contentRect:CGRect(origin:.zero,size:size),styleMask:.borderless,backing:.buffered,defer:false)
+ cardWindow.contentView=cardRoot
+ cardWindow.orderBack(nil)
+ RunLoop.current.run(until:Date().addingTimeInterval(0.1))
+ let card=cardRoot.subviews[0] as! SceneNode
+ for angle in [0.0,45,90,135,180,-135,-90,-45,0] {
+  cardConfig.scene!.items[0].rotation=angle
+  cardRoot.refresh()
+  cardConfig.scene!.items[0].x += 0.01
+  cardRoot.refresh()
+  let box=cardConfig.scene!.items[0].rect(size),layer=card.subviews[0].layer!
+  let center=layer.convert(CGPoint(x:card.bounds.midX,y:card.bounds.midY),to:cardRoot.layer)
+  let right=layer.convert(CGPoint(x:card.bounds.maxX,y:card.bounds.midY),to:cardRoot.layer)
+  let radians=angle * .pi / 180
+  precondition(card.frameCenterRotation==0 && card.frame==box,"Card rotation changed AppKit layout")
+  precondition(hypot(center.x-box.midX,center.y-box.midY)<0.01,"Card rotation moved its center")
+  precondition(hypot(right.x-box.midX-cos(radians)*box.width/2,right.y-box.midY-sin(radians)*box.width/2)<0.01,"Card rotation disagrees with editor handles")
+ }
+ cardWindow.orderOut(nil)
+ print("PASS card rotation preserves its center and AppKit layout across positive and negative angles")
+
  let legacy=try! JSONDecoder().decode(SceneDocument.self,from:Data("{\"version\":1,\"items\":[{\"kind\":\"orb\"}]}".utf8));precondition(legacy.items[0].rotation==0,"Legacy scene failed without rotation field")
  precondition(DisplayPolicy.covers(CGRect(x:0,y:24,width:1000,height:550),CGRect(x:0,y:24,width:1000,height:550)));precondition(!DisplayPolicy.covers(CGRect(x:1000,y:0,width:1000,height:600),CGRect(x:0,y:0,width:1000,height:600)),"Coverage from another monitor pauses this display")
  let fullScreen=CGRect(x:0,y:0,width:1920,height:1080),workArea=CGRect(x:0,y:24,width:1920,height:1000)

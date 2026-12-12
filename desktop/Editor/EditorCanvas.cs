@@ -5,6 +5,9 @@ using Avalonia.Media;
 namespace WirePulse;
 
 public sealed class EditorCanvas:Control {
+ static readonly Pen outlinePen = new Pen(new SolidColorBrush(Color.FromArgb(153, 211, 211, 211)), 1, dashStyle: DashStyle.Dash);
+ static readonly Pen hiddenPen = new Pen(new SolidColorBrush(Color.FromArgb(89, 211, 211, 211)), 1, dashStyle: DashStyle.Dash);
+ static readonly Pen selectedHiddenPen = new Pen(Brushes.Orange, 1, dashStyle: DashStyle.Dash);
  readonly Func<SceneDocument> document;
  string? selectedId,exclusiveId;
  public string? SelectedId{get=>selectedId;set{if(selectedId!=value)exclusiveId=null;selectedId=value;}}
@@ -86,14 +89,14 @@ public sealed class EditorCanvas:Control {
  protected override void OnPointerReleased(PointerReleasedEventArgs e){if(!dragging)return;dragging=false;e.Pointer.Capture(null);vertical=horizontal=null;DragEnded?.Invoke();InvalidateVisual();}
  protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e){if(dragging){dragging=false;vertical=horizontal=null;DragEnded?.Invoke();InvalidateVisual();}}
  public override void Render(DrawingContext c){c.FillRectangle(Brushes.Transparent,new Rect(Bounds.Size));using var transform=c.PushTransform(viewTransform);
-  var desktop=new Rect(Bounds.Size);
-  var outsidePen=new Pen(Brushes.Gray,1,dashStyle:DashStyle.Dash);
-  foreach(var outside in document().Items.Where(x=>x.Visible&&!x.IsBackground&&x.Id!=SelectedId)){
-   var r=outside.Bounds(Bounds.Size);
-   var footprint=SceneGeometry.WorldBounds(r,outside.Rotation);
-   if(desktop.Contains(footprint)||!footprint.Intersects(VisibleDesktop))continue;
-   var vertices=new[]{r.TopLeft,r.TopRight,r.BottomRight,r.BottomLeft}.Select(p=>SceneGeometry.Rotate(p,r.Center,outside.Rotation)).ToArray();
-   for(int i=0;i<4;i++)c.DrawLine(outsidePen,vertices[i],vertices[(i+1)%4]);
+  foreach (var sceneItem in document().Items.Where(x => !x.IsBackground && (!x.Visible || x.Id != SelectedId))) {
+   var objectRect = sceneItem.Bounds(Bounds.Size);
+   var footprint = SceneGeometry.WorldBounds(objectRect, sceneItem.Rotation);
+   if (!footprint.Inflate(1).Intersects(VisibleDesktop)) continue;
+   var objectPen = sceneItem.Visible ? outlinePen : sceneItem.Id == SelectedId ? selectedHiddenPen : hiddenPen;
+   var vertices = new[] { objectRect.TopLeft, objectRect.TopRight, objectRect.BottomRight, objectRect.BottomLeft }
+    .Select(p => SceneGeometry.Rotate(p, objectRect.Center, sceneItem.Rotation)).ToArray();
+   for (int i = 0; i < vertices.Length; i++) c.DrawLine(objectPen, vertices[i], vertices[(i + 1) % vertices.Length]);
   }
 if(vertical.HasValue)c.DrawLine(new Pen(Brushes.DeepSkyBlue,1),new Point(vertical.Value,0),new Point(vertical.Value,Bounds.Height));if(horizontal.HasValue)c.DrawLine(new Pen(Brushes.DeepSkyBlue,1),new Point(0,horizontal.Value),new Point(Bounds.Width,horizontal.Value));if(Selected is not{} item||!item.Visible)return;Rect rect=item.Bounds(Bounds.Size);var accent=item.Locked||Exclusive?Brushes.Orange:Brushes.DeepSkyBlue;var pen=new Pen(accent,2);var corners=new[]{rect.TopLeft,rect.TopRight,rect.BottomRight,rect.BottomLeft}.Select(p=>SceneGeometry.Rotate(p,rect.Center,item.Rotation)).ToArray();for(int i=0;i<4;i++)c.DrawLine(pen,corners[i],corners[(i+1)%4]);if(!item.Locked&&!item.IsBackground){
   foreach(var p in SceneGeometry.Handles(rect).Select(p=>SceneGeometry.Rotate(p,rect.Center,item.Rotation)))c.DrawRectangle(Brushes.White,pen,new Rect(p.X-4,p.Y-4,8,8),2,2);

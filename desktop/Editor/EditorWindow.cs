@@ -102,7 +102,7 @@ RefreshList();Inspector();
    input.PointerPressed+=(_,_)=>{input.Snapping=other?.EditorSnap??canvas.Snapping;};
    previewConfig.Changed+=Synchronize;
    if(other==null)window.KeyDown+=Keys;
-   window.Opened+=(_,_)=>{window.WindowState=WindowState.FullScreen;editorViewport.EnterEditor();Frame();};
+   window.Opened+=(_,_)=>{window.WindowState=WindowState.FullScreen;editorViewport.EnterEditor(reserveInspector:false);Frame();};
    window.Closing+=(_,args)=>{if(active&&!finished&&!args.IsProgrammatic&&args.CloseReason==WindowCloseReason.WindowClosing){args.Cancel=true;Finish(false);}};
    window.Closed+=(_,_)=>{active=false;previewConfig.Changed-=Synchronize;mirror.Dispose();};
    secondaryCanvases.Add(bounds,window);
@@ -206,7 +206,7 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
    }
   }
   Text("Nombre",item.Name,x=>item.Name=x);Toggle("Visible",item.Visible,x=>item.Visible=x);if(!item.IsBackground){Toggle("Bloquear posición",item.Locked,x=>item.Locked=x);Toggle("Mantener proporciones",item.KeepAspect,x=>item.KeepAspect=x);
-  Range("Ángulo (grados)",item.Rotation,-180,180,1,x=>item.Rotation=x);var rotateButtons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};Button(rotateButtons,"↶ 90°",()=>{Checkpoint();item.Rotation-=90;Changed();Inspector();});Button(rotateButtons,"↷ 90°",()=>{Checkpoint();item.Rotation+=90;Changed();Inspector();});Button(rotateButtons,"Sin giro",()=>{Checkpoint();item.Rotation=0;Changed();Inspector();});properties.Children.Add(rotateButtons);}
+  var rotateButtons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};Button(rotateButtons,"↶ 90°",()=>{Checkpoint();item.Rotation-=90;Changed();Inspector();});Button(rotateButtons,"↷ 90°",()=>{Checkpoint();item.Rotation+=90;Changed();Inspector();});Button(rotateButtons,"Sin giro",()=>{Checkpoint();item.Rotation=0;Changed();Inspector();});properties.Children.Add(rotateButtons);}
   var actions=new WrapPanel{ItemSpacing=6,LineSpacing=6};Button(actions,"Eliminar",Delete);Button(actions,"Restaurar diales",()=>RestoreDials(item));if(!item.IsBackground){foreach(var (label,direction) in FlipActions)Button(actions,label,()=>Flip(item,direction));Button(actions,"Centrar",()=>{Checkpoint();item.X=(1-item.Width)/2;item.Y=(1-item.Height)/2;Changed();});Button(actions,"Encajar",()=>{Checkpoint();var r=item.Bounds(canvas.Bounds.Size);double scale=Math.Min(canvas.Bounds.Width*.85/r.Width,canvas.Bounds.Height*.85/r.Height);r=new Rect((canvas.Bounds.Width-r.Width*scale)/2,(canvas.Bounds.Height-r.Height*scale)/2,r.Width*scale,r.Height*scale);item.SetBounds(r,canvas.Bounds.Size);Changed();});Button(actions,"Al frente",()=>{Checkpoint();Document.Items.Remove(item);Document.Items.Add(item);Changed(true);});Button(actions,"Al fondo",()=>{Checkpoint();Document.Items.Remove(item);Document.Items.Insert(0,item);Changed(true);});}properties.Children.Add(actions);
   if(item.Kind=="text")Text("Texto",item.Text,x=>item.Text=x,true);
   var textSolid=ColorDialog.Button(this,item.Color,x=>{Checkpoint();item.Color=x;Changed();});

@@ -385,6 +385,8 @@ final class EditorCanvasView: NSView {
   }
   var start = CGPoint.zero, initial = CGRect.zero, handle = -1, dragging = false
   private var initialRotation = 0.0
+  private var pointerPanPoint: CGPoint?
+  private var touchPanPoint: CGPoint?
   private enum TrackpadIntent: String { case zoom, rotation, move }
   private var trackpadIntent: TrackpadIntent?
   private var inTrackpadGesture = false
@@ -429,6 +431,7 @@ final class EditorCanvasView: NSView {
     self.model = model
     desktopSize=size ?? model.size
     super.init(frame: CGRect(origin: .zero, size: size ?? model.size))
+    allowedTouchTypes = [.direct]
   }
   required init?(coder: NSCoder) { fatalError() }
   static func handles(_ r: CGRect) -> [CGPoint] {
@@ -456,14 +459,18 @@ final class EditorCanvasView: NSView {
       }
       guides.stroke()
     }
-    NSColor.secondaryLabelColor.withAlphaComponent(0.65).setStroke()
-    for object in model.document.items where object.id != model.selected && object.visible && !object.isBackground {
-      let rect=object.rect(desktopSize)
-      if !desktopBounds.contains(rect) && rect.intersects(dirtyRect) {
-        let outline=outlinePath(rect,object.rotation)
-        outline.setLineDash([4,3],count:2,phase:0)
-        outline.stroke()
-      }
+    for object in model.document.items where object.id != model.selected && !object.isBackground {
+      let outline = outlinePath(object.rect(desktopSize), object.rotation)
+      guard outline.bounds.insetBy(dx: -1, dy: -1).intersects(dirtyRect) else { continue }
+      NSColor.lightGray.withAlphaComponent(object.visible ? 0.6 : 0.35).setStroke()
+      outline.setLineDash([4,3],count:2,phase:0)
+      outline.stroke()
+    }
+    if let hidden = model.item, !hidden.visible, !hidden.isBackground {
+      let outline = outlinePath(hidden.rect(desktopSize), hidden.rotation)
+      NSColor.systemOrange.withAlphaComponent(0.75).setStroke()
+      outline.setLineDash([4,3],count:2,phase:0)
+      outline.stroke()
     }
     guard let item = model.item, item.visible else { return }
     let r = item.rect(desktopSize)
@@ -540,7 +547,34 @@ final class EditorCanvasView: NSView {
   override func cursorUpdate(with event: NSEvent) { cursor(at:convert(event.locationInWindow,from:nil)).set() }
   override func mouseMoved(with event: NSEvent) { cursorUpdate(with:event) }
 
+  override func touchesBegan(with event: NSEvent) {
+    touchPanPoint = nil
+    guard !dragging, let touch = singleDirectTouch(in: event),
+          object(at: touch.location(in: self), includingLocked: true) == nil else { return }
+    touchPanPoint = touch.location(in: nil)
+  }
+
+  override func touchesMoved(with event: NSEvent) {
+    guard let previous = touchPanPoint, let touch = singleDirectTouch(in: event) else {
+      touchPanPoint = nil
+      return
+    }
+    let current = touch.location(in: nil)
+    viewport?.pan(byWindowDelta: CGVector(dx: current.x - previous.x, dy: current.y - previous.y))
+    touchPanPoint = current
+  }
+
+  override func touchesEnded(with event: NSEvent) { touchPanPoint = nil }
+  override func touchesCancelled(with event: NSEvent) { touchPanPoint = nil }
+
+  private func singleDirectTouch(in event: NSEvent) -> NSTouch? {
+    let touches = event.touches(matching: .touching, in: self)
+    guard touches.count == 1, let touch = touches.first, touch.type == .direct else { return nil }
+    return touch
+  }
+
   override func beginGesture(with event: NSEvent) {
+    touchPanPoint = nil
     finishTrackpadGesture()
     inTrackpadGesture=true
   }
@@ -738,6 +772,7 @@ final class EditorCanvasView: NSView {
 
   override func mouseDown(with event: NSEvent) {
     finishTrackpadGesture()
+    pointerPanPoint = nil
     window?.makeFirstResponder(self)
     feedback.clear()
     let p = convert(event.locationInWindow, from: nil)
@@ -765,6 +800,9 @@ final class EditorCanvasView: NSView {
       let selected=object(at:p)?.id
       if exclusiveItem != nil && selected != exclusiveID {return}
       if model.selected != selected { model.selected = selected;exclusiveID=nil }
+      if selected == nil, object(at: p, includingLocked: true) == nil {
+        pointerPanPoint = event.locationInWindow
+      }
     }
     guard let item = model.item, !item.locked, !item.isBackground else {
       needsDisplay = true
@@ -779,6 +817,13 @@ final class EditorCanvasView: NSView {
     needsDisplay = true
   }
   override func mouseDragged(with event: NSEvent) {
+    if let previous = pointerPanPoint {
+      let current = event.locationInWindow
+      viewport?.pan(byWindowDelta: CGVector(dx: current.x - previous.x, dy: current.y - previous.y))
+      pointerPanPoint = current
+      return
+    }
+
     guard dragging, let item = model.item, !item.isBackground else { return }
     let p = convert(event.locationInWindow, from: nil)
     let dx = p.x - start.x
@@ -882,6 +927,7 @@ final class EditorCanvasView: NSView {
     return match
   }
   override func mouseUp(with event: NSEvent) {
+    pointerPanPoint = nil
     dragging=false
     model.endGesture()
     feedback.clear()
@@ -1029,12 +1075,6 @@ struct EditorChrome: View {
           }
         }
         Toggle(L10n.text("Mantener proporciones"), isOn: binding(item.keepAspect) { $0.keepAspect = $1 })
-        Text(L10n.text("Ángulo (°)"))
-        HapticSlider(value:Binding(get:{
-          let angle=model.item?.rotation ?? 0
-          return angle.isFinite ? min(180,max(-180,angle)) : 0
-        },set:{angle in if angle.isFinite{model.change{$0.rotation=angle}}}),in: -180...180,step:1,onEditingChanged:gesture)
-        Text(String(format:"%.0f°",item.rotation)).monospacedDigit()
         Grid(horizontalSpacing:4,verticalSpacing:4) {
           GridRow {
             Button("↶ 90°") { model.change { $0.rotation -= 90 } }
@@ -1378,7 +1418,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       let updates=Publishers.Merge(canvasModel.objectWillChange,canvasModel.draft.objectWillChange).sink{[weak input] _ in DispatchQueue.main.async{input?.needsDisplay=true}}
       secondaryCanvases[key]=(window,scene,background,updates,backdrop.bind(to:viewport,draft:canvasModel.draft),viewport,toolbar)
       window.orderFront(nil)
-      viewport.enterEditor()
+      viewport.enterEditor(reserveInspector: false)
     }
   }
   func windowShouldClose(_ sender:NSWindow)->Bool{finish(false);return false}

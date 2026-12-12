@@ -172,7 +172,6 @@ sealed partial class NativeEditorShell {
    }
   }
   TextInput("Nombre","name",item["name"]!.GetValue<string>());Toggle("Visible",item["visible"]!.GetValue<bool>(),"visible");if(kind!="background"){Toggle("Bloquear posición",item["locked"]!.GetValue<bool>(),"locked");Toggle("Mantener proporciones",item["keepAspect"]!.GetValue<bool>(),"keepAspect");
-  Range("Ángulo (grados)","rotation",item["rotation"]!.GetValue<double>(),-360,360,1,false);
   var controls=new Grid{ColumnSpacing=6,RowSpacing=6};for(int c=0;c<3;c++)controls.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});for(int r=0;r<3;r++)controls.RowDefinitions.Add(new(){Height=GridLength.Auto});
   void Control(string label,int row,int column,Func<Task> action,string? description=null){var button=new Button{Content=L10n.Text(label),HorizontalAlignment=HorizontalAlignment.Stretch};if(description!=null){AutomationProperties.SetName(button,L10n.Text(description));ToolTipService.SetToolTip(button,L10n.Text(description));}button.Click+=async(_,_)=>{await Drain();await action();};Grid.SetRow(button,row);Grid.SetColumn(button,column);controls.Children.Add(button);}
   double angle=item["rotation"]!.GetValue<double>();
