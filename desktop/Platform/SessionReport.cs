@@ -4,9 +4,7 @@ namespace WirePulse;
 
 public sealed partial class App
 {
-    readonly Queue<string> sessionReport = new();
-
-    void CaptureReportSample()
+    string CaptureReportSample()
     {
         var frame = spectrum.Snapshot();
         var track = media.Current;
@@ -15,9 +13,7 @@ public sealed partial class App
         var fps = walls.FirstOrDefault()?.View.Statistics.Fps ?? 0;
         var line = FormattableString.Invariant(
             $"[{DateTime.UtcNow:HH:mm:ss} UTC] rate={frame.SampleRate} fft={frame.FftSize} focus={settings.FocusMusicAudio} provider={provider} playing={track.Playing} displays={walls.Count} drawFps={fps:F1}");
-        if (sessionReport.Count >= 10) sessionReport.Dequeue();
-        sessionReport.Enqueue(line);
-        RecoverySession.Append(line);
+        return line;
     }
 
     internal void OpenBugReport()

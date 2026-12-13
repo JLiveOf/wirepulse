@@ -907,5 +907,6 @@
   "Menos cálculos repetidos": "Less repeated work",
   "Las estrellas reutilizan sus propiedades sin cambiar de trayectoria. El vídeo en pausa evita comprobaciones periódicas en Windows.": "Stars reuse their properties without changing paths. Paused video avoids periodic checks on Windows.",
   "Sin sesión Bluetooth aislable. Esperando una app de música.": "No isolated Bluetooth session available. Waiting for a music app.",
+  "El fondo tarda en responder. Reintentando…": "The wallpaper is slow to respond. Retrying…",
   "Privacidad y licencias": "Privacy and licenses"
 }

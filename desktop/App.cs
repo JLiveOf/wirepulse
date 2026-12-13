@@ -330,8 +330,37 @@ if(editor!=null&&(editor.EditingScreen==w.Bounds||(!editor.InTutorial&&(!setting
 w.Covered=w.SuspensionReason.Length>0;w.View.Suspend(w.Covered); if (!w.Covered) Schedule(w); if (!w.Covered) w.View.Adapt(w.Target > 0 ? w.Target : 60); }
         if (OperatingSystem.IsWindows() && walls.Any(w => !DesktopHost.Alive(w.Window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero))) CreateWalls();
         SampleFluency();
-        if ((DateTime.UtcNow - lastStatus).TotalSeconds >= 2) { lastStatus = DateTime.UtcNow; CaptureReportSample(); WriteStatus(); }
+        if ((DateTime.UtcNow - lastStatus).TotalSeconds >= 2) { lastStatus = DateTime.UtcNow; QueueStatus(); }
         if (polling) return; polling = true; try { await bluetooth.Refresh(); if (!quitting) ApplyAudioSettings(); await Task.Run(media.Poll); } catch (Exception error) { Trace.WriteLine(error); } finally { polling = false; }
     }
-    void WriteStatus() { try { var s = spectrum.Snapshot(); using var process = Process.GetCurrentProcess(); double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency, cpu = process.TotalProcessorTime.TotalSeconds; if (lastWall > 0) cpuPercent = 100 * (cpu - lastCpu) / (now - lastWall) / Environment.ProcessorCount; lastWall = now; lastCpu = cpu; var path = Program.Option("--probe-output") ?? Path.Combine(Settings.Folder, "status.json"); Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!); File.WriteAllText(path, JsonSerializer.Serialize(new { engineRequested=RenderEngines.Requested,rendererRequested=GraphicsBackend.Requested,rendererActive=GraphicsBackend.PlatformBackend,audio = audio.Status, rate = s.SampleRate, fft = s.FftSize, peak = s.PeakHz,beat=s.Beat,bpm=s.Bpm,beatConfidence=s.BeatConfidence, frames = s.Frames, age = s.Age, bands = s.Bands, renderFrames = walls.Sum(w => w.View.Frames), provider = media.Current.Provider, title = Program.Option("--probe-output") is not null && Program.Option("--probe-seconds") is not null ? media.Current.Title : null, media = media.Status, processCpuPercent = cpuPercent, workingSetMiB = process.WorkingSet64 / 1048576d, widgetSnapshotsReused=HtmlWidget.ReusedSnapshots,imageFrameBudgetBytes=ImageFrames.FrameBudgetBytes,imageTextureBudgetBytes=ImageFrames.TextureBudgetBytes,cachedGifBytes=ImageFrames.CachedFrameBytes, retainedImageTextureBudgetBytes=ImageFrames.CachedTextureBytes, displays = walls.Select(w => new { name = w.Name,engine=w.View.EngineStatus, refreshHz = w.Hz, targetFps = w.Target,scheduledFps=w.Covered?0:w.Updates.Fps, updateCpuMs=w.Updates.DrawMs,updateIntervalsMs=w.Updates.IntervalReport(),drawIntervalsMs=w.View.Statistics.IntervalReport(), nativeRequests=w.View.Statistics.Requests, nativeAttempts=w.View.Statistics.Attempts, nativeTextureMisses=w.View.Statistics.Unavailable, frameClock=w.IndependentClock?"Win32":"Avalonia", renderedFps = w.Covered ? 0 : w.View.Statistics.Fps, drawMs = w.View.Statistics.DrawMs, objects=w.View.ObjectStatistics, backend = w.View.Statistics.Backend,presentation=w.View.Presenter?.Info??DesktopHost.PresentationInfo(w.Window.TryGetPlatformHandle()?.Handle??IntPtr.Zero), profile = w.View.Configuration.RenderProfile, suspendedFullscreen = w.Covered,suspensionReason=w.SuspensionReason }) }, new JsonSerializerOptions { WriteIndented = true })); } catch { } }
+    Task statusWrite = Task.CompletedTask;
+
+    void QueueStatus()
+    {
+        // Only one snapshot may be in flight, even when disk writes stall.
+        if (resettingEverything || !statusWrite.IsCompleted) return;
+        WriteStatus(CaptureReportSample());
+    }
+
+    void WriteStatus(string? sample = null) { try { var s = spectrum.Snapshot(); using var process = Process.GetCurrentProcess(); double now = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency, cpu = process.TotalProcessorTime.TotalSeconds; if (lastWall > 0) cpuPercent = 100 * (cpu - lastCpu) / (now - lastWall) / Environment.ProcessorCount; lastWall = now; lastCpu = cpu; var path = Program.Option("--probe-output") ?? Path.Combine(Settings.Folder, "status.json"); var json = JsonSerializer.Serialize(new { engineRequested=RenderEngines.Requested,rendererRequested=GraphicsBackend.Requested,rendererActive=GraphicsBackend.PlatformBackend,audio = audio.Status, rate = s.SampleRate, fft = s.FftSize, peak = s.PeakHz,beat=s.Beat,bpm=s.Bpm,beatConfidence=s.BeatConfidence, frames = s.Frames, age = s.Age, bands = s.Bands, renderFrames = walls.Sum(w => w.View.Frames), provider = media.Current.Provider, title = Program.Option("--probe-output") is not null && Program.Option("--probe-seconds") is not null ? media.Current.Title : null, media = media.Status, processCpuPercent = cpuPercent, workingSetMiB = process.WorkingSet64 / 1048576d, widgetSnapshotsReused=HtmlWidget.ReusedSnapshots,imageFrameBudgetBytes=ImageFrames.FrameBudgetBytes,imageTextureBudgetBytes=ImageFrames.TextureBudgetBytes,cachedGifBytes=ImageFrames.CachedFrameBytes, retainedImageTextureBudgetBytes=ImageFrames.CachedTextureBytes, displays = walls.Select(w => new { name = w.Name,engine=w.View.EngineStatus, refreshHz = w.Hz, targetFps = w.Target,scheduledFps=w.Covered?0:w.Updates.Fps, updateCpuMs=w.Updates.DrawMs,updateIntervalsMs=w.Updates.IntervalReport(),drawIntervalsMs=w.View.Statistics.IntervalReport(), nativeRequests=w.View.Statistics.Requests, nativeAttempts=w.View.Statistics.Attempts, nativeTextureMisses=w.View.Statistics.Unavailable, frameClock=w.IndependentClock?"Win32":"Avalonia", renderedFps = w.Covered ? 0 : w.View.Statistics.Fps, drawMs = w.View.Statistics.DrawMs, objects=w.View.ObjectStatistics, backend = w.View.Statistics.Backend,presentation=w.View.Presenter?.Info??DesktopHost.PresentationInfo(w.Window.TryGetPlatformHandle()?.Handle??IntPtr.Zero), profile = w.View.Configuration.RenderProfile, suspendedFullscreen = w.Covered,suspensionReason=w.SuspensionReason }) }, new JsonSerializerOptions { WriteIndented = true });
+        // Collect UI-owned data above. Only immutable strings cross to the worker.
+        void Persist()
+        {
+            var start = Stopwatch.GetTimestamp();
+            try
+            {
+                if (sample != null) RecoverySession.Append(sample);
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+                File.WriteAllText(path, json);
+                var elapsed = Stopwatch.GetElapsedTime(start);
+                if (elapsed.TotalMilliseconds >= 500)
+                    RecoverySession.Append($"[{DateTime.UtcNow:HH:mm:ss} UTC] diagnostic I/O {elapsed.TotalMilliseconds:F0} ms");
+            }
+            catch (Exception error) { Trace.WriteLine(error.GetType().Name); }
+        }
+        // Explicit probes must finish writing before the test process exits.
+        if (OperatingSystem.IsWindows() && sample != null && Program.Option("--probe-output") == null)
+            statusWrite = Task.Run(Persist);
+        else Persist();
+    } catch (Exception error) { Trace.WriteLine(error.GetType().Name); } }
 }

@@ -53,7 +53,17 @@ sealed partial class SettingsWindow:Window {
   Content=root;
   navigation.SelectionChanged+=(_,e)=>{if(e.SelectedItem is NavigationViewItem item){group=(string)item.Tag;foreach(var entry in navigation.MenuItems.Cast<NavigationViewItem>()){if(entry.Content is StackPanel row&&row.Children[0] is Viewbox icon&&icon.Child is Microsoft.UI.Xaml.Shapes.Path path)path.Stroke=Brush(ReferenceEquals(entry,item)?"#FFFFFF":"#1598FF");}BuildPage(navigating:true);}};
   independent.Checked+=async(_,_)=>await SetIndependent(true);independent.Unchecked+=async(_,_)=>await SetIndependent(false);displays.SelectionChanged+=(_,_)=>{if(loading)return;profile=displays.SelectedItem?.ToString()??"";BuildPage();};
-  poll.Tick+=async(_,_)=>{if(polling||closed||closing||(AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter p&&p.State==Microsoft.UI.Windowing.OverlappedPresenterState.Minimized))return;polling=true;try{bool? previous=CurrentSettings["scene"]?.GetValue<bool>();state=await Request(new(){["op"]="get"});if(previous!=CurrentSettings["scene"]?.GetValue<bool>())BuildPage();else UpdateLive();}catch(Exception ex){Error(ex.Message);}finally{polling=false;}};
+  int pollTimeouts=0;
+  const string pollWarning="El fondo tarda en responder. Reintentando…";
+  poll.Tick+=async(_,_)=>{if(polling||closed||closing||(AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter p&&p.State==Microsoft.UI.Windowing.OverlappedPresenterState.Minimized))return;polling=true;try{bool? previous=CurrentSettings["scene"]?.GetValue<bool>();state=await Request(new(){["op"]="get"});if(previous!=CurrentSettings["scene"]?.GetValue<bool>())BuildPage();else UpdateLive();
+   pollTimeouts=0;
+   if(message.IsOpen&&message.Title==L10n.Text(pollWarning))message.IsOpen=false;
+  }catch(OperationCanceledException){
+   // A passive refresh does not apply changes. Retry without hiding write failures.
+   if(++pollTimeouts>=2&&!message.IsOpen&&!closed&&!closing){
+    message.Title=L10n.Text(pollWarning);message.Message="";message.Severity=InfoBarSeverity.Warning;message.IsOpen=true;
+   }
+  }catch(Exception ex){Error(ex.Message);}finally{polling=false;}};
   flush.Tick+=(_,_)=>{if(pending.Count>0&&sliderWrites.IsCompleted)sliderWrites=FlushSliders();};
   AppWindow.Closing+=async(_,e)=>{if(closing||(pending.Count==0&&sliderWrites.IsCompleted))return;e.Cancel=true;closing=true;flush.Stop();await sliderWrites;await FlushSliders();Close();};
   Closed+=(_,_)=>{closed=true;CompositionTarget.Rendering-=RenderMeters;meterReader?.Dispose();poll.Stop();flush.Stop();pending.Clear();};

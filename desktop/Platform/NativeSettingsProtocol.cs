@@ -45,6 +45,7 @@ public sealed partial class App {
   resettingEverything=true;
   try{
    CloseWalls();
+   await statusWrite;
    await Task.Run(async ()=>{ settings.ClearExternalCiderToken(); foreach(var profile in profiles.Values)profile.ClearExternalCiderToken(); await RemoveResetFolder(folder); });
   }catch{
    resettingEverything=false;
@@ -155,7 +156,9 @@ public sealed partial class App {
    default:throw new ArgumentException("Acción desconocida");
   }
   object Values(Settings s)=>new{gradients=s.Gradients,values=s.Values,scene=s.Scene!=null,profile=s.RenderProfile,backgroundStyle=s.BackgroundStyle,clockFont=s.ClockFont,suspendMaximized=s.SuspendMaximized,suspendFullscreen=s.SuspendFullscreen};
-  var spectrumFrame=spectrum.Snapshot();bool startup=false,startupPriority=false;try{var registration=new StartupRegistration();startup=registration.Enabled;startupPriority=registration.PriorityEnabled;}catch{}
+  var spectrumFrame=spectrum.Snapshot();bool startup=false,startupPriority=false;
+  // The Windows pipe host supplies these values outside the render dispatcher.
+  if(!OperatingSystem.IsWindows())try{var registration=new StartupRegistration();startup=registration.Enabled;startupPriority=registration.PriorityEnabled;}catch{}
   var receiver=bluetooth.State;
   return JsonSerializer.SerializeToNode(new{bluetooth=new{enabled=receiver.Enabled,status=L10n.Text(receiver.Status),error=bluetoothError,devices=receiver.Devices.Select(d=>new{id=d.Id,name=d.Name}),connectedId=receiver.ConnectedId},supporters=SupportCredits.Current.Supporters,language=L10n.Language,languagePreference=L10n.Preference,showSplash=welcomeState.ShowOnStartup,updates=new{channel=UpdateService.Current.Preferences.Channel,automatic=UpdateService.Current.Preferences.Automatic,status=L10n.Text(UpdateService.Current.Status),installed=UpdateService.InstalledVersion},global=Values(settings),displays=available.ToDictionary(p=>p.Key,p=>Values(p.Value)),specs=settings.Specs.Where(s=>s.Key is not ("backgroundimage" or "dim")).Select(s=>new{key=s.Key,title=s.Title,kind=s.Kind,group=s.Group,min=s.Min,max=s.Max,step=s.Step}),independent=settings.IndependentDisplays,mediaSource=settings.MediaSource,ciderUrl=settings.CiderUrl,ciderToken=settings.CiderToken,lrclibAppId=settings.LrclibAppId,focusMusicAudio=settings.FocusMusicAudio,estimateBpm=settings.EstimateBpm,bassPulses=settings.BassPulses,engine=settings.WindowsEngine,renderer=settings.WindowsRenderer,activeEngine=RenderEngines.Requested,activeRenderer=GraphicsBackend.Requested,startup,startupPriority,paused=settings.Paused,audioRunning=!audioPaused,audio=L10n.Text(audioPaused?"Captura detenida":audio.Status),sampleRate=spectrumFrame.SampleRate,fft=spectrumFrame.FftSize,meterPath=SettingsMeterPath(),bands=spectrumFrame.Bands,age=spectrumFrame.Age,bpm=PlaybackTempo.Resolve(media.Current,spectrumFrame.Bpm),media=L10n.Text(media.Status),cachedGifBytes=ImageFrames.CachedFrameBytes,retainedImageTextureBudgetBytes=ImageFrames.CachedTextureBytes,cpuPercent,workingSetMiB=Environment.WorkingSet/1048576d,fluencyRating,fluencyVariable=fluencyHistory.Variable,performance=walls.Select(w=>new{name=w.Name,fps=w.Covered?0:w.View.Statistics.Fps,target=w.Target,refreshHz=w.Hz,scheduledFps=w.Covered?0:w.Updates.Fps,updateCpuMs=w.Updates.DrawMs,nativeRequests=w.View.Statistics.Requests,nativeAttempts=w.View.Statistics.Attempts,nativeTextureMisses=w.View.Statistics.Unavailable,objects=w.View.ObjectStatistics,frameClock=w.IndependentClock?"Win32":"Avalonia",drawMs=w.View.Statistics.DrawMs,backend=w.View.EngineStatus,paused=w.View.Configuration.Paused,measuresDrawing=w.View.MeasuresContinuousDrawing,profile=w.View.Configuration.RenderProfile,suspended=w.SuspensionReason})})!;
  }

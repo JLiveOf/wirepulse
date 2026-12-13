@@ -20,6 +20,24 @@ internal sealed partial class WindowsSettingsHost(Func<JsonObject,JsonNode> hand
   if(process is{HasExited:false}){process.Refresh();ShowWindow(process.MainWindowHandle,9);SetForegroundWindow(process.MainWindowHandle);return true;}
   serverTask??=Serve();var start=new ProcessStartInfo(exe){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(exe)!};if(experience)start.ArgumentList.Add("--experience");if(Program.Args.Contains("--experience-self-test"))start.ArgumentList.Add("--experience-test");start.ArgumentList.Add("--pipe");start.ArgumentList.Add(pipe);if(Program.Option("--winui-test-output") is string output){start.ArgumentList.Add("--smoke-output");start.ArgumentList.Add(Path.GetFullPath(output));}process=Process.Start(start);return process!=null;
  }
+ // One server loop owns this cache. Schedule.Service is synchronous COM.
+ (bool enabled,bool priority,long timestamp)? startupCache;
+ async Task AddStartupState(JsonObject reply,string? op){
+  if(op is "startup" or "startup-priority" or "reset-preferences" or "setup")startupCache=null;
+  if(!reply.ContainsKey("startupPriority"))return;
+  if(startupCache is not {} state || Stopwatch.GetElapsedTime(state.timestamp).TotalSeconds>=10){
+   try{
+    state=await Task.Run(()=>{
+     var registration=new StartupRegistration();
+     bool priority=registration.PriorityEnabled;
+     return (priority||registration.RegistryEnabled(),priority,Stopwatch.GetTimestamp());
+    }).ConfigureAwait(false);
+    startupCache=state;
+   }catch(Exception error){Trace.WriteLine(error.GetType().Name);state=startupCache??default;}
+  }
+  reply["startup"]=state.enabled;
+  reply["startupPriority"]=state.priority;
+ }
  async Task Serve(){while(!stop.IsCancellationRequested){try{
   await using var server=new NamedPipeServerStream(pipe,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
   await server.WaitForConnectionAsync(stop.Token);using var reader=new StreamReader(server,Encoding.UTF8,leaveOpen:true);using var writer=new StreamWriter(server,new UTF8Encoding(false),leaveOpen:true){AutoFlush=true};
@@ -32,7 +50,9 @@ internal sealed partial class WindowsSettingsHost(Func<JsonObject,JsonNode> hand
      ? JsonSerializer.SerializeToNode(new {supporters=await SupportCredits.Current.ReadSupportersAsync()})!
      : request["op"]?.GetValue<string>()=="reset-complete"&&reset!=null
      ? await Dispatcher.UIThread.InvokeAsync(reset)
-     : await Dispatcher.UIThread.InvokeAsync(()=>handle(request));}catch(Exception ex){reply=new JsonObject{["error"]=ex.Message};}
+     : await Dispatcher.UIThread.InvokeAsync(()=>handle(request));
+    if(reply is JsonObject response)await AddStartupState(response,request["op"]?.GetValue<string>());
+  }catch(Exception ex){reply=new JsonObject{["error"]=ex.Message};}
   await writer.WriteLineAsync(reply.ToJsonString());
  }catch(OperationCanceledException){break;}catch(Exception ex){Trace.WriteLine(ex);}}}
  public void Terminate(){Dispose();try{if(process is{HasExited:false})process.Kill();}catch(InvalidOperationException){}}
