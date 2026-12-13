@@ -12,13 +12,15 @@ public sealed partial class MediaService
     static readonly HttpClient LrclibHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(12) };
     static long lrclibRetryAfter;
-    static readonly Regex LrcStamp = new(@"\[(\d{1,4}):([0-5]\d(?:[.,]\d{1,3})?)\]",
+    static readonly Regex LrcStamp = new(@"\[(\d{1,4}):([0-5]\d(?:[.,:]\d{1,3})?)\]",
         RegexOptions.CultureInvariant);
     static readonly Regex LrcOffset = new(@"(?im)^\[offset:([+-]?\d+)\]");
-    (string AppId, string Title, string Artist, string Album, int Duration)? lrclibLyricKey;
+    (string AppId, string Provider, string Title, string Artist, string Album, int Duration)? lrclibLyricKey;
     CancellationTokenSource? lrclibLyricCancellation;
     Task<LyricResult>? lrclibLyricRequest;
     DateTimeOffset lrclibLyricRetry;
+
+    internal HttpClient LyricsClient { get; init; } = LrclibHttp;
 
     LyricsDisplay LrclibLyrics(Track track)
     {
@@ -28,7 +30,7 @@ public sealed partial class MediaService
             return new("","","",Hideable:true);
         }
         string appId = settings.LrclibAppId.Trim();
-        var key = (appId, track.Title, track.Artist, track.Album, MatchDuration(track.Duration));
+        var key = (appId, track.Provider, track.Title, track.Artist, track.Album, MatchDuration(track.Duration));
         if (lrclibLyricKey != key || (lrclibLyricRequest is { IsCompletedSuccessfully: true } &&
             lrclibLyricRequest.Result.Retry && DateTimeOffset.UtcNow >= lrclibLyricRetry))
         {
@@ -36,12 +38,14 @@ public sealed partial class MediaService
             lrclibLyricKey = key;
             lrclibLyricRetry = DateTimeOffset.UtcNow.AddMinutes(1);
             lrclibLyricCancellation = new();
-            lrclibLyricRequest = FetchLrclibLyrics(LrclibHttp, appId, track, lrclibLyricCancellation.Token);
+            lrclibLyricRequest = FetchLrclibLyrics(LyricsClient, appId, track, lrclibLyricCancellation.Token);
         }
         if (lrclibLyricRequest is not { IsCompletedSuccessfully: true })
             return new("", L10n.Text("Buscando letra…"), "");
         var result = lrclibLyricRequest.Result;
-        return result.Unauthorized ? new("", L10n.Text(LrclibInvalidId), "") : DisplayLyrics(track, result);
+        if (result.Unauthorized) return new("", L10n.Text(LrclibInvalidId), "");
+        readyLyrics = result;
+        return default;
     }
 
     void CancelLrclibLyrics()
@@ -154,7 +158,7 @@ public sealed partial class MediaService
             string line = row[(last.Index + last.Length)..].Trim();
             foreach (Match stamp in stamps)
                 if (int.TryParse(stamp.Groups[1].Value, out int minutes) &&
-                    double.TryParse(stamp.Groups[2].Value.Replace(',', '.'), NumberStyles.AllowDecimalPoint,
+                    double.TryParse(stamp.Groups[2].Value.Replace(',', '.').Replace(':', '.'), NumberStyles.AllowDecimalPoint,
                         CultureInfo.InvariantCulture, out double seconds))
                     cues[Math.Max(0, minutes * 60 + seconds + adjustment)] = line;
         }

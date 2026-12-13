@@ -9,10 +9,11 @@ struct LyricLine {
  let words: [LyricWord]
 }
 
-struct LyricWord {
+struct LyricWord: Equatable {
  let start: Double
  let end: Double
  let text: String
+ func progress(at time:Double)->Double {min(1,max(0,(time-start)/(end-start)))}
 }
 
 struct SongLyrics {
@@ -22,19 +23,28 @@ struct SongLyrics {
  var needsToken = false
 
  static func lrc(_ text: String) -> [LyricLine] {
-  let pattern = try! NSRegularExpression(pattern:#"\[(\d+):(\d{2}(?:[.\:]\d+)?)\]"#)
-  let stamps = text.split(whereSeparator: \.isNewline).flatMap { row -> [LyricLine] in
+  let pattern = try! NSRegularExpression(pattern:#"\[(\d{1,4}):([0-5]\d(?:[.,:]\d{1,3})?)\]"#)
+  let source = text as NSString
+  let offset = try! NSRegularExpression(pattern:#"(?im)^\[offset:([+-]?\d+)\]"#)
+  let adjustment = offset.firstMatch(in:text,range:NSRange(location:0,length:source.length))
+    .flatMap { Int32(source.substring(with:$0.range(at:1))) }.map { Double($0)/1000 } ?? 0
+  let parsed = text.split(whereSeparator: \.isNewline).flatMap { row -> [LyricLine] in
    let row = String(row), source = row as NSString
    let matches = pattern.matches(in:row,range:NSRange(location:0,length:source.length))
    guard let last = matches.last else {return []}
    let body = source.substring(from:NSMaxRange(last.range)).trimmingCharacters(in:.whitespaces)
    return matches.compactMap { match in
     guard let minutes=Double(source.substring(with:match.range(at:1))),
-          let seconds=Double(source.substring(with:match.range(at:2)).replacingOccurrences(of:":",with:".")),
+          let seconds=Double(source.substring(with:match.range(at:2)).replacingOccurrences(of:":",with:".").replacingOccurrences(of:",",with:".")),
           minutes.isFinite,seconds.isFinite else {return nil}
-    return LyricLine(start:minutes*60+seconds,end:.infinity,text:body,words:[])
+    return LyricLine(start:max(0,minutes*60+seconds+adjustment),end:.infinity,text:body,words:[])
    }
   }.sorted { $0.start < $1.start }
+  var stamps=[LyricLine]()
+  for cue in parsed {
+   if stamps.last?.start == cue.start { stamps.removeLast() }
+   stamps.append(cue)
+  }
   return stamps.indices.compactMap { index in
    let line=stamps[index]
    guard !line.text.isEmpty else {return nil}
@@ -160,6 +170,7 @@ actor LyricsService {
   }
   guard !Task.isCancelled else {return .init()}
   let timing=(data["source"] as? [String:Any])?["timingType"] as? String
+  var hasTiming=timing != "None"
   let lines=(data["lines"] as? [[String:Any]] ?? []).compactMap { line -> LyricLine? in
    guard line["empty"] as? Bool != true,line["isBackground"] as? Bool != true,
          let text=line["text"] as? String,!text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else {return nil}
@@ -168,9 +179,12 @@ actor LyricsService {
           start.isFinite,end.isFinite,end>start else {return nil}
     return LyricWord(start:start,end:end,text:text)
    }
-   return LyricLine(start:line["start"] as? Double ?? 0,end:line["end"] as? Double ?? .infinity,text:text,words:words)
+   let start=line["start"] as? Double ?? words.map{$0.start}.min() ?? .nan
+   let end=line["end"] as? Double ?? .infinity
+   if !start.isFinite {hasTiming=false}
+   return LyricLine(start:start.isFinite ? start : 0,end:end>=start ? end : .infinity,text:text,words:words)
   }.sorted { $0.start < $1.start }
-  return SongLyrics(lines:lines,timed:timing != "None",instrumental:data["instrumental"] as? Bool == true)
+  return SongLyrics(lines:lines,timed:hasTiming,instrumental:data["instrumental"] as? Bool == true)
  }
 }
 
@@ -184,6 +198,7 @@ struct LyricMotion {
   let content:Content
  }
  let rows:[Row]
+ let songEnd:Double
 
  init(lines:[LyricLine],duration:Double) {
   var rows=[Row]()
@@ -192,19 +207,26 @@ struct LyricMotion {
   }
   for (index,line) in lines.enumerated() {
    rows.append(Row(start:line.start,content:.lyric(line)))
-   let following=index+1<lines.count ? lines[index+1].start : duration
+   let following=index+1<lines.count ? lines[index+1].start : (duration>0 ? duration : .infinity)
    if line.end.isFinite,following-line.end>=0.45 {
     rows.append(Row(start:max(line.start,line.end),content:.gap))
    }
   }
   self.rows=rows
+  songEnd=duration>0 ? duration : .infinity
  }
 
  func position(at elapsed:Double)->(row:Int,focus:Double) {
-  let row=rows.lastIndex {$0.start<=elapsed} ?? 0
+  var low=0, high=rows.count
+  while low<high {
+   let mid=low+(high-low)/2
+   if rows[mid].start<=elapsed { low=mid+1 } else { high=mid }
+  }
+  let row=max(0,low-1)
   guard row>0 else {return (row,0)}
-  let remaining=row+1<rows.count ? rows[row+1].start-rows[row].start : 0.52
-  let duration=min(0.42,max(0.001,remaining))
+  let remaining=row+1<rows.count ? rows[row+1].start-rows[row].start : songEnd-rows[row].start
+  guard remaining>0.08 else { return (row,Double(row)) }
+  let duration=min(0.42,remaining*0.4)
   let t=min(1,max(0,(elapsed-rows[row].start)/duration))
   let eased=1-pow(1-t,3)
   return (row,Double(row-1)+eased)
@@ -227,6 +249,10 @@ private final class LyricTextLayout {
  private let container:NSTextContainer
  private let range:NSRange
  private let origin:CGPoint
+ private var cachedWords:[LyricWord]=[]
+ private var spans:[(NSRange,LyricWord)]=[]
+ private var rectangles:[NSRange:[CGRect]]=[:]
+
 
  init(_ key:Key) {
   let paragraph=NSMutableParagraphStyle()
@@ -275,33 +301,44 @@ private final class LyricTextLayout {
   NSGraphicsContext.current=NSGraphicsContext(cgContext:context,flipped:true)
   defer { NSGraphicsContext.restoreGraphicsState() }
   func paint() {manager.drawGlyphs(forGlyphRange:range,at:origin)}
-  guard let elapsed,let last=line.words.last,elapsed<last.end else {paint();return}
+  guard let elapsed,!line.words.isEmpty else {paint();return}
+  if cachedWords != line.words {
+   cachedWords=line.words
+   spans.removeAll(keepingCapacity:true)
+   let text=line.text as NSString
+   var cursor=0
+   for word in line.words {
+    let token=word.text.trimmingCharacters(in:.whitespacesAndNewlines)
+    guard !token.isEmpty else {continue}
+    let span=text.range(of:token,options:.caseInsensitive,range:NSRange(location:cursor,length:text.length-cursor))
+    guard span.location != NSNotFound else {continue}
+    cursor=NSMaxRange(span)
+    spans.append((span,word))
+   }
+  }
+  if spans.allSatisfy({elapsed >= $0.1.end}) {paint();return}
   context.saveGState()
   context.setAlpha(0.45)
   paint()
   context.restoreGState()
-
-  let text=line.text as NSString
-  var cursor=0,complete=0
-  for word in line.words {
-   let wordText=word.text.trimmingCharacters(in:.whitespacesAndNewlines)
-   guard !wordText.isEmpty else {continue}
-   let span=text.range(of:wordText,options:.caseInsensitive,range:NSRange(location:cursor,length:text.length-cursor))
-   guard span.location != NSNotFound else {continue}
-   cursor=NSMaxRange(span)
-   if elapsed>=word.end {complete=cursor;continue}
-   guard elapsed>word.start else {break}
-   complete=span.location
-   fill(span,progress:min(1,max(0,(elapsed-word.start)/(word.end-word.start))))
-   break
+  var complete=0, prefix=true
+  for (span,word) in spans {
+   if prefix && elapsed>=word.end {complete=NSMaxRange(span);continue}
+   if prefix && elapsed>word.start {complete=span.location}
+   prefix=false
+   if elapsed>word.start {fill(span,progress:word.progress(at:elapsed))}
   }
   if complete>0 {fill(NSRange(location:0,length:complete),progress:1)}
 
   func fill(_ characters:NSRange,progress:Double) {
+   var rects=rectangles[characters] ?? []
+   if rects.isEmpty {
    let glyphs=manager.glyphRange(forCharacterRange:characters,actualCharacterRange:nil)
-   var rects:[CGRect]=[]
    manager.enumerateEnclosingRects(forGlyphRange:glyphs,withinSelectedGlyphRange:NSRange(location:NSNotFound,length:0),in:container){ rect,_ in
     rects.append(rect.offsetBy(dx:self.origin.x,dy:self.origin.y))
+   }
+   if rectangles.count>=128 {rectangles.removeAll(keepingCapacity:true)}
+   rectangles[characters]=rects
    }
    var remaining=rects.reduce(0){$0+$1.width}*progress
    guard remaining>0 else {return}
@@ -350,14 +387,14 @@ struct SceneLyricsView: View {
  static let tokenInstructions="En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros."
 
  private var requestKey:[String] {
-  [media.provider,media.title,media.artist,media.album,media.ciderTrackID,config.ciderURL,config.ciderToken,appID]
+  [media.provider,media.title,media.artist,media.album,String(media.duration.rounded()),media.ciderTrackID,config.ciderURL,config.ciderToken,appID]
  }
 
  var body:some View {
   let key=requestKey
   return GeometryReader { geometry in
    let supported = media.title.isEmpty || ["Cider","Spotify","Apple Music"].contains(media.provider)
-   let synced = supported && loadedKey == key && lyrics.timed && !lyrics.lines.isEmpty && !lyrics.instrumental && !lyrics.needsToken
+   let synced = supported && media.hasPosition && loadedKey == key && lyrics.timed && !lyrics.lines.isEmpty && !lyrics.instrumental && !lyrics.needsToken
    let hidden = supported && (loadedKey != key ? media.title.isEmpty : (!lyrics.needsToken && item.hideMissingLyrics && (lyrics.instrumental || lyrics.lines.isEmpty)))
    DisplayFrames(active: !playback.suspended && !config.paused && !hidden && ((media.playing && synced) || gradient.isMoving)) { frame in
     let ink=gradient.shape(NSColor(hex:item.color),at:frame)
@@ -377,7 +414,7 @@ struct SceneLyricsView: View {
       if !item.hideMissingLyrics {Text(L10n.text("Letra no encontrada"))}
      } else if !lyrics.timed {
       Text(L10n.text("Estos lyrics no tienen seguimiento"))
-     } else {
+     } else if media.hasPosition {
       timedLines(elapsed:media.elapsed(),viewport:geometry.size,ink:ink)
      }
     }
@@ -436,7 +473,7 @@ struct SceneLyricsView: View {
      }
     }
     .scaleEffect(0.86+0.14*emphasis)
-    .opacity(fade)
+    .opacity(index==position.row ? 1 : fade)
     .offset(y:(Double(index)-focus)*spacing)
    }
   }

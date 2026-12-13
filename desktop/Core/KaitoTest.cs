@@ -152,11 +152,8 @@ internal static class KaitoTest
             && WindowsMedia.NormalizeArtistAlbum("Apple Music", "Artist — Duo", "Album") == ("Artist — Duo", "Album")
             && WindowsMedia.NormalizeArtistAlbum("Spotify", "Artist — Duo", "") == ("Artist — Duo", ""),
             "Windows Apple Music metadata separates the artist and album before lyrics lookup");
-        Require(WindowsMedia.LyricsLead("Apple Music", 20, true) == .5
-            && WindowsMedia.LyricsLead("Apple Music", 20.25, true) == 0
-            && WindowsMedia.LyricsLead("Apple Music", 20, false) == 0
-            && WindowsMedia.LyricsLead("Spotify", 20, true) == 0,
-            "Lyrics compensate for coarse playback timestamps only in playing Windows Apple Music sessions");
+        var whole = new Track("Apple Music", Duration: 180, Position: 20, Playing: true);
+        Require(whole.At(whole.SampledAt) == 20, "Whole seconds must not introduce a fixed lead");
 #endif
 
         var size = new Size(1024, 768);

@@ -3,9 +3,13 @@ using System.Text.Json.Nodes;
 
 namespace WirePulse;
 
-internal readonly record struct LyricWord(int Offset, int Length, double Start, double End);
+internal readonly record struct LyricWord(int Offset, int Length, double Start, double End)
+{
+    internal double Progress(double time) => Math.Clamp((time - Start) / (End - Start), 0, 1);
+}
 internal readonly record struct LyricsDisplay(string Previous, string Current, string Next, bool Hideable = false,
-    bool HasContext = false, bool Gap = false, LyricWord[]? Words = null, int LineId = -1, bool Playing = false, string Credit = "");
+    bool HasContext = false, bool Gap = false, LyricWord[]? Words = null, int LineId = -1, bool Playing = false, string Credit = "",
+    double Start = 0, double Until = double.PositiveInfinity, object? Timeline = null);
 
 public sealed partial class MediaService
 {
@@ -20,13 +24,35 @@ public sealed partial class MediaService
 
     internal const string LyricsTokenInstructions = "En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros.";
 
-    internal LyricsDisplay Lyrics()
+    Track? resolvedTrack;
+    LyricResult? readyLyrics;
+    LyricsDisplay fallback;
+    double nextRequestCheck;
+    bool awaitingLyrics;
+
+    internal LyricsDisplay Lyrics(Track track, double elapsed, double now)
     {
-        var token = settings.CiderToken;
-        var track = Current;
+        // Network, credentials and metadata are not part of the frame clock.
+        if (!ReferenceEquals(track, resolvedTrack) || now >= nextRequestCheck ||
+            (awaitingLyrics && (lyricRequest?.IsCompleted == true || lrclibLyricRequest?.IsCompleted == true)))
+        {
+            readyLyrics = null;
+            resolvedTrack = track;
+            nextRequestCheck = now + .25;
+            fallback = ResolveLyrics(track);
+            awaitingLyrics = lyricRequest is { IsCompleted:false } || lrclibLyricRequest is { IsCompleted:false };
+            if (readyLyrics == null && (lyricRequest?.IsCompletedSuccessfully == true ||
+                lrclibLyricRequest?.IsCompletedSuccessfully == true)) nextRequestCheck = now;
+        }
+        return readyLyrics is { } data ? DisplayLyrics(track, data, elapsed) : fallback;
+    }
+
+    LyricsDisplay ResolveLyrics(Track track)
+    {
         if (track is { Provider: "Bluetooth", Title.Length: > 0, Artist.Length: > 0, Duration: > 0, HasPlaybackPosition: true }) return LrclibLyrics(track);
         if (track is { Provider: "Spotify" or "Apple Music", Title.Length: > 0 }) return LrclibLyrics(track);
         CancelLrclibLyrics();
+        var token = settings.CiderToken;
         var instructions = new LyricsDisplay("", L10n.Text(LyricsTokenInstructions), "");
         if (track.Title.Length > 0 && track.Provider != "Cider")
         {
@@ -65,30 +91,43 @@ public sealed partial class MediaService
         if (lyricRequest is not { IsCompletedSuccessfully: true }) return new("", L10n.Text("Buscando letra…"), "");
         var result = lyricRequest.Result;
         if (result.Unauthorized) return instructions;
-        return DisplayLyrics(track, result);
+        readyLyrics = result;
+        return default;
     }
 
-    internal static LyricsDisplay DisplayLyrics(Track track, LyricResult result) => FormatLyrics(track, result) with { Credit = result.Credit };
+    internal static LyricsDisplay DisplayLyrics(Track track, LyricResult result) => DisplayLyrics(track, result, track.Elapsed);
 
-    static LyricsDisplay FormatLyrics(Track track, LyricResult result)
+    internal static LyricsDisplay DisplayLyrics(Track track, LyricResult result, double elapsed) =>
+        FormatLyrics(track, result, elapsed) with { Credit = result.Credit, Timeline = result.Lines };
+
+    static LyricsDisplay FormatLyrics(Track track, LyricResult result, double elapsed)
     {
         if (result.Instrumental) return new("", L10n.Text("Canción instrumental"), "", true);
         if (result.Lines.Length == 0) return new("", L10n.Text("Letra no encontrada"), "", true);
         if (!result.Timed) return new("", L10n.Text("Estos lyrics no tienen seguimiento"), "");
 
-        double elapsed = track.LyricsElapsed;
+        if (!track.HasPlaybackPosition) return new("", "", "", true);
         var lines = result.Lines;
-        int i = Array.FindLastIndex(lines, l => l.Start <= elapsed);
-        if (i < 0) return new("", "", lines[0].Text, HasContext: true, Gap: true, Playing: track.Playing);
-        string next = i + 1 < lines.Length ? lines[i + 1].Text : "";
-        if (elapsed >= lines[i].End)
+        int low = 0, high = lines.Length;
+        while (low < high)
         {
-            bool silent = i + 1 < lines.Length ? lines[i + 1].Start - lines[i].End >= .45 :
-                track.Duration - lines[i].End >= .45 && elapsed < track.Duration;
-            if (silent) return new(lines[i].Text, "", next, HasContext: true, Gap: true, LineId: i, Playing: track.Playing);
+            int mid = low + (high - low) / 2;
+            if (lines[mid].Start <= elapsed) low = mid + 1;
+            else high = mid;
         }
-        return new(i > 0 ? lines[i - 1].Text : "", lines[i].Text, next, HasContext: true,
-            Words: lines[i].Words, LineId: i, Playing: track.Playing);
+        int i = low - 1;
+        if (i < 0) return new("", "", lines[0].Text, HasContext:true, Gap:true,
+            Playing:track.Playing, Until:lines[0].Start);
+        var line = lines[i];
+        double nextStart = low < lines.Length ? lines[low].Start :
+            track.Duration > 0 ? track.Duration : double.PositiveInfinity;
+        string next = low < lines.Length ? lines[low].Text : "";
+        bool gap = double.IsFinite(line.End) && nextStart - line.End >= .45;
+        if (gap && elapsed >= line.End)
+            return new(line.Text, "", next, HasContext:true, Gap:true, LineId:i,
+                Playing:track.Playing, Start:line.End, Until:nextStart);
+        return new(i > 0 ? lines[i - 1].Text : "", line.Text, next, HasContext:true,
+            Words:line.Words, LineId:i, Playing:track.Playing, Start:line.Start, Until:gap ? line.End : nextStart);
     }
 
     void CancelLyrics()
@@ -141,8 +180,11 @@ public sealed partial class MediaService
                     continue;
                 string text = line["text"]?.ToString() ?? "";
                 if (string.IsNullOrWhiteSpace(text)) continue;
-                available.Add(new(line["start"]?.GetValue<double>() ?? 0,
-                    line["end"]?.GetValue<double>() ?? double.PositiveInfinity, text, ParseWords(text, line["words"] as JsonArray)));
+                var words = ParseWords(text, line["words"] as JsonArray);
+                double start = line["start"]?.GetValue<double>() ?? (words.Length > 0 ? words.Min(w=>w.Start) : double.NaN);
+                if (!double.IsFinite(start)) { timed = false; start = 0; }
+                double end = line["end"]?.GetValue<double>() ?? double.PositiveInfinity;
+                available.Add(new(start, end >= start ? end : double.PositiveInfinity, text, words));
             }
             return new(available.OrderBy(l => l.Start).ToArray(), timed, instrumental);
         }

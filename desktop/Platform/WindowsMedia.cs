@@ -34,17 +34,13 @@ public static class WindowsMedia {
   if (index <= 0 || index + separator.Length >= artist.Length) return (artist, album);
   return (artist[..index].Trim(), artist[(index + separator.Length)..].Trim());
  }
- internal static double LyricsLead(string provider, double sourcePosition, bool playing) =>
-  // The Windows Apple Music session exposes floor-quantized whole-second positions.
-  provider == "Apple Music" && playing && sourcePosition > 0 && sourcePosition == Math.Truncate(sourcePosition) ? .5 : 0;
-
  public static async Task<Track?> Read(string selected){
   if(selected=="Ninguno")return null;
   manager??=await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();Track? paused=null;
   foreach(var session in manager.GetSessions()){
    var data=await session.TryGetMediaPropertiesAsync();if(string.IsNullOrWhiteSpace(data.Title))continue;var provider=SourceName(session.SourceAppUserModelId);
    if(selected!="Automático"&&!provider.Contains(selected,StringComparison.OrdinalIgnoreCase))continue;
-   var timeline=session.GetTimelineProperties();bool playing=session.GetPlaybackInfo().PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+   var timeline=session.GetTimelineProperties();var playback=session.GetPlaybackInfo();double rate=playback.PlaybackRate??1;bool playing=playback.PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
    string key=string.Join('|',session.SourceAppUserModelId,data.Title,data.Artist,data.AlbumTitle);byte[]? bytes=null;
    if(art.TryGetValue(key,out var cached))bytes=cached.Bytes;
    if(bytes==null&&(cached==null||(DateTimeOffset.UtcNow-cached.ReadAt).TotalSeconds>=5)){
@@ -53,10 +49,10 @@ public static class WindowsMedia {
    }
    double duration=Math.Max(0,(timeline.EndTime-timeline.StartTime).TotalSeconds),position=Math.Max(0,(timeline.Position-timeline.StartTime).TotalSeconds);
    // SMTC position may be unchanged between events; never reset elapsed time back every poll.
-   if(playing&&timeline.LastUpdatedTime> DateTimeOffset.UnixEpoch)position+=Math.Max(0,(DateTimeOffset.UtcNow-timeline.LastUpdatedTime).TotalSeconds);
+   if(playing&&timeline.LastUpdatedTime> DateTimeOffset.UnixEpoch)position+=Math.Max(0,(DateTimeOffset.UtcNow-timeline.LastUpdatedTime).TotalSeconds)*rate;
    var (artist,album)=NormalizeArtistAlbum(provider,data.Artist,data.AlbumTitle);
    var track=new Track(provider,data.Title,artist,album,duration,Math.Min(duration,position),playing,ImageBytes:bytes)
-    { LyricsLeadSeconds=LyricsLead(provider,timeline.Position.TotalSeconds,playing) };if(playing)return track;paused??=track;
+    { Rate=rate, HasPlaybackPosition=duration>0 && timeline.Position>=timeline.StartTime };if(playing)return track;paused??=track;
   }return paused;
  }
 }

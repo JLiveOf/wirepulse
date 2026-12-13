@@ -9,10 +9,17 @@ public sealed record Track(string Provider = "Audio del sistema", string Title =
     public string? CiderId { get; init; }
     public double Bpm { get; init; }
     internal bool HasPlaybackPosition { get; init; } = true;
-    internal double LyricsLeadSeconds { get; init; }
-    internal double LyricsElapsed => Math.Min(Math.Max(0, Duration), Elapsed + (Playing ? LyricsLeadSeconds : 0));
-    public DateTimeOffset Updated { get; init; } = DateTimeOffset.UtcNow;
-    public double Elapsed => Math.Clamp(Position + (Playing && HasPlaybackPosition ? (DateTimeOffset.UtcNow - Updated).TotalSeconds : 0), 0, Math.Max(0, Duration));
+    public DateTimeOffset Updated { get; init; } = DateTimeOffset.UtcNow; // Metadata freshness, not playback.
+    internal long SampledAt { get; init; } = Stopwatch.GetTimestamp();
+    internal double Rate { get; init; } = 1;
+    internal double At(long now)
+    {
+        if (!HasPlaybackPosition || !double.IsFinite(Position)) return 0;
+        double delta = Playing ? Math.Max(0, Stopwatch.GetElapsedTime(SampledAt, now).TotalSeconds) : 0;
+        var value = Math.Max(0, Position + delta * (double.IsFinite(Rate) ? Rate : 1));
+        return Duration > 0 ? Math.Min(Duration, value) : value;
+    }
+    public double Elapsed => At(Stopwatch.GetTimestamp());
 }
 public static class Commands
 {
@@ -47,7 +54,7 @@ public sealed partial class MediaService(Settings settings, Func<Track?>? blueto
         {
             if (cider != null && native.Provider == "Cider" &&
                 string.Equals(native.Title.Trim(), cider.Title.Trim(), StringComparison.OrdinalIgnoreCase))
-                return cider with { Playing = true, Position = native.Position, Updated = native.Updated };
+                return cider with { Playing = true, Position = native.Position, SampledAt = native.SampledAt, Rate = native.Rate, HasPlaybackPosition = native.HasPlaybackPosition };
             return native;
         }
         return cider ?? native ?? new();
@@ -65,8 +72,9 @@ public sealed partial class MediaService(Settings settings, Func<Track?>? blueto
             var title = await Query("metadata", "xesam:title"); if (title.Length == 0) continue;
             var url = await Query("metadata", "xesam:url"); var provider = Provider(id, url);
             if (settings.MediaSource != "Automático" && !provider.Contains(settings.MediaSource, StringComparison.OrdinalIgnoreCase)) continue;
-            double.TryParse(await Query("metadata", "mpris:length"), NumberStyles.Float, CultureInfo.InvariantCulture, out var length); double.TryParse(await Query("position"), NumberStyles.Float, CultureInfo.InvariantCulture, out var pos);
-            var track = new Track(provider, title, await Query("metadata", "xesam:artist"), await Query("metadata", "xesam:album"), length / 1e6, pos, state == "Playing", await Query("metadata", "mpris:artUrl")); if (track.Playing) return track; paused ??= track;
+            double.TryParse(await Query("metadata", "mpris:length"), NumberStyles.Float, CultureInfo.InvariantCulture, out var length); var hasPosition = double.TryParse(await Query("position"), NumberStyles.Float, CultureInfo.InvariantCulture, out var pos) && double.IsFinite(pos) && pos >= 0;
+            long sampledAt = Stopwatch.GetTimestamp();
+            var track = new Track(provider, title, await Query("metadata", "xesam:artist"), await Query("metadata", "xesam:album"), length / 1e6, pos, state == "Playing", await Query("metadata", "mpris:artUrl")) { SampledAt = sampledAt, HasPlaybackPosition = hasPosition }; if (track.Playing) return track; paused ??= track;
         }
         return paused;
 #endif
@@ -94,9 +102,9 @@ public sealed partial class MediaService(Settings settings, Func<Track?>? blueto
     {
         if (!Uri.TryCreate(settings.CiderUrl, UriKind.Absolute, out var host) || !host.IsLoopback || host.Scheme != "http") return null;
         var authToken = settings.CiderToken; async Task<JsonNode?> Get(string path) { using var req = new HttpRequestMessage(HttpMethod.Get, new Uri(host, path)); if (authToken.Length > 0) req.Headers.Add("apptoken", authToken); using var r = await Http.SendAsync(req); if (r.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) { ciderAuthorizationRejected = true; Status = "Cider requiere un token de Playback válido"; return null; } return r.IsSuccessStatusCode ? JsonNode.Parse(await r.Content.ReadAsStringAsync()) : null; }
-        var v2 = (await Get("/api/v2/playback"))?["data"]; var info = v2?["nowPlaying"]; bool playing; double position, duration;
-        if (info != null) { playing = v2?["state"]?.GetValue<string>() == "playing"; position = v2?["time"]?["currentTime"]?.GetValue<double>() ?? 0; duration = v2?["time"]?["duration"]?.GetValue<double>() ?? info["durationInMillis"]?.GetValue<double>() / 1000 ?? 0; }
-        else { info = (await Get("/api/v1/playback/now-playing"))?["info"]; if (info == null) return null; playing = (await Get("/api/v1/playback/is-playing"))?["is_playing"]?.GetValue<bool>() == true; position = info["currentPlaybackTime"]?.GetValue<double>() ?? 0; duration = info["durationInMillis"]?.GetValue<double>() / 1000 ?? 0; }
-        return new("Cider", info["name"]?.GetValue<string>() ?? "", info["artistName"]?.GetValue<string>() ?? "", info["albumName"]?.GetValue<string>() ?? "", duration, position, playing, (info["artwork"]?["url"]?.GetValue<string>() ?? "").Replace("{w}", "600").Replace("{h}", "600")){Bpm=PlaybackTempo.Read(info),CiderId=(info["id"]??info["playParams"]?["id"])?.ToString()??""};
+        var v2 = (await Get("/api/v2/playback"))?["data"]; var info = v2?["nowPlaying"]; bool playing; double position, duration; long sampledAt = Stopwatch.GetTimestamp();
+        if (info != null) { playing = v2?["state"]?.GetValue<string>() == "playing"; position = v2?["time"]?["currentTime"]?.GetValue<double>() ?? double.NaN; duration = v2?["time"]?["duration"]?.GetValue<double>() ?? info["durationInMillis"]?.GetValue<double>() / 1000 ?? 0; }
+        else { info = (await Get("/api/v1/playback/now-playing"))?["info"]; if (info == null) return null; sampledAt = Stopwatch.GetTimestamp(); playing = (await Get("/api/v1/playback/is-playing"))?["is_playing"]?.GetValue<bool>() == true; position = info["currentPlaybackTime"]?.GetValue<double>() ?? double.NaN; duration = info["durationInMillis"]?.GetValue<double>() / 1000 ?? 0; }
+        return new("Cider", info["name"]?.GetValue<string>() ?? "", info["artistName"]?.GetValue<string>() ?? "", info["albumName"]?.GetValue<string>() ?? "", duration, double.IsFinite(position) ? position : 0, playing, (info["artwork"]?["url"]?.GetValue<string>() ?? "").Replace("{w}", "600").Replace("{h}", "600")){SampledAt=sampledAt,HasPlaybackPosition=double.IsFinite(position)&&position>=0,Bpm=PlaybackTempo.Read(info),CiderId=(info["id"]??info["playParams"]?["id"])?.ToString()??""};
     }
 }

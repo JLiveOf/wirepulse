@@ -210,15 +210,15 @@ internal sealed class BluetoothReceiver : IDisposable
             double duration=Seconds(Value(info,"Duration"))??0;
             bool playing=Value(player,"Status")?.ToString()=="playing";
             double elapsed=position??0;
-            var updated=DateTimeOffset.UtcNow;
+            var sampledAt=System.Diagnostics.Stopwatch.GetTimestamp();
             if(playing && position.HasValue && previous is {Playing:true,HasPlaybackPosition:true} &&
                 previous.Title==title && previous.Artist==artist && previous.Album==album &&
                 previous.Duration==duration && previous.Position==elapsed)
-                updated=previous.Updated;
+                sampledAt=previous.SampledAt;
             return new("Bluetooth",title,artist,album,duration,elapsed,playing)
             {
                 HasPlaybackPosition=position.HasValue,
-                Updated=updated
+                SampledAt=sampledAt
             };
         }
         return null;

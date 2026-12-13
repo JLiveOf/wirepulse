@@ -67,7 +67,7 @@ public sealed class SceneLayer:Panel,IDisposable {
  sealed class CountOperation(Rect bounds,RenderStatistics stats):ICustomDrawOperation{public Rect Bounds=>bounds;public bool HitTest(Point p)=>false;public bool Equals(ICustomDrawOperation? o)=>false;public void Dispose(){}public void Render(ImmediateDrawingContext c){var feature=c.TryGetFeature<ISkiaSharpApiLeaseFeature>();if(feature==null)return;using var lease=feature.Lease();if(OperatingSystem.IsWindows()&&!GraphicsBackend.Observed){using var platform=lease.TryLeasePlatformGraphicsApi();GraphicsBackend.Observe(lease.GrContext,platform?.Context.GetType().FullName);}stats.Backend=GraphicsBackend.Description(lease.GrContext!=null);}}
 }
 public sealed class SceneNode:Decorator,IDisposable {
- SceneItem item;MediaBackground? mediaBackground;CoverGradient? coverGradient;LyricsVisual? lyricsVisual;LyricsDisplay lyrics;readonly Settings root;readonly Settings proxy;readonly Spectrum spectrum;readonly MediaService media;ImageFrames? image;AssetVisual? asset;TextBlock? text;Size previousSize;Rect renderFrame;string kind="",assetPath="";Dictionary<string,System.Text.Json.Nodes.JsonNode?>? applied;string profile="",font="";double textTime,lyricsTime;bool suspended;readonly TranslateTransform textMove=new();readonly ScaleTransform textScale=new();int[] textCharacters=[];string textSource="";public bool IsAnimatedVisualizer=>kind is "orb" or "spectrum" or "mesh" or "stars" or "background";public WallpaperView? View{get;private set;} public long VideoFrames=>mediaBackground?.VideoFrames??0;
+ SceneItem item;MediaBackground? mediaBackground;CoverGradient? coverGradient;LyricsVisual? lyricsVisual;readonly Settings root;readonly Settings proxy;readonly Spectrum spectrum;readonly MediaService media;ImageFrames? image;AssetVisual? asset;TextBlock? text;Size previousSize;Rect renderFrame;string kind="",assetPath="";Dictionary<string,System.Text.Json.Nodes.JsonNode?>? applied;string profile="",font="";double textTime;bool suspended;readonly TranslateTransform textMove=new();readonly ScaleTransform textScale=new();int[] textCharacters=[];string textSource="";public bool IsAnimatedVisualizer=>kind is "orb" or "spectrum" or "mesh" or "stars" or "background";public WallpaperView? View{get;private set;} public long VideoFrames=>mediaBackground?.VideoFrames??0;
  internal bool IsStillImage=>image is {Animated:false};
  internal bool IsAnimatedImage=>image is {Animated:true};
  internal bool IsVideo=>kind=="media"&&mediaBackground?.IsVideo==true;
@@ -108,9 +108,8 @@ public sealed class SceneNode:Decorator,IDisposable {
   if(!suspended&&(coverGradient!=null||mediaBackground!=null)){var frame=media.VisualAudio(spectrum.Snapshot());frame=frame with {Beat=frame.OnsetPulse(.5)};coverGradient?.Advance(dt,paused,frame);mediaBackground?.Advance(time,dt,paused,frame);}
   if(lyricsVisual!=null&&!suspended){
    var track=media.Current;
-   double interval=track.LyricsLeadSeconds>0 ? 1d/60 : .075;
-   if(time-lyricsTime>=interval){lyricsTime=time;lyrics=media.Lyrics();}
-   lyricsVisual.Advance(lyrics,track.LyricsElapsed,dt,paused);
+   double elapsed=track.Elapsed;
+   lyricsVisual.Advance(media.Lyrics(track,elapsed,time),elapsed,dt,paused);
   }
   if(kind=="text"&&text!=null&&!suspended){if(!paused&&item.Gradients.GetValueOrDefault("color") is {IsMoving:true} gradient)text.Foreground=gradient.Brush(item.Color,Bounds.Size);if(!paused)textTime+=Math.Max(0,dt);if(textSource!=item.Text){textSource=item.Text;textCharacters=System.Globalization.StringInfo.ParseCombiningCharacters(textSource);}var motion=TextMotion.Frame(item.TextAnimation,textTime,item.TextSpeed,item.TextDistance,textCharacters.Length);textMove.X=motion.X;textMove.Y=motion.Y;textScale.ScaleX=textScale.ScaleY=motion.Scale;text.Opacity=motion.Opacity;var value=motion.Characters>=textCharacters.Length?textSource:textSource[..textCharacters[motion.Characters]];if(text.Text!=value)text.Text=value;}proxy.Paused=paused;View?.Advance(time);asset?.Advance(dt,paused);}
  public void Dispose(){View?.Dispose();image?.Dispose();asset?.Dispose();coverGradient?.Dispose();mediaBackground?.Dispose();}

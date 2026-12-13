@@ -6,7 +6,9 @@ using Avalonia.Skia;
 using System.Diagnostics;
 using System.Text.Json;
 using WirePulse;
+if(args.Contains("--lyrics")){LyricsLab.Run(args.Contains("--legacy-cadence"));return;}
 AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).UseSkia().WithInterFont().SetupWithoutStarting();
+if(args.Contains("--lyrics-render")){LyricsRenderLab.Run(args.Contains("--legacy-cadence"));return;}
 // Exercise the counted C ABI on every native platform, even on CI without a physical GPU.
 if(!SkiaLines.Available)throw new Exception("Native Skia line batching export could not be loaded");
 using(var surface=SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(32,32))){surface.Canvas.Clear(SkiaSharp.SKColors.Transparent);using var paint=new SkiaSharp.SKPaint{Color=SkiaSharp.SKColors.White,StrokeWidth=2};using var path=new SkiaSharp.SKPath();SkiaLines.Draw(surface.Canvas,new[]{new SkiaSharp.SKPoint(4,8),new SkiaSharp.SKPoint(24,8),new SkiaSharp.SKPoint(4,20),new SkiaSharp.SKPoint(24,20)},2,paint,path);using var image=surface.Snapshot();using var pixels=SkiaSharp.SKBitmap.FromImage(image);if(pixels.GetPixel(10,8).Alpha==0||pixels.GetPixel(10,20).Alpha!=0)throw new Exception("Native line batch ignored its count");}

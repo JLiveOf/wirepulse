@@ -9,6 +9,7 @@ final class NowPlaying:ObservableObject {
  @Published private(set) var ciderTrackID=""
  @Published var playing=false
  @Published var duration=0.0
+ @Published var hasPosition=false
  @Published var position=0.0
  @Published var bpm=0.0
  var tempoBpm:Double{provider=="Cider" && playing && ProcessInfo.processInfo.systemUptime-updated<6 ? bpm:0}
@@ -30,7 +31,7 @@ final class NowPlaying:ObservableObject {
   return duration>0 ? min(duration,elapsed):elapsed
  }
  func elapsed()->Double {
-  Self.playbackTime(position:position,duration:duration,playing:playing,sampledAt:updated,now:ProcessInfo.processInfo.systemUptime)
+  Self.playbackTime(position:position,duration:duration,playing:playing && hasPosition,sampledAt:updated,now:ProcessInfo.processInfo.systemUptime)
  }
  func poll(source:String,ciderURL:String="http://127.0.0.1:10767",ciderToken:String=""){
   guard ["Ninguno","Apple Music","Spotify","Cider","Automático"].contains(source) else{return}
@@ -49,7 +50,7 @@ final class NowPlaying:ObservableObject {
   let script="""
   JSON.stringify((function(){
    function read(fn,f){try{return fn();}catch(e){return f;}}
-   function player(kind){try{var a=Application(kind=='Spotify'?'\(ProviderDetection.spotifyBundleID)':'\(ProviderDetection.appleMusicBundleID)');if(!a.running())return null;var t=a.currentTrack(),title=read(function(){return t.name();},'');if(!title)return null;return {provider:kind,kind:'player',title:title,artist:read(function(){return t.artist();},''),album:read(function(){return t.album();},''),id:read(function(){return kind=='Spotify'?t.id():t.persistentID();},''),duration:read(function(){return t.duration()/(kind=='Spotify'?1000:1);},0),position:read(function(){return a.playerPosition();},0),playing:read(function(){return a.playerState()=='playing';},false),art:kind=='Spotify'?read(function(){return t.artworkUrl();},''):''};}catch(e){return null;}}
+   function player(kind){try{var a=Application(kind=='Spotify'?'\(ProviderDetection.spotifyBundleID)':'\(ProviderDetection.appleMusicBundleID)');if(!a.running())return null;var t=a.currentTrack(),title=read(function(){return t.name();},'');if(!title)return null;return {provider:kind,kind:'player',title:title,artist:read(function(){return t.artist();},''),album:read(function(){return t.album();},''),id:read(function(){return kind=='Spotify'?t.id():t.persistentID();},''),duration:read(function(){return t.duration()/(kind=='Spotify'?1000:1);},0),position:read(function(){return a.playerPosition();},null),playing:read(function(){return a.playerState()=='playing';},false),art:kind=='Spotify'?read(function(){return t.artworkUrl();},''):''};}catch(e){return null;}}
    function browser(){\(browser?.script ?? "return null;")}
    if('\(source)'!='Automático')return player('\(source)')||{};
    var candidates=[player('Apple Music'),player('Spotify')].filter(function(p){return p!=null;}),playing=candidates.filter(function(p){return p.playing;});
@@ -59,6 +60,7 @@ final class NowPlaying:ObservableObject {
    let useBrowserFallback = browser?.scriptable == false && !appleMusicOutput
    let (data,error) = source == "Cider" || ciderPlaying || useBrowserFallback
     ? (Optional<Data>.none, "") : Self.run(arguments: ["-l","JavaScript","-e",script])
+   let sampleTime=ProcessInfo.processInfo.systemUptime
    var info = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String:Any] }
    let hasPlayingMetadata = info?["kind"] as? String == "player" && info?["playing"] as? Bool == true
    if appleMusicOutput && !hasPlayingMetadata {
@@ -93,7 +95,9 @@ final class NowPlaying:ObservableObject {
     if self.ciderTrackID != ciderTrackID {self.ciderTrackID=ciderTrackID}
     self.provider=resolved;self.bpm=resolved=="Cider" ? info["bpm"] as? Double ?? 0:0
     let key=resolved+"|"+pid+"|"+next+"|"+artist+"|"+album,changed=key != self.identity
-    self.title=next;self.artist=artist;self.album=album;self.duration=info["duration"] as? Double ?? 0;self.position=info["position"] as? Double ?? 0;self.playing=info["playing"] as? Bool ?? false;self.updated=info["positionSampledAt"] as? Double ?? ProcessInfo.processInfo.systemUptime;self.note=next.isEmpty ? "\(source) no tiene una canción activa.":"Leyendo \(resolved)"
+    let sample=info["position"] as? Double
+    self.hasPosition=info["hasPosition"] as? Bool ?? (sample.map{$0.isFinite && $0>=0} ?? false)
+    self.title=next;self.artist=artist;self.album=album;self.duration=info["duration"] as? Double ?? 0;self.position=self.hasPosition ? (sample ?? 0) : 0;self.playing=info["playing"] as? Bool ?? false;self.updated=info["positionSampledAt"] as? Double ?? sampleTime;self.note=next.isEmpty ? "\(source) no tiene una canción activa.":"Leyendo \(resolved)"
     if changed{self.cancelArtwork();self.identity=key;self.artwork=self.cache.object(forKey:key as NSString);self.lastArtAttempt=0;self.artworkState=self.artwork==nil ? "Esperando portada":"Portada en caché"}
     if isBrowser{self.artworkState="Sin portada proporcionada por esta aplicación"}
     if resolved=="AirPlay"{self.artworkState="Sin portada"}

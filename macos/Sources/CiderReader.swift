@@ -32,6 +32,7 @@ final class CiderReader:NSObject,URLSessionTaskDelegate {
   let directID=trackID(info["id"])
   let ciderID=directID.isEmpty ? trackID((info["playParams"] as? [String:Any])?["id"]) : directID
   let artwork=(info["artwork"] as? [String:Any])?["url"] as? String ?? ""
-  return ["positionSampledAt":positionSampledAt,"bpm":tempo(info),"provider":"Cider","kind":"player","title":name,"artist":info["artistName"] as? String ?? "","album":info["albumName"] as? String ?? "","duration":time?["duration"] as? Double ?? (info["durationInMillis"] as? Double ?? 0)/1000,"position":time?["currentTime"] as? Double ?? info["currentPlaybackTime"] as? Double ?? 0,"playing":playing,"art":artwork.replacingOccurrences(of:"{w}",with:"600").replacingOccurrences(of:"{h}",with:"600"),"id":ciderID.isEmpty ? name : ciderID,"ciderTrackID":ciderID]
+  let sample=time?["currentTime"] as? Double ?? info["currentPlaybackTime"] as? Double
+  return ["positionSampledAt":positionSampledAt,"hasPosition":sample.map{$0.isFinite && $0>=0} ?? false,"bpm":tempo(info),"provider":"Cider","kind":"player","title":name,"artist":info["artistName"] as? String ?? "","album":info["albumName"] as? String ?? "","duration":time?["duration"] as? Double ?? (info["durationInMillis"] as? Double ?? 0)/1000,"position":sample ?? 0,"playing":playing,"art":artwork.replacingOccurrences(of:"{w}",with:"600").replacingOccurrences(of:"{h}",with:"600"),"id":ciderID.isEmpty ? name : ciderID,"ciderTrackID":ciderID]
  }
 }
