@@ -48,9 +48,13 @@ def packages(root, stage):
 def reading_copy(legal, notices):
     """Provide plain, selectable documents. Preserve all originals separately."""
     pages = []
-    def add(es, en, path, language='', raw=False):
+    reader = Path(__file__).resolve().parent / 'reader'
+
+    def add(es, en, path, language='', raw=False, **fields):
         data = path.read_bytes()
         body = data.decode('utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig', errors='replace')
+        if fields:
+            body = body.format(**fields)
         if not raw:
             body = re.sub(r'^#{1,6}\s+|^~~~.*$', '', body, flags=re.M)
             body = re.sub(r'\[([^]]+)\]\(([^)]+)\)', r'\1 (\2)', body)
@@ -63,17 +67,43 @@ def reading_copy(legal, notices):
         suffix = '.es.md' if lang == 'es' else '.md'
         add('Privacidad', 'Privacy', legal / ('PRIVACY'+suffix), lang)
         add('Condiciones de uso', 'Terms of use', legal / ('TERMS'+suffix), lang)
-    add('Licencias de terceros', 'Third-party notices', legal/'THIRD-PARTY-NOTICES.md')
-    add('Recursos y autoría', 'Media and authorship', legal/'ASSET-LICENSES.md')
-    add('Seguridad', 'Security', legal/'SECURITY.md')
-    add('Vídeo y FFmpeg', 'Video and FFmpeg', legal/'FFMPEG.md')
+    add('Licencias de terceros', 'Third-party notices', legal/'THIRD-PARTY-NOTICES.md', 'en')
+    add('Licencias de terceros', 'Third-party notices', reader/'THIRD-PARTY-NOTICES.es.md', 'es')
+    add('Recursos y autoría', 'Media and authorship', legal/'ASSET-LICENSES.md', 'es')
+    add('Recursos y autoría', 'Media and authorship', reader/'ASSET-LICENSES.en.md', 'en')
+
+    # The source files combine both languages. Keep shared evidence verbatim.
+    _, report, review = (legal/'SECURITY.md').read_text('utf8').split('\n\n', 2)
+    add('Seguridad', 'Security', reader/'SECURITY.es.md', 'es', review=review)
+    add('Seguridad', 'Security', reader/'SECURITY.en.md', 'en', report=report)
+    _, playback, spanish = (legal/'FFMPEG.md').read_text('utf8').split('\n\n', 2)
+    evidence = spanish[spanish.index('* ffmpeg.exe '):spanish.index('[Gyan]')].strip()
+    add('Vídeo y FFmpeg', 'Video and FFmpeg', reader/'FFMPEG.en.md', 'en',
+        playback=playback, evidence=evidence.replace('Archivo Gyan de referencia', 'Gyan reference archive'))
+    add('Vídeo y FFmpeg', 'Video and FFmpeg', reader/'FFMPEG.es.md', 'es', spanish=spanish)
+
     if notices.exists():
-        add('Componentes', 'Components', notices/'COMPONENTS.txt', raw=True)
+        add('Componentes', 'Components', notices/'COMPONENTS.txt', 'en', raw=True)
+        keys = {'license': 'Licencia', 'licenseUrl': 'Enlace a la licencia',
+                'projectUrl': 'Proyecto', 'copyright': 'Derechos de autor', 'repository': 'Repositorio'}
+        components = re.sub(r'^(\w+):', lambda m: keys.get(m[1], m[1])+':', pages[-1]['body'], flags=re.M)
+        pages.append(dict(pages[-1], language='es', body=components))
         for file in sorted(notices.rglob('*')):
             if not file.is_file() or file.name == 'COMPONENTS.txt' or file.suffix.lower() not in ('','.txt','.md'):
                 continue
             label = ' · '.join(file.relative_to(notices).parts)
-            add(label, label, file, raw=True)
+            add(label+' · Original en inglés', label, file, raw=True)
+            original = pages[-1]['body']
+            header, marker, terms = original.partition('Permission is hereby granted')
+            # Only translate the exact MIT terms reviewed here, never a modified license.
+            normalized = ' '.join((marker+terms).split()).lower()
+            if marker and header.lower().startswith(('the mit license', 'copyright')) and (
+                    hashlib.sha256(normalized.encode()).hexdigest() ==
+                    '56959050891f7b737ac4e803051170c7197f02df73d80bd9a78d968e305bf558'):
+                pages[-1]['language'] = 'en'
+                attribution = '\n'.join(line for line in header.splitlines() if line.startswith('Copyright'))
+                add(label, label, reader/'MIT.es.md', 'es', raw=True, copyright=attribution)
+                pages[-1]['body'] += '\n\n'+original
     (legal/'reader.json').write_text(json.dumps(pages, ensure_ascii=False), encoding='utf8')
 
 
