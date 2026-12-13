@@ -196,7 +196,7 @@ struct SceneDocument: Codable, Equatable {
     ("background", "Fondo"), ("stars", "Estrellas"), ("mesh", "Malla animada"), ("image", "Imagen / GIF"), ("text", "Texto"),
     ("widget", "Widget HTML"), ("lyrics", "Letras"),
   ]
-  static let addableKinds = kinds.filter { $0.0 != "stars" && $0.0 != "mesh" }
+  static let addableKinds = kinds.filter { $0.0 != "background" && $0.0 != "stars" && $0.0 != "mesh" }
   static let layoutKeys: Set<String> = [
     "sphereX", "sphereY", "radius", "spectrumX", "spectrumY", "spectrumWidth", "spectrumHeight",
     "cardX", "cardY", "cardscale", "clockX", "clockY", "clocksize",

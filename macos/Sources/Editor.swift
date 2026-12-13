@@ -94,6 +94,11 @@ final class SceneEditorModel: ObservableObject {
     snap = config.editorSnap
     var scene = draft.scene ?? SceneDocument.migrate(config, size)
     scene.migrateMedia(path:config.backgroundPath,dim:config.n("dim"))
+    if !scene.items.contains(where: {$0.isBackground}), scene.items.count < 256 {
+      var background = SceneDocument.make("background", config, size)
+      background.visible = false
+      scene.items.insert(background, at: 0)
+    }
     draft.scene = scene
     if scene.items.contains(where: { $0.mediaBackground }) {draft.backgroundPath = ""}
     selected = draft.scene?.items.first { $0.kind == "card" && $0.visible }?.id
@@ -150,17 +155,17 @@ final class SceneEditorModel: ObservableObject {
     selected = item.id
   }
   func reorder(_ source:String,_ target:String,_ before:Bool){
-    var order=Array(document.items.reversed());guard let i=order.firstIndex(where:{$0.id==source}),source != target,order.contains(where:{$0.id==target}) else{return}
-    let item=order.remove(at:i),destination=order.firstIndex(where:{$0.id==target})!;order.insert(item,at:destination+(before ? 0:1));let items=Array(order.reversed());guard items != document.items else{return};checkpoint();document.items=items;selected=source
+    var order=Array(document.items.reversed());guard let i=order.firstIndex(where:{$0.id==source}),!order[i].isBackground,source != target,order.contains(where:{$0.id==target}) else{return}
+    let item=order.remove(at:i),destination=order.firstIndex(where:{$0.id==target})!;let index=destination+(before || order[destination].isBackground ? 0:1);order.insert(item,at:index);let items=Array(order.reversed());guard items != document.items else{return};checkpoint();document.items=items;selected=source
   }
   func delete() {
-    guard let item = item, !item.locked else { return }
+    guard let item = item, !item.isBackground, !item.locked else { return }
     checkpoint()
     document.items.removeAll { $0.id == item.id }
     selected = nil
   }
   func bringToFront(){guard let item=item,!item.isBackground else{return};checkpoint();document.items.removeAll{$0.id==item.id};document.items.append(item)}
-  func sendToBack(){guard let item=item,!item.isBackground else{return};checkpoint();document.items.removeAll{$0.id==item.id};document.items.insert(item,at:0)}
+  func sendToBack(){guard let item=item,!item.isBackground else{return};checkpoint();document.items.removeAll{$0.id==item.id};let index=document.items.prefix{$0.isBackground}.count;document.items.insert(item,at:index)}
   func copyDesktopImage() {
     guard let screen = window?.screen,
           let url = NSWorkspace.shared.desktopImageURL(for:screen) else {return}
@@ -183,10 +188,6 @@ final class SceneEditorModel: ObservableObject {
   }
   func add(_ kind: String) {
     guard canAdd(kind) else{return}
-    if kind == "background", let background = document.items.first(where: { $0.isBackground }) {
-      selected = background.id
-      return
-    }
     guard document.items.count < 256, SceneDocument.addableKinds.contains(where:{$0.0==kind}) else { return }
     var item = SceneDocument.make(kind, draft, size)
     if kind == "image" || kind == "widget" {
@@ -1037,7 +1038,7 @@ struct EditorChrome: View {
           Toggle(L10n.text("Magnetismo"), isOn: $model.snap).fixedSize()
           Button(L10n.text("Duplicar")) { model.duplicate() }.disabled(model.item == nil || model.item?.locked == true || model.item?.isBackground == true)
           Button(L10n.text("Eliminar objeto")) { model.delete() }.disabled(
-            model.item == nil || model.item?.locked == true)
+            model.item == nil || model.item?.locked == true || model.item?.isBackground == true)
           Button(L10n.text("Propiedades")) { withAnimation(reduceMotion ? nil : .easeInOut(duration:0.18)){model.inspector.toggle()} }
           Button(L10n.text("Cancelar")) { finish(false) }.keyboardShortcut(.cancelAction)
           Button(L10n.text("Guardar diseño")) { finish(true) }.keyboardShortcut("s",modifiers:.command).buttonStyle(.borderedProminent)
@@ -1051,7 +1052,7 @@ struct EditorChrome: View {
     let personalize=model.tutorialHasOrb && !tutorialReadyToSave
     let asset=personalize ? "tutorial-mac-orb":model.tutorialHasOrb ? "tutorial-mac-save":"tutorial-mac-add"
     let title=personalize ? "Personaliza el orbe":model.tutorialHasOrb ? "Guardar diseño":"Añade tu primer orbe"
-    let hint=personalize ? "En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.":model.tutorialHasOrb ? "Arrastra el orbe para colocarlo y pulsa «Guardar diseño».":"Abre «Añadir» en la barra inferior y elige «Orbe»."
+    let hint=personalize ? "En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.":model.tutorialHasOrb ? "Mueve el lienzo con dos dedos y pellizca para ampliar. Haz doble clic en el orbe para activar el marco naranja. Ahora esos gestos mueven y amplían el orbe. Gíralo con dos dedos o con el punto de giro. El fondo se edita al final de Objetos. Pulsa «Guardar diseño».":"Abre «Añadir» en la barra inferior y elige «Orbe»."
     return VStack(alignment:.leading,spacing:9){
       Text(L10n.text(title)).font(.title2.bold())
       if let url=Bundle.main.url(forResource:asset,withExtension:"png"),let image=NSImage(contentsOf:url){

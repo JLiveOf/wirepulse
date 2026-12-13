@@ -10,7 +10,7 @@ namespace WirePulse;
 public sealed partial class EditorWindow {
  internal const string TutorialAdd="Abre «Añadir» en la barra inferior y elige «Orbe».";
  readonly bool tutorialActive;
- bool CanAddInSession(string kind)=>!tutorialActive||kind=="orb";
+ bool CanAddInSession(string kind)=>kind!="background"&&(!tutorialActive||kind=="orb");
  readonly HashSet<string> tutorialOrbIds=[];
  Action? tutorialChanged;
  SceneItem? TutorialOrb=>Document.Items.LastOrDefault(item=>tutorialOrbIds.Contains(item.Id));
@@ -93,6 +93,7 @@ public sealed partial class EditorWindow {
    case "editor-order":{
     var ids=request["ids"]!.AsArray().Select(x=>x!.GetValue<string>()).ToArray();var map=Document.Items.ToDictionary(x=>x.Id);
     if(ids.Length!=map.Count||ids.Distinct().Count()!=map.Count||ids.Any(x=>!map.ContainsKey(x)))throw new ArgumentException("Orden de capas inválido");
+    ids=ids.OrderBy(id=>map[id].IsBackground).ToArray();
     if(!Document.Items.AsEnumerable().Reverse().Select(x=>x.Id).SequenceEqual(ids)){Checkpoint();Document.Items=ids.Reverse().Select(x=>map[x]).ToList();Changed(true);Inspector();}windowsGesture=null;break;
    }
    case "editor-undo":History(undo,redo);windowsGesture=null;break;case "editor-redo":History(redo,undo);windowsGesture=null;break;
@@ -102,12 +103,12 @@ public sealed partial class EditorWindow {
    case "editor-restore-dials":if(item!=null)RestoreDials(item);windowsGesture=null;break;
    case "editor-center":if(item!=null){Checkpoint();item.X=(1-item.Width)/2;item.Y=(1-item.Height)/2;Changed();}break;
    case "editor-fit":if(item!=null){Checkpoint();var r=item.Bounds(canvas.Bounds.Size);double scale=Math.Min(canvas.Bounds.Width*.85/r.Width,canvas.Bounds.Height*.85/r.Height);item.SetBounds(new Rect((canvas.Bounds.Width-r.Width*scale)/2,(canvas.Bounds.Height-r.Height*scale)/2,r.Width*scale,r.Height*scale),canvas.Bounds.Size);Changed();}break;
-   case "editor-front":case "editor-back":if(item!=null){Checkpoint();Document.Items.Remove(item);if(op=="editor-front")Document.Items.Add(item);else Document.Items.Insert(0,item);Changed(true);}break;
+   case "editor-front":case "editor-back":if(item is {IsBackground:false}){Checkpoint();Document.Items.Remove(item);if(op=="editor-front")Document.Items.Add(item);else Document.Items.Insert(0,item);Changed(true);}break;
    case "editor-snap":canvas.Snapping=request["value"]!.GetValue<bool>();draft.EditorSnap=canvas.Snapping;canvas.InvalidateVisual();break;
    case "editor-add":{
     string kind=request["kind"]!.GetValue<string>();
     if(!CanAddInSession(kind))throw new InvalidOperationException(L10n.Text("Durante el tutorial solo puedes añadir un orbe."));
-    if(SelectExistingBackground(kind))break;
+
     if(Document.Items.Count>=256)throw new InvalidOperationException("El diseño admite como máximo 256 objetos");if(!AvailableKinds().ContainsKey(kind))throw new ArgumentException("Tipo desconocido");
     string? asset=request["asset"]?.GetValue<string>();if(kind is "image" or "widget"&&asset==null)throw new ArgumentException("Elige un archivo");
     var added=SceneDocument.New(kind,canvas.Bounds.Size,draft);if(asset!=null){added.Asset=asset;added.Name=Path.GetFileNameWithoutExtension(asset);if(kind=="image"){using var image=new ImageFrames(asset);added.Height=Math.Min(1,added.Width*canvas.Bounds.Width*image.Height/image.Width/canvas.Bounds.Height);added.Width=added.Height*canvas.Bounds.Height*image.Width/image.Height/canvas.Bounds.Width;}}

@@ -669,14 +669,17 @@ class Companion:
   self.pack(panel,self.label('Objetos',18));self.pack(panel,self.label('Arrastra ⠿ para ordenar capas · arriba queda delante',dim=True));self.layer_model=Gtk.ListStore(str,str,bool,bool);self.layers=Gtk.TreeView(model=self.layer_model);self.layers.set_headers_visible(False);text_cell=Gtk.CellRendererText(ellipsize=Pango.EllipsizeMode.END,width_chars=16,max_width_chars=22);name_column=Gtk.TreeViewColumn('',text_cell,text=1);name_column.set_expand(True);self.layers.append_column(name_column);self.layer_buttons={}
   for key,icons in [('locked',('changes-prevent-symbolic','changes-allow-symbolic')),('visible',('view-conceal-symbolic','view-reveal-symbolic'))]:
    cell=Gtk.CellRendererPixbuf();column=Gtk.TreeViewColumn(self.t('Bloqueado' if key=='locked' else 'Visible'),cell);column.set_fixed_width(28);column.set_sizing(Gtk.TreeViewColumnSizing.FIXED);column.set_cell_data_func(cell,lambda col,renderer,model,it,data,k=key,choices=icons:renderer.set_property('icon-name',choices[bool(model[it][2 if k=='locked' else 3])]),None);self.layers.append_column(column);self.layer_buttons[column]=key
-  self.layers.connect('button-press-event',self.layer_button);self.layers.set_reorderable(True);self.layers.get_selection().connect('changed',self.select_layer);self.layer_model.connect('rows-reordered',self.reordered);self.order_actions=Gtk.Box(spacing=8);self.order_actions.pack_start(self.button('Al fondo',lambda:self.command('editor-back',True)),False,False,0);self.order_actions.pack_start(Gtk.Box(),True,True,0);self.order_actions.pack_end(self.button('Al frente',lambda:self.command('editor-front',True)),False,False,0);self.pack(panel,self.order_actions);list_scroll=Gtk.ScrolledWindow();list_scroll.set_min_content_height(135);list_scroll.set_max_content_height(200);list_scroll.set_propagate_natural_height(True);list_scroll.add(self.layers);self.pack(panel,list_scroll)
+  self.layers.connect('button-press-event',self.layer_button);self.layers.set_reorderable(True);self.layers.connect('drag-begin',self.begin_layer_drag);self.layers.get_selection().connect('changed',self.select_layer);self.layer_model.connect('rows-reordered',self.reordered);self.order_actions=Gtk.Box(spacing=8);self.order_actions.pack_start(self.button('Al fondo',lambda:self.command('editor-back',True)),False,False,0);self.order_actions.pack_start(Gtk.Box(),True,True,0);self.order_actions.pack_end(self.button('Al frente',lambda:self.command('editor-front',True)),False,False,0);self.pack(panel,self.order_actions);list_scroll=Gtk.ScrolledWindow();list_scroll.set_min_content_height(135);list_scroll.set_max_content_height(200);list_scroll.set_propagate_natural_height(True);list_scroll.add(self.layers);self.pack(panel,list_scroll)
   self.properties=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12);self.pack(panel,self.properties);self.toolbar=Gtk.Window(title=self.t('Editar escritorio'));self.toolbar.set_type_hint(Gdk.WindowTypeHint.UTILITY);self.toolbar.set_skip_taskbar_hint(True);self.toolbar.set_keep_above(True);self.toolbar.set_resizable(False);self.toolbar.set_decorated(False);self.toolbar.connect('delete-event',lambda *_:(self.cancel_editor(),True)[1]);bar=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=6);bar.set_border_width(10);self.toolbar.add(bar)
   add=Gtk.MenuButton(label=self.t('＋ Añadir'));self.tutorial_add=add;menu=Gtk.Menu()
   guided=bool(self.state.get('tutorial'))
   for kind,title in self.state.get('kinds',{}).items():
    item=Gtk.MenuItem(label=self.t(title));item.set_sensitive(not guided or kind=="orb");item.connect('activate',lambda _,k=kind:self.add_object(k));menu.append(item)
   folder=Gtk.MenuItem(label=self.t('Widget desde carpeta…'));folder.set_sensitive(not guided);folder.connect('activate',lambda *_:self.add_object('widget',True));menu.append(folder);menu.show_all();add.set_popup(menu);bar.pack_start(add,False,False,0)
-  for title,op in [('↶','editor-undo'),('↷','editor-redo'),('Duplicar','editor-duplicate'),('Eliminar objeto','editor-delete')]:bar.pack_start(self.button(title,lambda v=op:self.command(v,True)),False,False,0)
+  self.object_actions=[]
+  for title,op in [('↶','editor-undo'),('↷','editor-redo'),('Duplicar','editor-duplicate'),('Eliminar objeto','editor-delete')]:
+   action=self.button(title,lambda v=op:self.command(v,True));bar.pack_start(action,False,False,0)
+   if op in ('editor-duplicate','editor-delete'):self.object_actions.append(action)
   snap=Gtk.CheckButton(label=self.t('Magnetismo'));snap.set_active(self.state.get('snap',True));snap.connect('toggled',lambda w:self.command('editor-snap',value=w.get_active()));bar.pack_start(snap,False,False,0);bar.pack_start(self.button('Propiedades',self.toggle_properties),False,False,0);bar.pack_start(self.button('Cancelar',self.cancel_editor),False,False,0);save=self.button('Guardar diseño',lambda:self.command('editor-save'));save.get_style_context().add_class('suggested-action');bar.pack_start(save,False,False,0)
   self.window.connect('size-allocate',lambda *_:self.place_inspector());self.window.connect('key-press-event',self.editor_key);self.toolbar.connect('key-press-event',self.editor_key);self.toolbar.connect('size-allocate',lambda *_:self.place_toolbar());self.toolbar.show_all();self.update_tutorial();self.update_layers();self.build_properties();self.position_editor()
  def dismiss_tutorial(self):
@@ -700,7 +703,7 @@ class Companion:
   self.tutorial_card.set_visible(bool(stage))
   if not stage:return
   self.tutorial_title.set_text(self.t({1:"Añade tu primer orbe",2:"Personaliza el orbe",3:"Guardar diseño"}[stage]))
-  self.tutorial_hint.set_text(self.t({1:"Abre «Añadir» en la barra inferior y elige «Orbe».",2:"En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.",3:"Arrastra el orbe para colocarlo y pulsa «Guardar diseño»."}[stage]))
+  self.tutorial_hint.set_text(self.t({1:"Abre «Añadir» en la barra inferior y elige «Orbe».",2:"En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.",3:"Ctrl + arrastrar mueve el lienzo. Ctrl + rueda cambia el zoom. Haz doble clic en el orbe para que el marco se vuelva naranja y el zoom cambie su tamaño. Arrastra el punto para girarlo. El fondo se edita al final de Objetos. Pulsa «Guardar diseño»."}[stage]))
   self.tutorial_report.set_visible(stage==3)
   self.tutorial_properties.set_visible(stage==2);self.tutorial_next.set_visible(stage==2)
   path=ROOT/'Assets'/({1:'tutorial-linux-add.png',2:'tutorial-linux-orb.png',3:'tutorial-linux-save.png'}[stage])
@@ -728,7 +731,7 @@ class Companion:
  def update_layers(self):
   if not hasattr(self,'layer_model'):return
   items=self.state.get('items',[]);ids=[x['id'] for x in items];self.loading=True
-  if ids!=self.item_ids:
+  if ids!=self.item_ids or ids!=[row[0] for row in self.layer_model]:
    self.layer_model.clear()
    for item in items:self.layer_model.append([item['id'],self.layer_title(item),item.get('locked',False),item.get('visible',True)])
    self.item_ids=ids
@@ -737,7 +740,7 @@ class Companion:
   for i,item in enumerate(items):
    if item['id']==self.state.get('selectedId'):self.layers.get_selection().select_path(i)
   self.loading=False
- def layer_title(self,item):return '⠿  '+('○ ' if not item.get('visible',True) else '')+self.t(item.get('name',item['kind']))
+ def layer_title(self,item):return ('' if item['kind']=='background' else '⠿  ')+('○ ' if not item.get('visible',True) else '')+self.t(item.get('name',item['kind']))
  def layer_button(self,tree,event):
   if event.button!=1:return False
   hit=tree.get_path_at_pos(int(event.x),int(event.y))
@@ -748,6 +751,9 @@ class Companion:
   if self.loading:return
   model,it=selection.get_selected()
   if it:self.command('editor-select',True,id=model[it][0])
+ def begin_layer_drag(self,tree,context):
+  model,row=tree.get_selection().get_selected()
+  if row is not None and any(i['id']==model[row][0] and i['kind']=='background' for i in self.state['items']):Gtk.drag_cancel(context)
  def reordered(self,*_):
   if not self.loading:self.command('editor-order',ids=[row[0] for row in self.layer_model])
  def property(self,key,value,gesture=None):
@@ -756,6 +762,7 @@ class Companion:
   else:self.command('editor-property',**args)
  def build_properties(self):
   self.clear(self.properties);item=self.state.get('selected');self.selected=self.state.get('selectedId');self.order_actions.set_sensitive(bool(item and item.get('kind')!='background'))
+  for action in self.object_actions:action.set_sensitive(self.order_actions.get_sensitive())
   if not item:self.pack(self.properties,self.label('Selecciona un objeto'));self.properties.show_all();return
   self.loading=True;kind=item['kind'];self.pack(self.properties,self.label('Propiedades generales'));self.entry(self.properties,'Nombre',item.get('name',''),lambda v:self.property('name',v));self.toggle(self.properties,'Visible',item.get('visible',True),lambda v:self.property('visible',v))
   if kind!='background':

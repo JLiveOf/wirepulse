@@ -69,7 +69,10 @@ sealed partial class NativeEditorShell {
   var scroll=new ScrollViewer{Content=properties,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};Grid.SetRow(scroll,3);panelRoot.Children.Add(scroll);panel.Content=panelRoot;
   toolbar.Content=new Border{Background=Brush("#242424"),CornerRadius=new CornerRadius(12),Padding=new Thickness(6),Child=commands,RequestedTheme=ElementTheme.Dark};
   layers.SelectionChanged+=async(_,_)=>{if(!updating&&layers.SelectedItem is ListViewItem row&&row.Tag is string id)await Send(Command("editor-select",id:id));};
-  layers.DragItemsCompleted+=async(_,_)=>{if(updating)return;await Send(new(){["op"]="editor-order",["ids"]=new JsonArray(layers.Items.Cast<ListViewItem>().Select(x=>(JsonNode?)JsonValue.Create((string)x.Tag)).ToArray())});};
+  layers.DragItemsStarting+=(_,e)=>{
+   if(e.Items.OfType<ListViewItem>().Any(row=>state["items"]!.AsArray().Any(n=>n!["kind"]!.GetValue<string>()=="background"&&n["id"]!.GetValue<string>()==(string)row.Tag)))e.Cancel=true;
+  };
+  layers.DragItemsCompleted+=async(_,_)=>{if(updating)return;layerKey="";await Send(new(){["op"]="editor-order",["ids"]=new JsonArray(layers.Items.Cast<ListViewItem>().Select(x=>(JsonNode?)JsonValue.Create((string)x.Tag)).ToArray())});};
   poll.Tick+=async(_,_)=>{if(closing||busy)return;busy=true;try{Apply(await Request(Command("editor-get")));}catch(Exception ex){if(!HostAlive())CloseAll();else Error(ex.Message);}finally{busy=false;}};
   flush.Tick+=(_,_)=>{if(pending.Count>0&&writes.IsCompleted)writes=Flush();};
   panelRoot.KeyDown+=Keys;commands.KeyDown+=Keys;
@@ -111,11 +114,12 @@ sealed partial class NativeEditorShell {
    var items=snapshot["items"]!.AsArray();string key=string.Join('|',items.Select(n=>$"{n!["id"]}:{n["name"]}:{n["locked"]}:{n["visible"]}"));string next=snapshot["selectedId"]?.GetValue<string>()??"";
    if(key!=layerKey){layerKey=key;layers.Items.Clear();foreach(var item in items.OfType<JsonObject>()){
     string id=item["id"]!.GetValue<string>();bool locked=item["locked"]!.GetValue<bool>();var row=new Grid{ColumnSpacing=8,Padding=new Thickness(2,4,2,4)};row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
-    row.Children.Add(new FontIcon{Glyph="\uE700",FontSize=16,VerticalAlignment=VerticalAlignment.Center});var name=new TextBlock{Text=(item["visible"]!.GetValue<bool>()?"● ":"◌ ")+item["name"]!.GetValue<string>()};name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;name.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(name,1);row.Children.Add(name);
+    if(item["kind"]!.GetValue<string>()!="background")row.Children.Add(new FontIcon{Glyph="\uE700",FontSize=16,VerticalAlignment=VerticalAlignment.Center});var name=new TextBlock{Text=(item["visible"]!.GetValue<bool>()?"● ":"◌ ")+item["name"]!.GetValue<string>()};name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;name.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(name,1);row.Children.Add(name);
     var padlock=new Button{Content=new FontIcon{Glyph=locked?"\uE72E":"\uE785",FontSize=14},Padding=new Thickness(8)};AutomationProperties.SetName(padlock,(locked?"Desbloquear ":"Bloquear ")+item["name"]!.GetValue<string>());padlock.Click+=async(_,e)=>{await Send(Command("editor-select",id:id));await Send(Command("editor-property","locked",JsonValue.Create(!locked),id));};Grid.SetColumn(padlock,2);row.Children.Add(padlock);layers.Items.Add(new ListViewItem{Content=row,Tag=id,HorizontalContentAlignment=HorizontalAlignment.Stretch});
    }}
    layers.SelectedItem=layers.Items.Cast<ListViewItem>().FirstOrDefault(x=>(string)x.Tag==next);
-   foreach(var button in orderActions.Children.OfType<Button>())button.IsEnabled=snapshot["selected"]?["kind"]?.GetValue<string>() is string selectedKind&&selectedKind!="background";
+   foreach(var cmd in commands.PrimaryCommands.OfType<AppBarButton>().Where(b=>b.Label==L10n.Text("Eliminar objeto")||b.Label==L10n.Text("Duplicar")))cmd.IsEnabled=snapshot["selected"]?["kind"]?.GetValue<string>() is string k&&k!="background";
+  foreach(var button in orderActions.Children.OfType<Button>())button.IsEnabled=snapshot["selected"]?["kind"]?.GetValue<string>() is string selectedKind&&selectedKind!="background";
    int nextRevision=snapshot["revision"]!.GetValue<int>();if(next!=selected||nextRevision!=revision){selected=next;revision=nextRevision;BuildProperties();}
    if(undoButton!=null)undoButton.IsEnabled=snapshot["canUndo"]!.GetValue<bool>();if(redoButton!=null)redoButton.IsEnabled=snapshot["canRedo"]!.GetValue<bool>();if(snapButton!=null)snapButton.IsChecked=snapshot["snap"]!.GetValue<bool>();
   }finally{updating=false;}
@@ -134,7 +138,7 @@ sealed partial class NativeEditorShell {
   if(tutorialSave!=null)AutomationProperties.SetHelpText(tutorialSave,step==3?L10n.Text("Arrastra el orbe para colocarlo y pulsa «Guardar diseño»."):"");
   if(step==0)return;
   tutorialTitle.Text=L10n.Text(step switch{1=>"Añade tu primer orbe",2=>"Personaliza el orbe",_=>"Guardar diseño"});
-  tutorialHint.Text=L10n.Text(step switch{1=>"Abre «Añadir» en la barra inferior y elige «Orbe».",2=>"En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.",_=>"Arrastra el orbe para colocarlo y pulsa «Guardar diseño»."});
+  tutorialHint.Text=L10n.Text(step switch{1=>"Abre «Añadir» en la barra inferior y elige «Orbe».",2=>"En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.",_=>"Ctrl + arrastrar mueve el lienzo. Ctrl + rueda cambia el zoom. Haz doble clic en el orbe para que el marco se vuelva naranja y el zoom cambie su tamaño. Arrastra el punto para girarlo. El fondo se edita al final de Objetos. Pulsa «Guardar diseño»."});
   tutorialReport.Visibility=step==3?Visibility.Visible:Visibility.Collapsed;
   tutorialNext.Visibility=tutorialProperties.Visibility=step==2?Visibility.Visible:Visibility.Collapsed;
   string photo=step switch{1=>"tutorial-win-add.png",2=>"tutorial-win-orb.png",_=>"tutorial-win-save.png"};

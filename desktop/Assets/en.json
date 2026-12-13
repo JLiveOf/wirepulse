@@ -576,6 +576,8 @@
   "En una instalación nueva verás primero los ajustes. Tras actualizar, irás directamente a las novedades sin repetir tu configuración.": "On a fresh installation, setup comes first. After an update, go straight to what’s new without repeating your configuration.",
   "Añade tu primer orbe": "Add your first orb",
   "Abre «Añadir» en la barra inferior y elige «Orbe».": "Open Add in the bottom toolbar and choose Orb.",
+  "Ctrl + arrastrar mueve el lienzo. Ctrl + rueda cambia el zoom. Haz doble clic en el orbe para que el marco se vuelva naranja y el zoom cambie su tamaño. Arrastra el punto para girarlo. El fondo se edita al final de Objetos. Pulsa «Guardar diseño».": "Ctrl + drag pans the canvas. Ctrl + wheel zooms. Double-click the orb to turn its outline orange and zoom to resize it. Drag the rotation handle to turn it. Edit the background at the bottom of Objects. Click Save layout.",
+  "Mueve el lienzo con dos dedos y pellizca para ampliar. Haz doble clic en el orbe para activar el marco naranja. Ahora esos gestos mueven y amplían el orbe. Gíralo con dos dedos o con el punto de giro. El fondo se edita al final de Objetos. Pulsa «Guardar diseño».": "Pan with two fingers and pinch to zoom. Double-click the orb for an orange outline. These gestures now move and resize the orb. Rotate with two fingers or the rotation handle. Edit the background at the bottom of Objects. Click Save layout.",
   "Arrastra el orbe para colocarlo y pulsa «Guardar diseño».": "Drag the orb into place, then click Save layout.",
   "Cerrar guía": "Close guide",
   "Limpiar escritorio": "Start with just the spectra",

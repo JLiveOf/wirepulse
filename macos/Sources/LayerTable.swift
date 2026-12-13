@@ -15,6 +15,7 @@ struct LayerTable: View {
             LazyVStack(spacing:2) {
                 ForEach(Array(model.document.items.reversed())) { item in
                     HStack(spacing:7) {
+                        if !item.isBackground {
                         Text("⠿")
                             .accessibilityLabel(L10n.text("Arrastra ⠿ para ordenar · arriba queda delante"))
                             .onDrag {
@@ -27,6 +28,7 @@ struct LayerTable: View {
                                 }
                                 return provider
                             }
+                        }
                         Text((item.visible ? "● " : "◌ ")+item.name)
                             .lineLimit(1)
                             .frame(maxWidth:.infinity,alignment:.leading)
