@@ -211,9 +211,32 @@ if CommandLine.arguments.contains("--editor-self-test"){
  _=NSApplication.shared
  let source=Configuration(profile:"editor-test-"+UUID().uuidString,persistent:false),size=CGSize(width:1000,height:600)
  source.scene=SceneDocument(items:[SceneItem(id:"text-fixture",kind:"text",name:"Texto",x:0.1,y:0.1,width:0.2,height:0.2)])
- let model=SceneEditorModel(source,size);model.selected="text-fixture";model.duplicate();precondition(model.document.items.count==2 && source.scene!.items.count==1);model.history(true);precondition(model.document.items.count==1);model.history(false);precondition(model.document.items.count==2);model.save();precondition(source.scene!.items.count==2)
+ let model=SceneEditorModel(source,size)
+ func checkEditorLayers(_ count:Int) {
+   let items=model.document.items
+   precondition(items.count==count+1 && items[0].isBackground && !items[0].visible)
+   precondition(items.dropFirst().allSatisfy{$0.kind=="text"} && Set(items.map{$0.id}).count==items.count)
+ }
+ checkEditorLayers(1)
+ model.selected=model.document.items[0].id
+ let pinned=model.document
+ model.delete()
+ model.duplicate()
+ model.reorder(model.document.items[0].id,"text-fixture",true)
+ model.add("background")
+ precondition(model.document==pinned)
+ model.selected="text-fixture"
+ model.duplicate()
+ checkEditorLayers(2)
+ precondition(source.scene!.items.count==1)
+ model.history(true)
+ checkEditorLayers(1)
+ model.history(false)
+ checkEditorLayers(2)
+ model.save()
+ precondition(source.scene!.items==model.document.items)
  model.selected="text-fixture";let beforeGesture=model.document;model.beginGesture();for i in 1...30{model.change{$0.opacity=Double(i)/100}};model.endGesture();let afterGesture=model.document;model.history(true);precondition(model.document==beforeGesture,"Slider gesture generated multiple undo steps");model.history(false);precondition(model.document==afterGesture);model.history(true)
- model.document.items[1].visible=false;model.selected="text-fixture";model.snap=false;let canvas=EditorCanvasView(model),window=NSWindow(contentRect:CGRect(origin:.zero,size:size),styleMask:.borderless,backing:.buffered,defer:false);window.contentView=canvas
+ model.document.items[2].visible=false;model.selected="text-fixture";model.snap=false;let canvas=EditorCanvasView(model),window=NSWindow(contentRect:CGRect(origin:.zero,size:size),styleMask:.borderless,backing:.buffered,defer:false);window.contentView=canvas
  func pointer(_ type:NSEvent.EventType,_ p:CGPoint)->NSEvent{NSEvent.mouseEvent(with:type,location:canvas.convert(p,to:nil),modifierFlags:[],timestamp:0,windowNumber:window.windowNumber,context:nil,eventNumber:0,clickCount:1,pressure:1)!}
  let beforeClick=model.document
  canvas.mouseDown(with:pointer(.leftMouseDown,CGPoint(x:160,y:110)));canvas.mouseUp(with:pointer(.leftMouseUp,CGPoint(x:160,y:110)))

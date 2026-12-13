@@ -12,8 +12,12 @@ enum EditorDisplayTest {
         let destination = Configuration(profile: UUID().uuidString, persistent: false)
         var object = SceneDocument.make("text", source, primary.frame.size)
         object.text = "WirePulse monitor test"
-        source.scene = SceneDocument(items: [object])
-        destination.scene = SceneDocument()
+        var base = SceneDocument.make("background", source, primary.frame.size)
+        base.visible = false
+        var otherBase = SceneDocument.make("background", destination, secondary.frame.size)
+        otherBase.visible = false
+        source.scene = SceneDocument(items: [base, object])
+        destination.scene = SceneDocument(items: [otherBase])
         let audio = SystemAudio(), media = NowPlaying()
         let editor = SceneEditorWindow(screen: primary, config: source, audio: audio, media: media)
         let target = displayKey(secondary)
@@ -34,13 +38,13 @@ enum EditorDisplayTest {
 
         editor.model.selected = object.id
         editor.model.transferToDisplay(target,copy:true)
-        guard let copied = canvas.model.document.items.first,
-              copied.id != object.id, editor.model.document.items.count == 1 else {
+        guard let copied = canvas.model.document.items.last,
+              copied.id != object.id, editor.model.document.items == [base, object] else {
             throw failure("Copy did not preserve the source and assign a new ID.")
         }
         editor.model.history(true)
         editor.model.transferToDisplay(target,copy:false)
-        guard editor.model.document.items.isEmpty, canvas.model.document.items.first?.id == object.id else {
+        guard editor.model.document.items == [base], canvas.model.document.items.last?.id == object.id else {
             throw failure("Move did not relocate the object.")
         }
         let rect = object.rect(canvas.bounds.size)
@@ -55,14 +59,14 @@ enum EditorDisplayTest {
         canvas.mouseDown(with:down)
         canvas.mouseDragged(with:drag)
         canvas.mouseUp(with:up)
-        guard let moved = canvas.model.document.items.first, moved.x != object.x && moved.y != object.y else {
+        guard let moved = canvas.model.document.items.last, moved.x != object.x && moved.y != object.y else {
             throw failure("The pointer gesture did not move the object on the secondary canvas.")
         }
         editor.model.history(true)
-        guard canvas.model.document.items.first == object else { throw failure("Global undo failed.") }
+        guard canvas.model.document.items.last == object else { throw failure("Global undo failed.") }
         editor.model.history(false)
-        guard canvas.model.document.items.first == moved else { throw failure("Global redo failed.") }
-        guard source.scene?.items == [object],destination.scene?.items.isEmpty == true else {
+        guard canvas.model.document.items.last == moved else { throw failure("Global redo failed.") }
+        guard source.scene?.items == [base, object],destination.scene?.items == [otherBase] else {
             throw failure("An unsaved edit modified a persisted layout.")
         }
         for screen in screens {
@@ -78,11 +82,11 @@ enum EditorDisplayTest {
             }
             if !active.contains(where:{displayKey($0)==target}) || CGDisplayIsActive(display) == 0 {
                 editor.updateSecondaryCanvases(active.filter{displayKey($0) != displayKey(primary) && displayKey($0) != target},audio:audio,media:media)
-                if mirror.isVisible || !editor.isVisible || editor.model.transferPreview(target)?.scene?.items.first != moved {
+                if mirror.isVisible || !editor.isVisible || editor.model.transferPreview(target)?.scene?.items != [otherBase, moved] {
                     result = .failure(failure("Disconnect lost the draft or closed the surviving editor."))
                 } else {
                     editor.model.save()
-                    if source.scene?.items.isEmpty != true || destination.scene?.items.first != moved {
+                    if source.scene?.items != [base] || destination.scene?.items != [otherBase, moved] {
                         result = .failure(failure("Saving after disconnect did not commit both drafts."))
                     } else {
                         log("PASS: secondary disconnected, editor survived and both drafts saved")
