@@ -45,6 +45,38 @@ def packages(root, stage):
             yield name, package, version, folder, scope, package.lower() in direct
 
 
+def reading_copy(legal, notices):
+    """Provide plain, selectable documents. Preserve all originals separately."""
+    pages = []
+    def add(es, en, path, language='', raw=False):
+        data = path.read_bytes()
+        body = data.decode('utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig', errors='replace')
+        if not raw:
+            body = re.sub(r'^#{1,6}\s+|^~~~.*$', '', body, flags=re.M)
+            body = re.sub(r'\[([^]]+)\]\(([^)]+)\)', r'\1 (\2)', body)
+            body = re.sub(r'^\|[-| :]+\|\s*$', '', body, flags=re.M)
+            body = re.sub(r'^\|(.+)\|$', lambda m: '   ·   '.join(x.strip() for x in m[1].split('|')), body, flags=re.M)
+            body = re.sub(r'^[*-] ', '• ', body.replace('**', '').replace('\x60', ''), flags=re.M)
+        pages.append(dict(es=es, en=en, language=language, body=body.strip()))
+
+    for lang in ('es', 'en'):
+        suffix = '.es.md' if lang == 'es' else '.md'
+        add('Privacidad', 'Privacy', legal / ('PRIVACY'+suffix), lang)
+        add('Condiciones de uso', 'Terms of use', legal / ('TERMS'+suffix), lang)
+    add('Licencias de terceros', 'Third-party notices', legal/'THIRD-PARTY-NOTICES.md')
+    add('Recursos y autoría', 'Media and authorship', legal/'ASSET-LICENSES.md')
+    add('Seguridad', 'Security', legal/'SECURITY.md')
+    add('Vídeo y FFmpeg', 'Video and FFmpeg', legal/'FFMPEG.md')
+    if notices.exists():
+        add('Componentes', 'Components', notices/'COMPONENTS.txt', raw=True)
+        for file in sorted(notices.rglob('*')):
+            if not file.is_file() or file.name == 'COMPONENTS.txt' or file.suffix.lower() not in ('','.txt','.md'):
+                continue
+            label = ' · '.join(file.relative_to(notices).parts)
+            add(label, label, file, raw=True)
+    (legal/'reader.json').write_text(json.dumps(pages, ensure_ascii=False), encoding='utf8')
+
+
 def collect(root, destination, rid):
     stage = destination.parent
     legal = stage / 'Legal'
@@ -84,6 +116,7 @@ def collect(root, destination, rid):
         writer = csv.writer(out)
         writer.writerow(['project', 'package', 'version', 'evidence', 'direct', 'license', 'copies', 'repository', 'terms'])
         writer.writerows(rows)
+    reading_copy(legal, destination)
     base = stage.parent if rid == 'osx-arm64' else stage
     for p in sorted(base.rglob('*')):
         if re.fullmatch(r'VideoDecoder|ff(?:mpeg|probe|play)(?:\.exe)?|(?:lib)?av(codec|format|util)[-.\d]*\.(dll|so|dylib).*', p.name, re.I):

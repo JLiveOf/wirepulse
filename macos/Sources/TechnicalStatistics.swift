@@ -149,5 +149,41 @@ struct MacTechnicalStatistics: View {
     try? await Task.sleep(nanoseconds:1_000_000_000)
    }
   }
+  Section(L10n.text("Desglose de recursos")) { ProcessResources() }
+  Section { LiveSessionLog() }
+ }
+}
+
+private struct ProcessResources: View {
+ @State private var summary = "…"
+ var body: some View {
+  Text(summary).monospacedDigit().textSelection(.enabled).task {
+   var previous: (Double,Double,Double)?
+   func seconds(_ t:timeval)->Double { Double(t.tv_sec)+Double(t.tv_usec)/1e6 }
+   while !Task.isCancelled {
+    var usage = rusage()
+    let now = ProcessInfo.processInfo.systemUptime
+    if getrusage(RUSAGE_SELF,&usage)==0 {
+     let user=seconds(usage.ru_utime), system=seconds(usage.ru_stime)
+     if let old=previous, now>old.0 {
+      let scale=100/(now-old.0)/Double(max(1,ProcessInfo.processInfo.activeProcessorCount))
+      let u=(user-old.1)*scale, k=(system-old.2)*scale
+      var taskInfo=mach_task_basic_info()
+      var count=mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size/MemoryLayout<integer_t>.size)
+      let capacity=Int(count)
+      let result=withUnsafeMutablePointer(to:&taskInfo){ p in
+       p.withMemoryRebound(to:integer_t.self,capacity:capacity){
+        task_info(mach_task_self_,task_flavor_t(MACH_TASK_BASIC_INFO),$0,&count)
+       }
+      }
+      let memory=result==KERN_SUCCESS ? String(format:"%.1f MiB",Double(taskInfo.resident_size)/1048576) : "—"
+      summary=L10n.text("Proceso completo, incluidos los ajustes")+String(format:" · CPU %.1f%% · RAM %@",u+k,memory)
+       + "\n" + L10n.text("CPU de usuario")+String(format:" %.1f%% · ",u)+L10n.text("CPU del sistema")+String(format:" %.1f%%",k)
+     }
+     previous=(now,user,system)
+    }
+    try? await Task.sleep(nanoseconds:1_000_000_000)
+   }
+  }
  }
 }

@@ -30,12 +30,10 @@ public sealed partial class AudioCapture(Spectrum spectrum, bool focus = false, 
     int Preference(string name) => name == provider?.Invoke() ? 2 : name is "Cider" or "Spotify" or "Apple Music" ? 1 : 0;
 #if WINDOWS
  WasapiLoopbackCapture? capture;string endpoint="";int windowsDisposed;
- async Task Run(){
-  using var enumerator=new MMDeviceEnumerator();
-  while(!stop.IsCancellationRequested){
-   try{
-    using var device=enumerator.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);
-    if(endpoint!=device.ID||capture==null){
+ void StopEndpoint(){
+  var previous=capture;capture=null;endpoint="";previous?.Dispose();
+ }
+ void StartEndpoint(MMDevice device,Func<bool>? allowed=null){
      var previous=capture;capture=null;previous?.Dispose();
      var next=new WasapiLoopbackCapture(device);capture=next;endpoint=device.ID;
      var format=next.WaveFormat;float[] converted=[];
@@ -45,6 +43,10 @@ public sealed partial class AudioCapture(Spectrum spectrum, bool focus = false, 
      next.DataAvailable+=(_,e)=>{
       // A late callback from the previous endpoint must never use the new format.
       if(!ReferenceEquals(capture,next)||stop.IsCancellationRequested)return;
+      if(allowed!=null&&!allowed()){
+       spectrum.Push(silence,silence.Length,format.Channels,format.SampleRate);
+       return;
+      }
       int bytes=format.BitsPerSample/8;if(bytes<1)return;int count=e.BytesRecorded/bytes;
       if(converted.Length<count)converted=new float[count];
       bool floating=format.Encoding==WaveFormatEncoding.IeeeFloat||(format is WaveFormatExtensible ext&&ext.SubFormat==new Guid("00000003-0000-0010-8000-00aa00389b71"));
@@ -53,6 +55,14 @@ public sealed partial class AudioCapture(Spectrum spectrum, bool focus = false, 
      };
      next.RecordingStopped+=(_,e)=>{if(ReferenceEquals(capture,next)){Status=e.Exception==null?"Reconectando audio del sistema":"Audio desconectado: "+e.Exception.Message;endpoint="";}};
      next.StartRecording();Status=$"WASAPI loopback · {format.SampleRate} Hz";
+ }
+ async Task Run(){
+  using var enumerator=new MMDeviceEnumerator();
+  while(!stop.IsCancellationRequested){
+   try{
+    using var device=enumerator.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);
+    if(endpoint!=device.ID||capture==null){
+     StartEndpoint(device);
     }
    }catch(Exception e){Status=e.Message;endpoint="";}
    try{await Task.Delay(2000,stop.Token);}catch(OperationCanceledException){break;}

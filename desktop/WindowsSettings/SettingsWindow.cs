@@ -40,9 +40,7 @@ sealed partial class SettingsWindow:Window {
   var footer=new StackPanel{Spacing=4,Padding=new Thickness(10,8,10,12)};
   footer.Children.Add(SidebarButton("Apoyar en Ko-fi","kofi",()=>_=Apply(Command("support-ko-fi"))));
   if(System.IO.Directory.Exists(System.IO.Path.Combine(AppContext.BaseDirectory,"..","Legal"))){
-   var legal=new Button{Content=L10n.Text("Privacidad y licencias"),HorizontalAlignment=HorizontalAlignment.Stretch};
-   legal.Click+=(_,_)=>_=Apply(Command("open-legal"));
-   footer.Children.Add(legal);
+   footer.Children.Add(SidebarButton("Privacidad y licencias","legal",ShowLegal));
   }
   footer.Children.Add(SidebarButton("Reportar un error en GitHub","github",()=>_=Apply(Command("report-bug"))));
   navigation.PaneFooter=footer;
@@ -66,7 +64,7 @@ sealed partial class SettingsWindow:Window {
   }catch(Exception ex){Error(ex.Message);}finally{polling=false;}};
   flush.Tick+=(_,_)=>{if(pending.Count>0&&sliderWrites.IsCompleted)sliderWrites=FlushSliders();};
   AppWindow.Closing+=async(_,e)=>{if(closing||(pending.Count==0&&sliderWrites.IsCompleted))return;e.Cancel=true;closing=true;flush.Stop();await sliderWrites;await FlushSliders();Close();};
-  Closed+=(_,_)=>{closed=true;CompositionTarget.Rendering-=RenderMeters;meterReader?.Dispose();poll.Stop();flush.Stop();pending.Clear();};
+  Closed+=(_,_)=>{legalWindow?.Close();closed=true;CompositionTarget.Rendering-=RenderMeters;meterReader?.Dispose();poll.Stop();flush.Stop();pending.Clear();};
   root.Loaded+=async(_,_)=>{try{state=await Request(new(){["op"]="get"});versionLabel.Text="WirePulse "+(state["updates"]?["installed"]?.GetValue<string>()??"");SyncDisplays();loading=false;navigation.SelectedItem=navigation.MenuItems[0];flush.Start();int smoke=Array.IndexOf(args,"--smoke-output");if(smoke>=0&&smoke+1<args.Length)await RunSmokeTest(args[smoke+1]);else poll.Start();}catch(Exception ex){loading=false;Error(ex.Message);}};
  }
  static SolidColorBrush Brush(string hex){hex=hex.TrimStart('#');return new(Color.FromArgb(255,Convert.ToByte(hex[..2],16),Convert.ToByte(hex.Substring(2,2),16),Convert.ToByte(hex.Substring(4,2),16)));}
@@ -131,8 +129,11 @@ sealed partial class SettingsWindow:Window {
   var row=new Grid{ColumnSpacing=8};
   row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
   row.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});
+  if(asset=="legal")row.Children.Add(new FontIcon{Glyph="\uEA18",FontSize=16,VerticalAlignment=VerticalAlignment.Center});
+  else {
   var source=new Uri(System.IO.Path.Combine(AppContext.BaseDirectory,"Assets",$"support-{asset}.png"));
   row.Children.Add(new Image{Width=16,Height=16,VerticalAlignment=VerticalAlignment.Center,Source=new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(source)});
+  }
   var caption=Text(label);
   Grid.SetColumn(caption,1);
   row.Children.Add(caption);
@@ -251,6 +252,29 @@ sealed partial class SettingsWindow:Window {
   performance=Text("",true);
   Row(rows,performance);
   Row(rows,Text("Los tiempos reflejan trabajo medido en CPU. FPS presentados y tiempo de GPU: no disponibles.",true));
+  resourceDetails=Text("",true);
+  Row(Section("Desglose de recursos"),resourceDetails);
+  content.Children.Add(LiveLog());
+ }
+ TextBlock? resourceDetails;
+ long resourceTime;
+ double previousSettingsCpu;
+ void UpdateResourceDetails(){
+  var now=Environment.TickCount64;
+  if(resourceDetails==null||now-resourceTime<1000&&resourceDetails.Text.Length>0)return;
+  using var proc=Process.GetCurrentProcess();
+  var seconds=proc.TotalProcessorTime.TotalSeconds;
+  string ui=resourceTime==0?"…":$"{(seconds-previousSettingsCpu)*100000/(now-resourceTime)/Environment.ProcessorCount:F1}%";
+  resourceTime=now;previousSettingsCpu=seconds;
+  double N(string field)=>state[field]?.GetValue<double>()??0;
+  string T(string key)=>L10n.Text(key);
+  resourceDetails.Text=string.Join("\n",
+   $"{T("Motor y audio")}   ·   CPU {N("cpuPercent"):F1}%   ·   RAM {N("workingSetMiB"):F1} MiB",
+   $"{T("CPU de usuario")} {N("userCpuPercent"):F1}%   ·   {T("CPU del sistema")} {Math.Max(0,N("cpuPercent")-N("userCpuPercent")):F1}%",
+   $"{T("Ajustes")}   ·   CPU {ui}   ·   RAM {proc.WorkingSet64/1048576d:F1} MiB",
+   $"{T("Memoria administrada")} {N("managedMiB"):F1} MiB   ·   {T("Caché de GIF")} {N("cachedGifBytes")/1048576:F1} MiB",
+   $"{T("Texturas estimadas")} {N("retainedImageTextureBudgetBytes")/1048576:F1} MiB",
+   T("La memoria puede solaparse. No sumes las cifras."));
  }
  void UpdateHealth(){
   if(group!="Estadísticas técnicas"||statusTitle==null)return;
@@ -273,6 +297,7 @@ sealed partial class SettingsWindow:Window {
   statusRecommendation!.Text=L10n.Text(health.Item5);
   statusAudio!.Text=L10n.Text("Procesamiento de audio")+" · "+(state["audio"]?.GetValue<string>()??"");
   statusResources!.Text=string.Format(L10n.Text("Consumo de recursos · CPU {0:0.0}% · RAM {1:0} MiB"),state["cpuPercent"]?.GetValue<double>()??0,state["workingSetMiB"]?.GetValue<double>()??0);
+  UpdateResourceDetails();
   bool changed=currentHealth!=health.Item2;
   if(changed){
    currentHealth=health.Item2;statusFace!.Text=health.Item1;

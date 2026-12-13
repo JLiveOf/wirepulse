@@ -9,6 +9,40 @@ namespace WirePulse;
 
 public sealed partial class AudioCapture
 {
+    // A2DP Sink is rendered by Audiosrv, whose process loopback can be silent.
+    // Only use the output carrying the connected phone, while its session is audible.
+    static bool IsPhone(string label,string phone) =>
+        phone.Length > 0 && label.Contains(phone+" A2DP SNK",StringComparison.OrdinalIgnoreCase);
+
+    async Task MonitorPhone(MMDevice device,string phone)
+    {
+        int audible=0;
+        var manager=device.AudioSessionManager;
+        try
+        {
+            StartEndpoint(device,()=>Volatile.Read(ref audible)!=0 && bluetoothSource?.Invoke()==phone);
+            Status=L10n.Text("Bluetooth · salida compartida filtrada por actividad");
+            while (!stop.IsCancellationRequested && endpoint.Length>0 && bluetoothSource?.Invoke()==phone)
+            {
+                bool found=false,playing=false,other=false;
+                manager.RefreshSessions();
+                var sessions=manager.Sessions;
+                for(int i=0;i<sessions.Count;i++)
+                {
+                    using var session=sessions[i];
+                    if(session.State!=AudioSessionState.AudioSessionStateActive)continue;
+                    bool signal=session.AudioMeterInformation.MasterPeakValue>0.00005f;
+                    if(IsPhone(session.DisplayName,phone)){found=true;playing|=signal;}
+                    else other|=signal;
+                }
+                Volatile.Write(ref audible,playing&&!other?1:0);
+                if(!found)break;
+                await Task.Delay(45,stop.Token);
+            }
+        }
+        finally { Volatile.Write(ref audible,0);StopEndpoint();spectrum.Reset(); }
+    }
+
     async Task RunFocused()
     {
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348))
@@ -31,8 +65,7 @@ public sealed partial class AudioCapture
                     if (now >= inspect)
                     {
                         inspect = now + Stopwatch.Frequency;
-                        // Keep process loopback even when a phone is connected. A shared
-                        // system session cannot be isolated by process ID.
+                        string? phoneEndpoint=null;
                         var phone = bluetoothSource?.Invoke() ?? "";
                         var candidates = new List<(int Pid, string Name, int Priority)>();
                         var endpoints = devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
@@ -44,7 +77,9 @@ public sealed partial class AudioCapture
                                 for (int i = 0; i < sessions.Count; i++)
                                 {
                                     using var session = sessions[i];
-                                    if (session.State != AudioSessionState.AudioSessionStateActive || session.GetProcessID == 0) continue;
+                                    if (session.State != AudioSessionState.AudioSessionStateActive) continue;
+                                    if (IsPhone(session.DisplayName,phone))phoneEndpoint=endpoint.ID;
+                                    if (session.GetProcessID == 0) continue;
                                     try
                                     {
                                         using var app = Process.GetProcessById((int)session.GetProcessID);
@@ -68,6 +103,15 @@ public sealed partial class AudioCapture
 
                         var next = candidates.OrderByDescending(x => x.Priority)
                             .ThenByDescending(x => x.Pid == selected).FirstOrDefault();
+                        if(phoneEndpoint!=null && next.Priority<3)
+                        {
+                            loopback?.Dispose();loopback=null;selected=0;
+                            spectrum.Reset();
+                            using var output=devices.GetDevice(phoneEndpoint);
+                            await MonitorPhone(output,phone);
+                            inspect=0;
+                            continue;
+                        }
                         if (selected != next.Pid || (next.Pid != 0 && loopback == null))
                         {
                             loopback?.Dispose(); loopback = null;

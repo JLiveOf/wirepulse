@@ -65,7 +65,7 @@ struct SettingsView:View {
      VStack(alignment:.leading,spacing:8){
       if let credits=SupportCredits.current{
        if let root=Bundle.main.resourceURL?.appendingPathComponent("Legal"),FileManager.default.fileExists(atPath:root.path){
-        Button(L10n.text("Privacidad y licencias")){NSWorkspace.shared.open(root)}
+        Button{LegalReader.show(root)}label:{Label(L10n.text("Privacidad y licencias"),systemImage:"checkmark.shield")}
        }
        Link(destination:credits.supportUrl){
         supportLabel("Apoyar en Ko-fi",asset:"kofi")

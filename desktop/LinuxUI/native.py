@@ -276,7 +276,9 @@ class Companion:
    self.pack(footer,button)
   if (ROOT/'Legal').is_dir():
    legal=Gtk.Button(label=self.t('Privacidad y licencias'))
-   legal.connect('clicked',lambda _:self.command('open-legal'))
+   legal.set_image(Gtk.Image.new_from_icon_name('security-high-symbolic',Gtk.IconSize.BUTTON))
+   legal.set_always_show_image(True)
+   legal.connect('clicked',self.show_legal)
    self.pack(footer,legal)
   self.pack(sidebar_column,footer)
   self.pack(split,sidebar_column);self.pack(split,Gtk.Separator(orientation=Gtk.Orientation.VERTICAL));right=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0);self.pack(split,right,True)
@@ -358,6 +360,7 @@ class Companion:
    legend=Gtk.Expander(label=self.t('Estados de rendimiento'))
    legend.add(self.label('La fluidez se valora a partir del dibujo sostenido. El objetivo indica cuánto se aprovecha la frecuencia configurada.',dim=True))
    self.pack(self.page,legend)
+   self.pack(self.page,self.live_log())
    self.update_health()
   if group=='Rendimiento':
    area=self.section(self.page,'Rendimiento');self.choice(area,'Perfil de rendimiento',['Automático','Calidad','Ligero'],target.get('profile','Automático'),lambda v:self.command('property',key='RenderProfile',value=v));self.toggle(area,'Pausar con una ventana maximizada',target.get('suspendMaximized',True),lambda v:self.command('property',key='SuspendMaximized',value=v));self.toggle(area,'Pausar con una app a pantalla completa',target.get('suspendFullscreen',True),lambda v:self.command('property',key='SuspendFullscreen',value=v));self.toggle(area,'Pausar animación',self.state.get('paused',False),lambda v:self.command('pause',value=v))
@@ -428,6 +431,108 @@ class Companion:
   self.widgets['bluetooth_status'].set_text(receiver.get('error') or receiver.get('status',''))
   self.widgets['bluetooth_connect'].set_sensitive(receiver.get('enabled',False) and selector.get_active_id() is not None)
   self.widgets['bluetooth_disconnect'].set_sensitive(bool(receiver.get('connectedId')))
+ def show_legal(self,_):
+  if getattr(self,'reader_window',None):
+   self.reader_window.present()
+   return
+  win=Gtk.Window(title=self.t('Privacidad y licencias'),transient_for=self.window,destroy_with_parent=True)
+  self.reader_window=win
+  win.connect('destroy',lambda *_:setattr(self,'reader_window',None))
+  win.set_default_size(900,600)
+  win.set_border_width(15)
+  layout=Gtk.Box(spacing=18)
+  win.add(layout)
+  side=self.pack(layout,Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10))
+  search=self.pack(side,Gtk.SearchEntry(placeholder_text=self.t('Buscar documento')))
+  nav=self.pack(side,Gtk.ScrolledWindow(),True)
+  nav.set_size_request(250,-1)
+  nav.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+  items=Gtk.ListBox()
+  nav.add(items)
+  folder=self.pack(side,Gtk.Button(label=self.t('Abrir archivos originales')))
+  folder.connect('clicked',lambda _:self.command('open-legal'))
+  detail=self.pack(layout,Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12),True)
+  title=self.pack(detail,Gtk.Label(xalign=0,wrap=True,max_width_chars=55))
+  scroll=self.pack(detail,Gtk.ScrolledWindow(),True)
+  view=Gtk.TextView(editable=False,wrap_mode=Gtk.WrapMode.WORD_CHAR,pixels_below_lines=4)
+  scroll.add(view)
+  try:
+   pages=[d for d in json.loads((ROOT/'Legal/reader.json').read_text(encoding='utf8')) if d['language'] in ('',self.language)]
+  except (OSError,ValueError):
+   pages=[]
+   view.get_buffer().set_text(self.t('No se pudo leer la documentación.'))
+  def select(_,row):
+   if not row:return
+   title.set_markup('<big><b>'+GLib.markup_escape_text(row.caption)+'</b></big>')
+   view.get_buffer().set_text(row.doc['body'])
+   scroll.get_vadjustment().set_value(0)
+  for doc in pages:
+   row=Gtk.ListBoxRow()
+   row.doc=doc
+   row.caption=doc[self.language]
+   label=Gtk.Label(label=row.caption,xalign=0,ellipsize=Pango.EllipsizeMode.END,max_width_chars=26,margin=8)
+   row.set_tooltip_text(row.caption)
+   row.add(label)
+   items.add(row)
+  items.connect('row-selected',select)
+  def update(*_):
+   q=search.get_text().casefold()
+   visible=[]
+   for row in items.get_children():
+    row.set_visible(q in row.caption.casefold())
+    if row.get_visible():visible.append(row)
+   if visible:items.select_row(visible[0])
+   elif pages:title.set_text('');view.get_buffer().set_text('')
+  search.connect('search-changed',update)
+  win.show_all()
+  update()
+ def live_log(self):
+  panel=Gtk.Expander(label=self.t('Registro en directo'))
+  scroll=Gtk.ScrolledWindow()
+  scroll.set_size_request(-1,210)
+  view=Gtk.TextView(editable=False,monospace=True,wrap_mode=Gtk.WrapMode.WORD_CHAR)
+  scroll.add(view)
+  panel.add(scroll)
+  path=pathlib.Path(GLib.get_user_config_dir())/'WirePulse/session.log'
+  def read():
+   try:
+    with path.open('rb') as f:
+     skip=max(0,f.seek(0,2)-16384)
+     f.seek(skip)
+     data=f.read(16384)
+     if skip:data=data.partition(b'\n')[2]
+     return data.decode('utf8','replace').rstrip()
+   except OSError:return ''
+  timer=None
+  pending=False
+  def display(future):
+   nonlocal pending
+   pending=False
+   if timer and not future.cancelled():
+    b=view.get_buffer()
+    value=future.result() or self.t('Esperando registros…')
+    if not b.get_has_selection() and value!=b.get_text(*b.get_bounds(),True):
+     adj=scroll.get_vadjustment()
+     follow=adj.get_value()+adj.get_page_size()>=adj.get_upper()-4
+     b.set_text(value)
+     if follow:view.scroll_to_mark(b.get_insert(),0,True,0,1)
+   return False
+  def refresh():
+   nonlocal pending
+   if not pending:
+    pending=True
+    self.pool.submit(read).add_done_callback(lambda future:GLib.idle_add(display,future))
+   return True
+  def toggle(*_):
+   nonlocal timer
+   if timer:GLib.source_remove(timer);timer=None
+   if panel.get_mapped() and panel.get_expanded():
+    timer=GLib.timeout_add_seconds(2,refresh)
+    refresh()
+  panel.connect('notify::expanded',toggle)
+  panel.connect('map',toggle)
+  panel.connect('unmap',toggle)
+  return panel
  def update_health(self):
   s=self.state;displays=s.get('performance',[])
   rating=s.get('fluencyRating')
@@ -460,6 +565,25 @@ class Companion:
   self.widgets['health_displays'].set_text('\n'.join(lines))
   system=[f"{d.get('backend','')} · CPU {d.get('updateCpuMs',0):.2f}/{d.get('drawMs',0):.2f} ms" for d in displays]
   system.append(self.t('Consumo de recursos · CPU {0:0.0}% · RAM {1:0} MiB').replace(':0.0',':.1f').replace(':0','').format(s.get('cpuPercent',0),round(s.get('workingSetMiB',0))))
+  now=time.monotonic()
+  old=getattr(self,'resource_sample',None)
+  if not old or now-old[0]>=1:
+   times=os.times()
+   used=times.user+times.system
+   usage='…' if not old else f'{100*(used-old[1])/(now-old[0])/(os.cpu_count() or 1):.1f}%'
+   try:
+    resident=int(pathlib.Path('/proc/self/statm').read_text().split()[1])*os.sysconf('SC_PAGE_SIZE')/1048576
+    memory=f'{resident:.1f} MiB'
+   except (OSError,ValueError,IndexError):memory='—'
+   self.resource_sample=(now,used,usage,memory)
+  _,_,usage,memory=self.resource_sample
+  user=s.get('userCpuPercent',0)
+  system.extend([self.t('Desglose de recursos'),
+   f"{self.t('Motor y audio')} · {self.t('CPU de usuario')} {user:.1f}% · {self.t('CPU del sistema')} {max(0,s.get('cpuPercent',0)-user):.1f}%",
+   f"{self.t('Ajustes')} · CPU {usage} · RAM {memory}",
+   f"{self.t('Memoria administrada')} {s.get('managedMiB',0):.1f} MiB · {self.t('Caché de GIF')} {s.get('cachedGifBytes',0)/1048576:.1f} MiB",
+   f"{self.t('Texturas estimadas')} {s.get('retainedImageTextureBudgetBytes',0)/1048576:.1f} MiB",
+   self.t('La memoria puede solaparse. No sumes las cifras.')])
   self.widgets['health_system'].set_text('\n'.join(system))
  def animate_health_face(self,face):
   if not face.get_mapped() or not Gtk.Settings.get_default().get_property('gtk-enable-animations'):return
