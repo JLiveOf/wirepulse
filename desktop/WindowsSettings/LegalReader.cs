@@ -46,15 +46,18 @@ sealed partial class SettingsWindow
             var docs = await Task.Run(() => JsonSerializer.Deserialize<Document[]>(File.ReadAllText(path))!
                 .Where(d => d.language == "" || d.language == L10n.Language).ToArray());
             if (legalWindow != window) return;
+            Document[] visible = [];
             list.SelectionChanged += (_, _) => {
-                var doc = list.SelectedItem as Document;
+                int index = list.SelectedIndex;
+                var doc = index >= 0 && index < visible.Length ? visible[index] : null;
                 title.Text = doc?.ToString() ?? "";
                 body.Text = doc?.body ?? "";
                 scroll.ChangeView(null, 0, null, true);
             };
             void RefreshList()
             {
-                list.ItemsSource = docs.Where(d => d.ToString().Contains(filter.Text, StringComparison.OrdinalIgnoreCase)).ToArray();
+                visible = docs.Where(d => d.ToString().Contains(filter.Text, StringComparison.OrdinalIgnoreCase)).ToArray();
+                list.ItemsSource = visible.Select(d => d.ToString()).ToArray();
                 if (list.Items.Count > 0) list.SelectedIndex = 0;
             }
             filter.TextChanged += (_, _) => RefreshList();

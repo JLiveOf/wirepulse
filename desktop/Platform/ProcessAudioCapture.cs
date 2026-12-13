@@ -11,10 +11,11 @@ public sealed partial class AudioCapture
 {
     // A2DP Sink is rendered by Audiosrv, whose process loopback can be silent.
     // Only use the output carrying the connected phone, while its session is audible.
-    static bool IsPhone(string label,string phone) =>
-        phone.Length > 0 && label.Contains(phone+" A2DP SNK",StringComparison.OrdinalIgnoreCase);
+    static bool IsSink(string label) =>
+        label.EndsWith(" A2DP SNK)",StringComparison.OrdinalIgnoreCase) ||
+        label.EndsWith(" A2DP SNK",StringComparison.OrdinalIgnoreCase);
 
-    async Task MonitorPhone(MMDevice device,string phone)
+    async Task MonitorPhone(MMDevice device,string phone,string sinkLabel)
     {
         int audible=0;
         var manager=device.AudioSessionManager;
@@ -32,8 +33,9 @@ public sealed partial class AudioCapture
                     using var session=sessions[i];
                     if(session.State!=AudioSessionState.AudioSessionStateActive)continue;
                     bool signal=session.AudioMeterInformation.MasterPeakValue>0.00005f;
-                    if(IsPhone(session.DisplayName,phone)){found=true;playing|=signal;}
-                    else other|=signal;
+                    if(session.DisplayName==sinkLabel){found=true;playing|=signal;}
+                    // WASAPI lists our own loopback reader as another active session.
+                    else if(session.GetProcessID!=Environment.ProcessId)other|=signal;
                 }
                 Volatile.Write(ref audible,playing&&!other?1:0);
                 if(!found)break;
@@ -65,7 +67,7 @@ public sealed partial class AudioCapture
                     if (now >= inspect)
                     {
                         inspect = now + Stopwatch.Frequency;
-                        string? phoneEndpoint=null;
+                        var sinks=new List<(string Endpoint,string Label)>();
                         var phone = bluetoothSource?.Invoke() ?? "";
                         var candidates = new List<(int Pid, string Name, int Priority)>();
                         var endpoints = devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
@@ -78,7 +80,16 @@ public sealed partial class AudioCapture
                                 {
                                     using var session = sessions[i];
                                     if (session.State != AudioSessionState.AudioSessionStateActive) continue;
-                                    if (IsPhone(session.DisplayName,phone))phoneEndpoint=endpoint.ID;
+                                    if (phone.Length>0 && IsSink(session.DisplayName) && session.GetProcessID!=0)
+                                    {
+                                        try
+                                        {
+                                            using var host=Process.GetProcessById((int)session.GetProcessID);
+                                            if(host.ProcessName.Equals("svchost",StringComparison.OrdinalIgnoreCase))
+                                                sinks.Add((endpoint.ID,session.DisplayName));
+                                        }
+                                        catch(ArgumentException) { }
+                                    }
                                     if (session.GetProcessID == 0) continue;
                                     try
                                     {
@@ -103,12 +114,16 @@ public sealed partial class AudioCapture
 
                         var next = candidates.OrderByDescending(x => x.Priority)
                             .ThenByDescending(x => x.Pid == selected).FirstOrDefault();
-                        if(phoneEndpoint!=null && next.Priority<3)
+                        // Windows can retain an older pairing name in the endpoint label.
+                        // Never guess between multiple active A2DP sessions.
+                        var sink=sinks.Count==1?sinks[0]:sinks.FirstOrDefault(x=>
+                            x.Label.Contains(phone+" A2DP SNK",StringComparison.OrdinalIgnoreCase));
+                        if(sink.Endpoint!=null && next.Priority<3)
                         {
                             loopback?.Dispose();loopback=null;selected=0;
                             spectrum.Reset();
-                            using var output=devices.GetDevice(phoneEndpoint);
-                            await MonitorPhone(output,phone);
+                            using var output=devices.GetDevice(sink.Endpoint);
+                            await MonitorPhone(output,phone,sink.Label);
                             inspect=0;
                             continue;
                         }
