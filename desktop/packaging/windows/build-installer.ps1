@@ -4,7 +4,8 @@ if ($Version -notmatch '^\d+\.\d+\.\d+(?:-(?:beta|exp)\.\d+)?$') { throw 'Versio
 $SourceDir = (Resolve-Path $SourceDir).Path
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
 $OutputDir = (Resolve-Path $OutputDir).Path
-foreach ($file in @('WirePulse.exe','Assets\controls.json','ThirdPartyNotices\COMPONENTS.txt')) {
+& (Join-Path $PSScriptRoot 'stage-video-decoder.ps1') -PublishDir $SourceDir
+foreach ($file in @('Legal/PRIVACY.md','Legal/ASSET-LICENSES.md','Legal/sbom.cdx.json','WirePulse.exe','Assets\controls.json','ThirdPartyNotices\COMPONENTS.txt')) {
     if (!(Test-Path (Join-Path $SourceDir $file))) { throw "Installer source is incomplete: $file" }
 }
 $compiler = @($env:WIREPULSE_INNO_COMPILER, "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1

@@ -274,6 +274,10 @@ class Companion:
    self.pack(row,caption,True)
    button.add(row)
    self.pack(footer,button)
+  if (ROOT/'Legal').is_dir():
+   legal=Gtk.Button(label=self.t('Privacidad y licencias'))
+   legal.connect('clicked',lambda _:self.command('open-legal'))
+   self.pack(footer,legal)
   self.pack(sidebar_column,footer)
   self.pack(split,sidebar_column);self.pack(split,Gtk.Separator(orientation=Gtk.Orientation.VERTICAL));right=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=0);self.pack(split,right,True)
   header=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=10);header.set_border_width(16);self.pack(right,header)

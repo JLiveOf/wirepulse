@@ -1,23 +1,102 @@
-"""Collect redistributed dependency notices from the exact restored packages."""
-import json,pathlib,shutil,xml.etree.ElementTree as ET
+"""Create the legal payload before packaging/signing. No network access."""
+import csv, hashlib, json, pathlib, re, shutil, sys
+import xml.etree.ElementTree as ET
 
-def collect(root,destination):
- destination.mkdir(parents=True,exist_ok=True)
- shutil.copytree(root/'ThirdParty',destination,dirs_exist_ok=True)
- assets=json.loads((root/'obj/project.assets.json').read_text());folders=[pathlib.Path(p) for p in assets['packageFolders']];index=['Third-party components used by WirePulse. License notices below apply to those components, not to WirePulse application source.\n']
- for key,lib in sorted(assets['libraries'].items()):
-  if lib.get('type')!='package':continue
-  package=next((p/lib['path'] for p in folders if (p/lib['path']).exists()),None)
-  if package is None:continue
-  entries=[]
-  for path in package.glob('*.nuspec'):
-   tree=ET.parse(path)
-   for tag in ['copyright','license','licenseUrl','projectUrl','repository']:
-    element=next((e for e in tree.iter() if e.tag.rsplit('}',1)[-1]==tag),None)
-    if element is not None:entries.append(tag+': '+(element.text or element.get('url','')))
-  index.append(key+'\n'+'\n'.join(entries)+'\n')
-  target=destination/key.replace('/','-')
-  for path in package.rglob('*'):
-   if path.is_file() and any(word in path.name.lower() for word in ['license','licence','notice','copying']) and path.suffix.lower() in ('','.txt','.md','.html','.rtf'):
-    target.mkdir(exist_ok=True);shutil.copy2(path,target/str(path.relative_to(package)).replace('/','_').replace('\\','_'))
- (destination/'COMPONENTS.txt').write_text('\n'.join(index),encoding='utf-8')
+Path = pathlib.Path
+DOCS = ['ASSET-LICENSES.md', 'THIRD-PARTY-NOTICES.md', 'PRIVACY.md', 'PRIVACY.es.md',
+        'TERMS.md', 'TERMS.es.md', 'SECURITY.md', 'FFMPEG.md']
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def packages(root, stage):
+    projects = [(root, stage, 'WirePulse')]
+    if (stage / 'WirePulse.exe').exists():
+        projects.append((root / 'WindowsSettings', stage / 'WindowsSettings', 'WirePulse.Settings'))
+    for project, output, name in projects:
+        assets = json.loads((project / 'obj/project.assets.json').read_bytes())
+        deps = json.loads((output / (name + '.deps.json')).read_bytes())
+        target = deps['targets'][deps['runtimeTarget']['name']]
+        folders = list(map(Path, assets['packageFolders']))
+        win = (stage / 'WirePulse.exe').exists()
+        direct = {n.lower() for t, f in assets['project']['frameworks'].items()
+                  if ('windows' in t) == win for n in f.get('dependencies', {})}
+        keys = set(target)
+        for t, libs in assets['targets'].items():
+            if '/' not in t and ('windows' in t) == win:
+                keys.update(libs)
+        for key in sorted(keys):
+            package, version = key.split('/')
+            package = package.removeprefix('runtimepack.')
+            if package in ('WirePulse', 'WirePulse.Settings'):
+                continue
+            folder = next((p / package.lower() / version for p in folders
+                           if (p / package.lower() / version).is_dir()), None)
+            files = [Path(f).name for group in ('runtime', 'native', 'resources')
+                     for f in target.get(key, {}).get(group, {})]
+            scope = 'payload' if any((output / f).is_file() for f in files) else (
+                'manifest' if key in target else 'restore')
+            yield name, package, version, folder, scope, package.lower() in direct
+
+
+def collect(root, destination, rid):
+    stage = destination.parent
+    legal = stage / 'Legal'
+    legal.mkdir(exist_ok=True)
+    for doc in DOCS:
+        shutil.copy2(root.parent / doc, legal / doc)
+    shutil.copy2(root.parent / 'docs/legal/assets.csv', legal / 'assets.csv')
+    components, rows, index = {}, [], []
+    if rid != 'osx-arm64':
+        shutil.copytree(root / 'ThirdParty', destination, dirs_exist_ok=True)
+        for name, pkg, version, folder, scope, direct in packages(root, stage):
+            key = pkg + '/' + version
+            fields = {}
+            copies = destination / (pkg + '-' + version)
+            if folder:
+                for spec in folder.glob('*.nuspec'):
+                    for node in ET.parse(spec).iter():
+                        tag = node.tag.split('}')[-1]
+                        if tag in ('copyright', 'license', 'licenseUrl', 'repository', 'projectUrl'):
+                            fields[tag] = (node.get('url') or node.text or '').strip()
+                for path in folder.rglob('*'):
+                    if (path.is_file() and re.search('licen[cs]e|notice|copying|attribution', path.name, re.I)
+                            and path.suffix.lower() in ('', '.md', '.txt', '.html', '.rtf', '.xml')):
+                        copies.mkdir(exist_ok=True)
+                        shutil.copy2(path, copies / '_'.join(path.relative_to(folder).parts))
+            license_name = fields.get('license') or 'REVIEW'
+            rows.append([name, pkg, version, scope, direct, license_name, copies.exists(),
+                         fields.get('repository', ''), fields.get('licenseUrl', '')])
+            index.append(key + '\n' + '\n'.join(k + ': ' + v for k, v in fields.items()) + '\n')
+            if scope != 'restore':
+                components[key] = dict(type='library', name=pkg, version=version,
+                                       purl='pkg:nuget/' + key)
+                if license_name != 'REVIEW':
+                    components[key]['licenses'] = [{'license': {'name': license_name}}]
+        (destination / 'COMPONENTS.txt').write_text('\n'.join(index), encoding='utf8')
+    with (legal / 'inventory.csv').open('w', newline='', encoding='utf8') as out:
+        writer = csv.writer(out)
+        writer.writerow(['project', 'package', 'version', 'evidence', 'direct', 'license', 'copies', 'repository', 'terms'])
+        writer.writerows(rows)
+    base = stage.parent if rid == 'osx-arm64' else stage
+    for p in sorted(base.rglob('*')):
+        if re.fullmatch(r'VideoDecoder|ff(?:mpeg|probe|play)(?:\.exe)?|(?:lib)?av(codec|format|util)[-.\d]*\.(dll|so|dylib).*', p.name, re.I):
+            raise ValueError('Decoder in payload: ' + p.name)
+        if p.is_file() and legal not in p.parents and destination not in p.parents and '_CodeSignature' not in p.parts:
+            rel = p.relative_to(base).as_posix()
+            components[rel] = dict(type='file', name=rel, hashes=[{'alg': 'SHA-256', 'content': digest(p)}])
+    sbom = dict(bomFormat='CycloneDX', specVersion='1.5', version=1,
+                metadata=dict(component=dict(type='application', name='WirePulse-' + rid,
+                              version=(root.parent / 'VERSION').read_text().strip())),
+                components=list(components.values()))
+    (legal / 'sbom.cdx.json').write_text(json.dumps(sbom, indent=2), encoding='utf8')
+
+
+if __name__ == '__main__':
+    collect(Path(__file__).resolve().parents[1], Path(sys.argv[1]) / 'ThirdPartyNotices', 'osx-arm64')

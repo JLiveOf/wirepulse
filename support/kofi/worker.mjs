@@ -1,3 +1,5 @@
+const validAlias = alias => typeof alias === "string" && alias.trim().length > 0 &&
+  alias.length <= 80 && !/[\p{Cc}\p{Cf}]/u.test(alias);
 const encoder = new TextEncoder();
 const maxBody = 16 * 1024;
 
@@ -36,10 +38,12 @@ export default {
     const { pathname } = new URL(request.url);
     if (request.method === "GET" && pathname === "/supporters.json") {
       const { results } = await env.DB.prepare(
-        "SELECT DISTINCT alias FROM donations WHERE approved = 1 ORDER BY alias LIMIT 500"
+        `SELECT DISTINCT c.alias FROM donations d JOIN credit_optins c USING(message_id)
+         WHERE d.approved = 1 AND c.granted <= unixepoch() AND c.expires > unixepoch()
+         ORDER BY c.alias LIMIT 500`
       ).all();
-      return Response.json({ supporters: results.map(row => row.alias) }, {
-        headers: { "Cache-Control": "public, max-age=300" }
+      return Response.json({ supporters: results.map(row => row.alias).filter(validAlias) }, {
+        headers: { "Cache-Control": "no-store" }
       });
     }
     if (request.method !== "POST" || pathname !== "/webhooks/kofi") return new Response(null, { status: 404 });
@@ -51,12 +55,10 @@ export default {
     if (!await matchesToken(env.KOFI_VERIFICATION_TOKEN, event?.verification_token))
       return new Response(null, { status: 403 });
 
-    const alias = typeof event.from_name === "string" ? event.from_name.trim() : "";
     if (event.type === "Donation" && event.is_public === true &&
-        alias.length > 0 && alias.length <= 80 && !/[\p{Cc}\p{Cf}]/u.test(alias) &&
         typeof event.message_id === "string" && /^[A-Za-z0-9-]{1,128}$/.test(event.message_id)) {
       await env.DB.prepare("INSERT OR IGNORE INTO donations (message_id, alias) VALUES (?, ?)")
-        .bind(event.message_id, alias).run();
+        .bind(event.message_id, "").run();
     }
     return new Response(null, { status: 200 });
   }

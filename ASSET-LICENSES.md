@@ -1,0 +1,24 @@
+# WirePulse · Procedencia y derechos de los recursos
+
+## Composiciones originales
+
+El propietario de WirePulse declara haber compuesto y producido personalmente en **Apple Logic Pro** las cuatro obras sonoras incorporadas a la aplicación. Se conservan sin cambios respecto a 5.3.4.
+
+| Archivo en desktop/Assets | Autor declarado | Procedencia |
+|---|---|---|
+| Setup-intro.wav | Propietario de WirePulse | Proyecto original en Logic Pro |
+| Setup-loop.wav | Propietario de WirePulse | Proyecto original en Logic Pro |
+| Shutdown.wav | Propietario de WirePulse | Proyecto original en Logic Pro |
+| Welcome.wav | Propietario de WirePulse | Proyecto original en Logic Pro |
+
+**El autor se reserva todos los derechos sobre sus composiciones originales**, sin perjuicio de las licencias aplicables a materiales de terceros. La inclusión en WirePulse no concede una licencia independiente para extraer, modificar, comercializar ni redistribuir las obras. Esta declaración no limita excepciones legales.
+
+[Apple, uso de contenido de Logic Pro](https://support.apple.com/es-es/101908) permite, salvo condiciones específicas, crear y distribuir bandas sonoras originales que integren su contenido de muestra. Los elementos individuales conservan sus propios derechos y no pueden redistribuirse sueltos ni reempaquetarse como sonidos o bibliotecas. El uso del programa por sí solo no acredita ni implica que se hayan usado muestras.
+
+**Verificación separada.** Conservar en privado los proyectos, fechas y exportaciones. Identificar, si existen, bucles de Apple, instrumentos con condiciones adicionales, librerías externas, voces y grabaciones de terceros. Contrastar la licencia de cada fuente con la forma de distribución de cada WAV en la aplicación, especialmente si reproduce una muestra aislada. La confirmación del autor y las huellas prueban cosas distintas. Ninguna sustituye el examen de esos materiales.
+
+## Otros recursos
+
+El inventario por archivo está en docs/legal/assets.csv en Git y en assets.csv en esta carpeta en los paquetes. Los commits son evidencia de incorporación, no de titularidad. Pendientes los gráficos de marca, fondos de instalador, vistas de inicio, tutoriales, muestras GIF y vídeo y material promocional. La autoría humana o por IA de estos gráficos no se ha acreditado. Solicitar originales, licencias y permisos de imagen. Revisar [GitHub Logos](https://github.com/logos) y los materiales autorizados de Ko-fi antes de usar sus símbolos. Alternativa de respaldo para los dos botones, mantener el texto sin marca gráfica.
+
+La demo histórica editor-demo.mp4 no tiene pista sonora. El muestreo visual muestra vídeo con personas, tarjeta musical y carátula. No se ha descartado contenido protegido entre las muestras. Se suspende su inclusión automática en nuevas entregas. Para volver a grabar usar una sesión limpia, orbe y espectros propios, tonos sintetizados, metadatos ficticios, portada geométrica original y ningún elemento personal. Revisar el vídeo íntegro y el JPG antes de publicar. Las fuentes tipográficas incluidas por los paquetes se documentan aparte en THIRD-PARTY-NOTICES.md.

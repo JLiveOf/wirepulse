@@ -32,4 +32,5 @@ xcrun swiftc "${WIREPULSE_SWIFT_OPT:--O}" -swift-version 5 -target arm64-apple-m
  "$project_dir/FinderExtension/FinderExtension.swift" -framework AppKit -framework FinderSync \
  -o "$extension_dir/Contents/MacOS/WirePulseFinder"
 /usr/bin/codesign --force --sign - --identifier dev.wirepulse.macos.finder "$extension_dir"
+python3 "$project_dir/../desktop/packaging/notices.py" "$app_dir/Contents/Resources"
 /usr/bin/codesign --force --sign - --identifier dev.wirepulse.macos "$app_dir"

@@ -39,6 +39,11 @@ sealed partial class SettingsWindow:Window {
   foreach(string name in Groups){var item=new NavigationViewItem{Content=CategoryContent(name),Tag=name};AutomationProperties.SetName(item,L10n.Text(name));navigation.MenuItems.Add(item);}
   var footer=new StackPanel{Spacing=4,Padding=new Thickness(10,8,10,12)};
   footer.Children.Add(SidebarButton("Apoyar en Ko-fi","kofi",()=>_=Apply(Command("support-ko-fi"))));
+  if(System.IO.Directory.Exists(System.IO.Path.Combine(AppContext.BaseDirectory,"..","Legal"))){
+   var legal=new Button{Content=L10n.Text("Privacidad y licencias"),HorizontalAlignment=HorizontalAlignment.Stretch};
+   legal.Click+=(_,_)=>_=Apply(Command("open-legal"));
+   footer.Children.Add(legal);
+  }
   footer.Children.Add(SidebarButton("Reportar un error en GitHub","github",()=>_=Apply(Command("report-bug"))));
   navigation.PaneFooter=footer;
   navigation.Content=pageHost;Grid.SetRow(navigation,3);root.Children.Add(navigation);

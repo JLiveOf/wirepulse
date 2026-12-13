@@ -20,22 +20,26 @@ shutil.copy2(root.parent/'README.md',stage/'README.md')
 shutil.copy2(root.parent/'README.es.md',stage/'README.es.md')
 shutil.copy2(root.parent/'RELEASE.md',stage/'RELEASE.md')
 from notices import collect
-collect(root,stage/'ThirdPartyNotices')
+
 if rid.startswith('win'):
  (stage/'WirePulse-SafeMode.cmd').write_text('@echo off\r\nstart "" "%~dp0WirePulse.exe" --renderer "CPU (compatibilidad)"\r\n',encoding='ascii')
  shutil.copy2(root/'packaging/windows/install-shell.ps1',stage/'install-shell.ps1')
+ collect(root,stage/'ThirdPartyNotices',rid)
  with zipfile.ZipFile(output/(name+'.zip'),'w',zipfile.ZIP_DEFLATED) as archive:
   for path in sorted(stage.rglob('*')):
    if path.is_file():archive.write(path,path.relative_to(output))
  if not args.portable_only: subprocess.run(['powershell','-NoProfile','-ExecutionPolicy','Bypass','-File',str(root/'packaging/windows/build-installer.ps1'),'-SourceDir',str(stage),'-Version',version,'-OutputDir',str(output)],check=True)
 else:
+ collect(root,stage/'ThirdPartyNotices',rid)
  with tarfile.open(output/(name+'.tar.gz'),'w:gz') as archive:
   def executable(entry):
    if entry.name == name+'/WirePulse':entry.mode=0o755
    return entry
   archive.add(stage,arcname=name,filter=executable)
  if not args.portable_only:
-  package=output/'deb-root';app=package/'opt'/'wirepulse';app.mkdir(parents=True,exist_ok=True)
+  package=output/'deb-root'
+  if package.exists():raise RuntimeError('Use a clean DEB output directory')
+  app=package/'opt'/'wirepulse';app.mkdir(parents=True,exist_ok=True)
   shutil.copytree(stage,app,dirs_exist_ok=True)
   control=package/'DEBIAN';control.mkdir(exist_ok=True)
   deb_version=version.replace('-beta.','~beta.').replace('-exp.','~exp.')

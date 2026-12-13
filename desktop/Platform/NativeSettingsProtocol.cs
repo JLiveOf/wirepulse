@@ -106,6 +106,13 @@ public sealed partial class App {
     });
     break;
    case "language":L10n.SetPreference(request["value"]!.GetValue<string>());break;
+   case "open-legal":{
+    var directory=Path.Combine(AppContext.BaseDirectory,"Legal");
+    if(Directory.Exists(directory))System.Diagnostics.Process.Start(OperatingSystem.IsLinux()
+     ? new System.Diagnostics.ProcessStartInfo("xdg-open"){ArgumentList={directory},UseShellExecute=false}
+     : new System.Diagnostics.ProcessStartInfo(directory){UseShellExecute=true});
+    break;
+   }
    case "support-ko-fi":SupportCredits.Current.Open();break;
    case "report-bug":OpenBugReport();break;
    case "show-news":if(Program.SafeMode)throw new InvalidOperationException(L10n.Text("Modo seguro"));Dispatcher.UIThread.Post(ShowReleaseNotes);break;

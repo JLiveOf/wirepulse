@@ -906,5 +906,6 @@
   "El BPM se calcula de nuevo tras un silencio prolongado. Las portadas pendientes se cancelan al cambiar de canción.": "Tempo is measured again after extended silence. Pending artwork downloads are canceled when the track changes.",
   "Menos cálculos repetidos": "Less repeated work",
   "Las estrellas reutilizan sus propiedades sin cambiar de trayectoria. El vídeo en pausa evita comprobaciones periódicas en Windows.": "Stars reuse their properties without changing paths. Paused video avoids periodic checks on Windows.",
-  "Sin sesión Bluetooth aislable. Esperando una app de música.": "No isolated Bluetooth session available. Waiting for a music app."
+  "Sin sesión Bluetooth aislable. Esperando una app de música.": "No isolated Bluetooth session available. Waiting for a music app.",
+  "Privacidad y licencias": "Privacy and licenses"
 }

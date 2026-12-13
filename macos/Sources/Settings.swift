@@ -9,6 +9,7 @@ private struct SupportCredits:Decodable {
  private struct SupportersResponse:Decodable{let supporters:[String]}
 
  func readSupporters() async -> [String] {
+  guard ProcessInfo.processInfo.environment["WIREPULSE_DISABLE_CREDITS"] != "1" else{return []}
   guard let url=supportersUrl,url.scheme=="https" else{return supporters}
   do{
    let (bytes,response)=try await URLSession.shared.bytes(for:URLRequest(url:url,timeoutInterval:4))
@@ -63,6 +64,9 @@ struct SettingsView:View {
     .safeAreaInset(edge:.bottom,spacing:0){
      VStack(alignment:.leading,spacing:8){
       if let credits=SupportCredits.current{
+       if let root=Bundle.main.resourceURL?.appendingPathComponent("Legal"),FileManager.default.fileExists(atPath:root.path){
+        Button(L10n.text("Privacidad y licencias")){NSWorkspace.shared.open(root)}
+       }
        Link(destination:credits.supportUrl){
         supportLabel("Apoyar en Ko-fi",asset:"kofi")
        }

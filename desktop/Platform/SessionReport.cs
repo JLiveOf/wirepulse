@@ -22,11 +22,7 @@ public sealed partial class App
 
     internal void OpenBugReport()
     {
-        CaptureReportSample();
-        var platform = OperatingSystem.IsWindows() ? "Windows" : "Linux";
-        var diagnostics = string.Join("\n", sessionReport.Select(line => "    " + line));
-        var body = $"## What happened?\n\n\n## How can we reproduce it?\n\n\n## Session diagnostics\n\n    WirePulse {UpdateService.BuildVersion} | {platform} {Environment.OSVersion.Version}\n{diagnostics}";
-        var url = "https://github.com/JLiveOf/wirepulse/issues/new?body=" + Uri.EscapeDataString(body);
+        const string url = "https://github.com/JLiveOf/wirepulse/issues/new";
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 }

@@ -339,14 +339,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   RecoverySession.append(sample)
  }
  private func openBugReport() {
-  captureReportSample()
-  var link=URLComponents(string:"https://github.com/JLiveOf/wirepulse/issues/new")!
-  let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "development"
-  let os=ProcessInfo.processInfo.operatingSystemVersion
-  let diagnostics=sessionReport.map {"    "+$0}.joined(separator:"\n")
-  let body="## What happened?\n\n\n## How can we reproduce it?\n\n\n## Session diagnostics\n\n    WirePulse \(version) | macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)\n"+diagnostics
-  link.queryItems=[URLQueryItem(name:"body",value:body)]
-  if let url=link.url {NSWorkspace.shared.open(url)}
+  if let url=URL(string:"https://github.com/JLiveOf/wirepulse/issues/new"){NSWorkspace.shared.open(url)}
  }
  private func writeStatus(){captureReportSample();let snapshot=audio.analyzer.snapshot();let folder=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("WirePulse",isDirectory:true)
   let status:[String:Any]=["pid":ProcessInfo.processInfo.processIdentifier,"executablePath":currentExecutableURL()?.path ?? "unavailable","version":Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "development","nativeRenderer":"Metal","audioBackend":"Core Audio process tap","audioRunning":audio.running,"mediaSource":config.mediaSource,"detectedProvider":media.provider,"hasArtwork":media.artwork != nil,"artworkStatus":media.artworkState,"backgroundColor":config.colors["backgroundcolor"] ?? "","spectrumY":config.n("spectrumY"),"spectrumHeight":config.n("spectrumHeight"),"audioStatus":audio.status,"beat":snapshot.beat,"bpm":snapshot.bpm,"beatConfidence":snapshot.beatConfidence,"fftFrames":snapshot.frames,"sampleRate":snapshot.sampleRate,"fftSize":snapshot.fftSize,"binWidthHz":snapshot.binWidthHz,"maximumHz":snapshot.maximumHz,"peakFrequencyHz":snapshot.peakFrequencyHz,"lastAudioAge":snapshot.age,"peakBand":snapshot.peak,"screenCount":surfaces.count,"layerDrag":LayerTable.dragStatus,"renderedFrames":surfaces.map{$0.frameCount},"displays":surfaces.map{["name":$0.screen.localizedName,"refreshHz":$0.screen.maximumFramesPerSecond,"renderedFps":$0.fps,"paused":$0.config.paused,"measuresDrawing":$0.measuresDrawing,"targetFps":$0.statisticsTarget,"objects":$0.statisticsObjects,"suspensionReason":$0.suspensionReason] as [String:Any]},"timestamp":Date().timeIntervalSince1970]

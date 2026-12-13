@@ -18,6 +18,7 @@ internal sealed record SupportCredits(string SupportUrl, string[] Supporters, st
 
     internal async Task<string[]> ReadSupportersAsync()
     {
+        if (Environment.GetEnvironmentVariable("WIREPULSE_DISABLE_CREDITS")=="1") return [];
         if (!Uri.TryCreate(SupportersUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             return Supporters;
 

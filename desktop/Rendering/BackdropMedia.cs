@@ -15,10 +15,14 @@ public sealed class BackdropMedia:Panel,IDisposable {
  public void Refresh(){if(settings!=null)SetSource(settings.Text("backgroundimage"));}
  public void SetSource(string next){if(next==source)return;source=next;Children.Clear();image?.Dispose();video?.Dispose();image=null;video=null;imageLayer=null;advanceVideo=null;videoStatus=null;videoFrames=null;previous=0;if(string.IsNullOrWhiteSpace(next)){status="Sin archivo de fondo";return;}try{if(IsVideo(next)){
 #if WINDOWS
- var tools=Path.Combine(AppContext.BaseDirectory,"VideoDecoder");
- var ffmpeg=Path.Combine(tools,"ffmpeg.exe");
- var ffprobe=Path.Combine(tools,"ffprobe.exe");
- if(Path.GetExtension(next).Equals(".mov",StringComparison.OrdinalIgnoreCase)&&File.Exists(ffmpeg)&&File.Exists(ffprobe)){
+ // Only an explicitly configured local directory. Never search the layout, CWD or PATH.
+ var tools=Environment.GetEnvironmentVariable("WIREPULSE_FFMPEG_DIR") ?? "";
+ if(Path.GetExtension(next).Equals(".mov",StringComparison.OrdinalIgnoreCase)
+    && Path.IsPathFullyQualified(tools) && !tools.StartsWith(@"\\") && !tools.StartsWith("//")
+    && DriveInfo.GetDrives().Any(d=>d.DriveType==DriveType.Fixed && string.Equals(d.Name,Path.GetPathRoot(tools),StringComparison.OrdinalIgnoreCase))
+    && File.Exists(Path.Combine(tools,"ffmpeg.exe")) && File.Exists(Path.Combine(tools,"ffprobe.exe"))){
+  var ffmpeg=Path.Combine(tools,"ffmpeg.exe");
+  var ffprobe=Path.Combine(tools,"ffprobe.exe");
   UseFfmpeg(next,ffmpeg,ffprobe);
  }else{
   var player=new NativeVideoControl(next);video=player;advanceVideo=player.Advance;videoStatus=()=>player.Status;videoFrames=()=>player.DecodedFrames;Children.Add(player);status="Vídeo · Media Foundation · sin audio";

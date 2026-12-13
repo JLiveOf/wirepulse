@@ -23,6 +23,10 @@ public sealed partial class MediaService
     LyricsDisplay LrclibLyrics(Track track)
     {
         CancelLyrics();
+        if (Environment.GetEnvironmentVariable("WIREPULSE_DISABLE_LRCLIB")=="1"){
+            CancelLrclibLyrics();
+            return new("","","",Hideable:true);
+        }
         string appId = settings.LrclibAppId.Trim();
         var key = (appId, track.Title, track.Artist, track.Album, MatchDuration(track.Duration));
         if (lrclibLyricKey != key || (lrclibLyricRequest is { IsCompletedSuccessfully: true } &&

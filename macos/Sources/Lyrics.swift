@@ -55,6 +55,7 @@ actor LyricsService {
   if provider == "Cider" {
    return await cider(address:ciderURL,token:token,trackID:trackID)
   }
+  guard ProcessInfo.processInfo.environment["WIREPULSE_DISABLE_LRCLIB"] != "1" else{return .init()}
   guard ["Spotify","Apple Music"].contains(provider),!title.isEmpty,!artist.isEmpty else {return .init()}
   let key=[provider,title,artist,album,String(duration),appID].joined(separator:"\u{1f}")
   if let cached=cache[key] {return cached}

@@ -50,7 +50,7 @@ internal sealed class RecoverySession : IDisposable
                 ["restart"] = L10n.Text("Reiniciar WirePulse"),
                 ["safe"] = L10n.Text("Modo seguro"),
                 ["close"] = L10n.Text("Cerrar"),
-                ["url"] = "https://github.com/JLiveOf/wirepulse/issues/new?body=" + Uri.EscapeDataString($"## {title}\n\n{summary}\n\n{record}")
+                ["url"] = "https://github.com/JLiveOf/wirepulse/issues/new"
             };
             string file = OperatingSystem.IsWindows()
                 ? Path.Combine(AppContext.BaseDirectory, "WindowsSettings", "WirePulse.Settings.exe")

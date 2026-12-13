@@ -135,9 +135,6 @@ struct RecoveryView: View {
   }.padding(24).frame(width: 570)
  }
  private func report() {
-  guard var link = URLComponents(string: "https://github.com/JLiveOf/wirepulse/issues/new") else { return }
-  let body = "## " + L10n.text("WirePulse se ha cerrado inesperadamente") + "\n\n" + summary
-  link.queryItems = [URLQueryItem(name: "body", value: body)]
-  if let url = link.url { NSWorkspace.shared.open(url) }
+  if let url=URL(string:"https://github.com/JLiveOf/wirepulse/issues/new"){NSWorkspace.shared.open(url)}
  }
 }

@@ -1,0 +1,327 @@
+tag,asset,github_digest,evidence
+v5.3.4,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.3.4,WirePulse-5.3.4-linux-x64.tar.gz,sha256:c122c12d54ebc4c54ba584ba52790e1666ce1aa22a77e5de6817009ccb5717ce,not extracted
+v5.3.4,WirePulse-5.3.4-macOS-arm64.dmg,sha256:08ba7057f44ea698e142d77ca30c1afd7c896c761d98f94eb4b55ca2c3df9381,not extracted
+v5.3.4,WirePulse-5.3.4-macOS-arm64.zip,sha256:76c9fdb839f5846ea6c30c6dbf09e147d5752b326fb6653a2442200fbf294c77,not extracted
+v5.3.4,WirePulse-5.3.4-win-x64-Setup.exe,sha256:4b9a53d406c107f3b311ea6e71316a20fd207597457bb823d60c428ef980a27d,not extracted
+v5.3.4,WirePulse-5.3.4-win-x64.zip,sha256:0fabc00cba9c4653dfdd97855cd6588e5bf2d5f24b8856db8ba91296c67f1b87,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.4,wirepulse_5.3.4_amd64.deb,sha256:78d2baa34adb23d4ff40b1a81f87a31f6c53dadd5c22c95f736d89f5b1bdb13c,not extracted
+v5.3.3,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.3.3,WirePulse-5.3.3-linux-x64.tar.gz,sha256:efabda96668e8ad51524fbd925b5a518371532ba29ac4d659366a868877b13f6,not extracted
+v5.3.3,WirePulse-5.3.3-macOS-arm64.dmg,sha256:d9f80facc37f27c92d91999a9e18d9fe030b8c190a81b5d85c4e5a76a82718f4,not extracted
+v5.3.3,WirePulse-5.3.3-macOS-arm64.zip,sha256:df56ab6fa232e295cc313128b7e1915da0e1ab720f90631d5b837d72dc768774,not extracted
+v5.3.3,WirePulse-5.3.3-win-x64-Setup.exe,sha256:29a999bde053194dccbc748a5e294aefa193433f078a513c317edcfb4abe12e7,not extracted
+v5.3.3,WirePulse-5.3.3-win-x64.zip,sha256:08c1b6148d3f7269c078f5c7f44e884551c95b444031bb05a0d26cf0b510a0fc,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.3,wirepulse_5.3.3_amd64.deb,sha256:7c7dea794894d7e19edff305f0cad008330943604936b0ffc0638c9a686052a2,not extracted
+v5.3.2,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.3.2,WirePulse-5.3.2-linux-x64.tar.gz,sha256:099019fc0cda5a729b11ef53bcffffd88723e10811e5b97aa23cab2c2d4a7229,not extracted
+v5.3.2,WirePulse-5.3.2-macOS-arm64.dmg,sha256:08ee2b8fec3c6ada9a85de9df6c4b020dfcd99d92c30deffc18f3999fdd88c3d,not extracted
+v5.3.2,WirePulse-5.3.2-macOS-arm64.zip,sha256:7a0df93dab1de1454e6934dfd5327b115eb86c4d68216a61410b02afd586beb8,not extracted
+v5.3.2,WirePulse-5.3.2-win-x64-Setup.exe,sha256:c3ebadbcebff9ed18aaef82ef9c6fd1dba68feae723e4ec2d5b1ef2550ba325c,not extracted
+v5.3.2,WirePulse-5.3.2-win-x64.zip,sha256:8b9d91d3a4218985bd509ba250bc2791efc13b7c0258cbd443774c639b7f522f,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.2,wirepulse_5.3.2_amd64.deb,sha256:abbd80ccebfd72d7a6ca1f394e2c16708f8264f4f74f1092f4f98815500716d0,not extracted
+v5.3.1,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.3.1,WirePulse-5.3.1-linux-x64.tar.gz,sha256:47c29687006020a8ccb8f11cd3f9370859bb9b905e28d6447607618b5cbaaf62,not extracted
+v5.3.1,WirePulse-5.3.1-macOS-arm64.dmg,sha256:9994260b27d1ac75b3828cb4cf27c8c4058b8da8a06875ac7df38171b54e0d38,not extracted
+v5.3.1,WirePulse-5.3.1-macOS-arm64.zip,sha256:d2518e73aad3761b6117df26011dbef80de14f04db7972d00d9f24e0a1de1a0b,not extracted
+v5.3.1,WirePulse-5.3.1-win-x64-Setup.exe,sha256:2ba8fd277a4fe1d708adab3d0654994dd4ebe5e3697eaeec76cd3f8e2a1b22d7,not extracted
+v5.3.1,WirePulse-5.3.1-win-x64.zip,sha256:da71535dbf6339582ddc7562510ebf737c82def00f042d0b63f473ad42ed63c1,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.1,wirepulse_5.3.1_amd64.deb,sha256:aad91ec2c83fe61dc45dbcf6472474af35b33fcfaee15dce17cd4c8c9305b7c5,not extracted
+v5.3.0,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.3.0,WirePulse-5.3.0-linux-x64.tar.gz,sha256:879245574ce499ead9c1e0db2caf11fb446c5407d570f4b7927d811a515766f2,not extracted
+v5.3.0,WirePulse-5.3.0-macOS-arm64.dmg,sha256:f7e65c0934e481900b0e8d3c27ba5e557a104466ce3db3780bdfaf60caaab37b,not extracted
+v5.3.0,WirePulse-5.3.0-macOS-arm64.zip,sha256:3fb91457cc834e7183a48cd4cc00016717736f9bf9bb69401ee390d20ce7cb61,not extracted
+v5.3.0,WirePulse-5.3.0-win-x64-Setup.exe,sha256:2fa078861d9399a4aa86be28a366e230df10265fe33eaec08985534acc847abd,not extracted
+v5.3.0,WirePulse-5.3.0-win-x64.zip,sha256:f82e41577e0220aca917699daf27927c86d24bdf2c856017bfffb1ba291b1c61,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0,wirepulse_5.3.0_amd64.deb,sha256:2d7bec45aee5680050e74dda4ea9b77be1623816c591910568f1d62bd674c122,not extracted
+v5.3.0-rc.3,WirePulse-5.3.0-linux-x64.tar.gz,sha256:1903bf05680829c654ef2cbfd536d3b7c5c42ba67df995a6e0342403d36b1f21,not extracted
+v5.3.0-rc.3,WirePulse-5.3.0-macOS-arm64.dmg,sha256:b86c38c515feb13484a6d6bf10f9f2c9a6780846a44377e40745530dfc549c74,not extracted
+v5.3.0-rc.3,WirePulse-5.3.0-macOS-arm64.zip,sha256:e7dad4ef76a897405303d688b1c10d92d06b2b38c94e0efc11d0869789869645,not extracted
+v5.3.0-rc.3,WirePulse-5.3.0-win-x64-Setup.exe,sha256:21cf995ed30e56bba86677b2c5eed29a7c885892d65874d40dd2873417601298,not extracted
+v5.3.0-rc.3,WirePulse-5.3.0-win-x64.zip,sha256:1ceae2279b2d5636860c634fdde53aec58a7683a0481c141bc469fa729b89ae8,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-rc.3,wirepulse_5.3.0_amd64.deb,sha256:bb60a1835fd5d107325425e748af0f61187b7594c3ca7ec8a97dcc97b4fc23ab,not extracted
+v5.3.0-rc.2,WirePulse-5.3.0-RC2-macOS-arm64.dmg,sha256:8b65fe754e704b34eda68ac7e1b586e39331594e340d5c43f48c0ff11be82b7f,not extracted
+v5.3.0-rc.2,WirePulse-5.3.0-RC2-macOS-arm64.zip,sha256:231c09ae990a2d1c5ee21693718f2081a3680a8394f4483edaa5411ec03f9801,not extracted
+v5.3.0-rc.1,WirePulse-5.3.0-linux-x64.tar.gz,sha256:8196835083597b271aa9621ab4d9e6beab4e57f912c87f020c0cd63b8a2be299,not extracted
+v5.3.0-rc.1,WirePulse-5.3.0-macOS-arm64.dmg,sha256:0cb284ebd419684f949999af9223e0e69c388af0ed19d982cb015e0a5b79758f,not extracted
+v5.3.0-rc.1,WirePulse-5.3.0-macOS-arm64.zip,sha256:8113c6d8e8d8e7bd18022c804e44ca5282e3c1ba199353b0e2ba5b499303e231,not extracted
+v5.3.0-rc.1,WirePulse-5.3.0-win-x64-Setup.exe,sha256:a9d9458b348d2d3235a8a19e46680ead43a5d63f471a105bf84e8d707a137e9c,not extracted
+v5.3.0-rc.1,WirePulse-5.3.0-win-x64.zip,sha256:1c1b3d969652d07965d8fcd72a5db91758f42d0378ca2594668c9172001449d2,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-rc.1,wirepulse_5.3.0_amd64.deb,sha256:9e6c096f86fafa8bec2a2c601b2ce58e421f65682dcbc9f825f94441a3f867cf,not extracted
+v5.3.0-exp.019,WirePulse-5.3.0-exp.19-linux-x64.tar.gz,sha256:12f22fcb6817c6e672d53deb4332c9ee151a294f38bde873b9594259617d0d3c,not extracted
+v5.3.0-exp.019,WirePulse-5.3.0-exp.19-macOS-arm64.zip,sha256:10fdf4734abcf296ababd4d996e0ed1a6e13c17f238f7aaf5281887ea1314b2c,not extracted
+v5.3.0-exp.019,WirePulse-5.3.0-exp.19-win-x64.zip,sha256:8e0a5651fe7b5822708b6e1eff68eeaf1443983ee7c6fcef14aa583444f766ef,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.018,WirePulse-5.3.0-exp.18-linux-x64.tar.gz,sha256:c3adace56078205f1080c3fa7f254a9d0cc28a13b27f77bb5166d86888ccc494,not extracted
+v5.3.0-exp.017,WirePulse-5.3.0-exp.17-linux-x64.tar.gz,sha256:5989748d6b11ff42568f43fe9c1e1673d5b3761393933fa340f04582d7f33865,not extracted
+v5.3.0-exp.017,WirePulse-5.3.0-exp.17-macOS-arm64.zip,sha256:d22e0582491060d900cb42d2da94f32f6f5bdb5bd54d403c2d78787c7b645751,not extracted
+v5.3.0-exp.017,WirePulse-5.3.0-exp.17-win-x64.zip,sha256:ee4b0e4ed5efde6234a3b105cb80a73e95879fee14cd8666040ae53de85116aa,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.016,WirePulse-5.3.0-exp.16-linux-x64.tar.gz,sha256:bc3573e36cff15b1276145b9c9d667f958f4389678896da61e604d9fa064d9aa,not extracted
+v5.3.0-exp.016,WirePulse-5.3.0-exp.16-macOS-arm64.zip,sha256:7e4a3b9d45a8272ad4c0f5cc9603038be4ae39285b185c355100f6819d2efa94,not extracted
+v5.3.0-exp.016,WirePulse-5.3.0-exp.16-win-x64.zip,sha256:e738f8952778b024fb07628b7dc611dc07b8fb340c3909e8492951c31b12df11,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.015,WirePulse-5.3.0-exp.15-linux-x64.tar.gz,sha256:da8b1a8ec8ad4859daf4519488acfbe09fcab92690692b617ed5f814fe0c5195,not extracted
+v5.3.0-exp.015,WirePulse-5.3.0-exp.15-macOS-arm64.zip,sha256:e013f43f31c2cc071d00574f54b3d0ec63f4f542a0efdb0685b0487de0701812,not extracted
+v5.3.0-exp.015,WirePulse-5.3.0-exp.15-win-x64.zip,sha256:3cedb8baa822b00730838e5fdbd53f8ceadf66682d11b1114d61b5a96af46fea,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.014,WirePulse-5.3.0-exp.14-linux-x64.tar.gz,sha256:16f6e7d5c6272dd8feab29d27d9860e1cb61886f4020701572e034142494050c,not extracted
+v5.3.0-exp.014,WirePulse-5.3.0-exp.14-macOS-arm64.zip,sha256:3f06d4cf7cfcb47b26982378bd2ebf5d2db0adb4deb4bac32e7619f791ad2465,not extracted
+v5.3.0-exp.014,WirePulse-5.3.0-exp.14-win-x64.zip,sha256:aebf6128d5c1dc9eae0dbc25532737cbf39069ca2508013ba454a521db6ba0be,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.013,WirePulse-5.3.0-exp.13-linux-x64.tar.gz,sha256:edd7fca8abd9e63c733b0ed595e8bc822aa29c88f737b5785f61ff961eb89291,not extracted
+v5.3.0-exp.013,WirePulse-5.3.0-exp.13-macOS-arm64.zip,sha256:6aeb49dae95e94ba26138e5d283f2721a6f463fec8ac0e834ceed501c2546003,not extracted
+v5.3.0-exp.013,WirePulse-5.3.0-exp.13-win-x64.zip,sha256:1aa1699eab80f980fe75373e5b974e9438d992f4e30a4ce5211434998ace8d47,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.012,WirePulse-5.3.0-exp.12-linux-x64.tar.gz,sha256:b163006500ec862f52dcc6960542d064a1c8c9dfef3b6cc4fcde1222857a58af,not extracted
+v5.3.0-exp.012,WirePulse-5.3.0-exp.12-macOS-arm64.zip,sha256:e3d2119af1194abe9aaa8dcc6336c65e4351ce4f615cd1cd15f7bf36bc094a12,not extracted
+v5.3.0-exp.012,WirePulse-5.3.0-exp.12-win-x64.zip,sha256:ca37eb850668bbc02fae84374a50f511cadc698eae18191c16036720ccbec7ca,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.011,WirePulse-5.3.0-exp.11-linux-x64.tar.gz,sha256:89e820e78e3c40108d678b89240f7919dd6b0936276de7da889f7c593f8d7b1a,not extracted
+v5.3.0-exp.011,WirePulse-5.3.0-exp.11-macOS-arm64.zip,sha256:95a588570c33b298c12c38053d31fbb3eee41f418a47d95446f985d03c53be0c,not extracted
+v5.3.0-exp.011,WirePulse-5.3.0-exp.11-win-x64.zip,sha256:ec755fa15141fd263c7360d082b55341c52be8ff20ab626976fe0b12f12de7ea,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.010,WirePulse-5.3.0-exp.10-macOS-arm64.zip,sha256:9d4a8ac916753d0d1021826a67387a209a2c3b0183d8c959e993af242e8dceb7,not extracted
+v5.3.0-exp.009,WirePulse-5.3.0-exp.9-macOS-arm64.zip,sha256:799b779f3049b17bfd9153af84334f071227286a26e4e49d21d687a6392c7ef6,not extracted
+v5.3.0-exp.008,WirePulse-5.3.0-exp.8-macOS-arm64.zip,sha256:58f4a0a2d762a23c8cf44171d5a2e753682b75b114de2ca0c5002de630514e66,not extracted
+v5.3.0-exp.007,WirePulse-5.3.0-exp.7-linux-x64.tar.gz,sha256:b7c00a641c9aba1d0d5c1a930d09fa038872e166df020014edac3ac2af9e0efc,not extracted
+v5.3.0-exp.007,WirePulse-5.3.0-exp.7-macOS-arm64.zip,sha256:0c96b3916129eaab259e48d6eea7bba1e067f61daf7add0b1afe34df82794604,not extracted
+v5.3.0-exp.007,WirePulse-5.3.0-exp.7-win-x64.zip,sha256:214f3f4ea490f4a47ecd18d4de257ef636949bd9eba78651fb61b33087d8bb99,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.006,WirePulse-5.3.0-exp.6-linux-x64.tar.gz,sha256:e2bdbc804a569efe9b187857cf6507a03dc26e9b2573fd0cb621d88f19387560,not extracted
+v5.3.0-exp.006,WirePulse-5.3.0-exp.6-macOS-arm64.zip,sha256:be1b312dc645345d3770c93312018ceecd9687617d9ae47a7ef6800d93cc35c7,not extracted
+v5.3.0-exp.006,WirePulse-5.3.0-exp.6-win-x64-Setup.exe,sha256:b0327bf9b9995690ac05540b92dd06b26e3bc02a36d25c266df3787e2e3e4bd5,not extracted
+v5.3.0-exp.006,WirePulse-5.3.0-exp.6-win-x64.zip,sha256:65cee4a51252a58dd141ec9188d0533e10e5be95df0336d37a355d2713d3595b,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.005,WirePulse-5.3.0-exp.5-win-x64-Setup.exe,sha256:f938ed3a3068a3937a661ecf204b8c0d8d3764a65c212c5f6113714a7b2b1146,not extracted
+v5.3.0-exp.005,WirePulse-5.3.0-exp.5-win-x64.zip,sha256:47288e03665d41e6575ea63c30aee43177bf6deed7fbcb42a18e73c5fd547851,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.004,WirePulse-5.3.0-exp.4-win-x64-Setup.exe,sha256:f7b221de84fd50f47e9cdd932211a910550c0e3406596ace8c04651865fc438d,not extracted
+v5.3.0-exp.004,WirePulse-5.3.0-exp.4-win-x64.zip,sha256:6796422f1ab69ad4b9742473d4b8758e91846b2a98e5b06769e58b1d955ad5fa,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.003,WirePulse-5.3.0-exp.3-linux-x64.tar.gz,sha256:092adf8f59223e7bd747fa741205b2c0d4f221a4f4a207d26aeb2a0a7e4ed4c9,not extracted
+v5.3.0-exp.003,WirePulse-5.3.0-exp.3-win-x64-Setup.exe,sha256:04da26c105acbcf3da3287b4ba1432cea8485f6a5ed5fc8f4c25413d9be32dd4,not extracted
+v5.3.0-exp.003,WirePulse-5.3.0-exp.3-win-x64.zip,sha256:55d6c9b85bcd819074cf93788dc37205e372e10e96656c0bfa0c6ee78a368b49,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.002,WirePulse-5.3.0-exp.2-linux-x64.tar.gz,sha256:d3ae73d0ed8131d06c2e4e6082e9bdf783e49dbc33141e52e6a3b6473209e845,not extracted
+v5.3.0-exp.002,WirePulse-5.3.0-exp.2-win-x64-Setup.exe,sha256:dd4d88e0f731f42e696f6ed042bb124580dfc174048a6f3cb6969c6741385541,not extracted
+v5.3.0-exp.002,WirePulse-5.3.0-exp.2-win-x64.zip,sha256:d24e3edb366d927741947c7a49225fffbbb054694cf3bedf2c8c5d4dac65754c,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.3.0-exp.001,WirePulse-5.3.0-exp.1-linux-x64.tar.gz,sha256:fd900e9f2ee053dd0722cd58edb25d76e07a97d70a9019d4bf4b9e39955044d9,not extracted
+v5.3.0-exp.001,WirePulse-5.3.0-exp.1-win-x64-Setup.exe,sha256:dda1c3e8290ebe8ff88744195e558af74a8c298b07a7557493a1b05c69055fbe,not extracted
+v5.3.0-exp.001,WirePulse-5.3.0-exp.1-win-x64.zip,sha256:70c341941c130670a3aedb3c830681c1b7809c8e65773687d06527c0e158fc78,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.2.13,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.2.13,WirePulse-5.2.13-linux-x64.tar.gz,sha256:8f4bc76878b348e93b6435128e9b219c0ef2ab7a22ddd4dfd3cf4ce7e27ae4ea,not extracted
+v5.2.13,WirePulse-5.2.13-macOS-arm64.dmg,sha256:58b2268b3ab8768f3c7622c22612506eef28c57f25430ed2800b6f148715b895,not extracted
+v5.2.13,WirePulse-5.2.13-macOS-arm64.zip,sha256:a5b9131c8117fffaeacb5bb5f06edc05c4473a9de40fd65c26ae195447fb5a7f,not extracted
+v5.2.13,WirePulse-5.2.13-win-x64-Setup.exe,sha256:e6e876366383f3f44e52fdec2baf396cd38743f551025c7879eec110efb24031,not extracted
+v5.2.13,WirePulse-5.2.13-win-x64.zip,sha256:ac903ca1ec1b5b34a6b294ea9977bf1e8168efef3edfa93054317f37ee8ce8ac,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.2.13,wirepulse_5.2.13_amd64.deb,sha256:edff2e06f0a71662c4715387105282f410aaa60f61953a3375ca23cd4159d78b,not extracted
+v5.2.12,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.2.12,WirePulse-5.2.12-linux-x64.tar.gz,sha256:6da96e95a12ba0d3d42c00bac0d85ace8b3c9b14143338d8a4827c234a568360,not extracted
+v5.2.12,WirePulse-5.2.12-macOS-arm64.dmg,sha256:0ea8b63041c76e17e9c1d29d57e231f8dde049d03c22eac35dc0d68a92747673,not extracted
+v5.2.12,WirePulse-5.2.12-macOS-arm64.zip,sha256:2ab11ce93a0ec581c884e20297a40e44dbbebe84a774b1d81a660f5bfd4bb57e,not extracted
+v5.2.12,WirePulse-5.2.12-win-x64-Setup.exe,sha256:a64fdc794df0f87cfe083a73ec196b6d33fab63464970532f53bed92071e1a90,not extracted
+v5.2.12,WirePulse-5.2.12-win-x64.zip,sha256:7c1e07264d6f6d1dc596878fef79a5e975d059a9d9466afe04eedde884d77511,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.2.12,wirepulse_5.2.12_amd64.deb,sha256:b1c7514b7be763ffef1784ea5612131e3374070b75cb8fd39634b5107a780ab9,not extracted
+v5.2.10,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.2.10,WirePulse-5.2.10-linux-x64.tar.gz,sha256:8ea1c872580402ab9067ff3ccfb199e254f686ff204bafaeb016af56393c6a6e,not extracted
+v5.2.10,WirePulse-5.2.10-macOS-arm64.dmg,sha256:1a02199d9bac3102d91fbd1ffc34472d5664af15e50bf9bf31c3c9b1a4e3dd1b,not extracted
+v5.2.10,WirePulse-5.2.10-macOS-arm64.zip,sha256:47ae3d60ce60f0058b2a0a04b1e2424b1aafeba5d83952134a3a309388588fbb,not extracted
+v5.2.10,WirePulse-5.2.10-win-x64-Setup.exe,sha256:a740345d3fdd9a4cba94c6e918f4e5769ccde3570aede86cb64997296b12a8dc,not extracted
+v5.2.10,WirePulse-5.2.10-win-x64.zip,sha256:d85886d9b027c54dace9e57b23bedb2fe062e52f3e5a30ccd6c454cd31dc3c2f,"ffmpeg.exe CRC32 7dd8f91b, ffprobe.exe CRC32 c89b2eeb"
+v5.2.10,wirepulse_5.2.10_amd64.deb,sha256:bd6433bd4b9476d42312e830ab376de643f664c6c1813a107b7ca740d878680e,not extracted
+v5.2.8,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.2.8,WirePulse-5.2.8-linux-x64.tar.gz,sha256:3dd4664df7f86aac48d4ef70b9acfa9c7a13c5c2852ade717fcc790ef004d65f,not extracted
+v5.2.8,WirePulse-5.2.8-macOS-arm64.dmg,sha256:3b4ae6620008eccad7b064563289ee9aa0fadf9dc5616061696ec83def19fb70,not extracted
+v5.2.8,WirePulse-5.2.8-macOS-arm64.zip,sha256:c5f0cb3fa87980dbe3739c22913e830f7a079ed4af707c24787ae8fd0752652c,not extracted
+v5.2.8,WirePulse-5.2.8-win-x64-Setup.exe,sha256:c18a0e411bb8d6a81c8c81d8a81550ea8b9552761e28016e7bf8ca60e60143ad,not extracted
+v5.2.8,WirePulse-5.2.8-win-x64.zip,sha256:0e76e323d5434a7e302f4beadd5a16db66a3ad66aed66401003fecacd6a636bc,sin ejecutables por nombre
+v5.2.8,wirepulse_5.2.8_amd64.deb,sha256:7de4233c3636a3e94ba975951dc5931192e1fdfb7d5aac676b480c3aff3f1015,not extracted
+v5.2.7,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.2.7,WirePulse-5.2.7-linux-x64.tar.gz,sha256:c3cc08b6df1bc671e889299bf9a6010a538870aabfa297f6ea0652650ae94025,not extracted
+v5.2.7,WirePulse-5.2.7-macOS-arm64.dmg,sha256:ade3cac0d2b9be12bd951f632b739cdde94970a752a9cd49a9082127464cbaba,not extracted
+v5.2.7,WirePulse-5.2.7-macOS-arm64.zip,sha256:ca077149043091749f1e65fa16cf4c03afa9cd5f9c74b06cc21ad23911d926bb,not extracted
+v5.2.7,WirePulse-5.2.7-win-x64-Setup.exe,sha256:42062196fe86312c13584508293e7c73f2654f3a57d4c33be12eaa518bfafb05,not extracted
+v5.2.7,WirePulse-5.2.7-win-x64.zip,sha256:e45e0e1a601ac7dc8326540ba904b85f292c40936fdb95acdd0a2affa596827d,sin ejecutables por nombre
+v5.2.7,wirepulse_5.2.7_amd64.deb,sha256:90f651f03a50c01ffb0244d8c9a73efec4324da2327d72310a66623fdfe46145,not extracted
+v5.2.5,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.2.5,WirePulse-5.2.5-linux-x64.tar.gz,sha256:bf29ab69309efe39596f60d80fa88f9281668389923f329b7500e65388283406,not extracted
+v5.2.5,WirePulse-5.2.5-macOS-arm64.dmg,sha256:f68e8f7a218ca5cdf5db0050e63745c0ee424bc84adf2ba1a49367c64bf0fa08,not extracted
+v5.2.5,WirePulse-5.2.5-macOS-arm64.zip,sha256:208f30a807975eb6a59570eaee7d453885269789c1688132d3d7d1ed3c418913,not extracted
+v5.2.5,WirePulse-5.2.5-win-x64-Setup.exe,sha256:a16c6f021441ca07cb4687c8aaf06904813ba3b50cf1abfc0d9da89656088504,not extracted
+v5.2.5,WirePulse-5.2.5-win-x64.zip,sha256:a60fbc80bf694923afb479b43f79e873aef75ac5daa99f54c82558b596e6db39,sin ejecutables por nombre
+v5.2.5,wirepulse_5.2.5_amd64.deb,sha256:401b75d815a8e9a9c8cb574958a085b0f00bf5b5ad528592d9d952a779e78e02,not extracted
+v5.2.4,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.2.4,WirePulse-5.2.4-linux-x64.tar.gz,sha256:0bf23df60289fe9def544889d428ff8eeaf8b5b3c688b0d8c98f7f8634427a0f,not extracted
+v5.2.4,WirePulse-5.2.4-macOS-arm64.dmg,sha256:72b5bd2e403fa6d3f3d0254ed95248b793ae912c019c8fcacd4d1a3cb9214c44,not extracted
+v5.2.4,WirePulse-5.2.4-macOS-arm64.zip,sha256:178173692bce7a78162256f802c510ff517c521aceee523276c23cfb8c4c249d,not extracted
+v5.2.4,WirePulse-5.2.4-win-x64-Setup.exe,sha256:9801302e2b0531c786c372f489d644ba67dc5dbaa8ebdf6f1e5ff1f6c8d87780,not extracted
+v5.2.4,WirePulse-5.2.4-win-x64.zip,sha256:0f5b35ee4789e6ba1c709acc9ab6b024c2d9a0a143154bf53943d1984acee853,sin ejecutables por nombre
+v5.2.4,wirepulse_5.2.4_amd64.deb,sha256:2e0471dde67cb27325e1808a72296e45205e556a641a54e486270b437a8ec7db,not extracted
+v5.2.3,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.2.3,WirePulse-5.2.3-linux-x64.tar.gz,sha256:0db48bff45a80a8e3b6b684137156072e1cbc35d933d6443328af8019b01ae1e,not extracted
+v5.2.3,WirePulse-5.2.3-macOS-arm64.dmg,sha256:ccec91c426326b78a329107d5574591d6a84759e3001a9efa8738bb9d98834dc,not extracted
+v5.2.3,WirePulse-5.2.3-macOS-arm64.zip,sha256:f606b13457005da267878c3e37c09edf29c7387b35a570fa6e191af0ae6a4dae,not extracted
+v5.2.3,WirePulse-5.2.3-win-x64-Setup.exe,sha256:e9088f3f7f072884b1a2ae6334dc3d028b5ecd7ac5f8f01cbec618365591c957,not extracted
+v5.2.3,WirePulse-5.2.3-win-x64.zip,sha256:f9eb1f9463f70f356fe7449c16c5d5165666738782edd2db1966f72b647f7a79,sin ejecutables por nombre
+v5.2.3,wirepulse_5.2.3_amd64.deb,sha256:77ca34af93be4d4e62dae73ca041bcd92f2c498e009ee7b62f076cca12152c73,not extracted
+v5.2.2,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.2.2,WirePulse-5.2.2-linux-x64.tar.gz,sha256:f1ac08c1eb0dd0e84e72c00f8a03f8426763327b39bb621840ad35182ea65bfb,not extracted
+v5.2.2,WirePulse-5.2.2-macOS-arm64.dmg,sha256:038df769ae6a241837f54fbb2f1add6fb3907fd70dadf3ae443f7efcb5823e57,not extracted
+v5.2.2,WirePulse-5.2.2-macOS-arm64.zip,sha256:26624870d3bcc82179fb94682f7d9243473e2eeee8b1b340315600a43a280227,not extracted
+v5.2.2,WirePulse-5.2.2-win-x64-Setup.exe,sha256:488141829ef2acb5e511d9c39c6acdd8d631193d172b8b0c84189defe05232f0,not extracted
+v5.2.2,WirePulse-5.2.2-win-x64.zip,sha256:f2d7290e4f189fb4678a5331a3aea6837a6c0c420ac25e9aaf1cae3a971da0be,sin ejecutables por nombre
+v5.2.2,wirepulse_5.2.2_amd64.deb,sha256:1e1d51c49a621f8592c4940d6cfc7ec29683e2d0c6787fe129e5e6a2804e2f91,not extracted
+v5.2.0,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.2.0,WirePulse-5.2.0-linux-x64.tar.gz,sha256:ca9b50d5045c2ec2f643334578e9db3e70860f2ff89a96689a7ba3ea7cc0c5ee,not extracted
+v5.2.0,WirePulse-5.2.0-macOS-arm64.dmg,sha256:61796c8a873a351b078567d990e67a833ce9030b14794f1aeefa5a0d43755657,not extracted
+v5.2.0,WirePulse-5.2.0-macOS-arm64.zip,sha256:17f0ba98802df57baddd205982ab0ec7b612532a94eca02499ce152b627393ab,not extracted
+v5.2.0,WirePulse-5.2.0-win-x64-Setup.exe,sha256:2682acef90cdb324da13fd1b3ed4d8bbcf3d47e7f0b784e42573aaa9a6a6be82,not extracted
+v5.2.0,WirePulse-5.2.0-win-x64.zip,sha256:6da734e44aa2ad44a0e003badbf2fe865fd36936488d295b296812317d4de0c3,sin ejecutables por nombre
+v5.2.0,wirepulse_5.2.0_amd64.deb,sha256:04b4d8cae1cd885fd7ed45854ea0e49ad23b02d8913e87139d9bf3ea5f64fb62,not extracted
+v5.1.0,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.1.0,WirePulse-5.1.0-linux-x64.tar.gz,sha256:e665987537b32b20e937f249bc5c54a15702a3ee8648f0187ca9b57177a71c8c,not extracted
+v5.1.0,WirePulse-5.1.0-macOS-arm64.dmg,sha256:c371f3029fed8afb7938eea0d48e7edd1a3e9bd562d066b689187f7d4d74c8bb,not extracted
+v5.1.0,WirePulse-5.1.0-macOS-arm64.zip,sha256:e71a5725bde8fd606ca8592888e504e6a62754031808dcc4a8e10b7414ba6001,not extracted
+v5.1.0,WirePulse-5.1.0-win-x64-Setup.exe,sha256:7211746f3a638f9cafd678b0634d95f8d6d1b713b8371be8dd4194d0cf3f8032,not extracted
+v5.1.0,WirePulse-5.1.0-win-x64.zip,sha256:b905f82607ea90cf72772a072058cdb44903ae2f90c9de23fd8e5af891d0a608,sin ejecutables por nombre
+v5.1.0,wirepulse_5.1.0_amd64.deb,sha256:a08b410d9c3fc04a0ba1437d4ff9222fc0a5d924f149d49b0585a589d2d1f5d3,not extracted
+v5.0.1,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.0.1,WirePulse-5.0.1-linux-x64.tar.gz,sha256:aa44e06c87b7b401a90d679316a4174c96043cc4bb26939f6e5d11d03af7dce3,not extracted
+v5.0.1,WirePulse-5.0.1-macOS-arm64.dmg,sha256:502d22bbdbb765014ed638d83efa9828be8cfd7fdb984f4421d57d33ae114615,not extracted
+v5.0.1,WirePulse-5.0.1-macOS-arm64.zip,sha256:e86d109ef17b4832d274f99c16ec4054352a6b237f3d83a253cf592079fa7621,not extracted
+v5.0.1,WirePulse-5.0.1-win-x64-Setup.exe,sha256:54e283ca9d26ceae27b8cacb1712ebef103eb0cbd4c61300119a5fc74961d6a6,not extracted
+v5.0.1,WirePulse-5.0.1-win-x64.zip,sha256:8742a698fe59f82be84fe2b7207361fd05acbd73590a9435be1cc9941d4cc58f,sin ejecutables por nombre
+v5.0.1,wirepulse_5.0.1_amd64.deb,sha256:c3704d5ce834e628871e2f7968d4fd376d1628a92191fbc08d2f9e3ee580beb5,not extracted
+v5.0.0,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v5.0.0,WirePulse-5.0.0-linux-x64.tar.gz,sha256:80421122463a001345cbd6b7c59a53fccfbb41edd1b87a844367c8913181fc63,not extracted
+v5.0.0,WirePulse-5.0.0-macOS-arm64.dmg,sha256:08c868dc3860eb3352de80b2da66db74779a6bb436ce886d1ac96a29b8e52b90,not extracted
+v5.0.0,WirePulse-5.0.0-macOS-arm64.zip,sha256:6d4b977980c38698f3a6848ae7d92f94a9200ecb3311842fd5e69bff147287be,not extracted
+v5.0.0,WirePulse-5.0.0-win-x64-Setup.exe,sha256:6fff49f9c73f3f967112f8d112c707f4b13ada0a66c1314c2c178477b7ca9665,not extracted
+v5.0.0,WirePulse-5.0.0-win-x64.zip,sha256:6967a241c0f7a394be2cb5d1cb7d9b2c5b290935fa47d1fc3bbddc2f7dad602d,sin ejecutables por nombre
+v5.0.0,wirepulse_5.0.0_amd64.deb,sha256:96033fd34ae8de386c4e777f31524f4538ea5d49f2326236f76c724d8a4d59f2,not extracted
+v5.0.0-beta.9,WirePulse-5.0.0-beta.9-linux-x64.tar.gz,sha256:d8323ff81f09eed6e5b2032e3713f28fe1192e03c79a8383e0daed25e62e71e1,not extracted
+v5.0.0-beta.9,WirePulse-5.0.0-beta.9-macOS-arm64.zip,sha256:5d951688c95940124a9e790431ba42808b5194f16294394c4c60c7eeb40c2ced,not extracted
+v5.0.0-beta.9,WirePulse-5.0.0-beta.9-win-x64-Setup.exe,sha256:3c165f3c880c152faef2305cf86f7387de2399641ebddfcb6e42bfc64b831e31,not extracted
+v5.0.0-beta.9,WirePulse-5.0.0-beta.9-win-x64.zip,sha256:808ae67c31e509d8082170bc80f83dfc3bf778d04a79bd01706bf103af5144a9,sin ejecutables por nombre
+v5.0.0-beta.9,wirepulse_5.0.0-beta.9_amd64.deb,sha256:0940d8d8754cd287c7fce285d90edf5c32a4b43518de1539995decf87ad1bcba,not extracted
+v5.0.0-beta.8,WirePulse-5.0.0-beta.8-linux-x64.tar.gz,sha256:d7e80b96cf48b5f57520d38f0a65f25a7118ec24d521ea89549c267e560515eb,not extracted
+v5.0.0-beta.8,WirePulse-5.0.0-beta.8-win-x64-Setup.exe,sha256:d56676bd46049620cadc4b1f3d80111895b7d70259de5f7112b7a919a9a94151,not extracted
+v5.0.0-beta.8,WirePulse-5.0.0-beta.8-win-x64.zip,sha256:32ffa65004a86f36b80765ffb4ea5d41304f590eb0058e56e067a4bf199f1c97,sin ejecutables por nombre
+v5.0.0-beta.8,wirepulse_5.0.0-beta.8_amd64.deb,sha256:09ece0e097b4f1134cd57ab028ad926d15bb03119db2de32d3cabd8e29b03667,not extracted
+v5.0.0-beta.6,WirePulse-5.0.0-beta.6-linux-x64.tar.gz,sha256:7425bc4aadb48dd864c693dc9cee210de06f08fd0d10c7bd4973e59b237eb899,not extracted
+v5.0.0-beta.6,WirePulse-5.0.0-beta.6-win-x64-Setup.exe,sha256:0e350af77993e9ed68f7d48cafd1222e24c7971e6fc726ec8fa3f20a6a1b702f,not extracted
+v5.0.0-beta.6,WirePulse-5.0.0-beta.6-win-x64.zip,sha256:f3239e96edc252ac528a87cd9d947f1b7d59d05fa4760477f3f8e5b21458a13f,sin ejecutables por nombre
+v5.0.0-beta.6,wirepulse_5.0.0-beta.6_amd64.deb,sha256:f5387cca32d96fb68ee4b04ca171870db69a47128208e072219b4f0b581f6b30,not extracted
+v5.0.0-beta.5,WirePulse-5.0.0-beta.5-linux-x64.tar.gz,sha256:6dc0d413187620ece5d07cd7b30409d0bab780e064911ab29646389169ae5aa8,not extracted
+v5.0.0-beta.5,WirePulse-5.0.0-beta.5-win-x64-Setup.exe,sha256:f05e98437d70cd655c9dfe1614eeb855048b75b5ea36f4919967d8af591b4c65,not extracted
+v5.0.0-beta.5,WirePulse-5.0.0-beta.5-win-x64.zip,sha256:a5e6febc03d069e3ee921b430a0137869689d89516a8d1cdb8294f4dde406048,sin ejecutables por nombre
+v5.0.0-beta.5,wirepulse_5.0.0-beta.5_amd64.deb,sha256:8192336b1fbe00613bf068872383f7c3a901a0d949e9d29a4f4939d98d0b3d3e,not extracted
+v5.0.0-beta.4,WirePulse-5.0.0-beta.4-linux-x64.tar.gz,sha256:d93fbf821f2c62b9338d64bb7969722bed4ff51caa9798e7f4e3d00ad4912e6a,not extracted
+v5.0.0-beta.4,WirePulse-5.0.0-beta.4-win-x64-Setup.exe,sha256:8de45e3aad57af6169ea73dc1d08bf862c5eb758702fc39132ee0b699f93025b,not extracted
+v5.0.0-beta.4,WirePulse-5.0.0-beta.4-win-x64.zip,sha256:8f2bb21c3465537a7860f2c59cc4260e497b29bbd6e6d41f5b685e73294fa869,sin ejecutables por nombre
+v5.0.0-beta.4,wirepulse_5.0.0-beta.4_amd64.deb,sha256:080b2f733068014adab2cf229c3054c36cb920630b9e945c4ce8d9b6da8e10f4,not extracted
+v5.0.0-beta.3,WirePulse-5.0.0-beta.3-linux-x64.tar.gz,sha256:aee795991648ff00e17d5b9c8a7c7dd2acd3afff829782c8d008275cf09657be,not extracted
+v5.0.0-beta.3,WirePulse-5.0.0-beta.3-win-x64-Setup.exe,sha256:a427050d3c4d4f616d4c4325ddec9b68a3b35fa88bf3ffc6a4e98181efb4891f,not extracted
+v5.0.0-beta.3,WirePulse-5.0.0-beta.3-win-x64.zip,sha256:a3b0f798c9e5ca5f0c3df08fa051b7b5bf4267c49d88a200d4c87f06e8401d02,sin ejecutables por nombre
+v5.0.0-beta.3,wirepulse_5.0.0-beta.3_amd64.deb,sha256:78b0d6456a891a5c17bacd1d541e316ef8c3f0129d48a75c13f4a4660c1d77a5,not extracted
+v5.0.0-beta.2,WirePulse-5.0.0-beta.2-linux-x64.tar.gz,sha256:945168e4799cbe302a95c3f1780b424aa8302de5741e7aabb23c6e6842dac564,not extracted
+v5.0.0-beta.2,WirePulse-5.0.0-beta.2-win-x64-Setup.exe,sha256:19da1c84261899f4486bfb1c21fea5cf5c05f03ee67df7205d8362d4194b3830,not extracted
+v5.0.0-beta.2,WirePulse-5.0.0-beta.2-win-x64.zip,sha256:8b23470096b2247c30d6a97098a4ffb27f0900f0e6634df97802bf5334b4ba67,sin ejecutables por nombre
+v5.0.0-beta.2,wirepulse_5.0.0-beta.2_amd64.deb,sha256:49e3219f27bcacb24aba7b6f491cb09a00b466a32304dc372a8b74a8b758d037,not extracted
+v5.0.0-beta.1,WirePulse-5.0.0-beta.1-linux-x64.tar.gz,sha256:31bff6a904d10eeb92a391784e9b1fb8c4ff5a42844aae5ac63acce51580496f,not extracted
+v5.0.0-beta.1,WirePulse-5.0.0-beta.1-win-x64-Setup.exe,sha256:e2e5bc1155d1aa90bbfb83d415853afbfd3d1f6d10206e73da677a5e12dd53dc,not extracted
+v5.0.0-beta.1,WirePulse-5.0.0-beta.1-win-x64.zip,sha256:f4354d6842a94ebb4acffd4f9050b7be2c610775b6bcdd13fed584de72774cdf,sin ejecutables por nombre
+v4.5.1,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v4.5.1,WirePulse-4.5.1-linux-x64.tar.gz,sha256:fb20285c2707c84364be608cc777b6dfc45ef96087e9581f0bd09a9d0180ce4b,not extracted
+v4.5.1,WirePulse-4.5.1-macOS-arm64.zip,sha256:e770bfb51b1570589a54d34f7f146b8566073beefa59254c445718998271d938,not extracted
+v4.5.1,WirePulse-4.5.1-win-x64-Setup.exe,sha256:85aaa605807d4c66c76b146263e6d1a549758d94241992084b3564cc175235ee,not extracted
+v4.5.1,WirePulse-4.5.1-win-x64.zip,sha256:30f8d51c50281d2a07375942f944ed12d77dfccfec80630ad5b677474e4e7ba7,sin ejecutables por nombre
+v4.5.1,wirepulse_4.5.1_amd64.deb,sha256:f7326e92d05e63bde353b075a9b25ae7ffa92cea658f09d28c8c984f40f55fc7,not extracted
+v4.5.0,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v4.5.0,WirePulse-4.5.0-linux-x64.tar.gz,sha256:abb4bf0aa9cfda10e25fbfb22f65b417276bd0f9f069e87943b49414c0aa6d70,not extracted
+v4.5.0,WirePulse-4.5.0-macOS-arm64.zip,sha256:ff9dcc1b1c8ebcfad363854ed4f7f3ce490c39a5aa2f7fee6c29d9a81ab1a3e5,not extracted
+v4.5.0,WirePulse-4.5.0-win-x64-Setup.exe,sha256:7aa850d78b5a1162e76a28935187129d3bb8dbfbdf91d9f0d3748f45f0a78f20,not extracted
+v4.5.0,WirePulse-4.5.0-win-x64.zip,sha256:8f0f79722152ebd50acf4f5493cd2e31362334d9efd8bfb728f8e9276f5c9c0f,sin ejecutables por nombre
+v4.5.0,wirepulse_4.5.0_amd64.deb,sha256:ab5a5b0357fa7bf515b2d5bcb1a0c4452a9474a9c32dc0eced99078006128a83,not extracted
+v4.4.0,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v4.4.0,WirePulse-4.4.0-linux-x64.tar.gz,sha256:3fad6ae9208e31ab3099f0e6271828c7a65c16107fe8dea960e91b20bac37834,not extracted
+v4.4.0,WirePulse-4.4.0-macOS-arm64.zip,sha256:a00a61adef72ab0b21a34b53a9575cdec4461a9db5737d832c01b983172ee18e,not extracted
+v4.4.0,WirePulse-4.4.0-win-x64-Setup.exe,sha256:4286468ff69ec2feeb5dc53ec74b3e03c5e92a5be4c881200786449fa372ca95,not extracted
+v4.4.0,WirePulse-4.4.0-win-x64.zip,sha256:c3e28131f3185e1517427ab3118e123c06df3fc627286aea845ac28679699722,sin ejecutables por nombre
+v4.4.0,wirepulse_4.4.0_amd64.deb,sha256:7d64a40c8b26495d1d927ded3de771a820bb65c564b1976d8d93d16825261899,not extracted
+v4.3.0,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v4.3.0,WirePulse-4.3.0-linux-x64.tar.gz,sha256:6f0388dd810700e2cbc1dc9aaf107e01e97eb8bbf47963ed43e2af3cba850e02,not extracted
+v4.3.0,WirePulse-4.3.0-macOS-arm64.zip,sha256:5ed30d6ea63557e0c158c00f2a0c872e9c52bf278b1d24f3ffeba09874567ae5,not extracted
+v4.3.0,WirePulse-4.3.0-win-x64-Setup.exe,sha256:f0637d427472d3bd29727bb707bdbac99e54482aba0869b3c7f60ac15b66e8bb,not extracted
+v4.3.0,WirePulse-4.3.0-win-x64.zip,sha256:b244eebb43dbe4da97ee478cf654192c9db3fc533efa0df18cb6a8c4c6866971,sin ejecutables por nombre
+v4.3.0,wirepulse_4.3.0_amd64.deb,sha256:81053b6516efc590e756584fabcd9d3d31af628f91384f52572ed4e066ea942b,not extracted
+v4.2.1,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v4.2.1,WirePulse-4.2.1-linux-x64.tar.gz,sha256:f2d8629472cc82c422d58c35cf2b7d8d1b02362acaf940d8cc38d69fbd1930c1,not extracted
+v4.2.1,WirePulse-4.2.1-macOS-arm64.zip,sha256:d63b1614c07de507992124e68970f1e8f648f7efda020a470f2ef9b1feeebfc6,not extracted
+v4.2.1,WirePulse-4.2.1-win-x64-Setup.exe,sha256:3a78d4429ecfa267ab8efbd45539b3a454cd943009c143f6605493c579498b32,not extracted
+v4.2.1,WirePulse-4.2.1-win-x64.zip,sha256:767ebb106b89819104016782d095bd0e17b06ed373e24012b242b849c8638e7d,sin ejecutables por nombre
+v4.2.1,wirepulse_4.2.1_amd64.deb,sha256:64de06cbe63455de7644256d6b826d70d0aa3ccae977cf871126705a7c9c31db,not extracted
+v4.2.0,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v4.2.0,WirePulse-4.2.0-linux-x64.tar.gz,sha256:ee78f13195e2b344c03f9a69e319d283beeb9566b900a5e4f0d0a2956ea1f906,not extracted
+v4.2.0,WirePulse-4.2.0-macOS-arm64.zip,sha256:99413b7f6e8eb770e1bc8830e357ee706039400369fe19575a14c88015e9805a,not extracted
+v4.2.0,WirePulse-4.2.0-win-x64-Setup.exe,sha256:0a91b6bc5cf0d849e0555217c17a400169a3c9a2d0898a74558a666376750855,not extracted
+v4.2.0,WirePulse-4.2.0-win-x64.zip,sha256:048bb76d1181361b5258cbd351536990dd5245d38c956bd0362472fb90fe39e9,sin ejecutables por nombre
+v4.2.0,wirepulse_4.2.0_amd64.deb,sha256:414c5934f58123c24860189980598b5f07a4b6ad6052442e9ff576d60186c917,not extracted
+v4.1.0,editor-demo.mp4,sha256:ffeb3e7bf585802741d677a87587ff9cc6b6db5d80c5dd91e919b73a135264a0,same demo
+v4.1.0,WirePulse-4.1.0-linux-x64.tar.gz,sha256:9f877931a9c7f4c5827f73f5d3097d6ee7229df5d61120e71bb0dcba7f1664cc,not extracted
+v4.1.0,WirePulse-4.1.0-macOS-arm64.zip,sha256:31a3568cbf6d0963f048506ad97d5e6f2e16ecf84c7acbf24098a262dc7172db,not extracted
+v4.1.0,WirePulse-4.1.0-win-x64-Setup.exe,sha256:d8c6d35b6bc8755e81919445e81281f905e0ea7b8d62be5a995503d896d23c45,not extracted
+v4.1.0,WirePulse-4.1.0-win-x64.zip,sha256:f613897dbc46e2ca1bb4947ecc9d2c55d87e6c62b210678038f60db337a4bee4,sin ejecutables por nombre
+v4.1.0,wirepulse_4.1.0_amd64.deb,sha256:ac48a65c36b16fdaf8df0e2b150898d87d150005785e21d15dd688e578d5720a,not extracted
+v4.0.2,WirePulse-4.0.2-linux-x64.tar.gz,sha256:a06e8738d7fccb1c10a5280595eb42a5d69484502d80de6fcb8a9319c4d6cd63,not extracted
+v4.0.2,WirePulse-4.0.2-macOS-arm64.zip,sha256:2083155dc7d53cef53fbc3ea0d4cadd4b52e43a3ada794945cd16b2dacac9379,not extracted
+v4.0.2,WirePulse-4.0.2-win-x64-Setup.exe,sha256:842b7c16c754ca6b134ce44db767ec8a71ea3a79455ec64c68c4e132f7c4e76a,not extracted
+v4.0.2,WirePulse-4.0.2-win-x64.zip,sha256:037252c1d6fa83814369692be776b822f0c6d275b3df1a9a5b9f6124ed2137fa,sin ejecutables por nombre
+v4.0.2,wirepulse_4.0.2_amd64.deb,sha256:d91677eb95939c691ea26f0cd1dc04a49ee28d32d4d025e1c05bd569b8e309de,not extracted
+v4.0.1,WirePulse-4.0.1-linux-x64.tar.gz,sha256:baeed2d4277df46c4864fe5e74e1f1aa4e6c444fe1e7776526c23ebdb9001a2c,not extracted
+v4.0.1,WirePulse-4.0.1-macOS-arm64.zip,sha256:36d4e6cd7e7fb37674d9e06b8fdda74c84da57dc18884751c1e2ad8352d2a4c7,not extracted
+v4.0.1,WirePulse-4.0.1-win-x64-Setup.exe,sha256:f48276688aa4991d34868188f87277c6c83100079ba57cfd452aff9d51dc8936,not extracted
+v4.0.1,WirePulse-4.0.1-win-x64.zip,sha256:7955187783c0a8e04ecaaea8ccff6bc7697cfab30f59aed8b3ae18f406b3fd0a,sin ejecutables por nombre
+v4.0.1,wirepulse_4.0.1_amd64.deb,sha256:6d4186ec9dda60844daa82005b7994dd6f16f4d5d56f054edd07ec43444838ed,not extracted
+v4.0.0,WirePulse-4.0.0-linux-x64.tar.gz,sha256:e4b1d45fe5fae7f06fb845b471e9ee62b133324d1d1c93783afbaf71cf23b9b9,not extracted
+v4.0.0,WirePulse-4.0.0-macOS-arm64.zip,sha256:5c1b068b401f0e6ef2e1422bc26c1cc3b926698de3c3331dc64301171abc8194,not extracted
+v4.0.0,WirePulse-4.0.0-win-x64-Setup.exe,sha256:a6a5f99a23c7d77eb7e45e8f9e0dbd70f862f040123ed6754ec070078975cb1e,not extracted
+v4.0.0,WirePulse-4.0.0-win-x64.zip,sha256:3bdd4923785d3dd5ef4478951795273ea66a5e8a3d9647e02b2387698e481182,sin ejecutables por nombre
+v4.0.0,wirepulse_4.0.0_amd64.deb,sha256:893fcb3fcdbaba9cfa1ddd92e8cad1a2ea382d2721b8d175d9b1b98f52ee74ad,not extracted
+windows-v3.2.0-tulipan,WirePulse-3.2.0-windows-tulipan-Setup.exe,sha256:747b46839da8a90f1516e3724d3190d8b87331aff68ad0cdcd6b1b055ab89446,not extracted
+windows-v3.2.0-tulipan,WirePulse-3.2.0-windows-tulipan.zip,sha256:44844cd0bcefd3b487bf545d2a7e3f614114ef4c893137f7510f8d9064172e68,sin ejecutables por nombre
+windows-v3.2.0-tulipan-beta.2,WirePulse-3.2.0-windows-tulipan-beta.2-Setup.exe,sha256:0efaaff24bb4e54c6f13cf95a993e4495dcfc3258aa9a4f53368a9004849757b,not extracted
+windows-v3.2.0-tulipan-beta.2,WirePulse-3.2.0-windows-tulipan-beta.2.zip,sha256:97f30cace2232a0051702d880571081921a82ac48e49397e98bf5735852efe53,sin ejecutables por nombre
+windows-v3.2.0-beta.1,WirePulse-3.2.0-windows-beta.1-Setup.exe,sha256:081f9b0fb82b1a39672634c41de7c9ce797e12d708dbe7237111bb341ac8ad1c,not extracted
+windows-v3.2.0-beta.1,WirePulse-3.2.0-windows-beta.1.zip,sha256:5fb76587ffeb70896865e20830bcb29f216dea190f89087c8ac422cbe8ce721e,sin ejecutables por nombre
+v3.1.0,WirePulse-3.1.0-linux-x64.tar.gz,sha256:f37dd1af4aa89e337e568f37bb19a0b7f84775260949f1a0c0e3f34b83972465,not extracted
+v3.1.0,WirePulse-3.1.0-macOS-arm64.zip,sha256:98d14f25876be7fd98628754f6dd12c200467598e2a188b87364e38df6bc1c14,not extracted
+v3.1.0,WirePulse-3.1.0-win-x64-Setup.exe,sha256:7ceebffb5b06aea8950e5f9cf747cf69f09defe768946ce576b55006ac68d671,not extracted
+v3.1.0,WirePulse-3.1.0-win-x64.zip,sha256:0297cf97d1e54f3adab168b6c2780fe8158f3e3b7ea9e2dc4780f69a7ecc5d8e,sin ejecutables por nombre
+v3.1.0,wirepulse_3.1.0_amd64.deb,sha256:e12957cf8316cf3f7245495c2268db044b881d8be156982e703cbe942b1293a7,not extracted
+v3.0.0,WirePulse-3.0.0-linux-x64.tar.gz,sha256:cdf9c409c80ccc39e80c588021fb07caad6cbbb4e2caabe12d416d58875114db,not extracted
+v3.0.0,WirePulse-3.0.0-macOS-arm64.zip,sha256:1b1f4563da4b8ddb9613f31f47cef0ccc725355a18601010e6e6ac278bd04935,not extracted
+v3.0.0,WirePulse-3.0.0-win-x64-Setup.exe,sha256:8779fd1b106e7165377006b5956655b5dd6a1a56c7336700da3fc38cbc0b40f8,not extracted
+v3.0.0,WirePulse-3.0.0-win-x64.zip,sha256:2ee843e7f5dd2e2f6f6de3090a38a610d0a6a331a09b681102d7fac354cbf79f,sin ejecutables por nombre
+v3.0.0,wirepulse_3.0.0_amd64.deb,sha256:09d8ad378672428940b5d8bdffc2e2be0f63f0bdaa099e74eb2577358334462b,not extracted
+v2.5.1,WirePulse-2.5.1-linux-x64.tar.gz,sha256:7ac314628ce8a174b1e06b691bff143b4a01accfceef3c8ce4faad5688cea99b,not extracted
+v2.5.1,WirePulse-2.5.1-macOS-arm64.zip,sha256:3ed3ea58ca1544f10f99b3cfb9a30dfc255db83fa5e0792cd4e7c37dda92a51c,not extracted
+v2.5.1,WirePulse-2.5.1-win-x64-Setup.exe,sha256:655051ebb2c01058b0e7a4268b8c5c931356669a554527cd248ec01bcd672d0d,not extracted
+v2.5.1,WirePulse-2.5.1-win-x64.zip,sha256:d7c747d62e2759071091dc3920f35aef50496b808b7030cf6ff04faed8c358c8,sin ejecutables por nombre
+v2.5.1,wirepulse_2.5.1_amd64.deb,sha256:faa61048ce0e5c9d052a94e84c878202957a6bf8dfa91f0812c1fee173bc257d,not extracted
+v2.5.0,WirePulse-2.5.0-linux-x64.tar.gz,sha256:26ec65d4d369b593f5bc8f4248eb0bbbe643989be2ab83dfc6a49a723be6756d,not extracted
+v2.5.0,WirePulse-2.5.0-macOS-arm64.zip,sha256:520946d5509ef782d4cc8d62375ba3659299cd138fc64d4a6d20ea3c21ebb23c,not extracted
+v2.5.0,WirePulse-2.5.0-win-x64-Setup.exe,sha256:be3f923552256ee4702251750bca7a42c10cbdce0687e3bffdfbbea28c8eb2ab,not extracted
+v2.5.0,WirePulse-2.5.0-win-x64.zip,sha256:ecc75d9960bd2e7c9600deabab31c88a5ee51ed8a9225d95721c79309bd1290b,sin ejecutables por nombre
+v2.5.0,wirepulse_2.5.0_amd64.deb,sha256:393c4c9a4926054684493036807eda8cc6246d6b289dcd478088593befcbed6d,not extracted
+v2.4.1,WirePulse-2.4.1-linux-x64.tar.gz,sha256:7593ee4efcd432781487521438bc58335afd893a3ec66a5cb0a309003e6e299c,not extracted
+v2.4.1,WirePulse-2.4.1-macOS-arm64.zip,sha256:a120bbfa8ec1300fb9b5960e21ceb8dec79ea29dd0c7d5679021878c1e936375,not extracted
+v2.4.1,WirePulse-2.4.1-win-x64-Setup.exe,sha256:15046b4c52a09e785baf363e5b1903e63684a7d9dc37b8808466b1d90ae39b13,not extracted
+v2.4.1,WirePulse-2.4.1-win-x64.zip,sha256:2f7fbdd57e33d278556c20574b43635e2908c1372eb9bbd25f067f5b6091788d,sin ejecutables por nombre
+v2.4.1,wirepulse_2.4.1_amd64.deb,sha256:3f514c7ea1495844cc395eb7e5e849a7e019d26c31c3ddfbf2e5ad3332f1f897,not extracted
+v2.4.0,WirePulse-2.4.0-linux-x64.tar.gz,sha256:baddfdd2de43f3d623dd12244e50cc82bdba5d8a385ffa2a86be693072433726,not extracted
+v2.4.0,WirePulse-2.4.0-macOS-arm64.zip,sha256:417ce220e1bdee2d4c58b0079b4d375d10c40b342217b97a681894769f86a5b4,not extracted
+v2.4.0,WirePulse-2.4.0-win-x64-Setup.exe,sha256:4a8a0c0e87098b6b0f0e2cd00032415dc0d7e06c1f4be5d4b837b8fcd125277f,not extracted
+v2.4.0,WirePulse-2.4.0-win-x64.zip,sha256:d97adaef932b80a97c4dc9a14b86559b2d2665aaccf2554e7fed235fbd3ecbc9,sin ejecutables por nombre
+v2.4.0,wirepulse_2.4.0_amd64.deb,sha256:42b1874a1727a3e7c41d75ca1eeb1a8abc16bb2f23346e50949bf3a2730dc822,not extracted
+v2.3.0,WirePulse-2.3.0-linux-x64.tar.gz,sha256:6c8a272cacb5e7df906c903632c7cfcdbe16f5b4b8e7d00708bf741de784597c,not extracted
+v2.3.0,WirePulse-2.3.0-macOS-arm64.zip,sha256:783f724272d415e3575118f1a70334664ba7b7c435213303dc39761b5c532cc1,not extracted
+v2.3.0,WirePulse-2.3.0-win-x64-Setup.exe,sha256:782285f641fbb7c6627361f6a8f498ab099e4aa4063ebf500752cac847fe4883,not extracted
+v2.3.0,WirePulse-2.3.0-win-x64.zip,sha256:e8d7d4208b8b9c6df57b73b5918978499c121433751ce5855245370de9a4fbe7,sin ejecutables por nombre
+v2.3.0,wirepulse_2.3.0_amd64.deb,sha256:d320a68929faa86b9dc57595e6a8f1a13a80efec51874d1eca609490e91ca0e3,not extracted
+v2.2.0,WirePulse-2.2.0-linux-x64.tar.gz,sha256:f21fb8b5d2fadcdaa42bc58fa429c987c23517e7ba91f6a17d2273a5e627e7c4,not extracted
+v2.2.0,WirePulse-2.2.0-macOS-arm64.zip,sha256:c5e0997cbf8f297a58a46b1909741a7591a79d4d0ee7d4e04fb39ad24dcde0f7,not extracted
+v2.2.0,WirePulse-2.2.0-win-x64.zip,sha256:ea0fb78ba9c82b2c628f8643c74e7592663a530109321eb88e75fe07cdbe8e3d,sin ejecutables por nombre
+v2.2.0,wirepulse_2.2.0_amd64.deb,sha256:5b05f4fcdf7e36fed66f98b57442661e0a678edbdb38e148de394e814621befc,not extracted
+v2.1.0,WirePulse-2.1.0-linux-x64.tar.gz,sha256:b77302ee31f8c5d4977015daaa1550098aaaacf2bd6f95b2d59fed84918bd7a0,not extracted
+v2.1.0,WirePulse-2.1.0-macOS-arm64.zip,sha256:a3b86a8a729f8a8c1884b27d767a0c1c6eec099702a0c3af7cfe61d5b0d2d183,not extracted
+v2.1.0,WirePulse-2.1.0-win-x64.zip,sha256:a503d4e2ea9bb4a9adba11eee2e49b82442efef901b98db26af847016b09ea56,sin ejecutables por nombre
+v2.1.0,wirepulse_2.1.0_amd64.deb,sha256:277d894d436da56ecdb590ae31500f5315fe5ac9f11d990cdb69546694d69bb7,not extracted
