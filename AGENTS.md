@@ -67,3 +67,7 @@ Estas reglas sustituyen las directrices anteriores del proyecto. Se aplican a Wi
 - Mantener este `AGENTS.md` como fuente principal de directrices, con instrucciones locales por plataforma solo si aportan detalles y no contradicen estas reglas.
 - Mantener o reutilizar documentación breve de arquitectura, capacidades por plataforma, objetivos pendientes, rendimiento, publicación e informes de pruebas (p. ej. `ARCHITECTURE.md`, `CAPABILITIES.md`, `ROADMAP.md`, `PERFORMANCE.md`, `CONTRIBUTING.md`, `TESTING-REPORT.es.md`). Evitar archivos duplicados; actualizar los existentes antes de crear equivalentes.
 - Registrar decisiones técnicas, limitaciones y resultados relevantes cuando cambie el programa. Los documentos y workflows anteriores deben alinearse con esta política; nunca usar instrucciones obsoletas para activar testing prematuro o publicar una estable sin permiso.
+
+## Cumplimiento permanente
+
+Antes de redistribuir registrar origen, licencia, permisos, avisos y huellas de cada recurso o dependencia. Revisar privacidad, mínimos permisos y retención. No reintroducir decodificadores sin fuentes correspondientes acreditadas. Ejecutar scripts/legal-check.py con los paquetes, regenerar SBOM y contrastar el resultado tras la firma. Resolver errores, documentar revisiones y obtener aprobación expresa para licencias, publicación y cambios históricos. No subir secretos ni datos personales.

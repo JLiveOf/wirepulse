@@ -34,3 +34,5 @@ En Ajustes → **Inicio** están el idioma, el inicio de sesión y las actualiza
 ## Compilar
 
 [Windows / Linux](desktop/README.es.md) · [macOS](macos/README.es.md) · [Comunicar un fallo](https://github.com/JLiveOf/wirepulse/issues)
+
+[Privacidad](PRIVACY.es.md) · [Condiciones provisionales](TERMS.es.md) · [Avisos](THIRD-PARTY-NOTICES.md) · [Recursos](ASSET-LICENSES.md) · [Vídeo](FFMPEG.md) · [Seguridad](SECURITY.md)

@@ -1,0 +1,2744 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "WirePulse-linux-x64",
+      "version": "5.3.5"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "Avalonia.Controls.ColorPicker",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.Controls.ColorPicker/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia.Desktop",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.Desktop/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia.Fonts.Inter",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.Fonts.Inter/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia.FreeDesktop.AtSpi",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.FreeDesktop.AtSpi/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia.FreeDesktop",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.FreeDesktop/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia.HarfBuzz",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.HarfBuzz/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia.Native",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.Native/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia.Remote.Protocol",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.Remote.Protocol/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia.Skia",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.Skia/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia.Themes.Fluent",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.Themes.Fluent/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia.Win32",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.Win32/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia.X11",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia.X11/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Avalonia",
+      "version": "12.2.1",
+      "purl": "pkg:nuget/Avalonia/12.2.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "HarfBuzzSharp.NativeAssets.Linux",
+      "version": "8.3.1.3",
+      "purl": "pkg:nuget/HarfBuzzSharp.NativeAssets.Linux/8.3.1.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "HarfBuzzSharp",
+      "version": "8.3.1.3",
+      "purl": "pkg:nuget/HarfBuzzSharp/8.3.1.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "MicroCom.Runtime",
+      "version": "0.11.7",
+      "purl": "pkg:nuget/MicroCom.Runtime/0.11.7",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "SkiaSharp.NativeAssets.Linux",
+      "version": "3.119.4",
+      "purl": "pkg:nuget/SkiaSharp.NativeAssets.Linux/3.119.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "SkiaSharp",
+      "version": "3.119.4",
+      "purl": "pkg:nuget/SkiaSharp/3.119.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Tmds.DBus.Protocol",
+      "version": "0.94.1",
+      "purl": "pkg:nuget/Tmds.DBus.Protocol/0.94.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Microsoft.NETCore.App.Runtime.linux-x64",
+      "version": "10.0.15",
+      "purl": "pkg:nuget/Microsoft.NETCore.App.Runtime.linux-x64/10.0.15",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/build-info.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2405aaf1e886394397b1fc220823bdb2b0864ce00882d5b87ace723e2ba4c9e3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/controls.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7d9f5b3831cd69153e798fc8e59e13df638b2fb69b0ee70eaddde39e1710d4ec"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/en.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f8bf2846571749c7f0431597ff92d02a4b73ae68c38c04a31165671c59266596"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/onboarding-clean.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "16649af5b70d9500f1f57db94936cb6fda06282d267fd352add58461692d8b0d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/onboarding-default.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a5a3e4b67184d35166f09779ce1d3547b32118315c72aafde2b7a231f4c3d765"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/Setup-intro.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0ac5409733be36bc2ee4440c90b7054a5ac844c751befadb024d5ed937baff70"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/Setup-loop.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b4c4927caee2bedc46646422680fc5611d754c082f90c5bfe4a27c06d10b4ede"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/Shutdown.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ba5d4367e69afb825d5f247ab918242c30a218847348790c05ecc31c4fc1350d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/support-github.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "04dd0d1d11e50d3050ac4148199c166b08c3073a04064b2c6819553cf9b5b520"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/support-kofi.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "eb0483fb0461f3f21e673ea70425af4ff8e0d60d5558fe0f5da42e33ffe84976"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/tutorial-linux-add.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a7e8711462056932faa19cc6f125aba63854f4a732d002822f6a7881b90155d5"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/tutorial-linux-save.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7a4a1152b6128204802f5b18f46cfb92179c564e110ec91d2e64f9aa9b226a59"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/tutorial-mac-add.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7f585b2d920f215dbabeb62b073f9ad75624d9eb374a6f4714726aabfc9dc535"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/tutorial-mac-orb.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ada2713663235e9ce9d34686a83286a22133f6c19250ad9dfb33bd3c37b03318"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/tutorial-mac-save.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6d09a1a6f7b01b1cee14baf10682a1add43347e8fcb131384fc86ef5245ebdb7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/tutorial-win-add.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a32f11b511dec4dc33776a9573e4a7137a733b13d69ff46b26c136b7b6073cb5"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/tutorial-win-orb.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "862a99d6d4d67e808d986b69646cd095e36a7ab5d5d583743826c9c44516b8dd"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/tutorial-win-save.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6a8613aa4f01efda7e7050cfbc1595587eeb8b42fb95ca7ad19b94457a376a1d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/Welcome.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a60dc818aaf67b5b122d182ae57386ca9cf0310e32c74449799bdb6ba8fdc544"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/whats-new-history.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c03141b8a29e91369cabe1954f2b5980ea5b4b69fcd3f34283b45a2deff0735d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/whats-new.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "38623867c2ad85bde9a6e39f1d730c44b727ce9145092e970e16c4ad3b24add0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Assets/WirePulse.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "99220afbd176243fe72a50459852d2caf4491e19fb1aabacd3dfa69f2263e4a2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Base.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9dd6a37edf4d0f41bf5067c86c50d5db05d45340236c325176ee786d04762649"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Controls.ColorPicker.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f2a98f512fd26121b42168974e2fb08ff6eccb357f9ea181d71e3bf66b73ba26"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Controls.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aa4e2fe2aa0e7dbe210d64005ac55565e79a1b182d24e88019b504f7c04112c8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.DesignerSupport.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b2a8fa2c25a229ec8fbae8633280983cced2badd756f42d0c4549a66a59b9359"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Desktop.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "712b23e9c9820df29cbcd634fd69e0695135e7f2bc2140a9b542a22fc874f674"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Dialogs.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2f8425d2d11c3569ff8e2daabace30694478b2e59c99d0babd636a1fb9209e65"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c24aca8e9f33e2a9725302d64b833adee79fd3341f018d778c0f670fb60ce566"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Fonts.Inter.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "09e0af71168df4ba79ac0e4ec3ec14bf689171dde13e8f86882eda3d756410cb"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.FreeDesktop.AtSpi.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1b3d3ae7984493f1881a8b60b339f567032613181e748b8397b66fdf03506d02"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.FreeDesktop.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8544974d92be961a45a734c62f6efba06cce2de53bb665db9950821d50ec326c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.HarfBuzz.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "df8c56c00e6ab30a20f2904b1ce501c70312140fdd4ab00c2e0354fe6e5a57bb"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Markup.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b79bc43bafe24718f7bcb85b638071a22c6a844ff5a9d569facb7678fc9e8130"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Markup.Xaml.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "533346c802d8c707138e3674d1f03125fbeb44ab8e51d2cba76a74c6dabc5ed3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Metal.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1a0ccd3892062189fd5d9461e6378cea0509be94d793105c69343ea2e4d47d50"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.MicroCom.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c476aa997d96d8bd74b6c07599ed64348ee7601a9896e85ee378da9d702e12a8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Native.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1f4028702a2ad411481080a9af35fc7460c1f23b30c04d3f6d0f68f10d43b040"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.OpenGL.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aba1186195f56dafbbe45f1306c8724f02a4ca7c6b7a66df5edfa1b8d4e2079a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Remote.Protocol.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8df8292d568f65a891d5133079e9ac6789781bd9d677d148088012f8aafb4be6"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Skia.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "07f7225c0e3423abaca23f305faf9528fd990552c47bd31e22cd40e74d260b24"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Themes.Fluent.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ba2dc33dc8ca35b1c9cc70c8d0e2af7af5eb830d05df1964c373ea5bda36b73a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Vulkan.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b1f5937ec2a944aaded810f40e7c24cc57f9a1eee5e531e4e95d5bab44fba81b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Win32.Automation.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6999007ef7e4a691a910b9074ddca1f228da1834f3017c677730b85ee0c38216"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.Win32.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8319d8bb36bddb4a25b2585aa6812cca9d2c18fb3f9076ccf63db9a77053212c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Avalonia.X11.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d0f23e91d621a70f17321d33ca71ac5b542b3c287da11a78978d97f36610a644"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "createdump",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3a5694ec9c405210312415fb5d171cdb4b827a0f55ffa0c4e7214152c5afa266"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "HarfBuzzSharp.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "55e72ac23263f8e12484f3435e02ec22fac9eff6e6d169bb0a8c246be6b99d29"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libclrgc.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cbcbf4e28d578c801adb220fcdf063c7b79683812cda4dcfa7dc306e047d14ee"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libclrgcexp.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aceb35e7b883a0db10684c19d79cc134ebf678c050eaa59d1344349e31e927ab"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libclrjit.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3f1734a308c4db2c3f286a6f9cb12d9ed71e7b2d37f9d5f276c123ae99646a61"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libcoreclr.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c2a641051bb6c968fa7beacaa396c6f3ff8c0e578f6bc375678464f060c8d9cc"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libcoreclrtraceptprovider.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a24105f5b272f82aa59928bf89b779f7d79388a5baaa9df01ba90473d77ca600"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libHarfBuzzSharp.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1d5c3afef13545bf34bf8f068b14e25ee619c3b6dee235c44e260fe61cb24018"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libhostfxr.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "342ccc53ed77b71fb097f548098ea5b4190069099dfd8dfef31976d308edf32b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libhostpolicy.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7c254bba5791725917384f0fd8dbc049024182c04ab9363bc8c52537d55b5047"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libmscordaccore.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "652d073af455949e7d347dc93de9068eaccd7a2c6334f1b4ed3f92b9916a487d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libmscordbi.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c1dfa4e295a0f5aaa04fc4756605d8bbd9301984ed9aed432fbe3531b2a07e1f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libSkiaSharp.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "66c856eaf1a47a00b23204c30c6ee407987bf5086ecc0a1a6b4fd67526b0cd02"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libSystem.Globalization.Native.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fc46ffb92e67affc3e882fd2412af4bf08284b3ff3c8ed0754783e0de95dea77"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libSystem.IO.Compression.Native.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d8d58fa325ab2338728d90b2607afe2e6222388f908ec64f067b1370b4fc78f4"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libSystem.Native.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1b756e1225d65791e498057863503a8e0b485feb21ac496cff610ddcd45fb352"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libSystem.Net.Security.Native.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "63d9670587e12c5290eafa133328124509c1a3ab7cf614b00a09998f3736e4ec"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "libSystem.Security.Cryptography.Native.OpenSsl.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ed43a3226b54594c582a7e51d2b8a325f5dc9e4351511dfa40bd3e955bce578c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "LinuxUI/native.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "406fae9cccf9b0bbf1a1c00ac361561aa192dc435d21066f55fdba9adade0b1e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "MicroCom.Runtime.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "825697d6120f0ec9f506c8cae65c5ea9e44ef1bca106b323e3016198e6c1f50b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Microsoft.CSharp.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e77c3279968114dc5e1e82d2fb0f435059f297ee185ec5ae7bcc8621c2d6c810"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Microsoft.VisualBasic.Core.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "adea8348e4a9e315ee7cffaa90e059fea639810992b6dd436e298c523e36009a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Microsoft.VisualBasic.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a0a65251d9e44429578a768c5d6f3d7e1c34422de79e9b52345a90a8e785be4a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Microsoft.Win32.Primitives.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "12941732ce8f10ccbf2ba365cb47766f9b5e1791cf5094d31eb36a77a45832bb"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Microsoft.Win32.Registry.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "17d97ffbf5f8a1f58aeb269145322dc198b93dc002682f2f538d9d43cf7a196a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "mscorlib.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8b6d15572959020617e2f245de524e68ac155ef03aa77869df3ca968f0e73d50"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "netstandard.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8b31875e2ceb818a4e7b7b7c503008f6b84f6d3b82f24d9a5c2add0f93617fc8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "README.es.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9cc369c9ea6714fd0d0363ee079f64455e1f50938bee3253818bd77412c719c0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7678410eeaa92b84c7531cf6e584574ca1d2257c4d2cbd71c7e41da7673a8d10"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "RELEASE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "10c3b0c922fff2a6329068a658907893ff63cd248e344f9979a685c144690b12"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "SkiaSharp.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aaaaa18c68ba1f3a3408b00dff28b11d5705198e17ba9d3aa59222bfd35407c8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.AppContext.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "036123dace4156e02185bcee19a839c15cbfd68995ce9b7f4725b40020e4dbf8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Buffers.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fd407035135acc82a48c37f9d26e12e16e384710f99585d45a7a1fa9b7ebedce"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Collections.Concurrent.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e503e5ca6b2e652da67c651b5aae0db1f626c88728c637aad016b853963e2b39"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Collections.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e12ea7964109dc1b8fbd52696db120f3d2f977d9e51241da660dd77f27e63d89"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Collections.Immutable.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f668cbcbd190a019c001848b3aa056878b443b1103079f2e8816e1ffddeff8be"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Collections.NonGeneric.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6ce2e38aee50752e75f72a36442eefe1da59a609dfd772b5dca9a4428cfa00ca"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Collections.Specialized.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0ee391f6ab6148004f4e8151d118284746b5867a1273c42ef18fef23a9e21bb7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.ComponentModel.Annotations.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d2fda105ef07efb966df09f95f871072754e152b274c12b887f91b0dbc12408e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.ComponentModel.DataAnnotations.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "442d62bd108b9fa9e68e4ad14c89600cffc2891f4a19c43dd0f8012cd36e1639"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.ComponentModel.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f63aa4b91afe289fde6a52e2478b656af7950a68241630bbb7630b2aff92ec3f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.ComponentModel.EventBasedAsync.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5499a9dcef8c45e387cec23b5c8aea6ef3d9bcd626656a5bb2621ae08e1ce58b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.ComponentModel.Primitives.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f255be8a92afcc5ec37e16c2300240b893e7f4c868a41188a7893ba527297ebb"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.ComponentModel.TypeConverter.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5ff6d7d942aec1a3a5d4670444ef57042613f862740417957326a7f9a37143d4"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Configuration.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "22becf420270f041c47372549609268bb667e76b5186d71fdbed752cea231458"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Console.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bff8ad47065b117deb8fbb86462d55dedb83a1df5506e22cbd18fa8a7a5bdb16"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Core.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2dd4d232e57fe57d288deb244b618ae643a5965f96b821fc8c76c95687f59b72"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Data.Common.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ae5041d24533e031ab3f9f00b3d0078b54978c0644cd989ae3809582c5d78f73"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Data.DataSetExtensions.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "be43eae06c5ba5c6147273907766ad34761ea890fb5232ed91432d98f948d85e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Data.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7a2b87d8ca7e9e3730f0b051962746827e10c347848f158bc7ea8c917b27fd9f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Diagnostics.Contracts.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e261bacdb69b01795ddf43129d4536330482eee353532e2e1d5fb353023409bf"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Diagnostics.Debug.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fa44c22a38f90b12a6230b8424e9d10b572c4795e22dee7028f756f51f8ae49f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Diagnostics.DiagnosticSource.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c64b7d5a16774a8dcab88a2e0108b3d2eb229cedc4c481ae370e271e422b0431"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Diagnostics.FileVersionInfo.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "320dbb8313af7f83a8f12fdd1c462a0ff460fa1547ea8f435368a7830c40fc2e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Diagnostics.Process.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "745e0cea6ba22551ebd817c00995c04044bcfdd84a8314621cb6423e6320811c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Diagnostics.StackTrace.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5c58d51ee074f96bb188b9f7d419a33fbf6bcd9cffcb1e7b79855f05923a093e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Diagnostics.TextWriterTraceListener.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8c77beb9b54fe0c0e626610d40757f03c892ee4284d339a8f9679df0df81fffb"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Diagnostics.Tools.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "be662fee42719a2c328a0688e0aec16c67e064eab6499db4a0e55815d42efed0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Diagnostics.TraceSource.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e6861491721f067b5e6c5ed2101230c8b180a488b9e23ec63533f4d668435adf"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Diagnostics.Tracing.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "56f21e04ca26404dc6149546bca389ba65d888b6029dd777507d94719d8ad5d3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ec44b6771e39e54bc55def1826b6e9fd743ba2e4f5a1f6084dd3dc977dcae8db"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Drawing.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5b2b426d6c26cfb1caa5c20d75c029b46dd2cfe1a732af3a1ad7287c678cbb0d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Drawing.Primitives.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c8224d7e156e003a4ffaae422d0dd518db0be8965ca64c2c9fa354db68608b3d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Dynamic.Runtime.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6f2a8527c57d16142e13867ad7dda063d5c48292c5e39eb7f62b39c1e175ebab"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Formats.Asn1.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "46ac43d053108ec515dbc912e70fc365af52dd3d3dc5996da550ee4b1e4eee56"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Formats.Tar.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "22caeb701588dc951e0d933614f486cff8586d158ee80d45a1b563ed7495bc6a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Globalization.Calendars.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7b620940ef66d2c7d9d33af53d1a93e930f0223d165b64e3bff29f842108d0d0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Globalization.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4b44ae43e8c0085c46b230fac27ccd685c7e8da6c62034374e06c738f36956f5"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Globalization.Extensions.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a858a972e22717b04669b157330f4d6ab008a8002e369a77e150058ba61e19d5"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.Compression.Brotli.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9b302755751f5c05ea916416c6fddad46c8934c47e918f863b9c0897419fd6d7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.Compression.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "843538b668f1abd44fd7d08f204cba507027099789a55926970029418a9ad9b7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.Compression.FileSystem.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "961711a09d48bbc528cee24bc710a1263994c0822761f874350194c78ebec994"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.Compression.ZipFile.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c40e0c76d7a42844a51530f5d7d13cfc9893b05868d536653243d19a87908150"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9047514738aaf8d94f813aaaca90e1d17cf9cca2b813306647382ab3bd0fe2b7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.FileSystem.AccessControl.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "61136a3634730e4529730bb96f6b05e16dd9e4c8ad9542ae81b3f2aa355cdf06"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.FileSystem.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5758789d947b279b1a41fcba2fc274cbb61e4eb01a383be74b4406899e8991a2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.FileSystem.DriveInfo.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "61236095dc64b548c3740c8bc65751e18fcb54a9cc8121857458c482c0831969"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.FileSystem.Primitives.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3486423a6a59a656caf31e5990a4101f6e9a255e1257f8b9486b96ad498e39be"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.FileSystem.Watcher.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "de659d78cdb06ed6abd39b353871e660d0bfeacd679a232fdf3624b33dcc7016"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.IsolatedStorage.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "518d0f319104ac264c1be9ca037638d826b57a21f0473e2ae0f5261f4a5133b3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.MemoryMappedFiles.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8a55994f9002fe78535fa3f508e1ea3e9386c18f7a6081b8a6ab3ea5aaaf2074"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.Pipelines.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4e2adbf0cb8b31f10475485a6ebc93bb667b76a25245df6816dc417d702026d9"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.Pipes.AccessControl.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e905e379de90041dd9d5a2f76e5c34ea3653482f3e174514a329cfd9eee32581"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.Pipes.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3a3d54d77d8840f69e604d3519d7195af769c8f2ec876752b8e48562bea14b0b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.IO.UnmanagedMemoryStream.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "63092c4bce02b48021192d2defbdecce79c9d8a7c5f1a5981874f4c7b46be6ab"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Linq.AsyncEnumerable.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "730bf39c8e1dd12e8fc7703ad2e6010c8738077564411fe3b7a190f5203db455"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Linq.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3022424abd7554b0f2cee96185fa2778aa57a5b62ccb41c602bda2ccb4438a39"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Linq.Expressions.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2890b89ee18ce9c04b5a29f8529120f71a4c63b2e76b4d28099ad3bb84d4bbf5"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Linq.Parallel.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d68fc890df9ecf05dfe177719f55a5cac97442743e5fd30a2626ac73f50000b2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Linq.Queryable.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5efcbb85025bba5d5c330e25f4f7fefd6e66f2ba13545d7d9ab53044e69d2ed9"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Memory.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d87d60b13f8d9f2d45b63db21e8408675edb4306cef291a3d89e45ae98dbcefe"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "df85b5b5eb2369b3e123fb742368382765632ae1d80bc935cc1c5830ed3c25e3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.Http.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "89b0ae2e933cd8c2144898c8f45ec922bdce940ebb5b4aa874e78a971e7a37bd"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.Http.Json.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4160ddb13cb606e994e6175cde6ae20737562e4a497fdd0e3f91fdf70bfd4a05"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.HttpListener.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "82b1e47f5f6864d23566b87fa5b4d3f748612ca53d47a7ac9cf18b896c87495f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.Mail.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cf79649e7ad59b082e7f29f07daebaf70f5142d437398311f3e41252d184b353"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.NameResolution.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "15ba3304e61c8e1dcadf1de3ce32b05c5512a615beaed87dc0d95f37eb88b436"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.NetworkInformation.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "63b9c606cb382176da746e1feb5467a3b2d2b82e4a36abc4c4f55fe5931d6e57"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.Ping.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "378b25f6e0528f4c91504ea3f79126d33d1a4121dd28cb8e2a91ff12450d76dc"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.Primitives.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6bbaef7cd75de3bf7f6ca377d3869f95ccf90b203c5d27c65e82f80e095b07dc"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.Quic.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9ff0dcf43bc2c78fed90131813a5bed9fc643342aecf527661ac9c91a45162ab"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.Requests.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b09d97f5caf74e25ebc28a90bff952a6551402eb366092a96ba17dfecc930d15"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.Security.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "08ad674dc40b3a89b0fedcc2ad60ac2114a20798cf5ad8241bc3defa9ff2c5ac"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.ServerSentEvents.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fbdc9fb0d96ed2fc30fcad0945bd88719774eef34393250717cad60e815d472f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.ServicePoint.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ab941d9a699c4620f17fedd6fcd304f99941ed2cde598a937bca7a9f1193f691"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.Sockets.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "28f5491309660a06c279008485f73d21f3a02518320f4191e6970e5825df8d7b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.WebClient.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6044e40003267e4b4d16cb3a691c59d8979454b7d9c238e0c59318c2489c7f9d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.WebHeaderCollection.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8c4676e3ed70f545a717ea64d29c336fa4daf4cca2f2c2591e9aa9c6bec4a24e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.WebProxy.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3c00413f6b0db59972ffd2125df0038a754a0c57b7b255452bd3f0f3613f6d35"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.WebSockets.Client.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1371110341b54f599b309ae452e7f3c1e890a70c2a5761b6bd817892df639dde"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Net.WebSockets.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e105cbf65810db30cc790515ba7763a2d5e7659459821e86ceb566da53868e1d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Numerics.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "be014665f1b8041747c60a2519c6d38cce568f2001c89248787ca84c91aa624b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Numerics.Vectors.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a60f1dbb3530851b0c08cdac5dea12ba4b69229f78568a0ec9ba3d1b5e002ca2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.ObjectModel.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e57fffef8f3077a175ac5e8319ba2497f0babaee1dbced3484dc288ba0c87dec"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Private.CoreLib.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7695a1baf57e53934fc8616726a6789ed9f09c1990ef67f9811ca0c7f51251ff"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Private.DataContractSerialization.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f59b55131601695737dab557b2cf1d66935a46b88315c32c89747b241de6a0aa"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Private.Uri.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6028a9f73bac4362920a7121ae878cf632b837409a984a059d7ce98f258e45e0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Private.Xml.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e10bcf47b00a94c615c55bf42791c37d1d71772a77a555ea07db02f34359776d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Private.Xml.Linq.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cbd41bd5ba5848faba43b2525eadc5c49ee8a2a6b8a30fe68761f682b5e4c261"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Reflection.DispatchProxy.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "12c9bfbede9fa551862709aeaf037c5b5908e26d84cb056f69ecfe2843e97d54"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Reflection.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c539b14c4fca9e79c6cce83898d1bd4fa57ba9ff58ae70cf3328acced550ab68"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Reflection.Emit.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f340fc93f5fa0e92797035c56daa996d9c7d4cbc822ca75a2817d58b6257fcdc"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Reflection.Emit.ILGeneration.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1f52e9e19dbfb5cd663ab332100b459cca08f3ababa9863a195ab73d3a7a6652"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Reflection.Emit.Lightweight.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "169f4d4c6f4ed4c01e38b951c7c727d64c675be42051019dd7f2abfc3b108aa8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Reflection.Extensions.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4115bb18412e0d28f4d8aa9172226d036ee29fe5863c4e7564390b81b9d79918"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Reflection.Metadata.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b28f3dd641de2edf9dd7d707cf08f4c89f2bbba5579735112585a9e72c4310e6"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Reflection.Primitives.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c3aee54eda585e7ed2651b01d54be0cb30f8e8b839a8636fba556ede643585d8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Reflection.TypeExtensions.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "199fa6beea10b5932f6450583659f6fe72b8cd6046fa92f101f56a2fd94ded7e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Resources.Reader.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1138d5d76cd413919f7b485c68bc7a921fd032e3823974d9fd1e3cdafbe440eb"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Resources.ResourceManager.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5dc5e4a555205fdadb103ba6e5c3837f1aad5b1fbdda4b14f374f5f4fd8f1931"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Resources.Writer.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e53517c93b8ec9e6bde2e61ca82295b68757f7ae220504c0ddb6602c5780e09a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.CompilerServices.Unsafe.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "34b0c4f7cf997bce2d2b984b5af3b1c04485e17ad77550646f96e65aa2e5e4ba"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.CompilerServices.VisualC.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bdf19d11272fc2b9dde88569136c180aa493cc5ff23fce89a30b5879a186839a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c741cc4dd33bcc73af62897d48ca64e32db561dbebf27779015d66fdc1abd259"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.Extensions.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "32de8fb2adf65431aa52a9998884783ade19b0816f434ac7bf3bc3e62a6c7c5a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.Handles.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1024f4939b0df6ed9fb8b20b9a058fa1e9d4e7a8f139f29019bbc4ca7948c026"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.InteropServices.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "278207b943106e74e70b46c2cf5362bd6a4745bb5eb92eac8e56a0556e7cc56c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.InteropServices.JavaScript.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ecd3a626be9b6ebd14de63282465c139e1f905faa1070269221538786156a85a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.InteropServices.RuntimeInformation.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "acb1c8ae41dde700b2fd4e709a850849a32c9a8ac9f1378dedfe4ef7db1435c8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.Intrinsics.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7d8bc9015f16aa71a7a584d89a3013739824893f2ef43736f98b3133c9f7948c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.Loader.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d53d86fef2d93fd329ace3e2273940df0a5e447c0499e97e606092a5c56189e8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.Numerics.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "962150aaea0527fc5f47a9c02cdfc8ef9b8d426ae60309e773d25cc3a7048c83"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.Serialization.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5b2f8a901817d38fb75a62c61568a0562ab49a9463fad4968e73019d12d17bf5"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.Serialization.Formatters.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "82a586dfdb96b713f5a5fa94689e19530738b1350b72e139d87b37733f3b7e41"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.Serialization.Json.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "907323eb06938ed5b351b401a2df508f2b3d6b281a1c1d6b0ddb6ff446c804f5"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.Serialization.Primitives.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ff2253087d4293ca0c2a5e99311c31183b12b30467372cc902d09140ccc54aec"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Runtime.Serialization.Xml.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f5345e8e7e45bcbaaa29fb5c2e7c22389a64c7145549cea7daed83cee3c64178"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.AccessControl.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fb59dfd4913ce66eae439ceadad39521e9e245bf312a8b6a192a1ffd8ba3e6a3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.Claims.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3a8e030e6e5634d44fedf58128e15b6f378252a6f5e67bf4d0f874faa0975779"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.Cryptography.Algorithms.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "19db57098dfac8989515b05667aaa316094b9de7e6a92beb47e69617d48b41a5"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.Cryptography.Cng.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3ace610c22a07c2ed186b3a19cd80596f908cc812740a769eebb0881a02256ca"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.Cryptography.Csp.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "305db8825e2f05541eb1b238481464d2e1d2d8b1ffcbc31775f7b792f6b6f903"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.Cryptography.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aabb5b9e19d55fd248ea7a864d85e0b86c33060213850fd813036c4a17d58a15"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.Cryptography.Encoding.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "57daf145e84507584236ad6620dde36e2d2488b25ff80fb24065283e5c90cc3e"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.Cryptography.OpenSsl.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f95aee206dfb7195677523fd6aa80eb38e2387f67db57b91e337e3060093bc47"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.Cryptography.Primitives.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0dd1f3a9a87d31f7c4183361d9793e96fb449a8f84f29bb6ca1786891c23ead0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.Cryptography.X509Certificates.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c879e14658e142d8b9b00104801990b1ec09e8d95fec625ce2c4627a0d71ddf2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a837663009b62ea877f722f410485d2ae45ada0ee1a864666642b19813ce2374"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.Principal.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "05c52221115dcadd48edece5dc47e748b9bbf92358012c64e337f0b8579f752c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.Principal.Windows.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6bf1729627dd4a6bd801a5f9d420e685fa6ab04670ddd5d647b3f9af56044e47"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Security.SecureString.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c4079348d7c75d8f7e252e09a2543009af52c5fd4e167250543752b873304807"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.ServiceModel.Web.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b68a01c7c207d101245c9f0ad45de5f42d050dab208cf4f3454edecb037318dc"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.ServiceProcess.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3a0a57fc5c5d5c4784280fcd8d40df0b98151ae6af69a88dc1c11df2b3132463"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Text.Encoding.CodePages.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c9c3958f5f2457d89a1487c44aa9756bde55699a89f7570c463cfb186b0fe2d1"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Text.Encoding.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bdde88a3eeebb536b6da5028ed99e22e0b671335619bc6df0de7473e020c5515"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Text.Encoding.Extensions.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d0ed811d73cb00b8497e2082a1ad39f02d12926a16a6066cd11f012f74faf827"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Text.Encodings.Web.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "55ec5bd933fcb1f02d077509b3aa13b9b7703ebef936ad3d251d5af300c5bdf6"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Text.Json.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1bcfda6134affdc59c81a5ed931fb1e3c2156d9ddd42e136f993d628223d41f0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Text.RegularExpressions.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "57732055c1e711673291d12db062225f7df56d1742d28f1c694538a7d1f501ad"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Threading.AccessControl.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "41513a5930e834c21d4f12b3939b986a5b00fd57bbf4975abd18fd319e4b667a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Threading.Channels.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "86ef44bbf0fd823808304280bb1fa6f8da6a8c6f438e9400a6f17945a3dfd912"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Threading.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "98603d115547fc78980e7ccbb5001d20f9735fed72802900b1391e6bf964cf07"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Threading.Overlapped.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2dff13b659dd21ece9f919971e82823c2a9578b2c329d793feea862a30960cda"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Threading.Tasks.Dataflow.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3f41ea60717c2db7e9ca8740723324f709bc5b487d225f28b1ae377c83536133"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Threading.Tasks.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "557b5bd226cf5061a0ce66085a7a37d83e18f4997a09adccdb9af9d2e95cb6d9"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Threading.Tasks.Extensions.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c63fbc98ee1d268b932d2a3ed0410f97de8adfb3791de73dd3e71820c8b00819"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Threading.Tasks.Parallel.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b06e674397ad21bd7ededb7a332d89e6886bf8c1624e8af64f4e64f3dc75c1ac"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Threading.Thread.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "71953c619c7e46dc30af0d9a7d30d26712371aeb5fb1735a2c79dbd56f7b7d42"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Threading.ThreadPool.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "88cadafb39d486065cef5f4159984822a306b557dd500efc09afb9091ad2ca04"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Threading.Timer.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a808fd10dfabeeaf33a912c301928ccc89c29e10452a66a0aced49587b6111d8"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Transactions.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2f85f0c7310a4fe825de8c318121b9ab4cfbbe48d73c1461605a0d604963299c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Transactions.Local.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cf6b446a915737f8cb461d874ea125f3db4e90d01d80b46e1b04084c650fc714"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.ValueTuple.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d366d9b3f9670e710ffe8a0f6fd9b23796ed3707a6a06a85109d18b25493d8d7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Web.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b046fcd8f28551751bdb1de52e10da9228daa7e3763002028923c9898d0964ab"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Web.HttpUtility.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "27fbf799d388bd38a29efde0b199dffd2482460285252d6b46d33a36ff312ab7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Windows.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3d0c9d62d84cc512c04f8ec00d68461012af58da7032581d26856b9d5793ecdb"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Xml.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0e33070f51ae38486b6f053cbe45bb7c5d8a6bed83573064e2ebfa9cc139dfac"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Xml.Linq.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e135f3588a6cc8476285e22ceb341edf3e6cc4ad498a5ab2a8c75aa42f51bd4b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Xml.ReaderWriter.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2ced99d986b9d8a46eb4cb669e51bfa03bf22c5e484f0a30c4ed508f733362ac"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Xml.Serialization.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ae6cbe52ef0f9cb9321dcc416774f684250dec284fa6d226143bda686df4d727"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Xml.XDocument.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e8f6686ae68e48f60a8203fd13f3827c190223e83e15ea02470f8f4669cc6509"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Xml.XmlDocument.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c271b1f5bef351f3eea0be4d37bf625e90b847188189e17b9d251722926ab58f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Xml.XmlSerializer.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a9e999703703eb1acf8c5ee75e1b401063ad2de3cf9f9b7e39170888931967e2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Xml.XPath.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b331a0ff7b86bc5d7a5738f566ad889b8f13fcdda52dcfed9ee1aa5e3ab4631c"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "System.Xml.XPath.XDocument.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f0552af1c3a0d6ae05b5b2d69606891b2b68810d087e06b58134232a8c4750b4"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Tmds.DBus.Protocol.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "60a1c5255731d8ac843cab53108be8ba1ed02759ce3db0da5b49939ebe97bd8a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "WindowsBase.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "59cfda48e558bb4bdb874644e55059b7d6fcbbfefd3445717ad03c883df4c0a9"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "WirePulse",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6902d3ff0e5ab5b659ee0340fb218d77461a8df4d7ead117bfbfe80d3ee35372"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "WirePulse.deps.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fb1a773dcd5afaf366c455261361248525635f2546d65a0114bb955b131b9519"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "WirePulse.dll",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "70edaf2bec6e723adf3e9e2cfb9240967a938fe4c90d7ab044eb267a839f683f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "WirePulse.runtimeconfig.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d77a080fe3b952f1b51a4a25f9dc81fed9ed7dc1d3ab599e42cc11cb91da82ed"
+        }
+      ]
+    }
+  ]
+}

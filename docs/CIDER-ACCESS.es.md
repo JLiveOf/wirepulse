@@ -23,7 +23,7 @@ Fuentes oficiales: [API v2 y permisos](https://taproom.cider.sh/docs/api/), [API
 
 El código actual consulta mediante GET `/api/v2/playback`, con alternativas `/api/v1/playback/now-playing` e `/api/v1/playback/is-playing`. Lee título, artista, álbum, portada, estado, progreso y BPM si Cider los proporciona. No llama a comandos de reproducción, biblioteca, Account, plugins ni captura de Cider. El análisis del sonido usa el sistema de captura propio de WirePulse, independientemente del token.
 
-macOS guarda el token en el Llavero y rechaza redirecciones HTTP. Windows y Linux actualmente lo guardan en el JSON de configuración; Linux restringe el archivo al usuario. No se necesita compartir el token para explicar o mejorar la integración.
+macOS guarda el token en el Llavero y rechaza redirecciones HTTP. Windows protege el token mediante DPAPI y Linux utiliza Secret Service. La migración del JSON heredado requiere que el almacén esté disponible. Comprueba los perfiles y copias antiguas sin compartir secretos. No se necesita compartir el token para explicar o mejorar la integración.
 
 ## Mejoras propuestas para una tarea posterior
 

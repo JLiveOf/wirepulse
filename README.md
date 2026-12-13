@@ -34,3 +34,5 @@ Settings → **Startup** contains language, login startup and update preferences
 ## Build
 
 [Windows / Linux](desktop/README.md) · [macOS](macos/README.md) · [Report a bug](https://github.com/JLiveOf/wirepulse/issues)
+
+[Privacy](PRIVACY.md) · [Draft terms](TERMS.md) · [Notices](THIRD-PARTY-NOTICES.md) · [Media](ASSET-LICENSES.md) · [Video](FFMPEG.md) · [Security](SECURITY.md)

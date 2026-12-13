@@ -1,0 +1,264 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "WirePulse-osx-arm64",
+      "version": "5.3.5"
+    }
+  },
+  "components": [
+    {
+      "type": "file",
+      "name": "Info.plist",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "72d802f49943875ce4760d60bec7e216b3ae5502609148e749922aa029a60be0"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "MacOS/WirePulse",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "53b46322b16f082b4a8cb8424900f03c7bcd593202740cdb98e3f9d03daeb4d1"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "PlugIns/WirePulseFinder.appex/Contents/Info.plist",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "635ef7547a9be480f31b2f5af01a0a3864c486496cc8656ce32ff2fc989baff4"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "PlugIns/WirePulseFinder.appex/Contents/MacOS/WirePulseFinder",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9b6fd22d131174da2023a3322a901f5e0ad2504670758d0e13ff10fb4c2ea630"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/Setup-intro.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0ac5409733be36bc2ee4440c90b7054a5ac844c751befadb024d5ed937baff70"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/Setup-loop.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b4c4927caee2bedc46646422680fc5611d754c082f90c5bfe4a27c06d10b4ede"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/Shutdown.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ba5d4367e69afb825d5f247ab918242c30a218847348790c05ecc31c4fc1350d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/Welcome.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a60dc818aaf67b5b122d182ae57386ca9cf0310e32c74449799bdb6ba8fdc544"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/WirePulse.icns",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5d6546983cd06a5f1f8a584470d3ba51e0635957950dce0f9547e0ce0d15f295"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/build-info.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2405aaf1e886394397b1fc220823bdb2b0864ce00882d5b87ace723e2ba4c9e3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/default-scene.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e210e357243016df070be725a2eb0ab6ca077d0dc09cabf4f71f787e36b35160"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/en.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3eed3ac1be66f90098fa5c45851ac91d1726edf3280c74e5de171045bb29d760"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/en.lproj/InfoPlist.strings",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7aca6dc1b85039b64d22609d99b2192fcbc5968826bc5a7d82dd52ab2699b1af"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/es.lproj/InfoPlist.strings",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b71e824d22c3c91cf138e5d4441e6a86b2da35ad8c529537f8cf53eaffe32b46"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/onboarding-clean.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "16649af5b70d9500f1f57db94936cb6fda06282d267fd352add58461692d8b0d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/onboarding-default.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a5a3e4b67184d35166f09779ce1d3547b32118315c72aafde2b7a231f4c3d765"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/support-github.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "04dd0d1d11e50d3050ac4148199c166b08c3073a04064b2c6819553cf9b5b520"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/support-kofi.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "eb0483fb0461f3f21e673ea70425af4ff8e0d60d5558fe0f5da42e33ffe84976"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/supporters.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c19d98750a26552690c5c64d846f26989ec562c31d392ffc1afa93b4d4b41cac"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/tutorial-mac-add.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7f585b2d920f215dbabeb62b073f9ad75624d9eb374a6f4714726aabfc9dc535"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/tutorial-mac-orb.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ada2713663235e9ce9d34686a83286a22133f6c19250ad9dfb33bd3c37b03318"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/tutorial-mac-save.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6d09a1a6f7b01b1cee14baf10682a1add43347e8fcb131384fc86ef5245ebdb7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/update-root.pem",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "606839932cf745ffb71d0a3991b3309004de3d1a91dc638c1b9e90735fd8b3f2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/whats-new-history.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6c272dad5862792697b633b7230816fd5724d86d45fce4da8893b8e6745ee49f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/whats-new.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fee4efe05434e3512ebe6b0ec3e5fd0514b91ea1acda812d23b06edd71840395"
+        }
+      ]
+    }
+  ]
+}
