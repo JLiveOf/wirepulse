@@ -1,6 +1,13 @@
-# WirePulse 5.3.5 Kaito
+# WirePulse 5.3.6 Kaito
 
-Focused listening on Windows stays enabled when a phone connects. Bluetooth isolation depends on Windows exposing a separate identifiable audio session. This maintenance update also clears outdated tempo after silence, cancels superseded artwork downloads and reduces repeated work for stars and paused videos.
+- Keep the background at the bottom of the layer list and prevent removal, duplication and reordering. The tutorial now covers canvas navigation and exclusive object editing.
+- Read privacy and license documents in the application, with localized WirePulse text and original third-party notices.
+- Inspect live logs and resource details in Technical statistics.
+- Move Windows diagnostics and startup polling off the wallpaper thread and improve focused Bluetooth capture when pairing aliases differ.
+
+## Known limits
+
+Bluetooth isolation requires a session Windows can identify. Some third-party notices remain in their original language.
 
 ## Downloads
 

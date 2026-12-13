@@ -1,5 +1,23 @@
 [
   {
+    "release": "5.3.5",
+    "icon": "music",
+    "title": "Escucha centrada en Windows",
+    "description": "Al conectar un teléfono por Bluetooth se respeta la escucha por aplicación. El audio del teléfono requiere una sesión que Windows pueda aislar."
+  },
+  {
+    "release": "5.3.5",
+    "icon": "music",
+    "title": "Tempo y portadas",
+    "description": "El BPM se calcula de nuevo tras un silencio prolongado. Las portadas pendientes se cancelan al cambiar de canción."
+  },
+  {
+    "release": "5.3.5",
+    "icon": "display",
+    "title": "Menos cálculos repetidos",
+    "description": "Las estrellas reutilizan sus propiedades sin cambiar de trayectoria. El vídeo en pausa evita comprobaciones periódicas en Windows."
+  },
+  {
     "release": "5.3.4",
     "icon": "display",
     "title": "Zoom más fluido en Windows",

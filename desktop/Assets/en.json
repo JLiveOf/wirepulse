@@ -1,4 +1,12 @@
 {
+  "Fondo fijo y guía del editor": "Pinned background and editor guide",
+  "El fondo permanece al final de Objetos. La guía explica cómo desplazar el lienzo, cambiar el zoom y editar un objeto en exclusiva.": "The background stays at the bottom of Objects. The guide explains how to pan, zoom and edit one object at a time.",
+  "Privacidad y licencias en la aplicación": "Privacy and licenses in the app",
+  "Lee los documentos de WirePulse en español o inglés y consulta los avisos originales de terceros.": "Read WirePulse documents in English or Spanish and view original third-party notices.",
+  "Diagnóstico en tiempo real": "Live diagnostics",
+  "Consulta los registros y el uso de CPU y memoria en Estadísticas técnicas. En Windows, la consulta de diagnósticos ya no bloquea el hilo del fondo.": "View logs and CPU and memory usage in Technical statistics. On Windows, diagnostic queries now run off the wallpaper thread.",
+  "Audio Bluetooth en Windows": "Bluetooth audio on Windows",
+  "La escucha centrada identifica mejor la sesión de audio del teléfono aunque el nombre de emparejamiento sea distinto.": "Focused listening better identifies the phone audio session even when the pairing name differs.",
   "Objetos visibles: %d de %d · %d fotos · %d GIF · %d vídeos · %d widgets": "Visible objects: %d of %d · %d photos · %d GIFs · %d videos · %d widgets",
   "Estabilidad: sin medición continua.": "Stability: continuous measurement unavailable.",
   "Estados de rendimiento": "Performance states",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.3.6 · Kaito
+
+- Keep the background at the bottom of the layer list and prevent removal, duplication and reordering. The tutorial now covers canvas navigation and exclusive object editing.
+- Read privacy and license documents in the application, with localized WirePulse text and original third-party notices.
+- Inspect live logs and resource details in Technical statistics.
+- Move Windows diagnostics and startup polling off the wallpaper thread and improve focused Bluetooth capture when pairing aliases differ.
+
 ## 5.3.5 · Kaito
 
 - Respect focused Windows audio when a Bluetooth phone connects. Require an identifiable session instead of switching to the entire output.

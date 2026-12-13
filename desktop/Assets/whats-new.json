@@ -1,20 +1,25 @@
 {
-  "version": "5.3.5",
+  "version": "5.3.6",
   "features": [
     {
-      "icon": "music",
-      "title": "Escucha centrada en Windows",
-      "description": "Al conectar un teléfono por Bluetooth se respeta la escucha por aplicación. El audio del teléfono requiere una sesión que Windows pueda aislar."
-    },
-    {
-      "icon": "music",
-      "title": "Tempo y portadas",
-      "description": "El BPM se calcula de nuevo tras un silencio prolongado. Las portadas pendientes se cancelan al cambiar de canción."
+      "icon": "display",
+      "title": "Fondo fijo y guía del editor",
+      "description": "El fondo permanece al final de Objetos. La guía explica cómo desplazar el lienzo, cambiar el zoom y editar un objeto en exclusiva."
     },
     {
       "icon": "display",
-      "title": "Menos cálculos repetidos",
-      "description": "Las estrellas reutilizan sus propiedades sin cambiar de trayectoria. El vídeo en pausa evita comprobaciones periódicas en Windows."
+      "title": "Privacidad y licencias en la aplicación",
+      "description": "Lee los documentos de WirePulse en español o inglés y consulta los avisos originales de terceros."
+    },
+    {
+      "icon": "display",
+      "title": "Diagnóstico en tiempo real",
+      "description": "Consulta los registros y el uso de CPU y memoria en Estadísticas técnicas. En Windows, la consulta de diagnósticos ya no bloquea el hilo del fondo."
+    },
+    {
+      "icon": "music",
+      "title": "Audio Bluetooth en Windows",
+      "description": "La escucha centrada identifica mejor la sesión de audio del teléfono aunque el nombre de emparejamiento sea distinto."
     }
   ]
 }
