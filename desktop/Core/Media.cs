@@ -27,12 +27,15 @@ public sealed partial class MediaService(Settings settings, Func<Track?>? blueto
     {
         try
         {
+            var requestedSource=settings.MediaSource;
             ciderAuthorizationRejected = false;
             if (settings.MediaSource == "Automático" && bluetooth?.Invoke() is { } incoming) { Current=incoming; Status="Audio Bluetooth"; return; }
             Track? cider = null; if (settings.MediaSource is "Automático" or "Cider") try { cider = await Cider(); } catch { }
 
+            if (settings.MediaSource!=requestedSource) return;
             if ((settings.MediaSource == "Cider" || cider?.Playing == true) && cider != null) { Current = cider; Status = "Leyendo Cider"; return; }
             var native = await Native();
+            if (settings.MediaSource!=requestedSource) return;
             Current = ChooseTrack(cider, native); Status = Current.Title.Length > 0 ? "Leyendo " + Current.Provider : "Sin canción activa";
         }
         catch (Exception e) { Status = e.Message; }

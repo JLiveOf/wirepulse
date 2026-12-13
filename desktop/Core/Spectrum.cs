@@ -48,11 +48,11 @@ public sealed class Spectrum
     {
         if(channels<1||samples<0||samples>data.Length)throw new ArgumentOutOfRangeException(nameof(samples));
         lock(input){
-            Configure(sampleRate);int mask=n-1;
+            Configure(sampleRate);int mask=n-1,hopSize=Math.Max(1,rate/60);
             for(int f=0;f<samples/channels;f++){
                 float l=data[f*channels],r=channels>1?data[f*channels+1]:l;
                 left[cursor]=float.IsFinite(l)?l:0;right[cursor]=float.IsFinite(r)?r:0;cursor=(cursor+1)&mask;
-                if(++hop>=Math.Max(1,rate/60)){hop=0;Analyze();}
+                if(++hop>=hopSize){hop=0;Analyze();}
             }
         }
     }
@@ -60,7 +60,8 @@ public sealed class Spectrum
     {
         int mask = n - 1; for (int i = 0; i < n; i++) { int r = reverse[i], p = (cursor + i) & mask; re[r] = left[p] * window[i]; im[r] = right[p] * window[i]; }
         for (int len = 2; len <= n; len <<= 1) { int half = len / 2, stride = n / len; for (int i = 0; i < n; i += len) for (int j = 0; j < half; j++) { int a = i + j, b = a + half, k = j * stride; double wr = cos[k], wi = sin[k], tr = wr * re[b] - wi * im[b], ti = wr * im[b] + wi * re[b]; re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; } }
-        int peak = 0; for (int k = 0; k <= n / 2; k++) { int mirror = (n - k) & mask; double lr = (re[k] + re[mirror]) * .5, li = (im[k] - im[mirror]) * .5, rr = (im[k] + im[mirror]) * .5, ri = (re[mirror] - re[k]) * .5, scale = (k == 0 || k == n / 2 ? 1 : 2) / sum; leftPower[k] = (lr * lr + li * li) * scale * scale; rightPower[k] = (rr * rr + ri * ri) * scale * scale; power[k] = (lr * lr + li * li + rr * rr + ri * ri) * scale * scale * .5; if (power[k] > power[peak]) peak = k; }
+        double edgeScale=1/sum,binScale=2/sum;
+        int peak = 0; for (int k = 0; k <= n / 2; k++) { int mirror = (n - k) & mask; double lr = (re[k] + re[mirror]) * .5, li = (im[k] - im[mirror]) * .5, rr = (im[k] + im[mirror]) * .5, ri = (re[mirror] - re[k]) * .5, scale = k == 0 || k == n / 2 ? edgeScale : binScale; leftPower[k] = (lr * lr + li * li) * scale * scale; rightPower[k] = (rr * rr + ri * ri) * scale * scale; power[k] = (lr * lr + li * li + rr * rr + ri * ri) * scale * scale * .5; if (power[k] > power[peak]) peak = k; }
         var bands = new double[64];
         var leftBands = new double[64];
         var rightBands = new double[64];

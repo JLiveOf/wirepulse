@@ -1,5 +1,17 @@
 [
   {
+    "release": "5.3.4",
+    "icon": "display",
+    "title": "Zoom más fluido en Windows",
+    "description": "Al entrar y salir del editor, el escritorio sigue una curva suave y queda alineado con los contornos de los objetos."
+  },
+  {
+    "release": "5.3.4",
+    "icon": "update",
+    "title": "Historial de novedades",
+    "description": "Consulta los cambios de las versiones estables y experimentales en el desplegable de abajo."
+  },
+  {
     "release": "5.3.3",
     "icon": "display",
     "title": "Transiciones del editor",

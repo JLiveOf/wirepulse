@@ -899,5 +899,12 @@
   "Cambios de versiones anteriores": "Changes in previous versions",
   "Zoom más fluido en Windows": "Smoother zoom on Windows",
   "Al entrar y salir del editor, el escritorio sigue una curva suave y queda alineado con los contornos de los objetos.": "The desktop follows a smooth curve when entering and leaving the editor and stays aligned with object outlines.",
-  "Consulta los cambios de las versiones estables y experimentales en el desplegable de abajo.": "Expand the section below to browse changes in previous stable and experimental versions."
+  "Consulta los cambios de las versiones estables y experimentales en el desplegable de abajo.": "Expand the section below to browse changes in previous stable and experimental versions.",
+  "Escucha centrada en Windows": "Focused listening on Windows",
+  "Al conectar un teléfono por Bluetooth se respeta la escucha por aplicación. El audio del teléfono requiere una sesión que Windows pueda aislar.": "Connecting a Bluetooth phone respects per-app listening. Phone audio requires a session that Windows can isolate.",
+  "Tempo y portadas": "Tempo and artwork",
+  "El BPM se calcula de nuevo tras un silencio prolongado. Las portadas pendientes se cancelan al cambiar de canción.": "Tempo is measured again after extended silence. Pending artwork downloads are canceled when the track changes.",
+  "Menos cálculos repetidos": "Less repeated work",
+  "Las estrellas reutilizan sus propiedades sin cambiar de trayectoria. El vídeo en pausa evita comprobaciones periódicas en Windows.": "Stars reuse their properties without changing paths. Paused video avoids periodic checks on Windows.",
+  "Sin sesión Bluetooth aislable. Esperando una app de música.": "No isolated Bluetooth session available. Waiting for a music app."
 }

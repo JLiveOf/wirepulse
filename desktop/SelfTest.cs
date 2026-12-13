@@ -43,7 +43,19 @@ public static class SelfTest
      foreach(var json in new[]{"{}","{\"bpm\":true}","{\"bpm\":-1}","{\"bpm\":9999}","{\"tempo\":\"unknown\"}"})Check(PlaybackTempo.Read(System.Text.Json.Nodes.JsonNode.Parse(json))==0,"missing or invalid tempo falls back to audio");
      var track=new Track("Cider",Title:"Fixture",Playing:true){Bpm=128.5};Check(PlaybackTempo.Resolve(track,90)==128.5,"active Cider BPM takes priority");Check(PlaybackTempo.Resolve(track with{Playing=false},90)==90&&PlaybackTempo.Resolve(track with{Bpm=0},90)==90&&PlaybackTempo.Resolve(track with{Provider="Spotify"},90)==90&&PlaybackTempo.Resolve(track with{Updated=DateTimeOffset.UtcNow.AddSeconds(-8)},90)==90,"paused, missing, unrelated and stale metadata do not override audio");
     }
-    static void SceneTest(){foreach(double expected in new[]{40d,60,90,120,165,190,220,240}){var detector=new BeatTracker();var bands=new double[64];var ranges=Enumerable.Repeat(200d,64).ToArray();BeatFrame result=default;double period=60/expected;for(int i=0;i<900;i++){double phase=i/60d%period,energy=phase<.09?Math.Exp(-phase*30)*.7:0;Array.Fill(bands,energy);result=detector.Feed(bands,ranges,energy,1/60d);}Check(Math.Abs(result.Bpm-expected)<8,$"audio onset tempo {expected} BPM estimated as {result.Bpm:F1}");for(int i=0;i<180;i++)result=detector.Feed(new double[64],ranges,0,1/60d);Check(result.Bpm==0&&result.Pulse==0,"silence removes beat acceleration");}
+    static void TempoSilenceTest(){
+        var tracker=new BeatTracker();
+        var bands=new double[64];var high=new double[64];
+        for(int i=0;i<960;i++){
+            double energy=(i<600||i>=750)&&i%30==0?1:0;
+            Array.Fill(bands,energy);
+            var frame=tracker.Feed(bands,high,energy,1d/60);
+            if(i==599||i==959)Check(Math.Abs(frame.Bpm-120)<1,"Tempo acquisition");
+            if(i==750)Check(frame.Pulse>0,"First pulse after silence");
+            if(i==779)Check(frame.Bpm==0&&frame.Confidence==0,"Stale tempo after silence");
+        }
+    }
+    static void SceneTest(){TempoSilenceTest();foreach(double expected in new[]{40d,60,90,120,165,190,220,240}){var detector=new BeatTracker();var bands=new double[64];var ranges=Enumerable.Repeat(200d,64).ToArray();BeatFrame result=default;double period=60/expected;for(int i=0;i<900;i++){double phase=i/60d%period,energy=phase<.09?Math.Exp(-phase*30)*.7:0;Array.Fill(bands,energy);result=detector.Feed(bands,ranges,energy,1/60d);}Check(Math.Abs(result.Bpm-expected)<8,$"audio onset tempo {expected} BPM estimated as {result.Bpm:F1}");for(int i=0;i<180;i++)result=detector.Feed(new double[64],ranges,0,1/60d);Check(result.Bpm==0&&result.Pulse==0,"silence removes beat acceleration");}
      foreach(double expected in new[]{90d,120,165}){var spectrum=new Spectrum();int rate=48000;var pcm=new float[rate*12];for(int i=0;i<pcm.Length;i++){double t=i/(double)rate,phase=t%(60/expected);pcm[i]=(float)(.7*Math.Exp(-phase*45)*Math.Sin(2*Math.PI*65*t));}spectrum.Push(pcm,pcm.Length,1,rate);Check(Math.Abs(spectrum.Snapshot().Bpm-expected)<8,$"PCM kick audio estimates {expected} BPM: {spectrum.Snapshot().Bpm:F1}");}
      var baseMotion=new BackgroundMotion();for(int i=0;i<60;i++)baseMotion.Advance(1/60d,20,135,3,0,0,false);Check(Math.Abs(baseMotion.X+Math.Sqrt(200))<1e-6&&Math.Abs(baseMotion.Y-Math.Sqrt(200))<1e-6,"silent background drifts upper right to lower left at constant speed");var beatMotion=new BackgroundMotion();for(int i=0;i<60;i++)beatMotion.Advance(1/60d,20,135,3,1,120,false);Check(Math.Abs(beatMotion.X)>Math.Abs(baseMotion.X)*3.9,"beats accelerate displacement without teleporting");double before=beatMotion.X;beatMotion.Advance(.1,20,0,3,1,120,true);Check(beatMotion.X==before,"pause freezes background movement");Check(SpaceBackground.Wrap(-1,100)==99&&SpaceBackground.Wrap(201,100)==1,"infinite background wraps continuously");Check(ClockText.Format(new DateTime(2026,1,1,0,5,0),true,System.Globalization.CultureInfo.InvariantCulture)=="00:05"&&ClockText.Format(new DateTime(2026,1,1,13,5,0),false,System.Globalization.CultureInfo.InvariantCulture)=="01:05 PM","clock supports explicit 24h and 12h formats");
     }

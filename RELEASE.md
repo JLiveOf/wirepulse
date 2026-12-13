@@ -1,6 +1,6 @@
-# WirePulse 5.3.4 Kaito
+# WirePulse 5.3.5 Kaito
 
-The Windows editor now uses the compositor for smoother curved zoom transitions and keeps the desktop aligned with object outlines. On Windows, macOS and Linux, What’s New shows the current changes first. Expand the history below to browse 25 previous stable releases and 19 experimental builds.
+Focused listening on Windows stays enabled when a phone connects. Bluetooth isolation depends on Windows exposing a separate identifiable audio session. This maintenance update also clears outdated tempo after silence, cancels superseded artwork downloads and reduces repeated work for stars and paused videos.
 
 ## Downloads
 

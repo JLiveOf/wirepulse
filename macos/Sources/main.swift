@@ -343,6 +343,16 @@ if CommandLine.arguments.contains("--scene-self-test"){
  let player=NowPlaying();player.provider="Cider";player.playing=true;player.bpm=128.5;precondition(player.tempoBpm==128.5);player.playing=false;precondition(player.tempoBpm==0);player.playing=true;player.provider="Spotify";precondition(player.tempoBpm==0)
  print("PASS independent stars, pause and optional Cider BPM with audio fallback")
 
+ do {
+  let tracker=BeatTracker(),ranges=[ClosedRange<Double>](repeating:0...200,count:64)
+  for i in 0..<960 {
+   let energy:Double=(i<600 || i>=750) && i%30==0 ? 1:0
+   let frame=tracker.feed(bands:Array(repeating:Float(energy),count:64),ranges:ranges,energy:energy,dt:1.0/60)
+   if i==599 || i==959 {precondition(abs(frame.bpm-120)<1)}
+   if i==750 {precondition(frame.pulse>0)}
+   if i==779 {precondition(frame.bpm==0 && frame.confidence==0)}
+  }
+ }
  for expected in [40.0,60.0,90.0,120.0,165.0,190.0,220.0,240.0]{let detector=BeatTracker();var result=BeatFrame();let period=60/expected,ranges=[ClosedRange<Double>](repeating:0...200,count:64)
   for i in 0..<900{let phase=(Double(i)/60).truncatingRemainder(dividingBy:period),energy=phase<0.09 ? exp(-phase*30)*0.7:0;result=detector.feed(bands:[Float](repeating:Float(energy),count:64),ranges:ranges,energy:energy,dt:1/60)}
   precondition(abs(result.bpm-expected)<8,"Tempo estimate differs from click train");print("PASS tempo \(expected) BPM estimated as \(result.bpm)")

@@ -34,9 +34,7 @@ final class SceneEditorModel: ObservableObject {
   weak var globalSession: SceneEditorModel?
   private var transferTargets: [String:(name:String, profile:Configuration, draft:Configuration, baseline:SceneDocument)] = [:]
   struct TransferDisplay { let key:String; let name:String }
-  var transferDisplays: [TransferDisplay] {
-    transferTargets.map{TransferDisplay(key:$0.key,name:$0.value.name)}.sorted{$0.name.localizedStandardCompare($1.name) == .orderedAscending}
-  }
+  private(set) var transferDisplays: [TransferDisplay] = []
   var hasTransfers: Bool{transferTargets.values.contains{$0.draft.scene != $0.baseline}}
   func setTransferTarget(_ key:String,screen:NSScreen,profile:Configuration) {
     let target=profile.preview()
@@ -45,6 +43,8 @@ final class SceneEditorModel: ObservableObject {
     target.scene=scene
     if scene.items.contains(where:{$0.mediaBackground}){target.backgroundPath=""}
     transferTargets[key]=(screen.localizedName,profile,target,scene)
+    transferDisplays=transferTargets.map{TransferDisplay(key:$0.key,name:$0.value.name)}
+      .sorted{$0.name.localizedStandardCompare($1.name) == .orderedAscending}
   }
   func restoreForDiscard() {
     var saved=original.scene ?? SceneDocument.migrate(original,size)
@@ -636,7 +636,7 @@ final class EditorCanvasView: NSView {
   }
 
   override func scrollWheel(with event: NSEvent) {
-    guard !dragging else { return }
+    guard !dragging,event.scrollingDeltaX.isFinite,event.scrollingDeltaY.isFinite else { return }
     if event.modifierFlags.contains(.control),exclusiveItem != nil {
       guard event.momentumPhase.isEmpty,event.scrollingDeltaY != 0 else{return}
       let sensitivity:CGFloat=event.hasPreciseScrollingDeltas ? 0.012 : 0.12

@@ -17,7 +17,14 @@ final class NowPlaying:ObservableObject {
  @Published var note="Selecciona Apple Music o Spotify para mostrar sus metadatos."
  private var updated=ProcessInfo.processInfo.systemUptime,busy=false,artBusy=false
  private var activeSource="",identity="",lastArtAttempt=0.0
- private let cache=NSCache<NSString,NSImage>()
+ private var artRequest:Task<Void,Never>?
+ private var artGeneration:UInt64=0
+ private let cache:NSCache<NSString,NSImage> = {
+  let images=NSCache<NSString,NSImage>();images.countLimit=32;return images
+ }()
+ private func cancelArtwork(){
+  artGeneration &+= 1;artRequest?.cancel();artRequest=nil;artBusy=false
+ }
  static func playbackTime(position:Double,duration:Double,playing:Bool,sampledAt:Double,now:Double)->Double {
   let elapsed=max(0,position+(playing ? max(0,now-sampledAt):0))
   return duration>0 ? min(duration,elapsed):elapsed
@@ -27,6 +34,7 @@ final class NowPlaying:ObservableObject {
  }
  func poll(source:String,ciderURL:String="http://127.0.0.1:10767",ciderToken:String=""){
   guard ["Ninguno","Apple Music","Spotify","Cider","Automático"].contains(source) else{return}
+  if activeSource != source {cancelArtwork();lastArtAttempt=0}
   activeSource=source
   guard source != "Ninguno" else{playing=false;position=0;duration=0;updated=ProcessInfo.processInfo.systemUptime;bpm=0;title="";artist="";album="";identity="";ciderTrackID="";provider="Audio del sistema";artwork=nil;artworkState="Sin fuente seleccionada";return}
   guard !busy else{return};busy=true
@@ -86,26 +94,29 @@ final class NowPlaying:ObservableObject {
     self.provider=resolved;self.bpm=resolved=="Cider" ? info["bpm"] as? Double ?? 0:0
     let key=resolved+"|"+pid+"|"+next+"|"+artist+"|"+album,changed=key != self.identity
     self.title=next;self.artist=artist;self.album=album;self.duration=info["duration"] as? Double ?? 0;self.position=info["position"] as? Double ?? 0;self.playing=info["playing"] as? Bool ?? false;self.updated=info["positionSampledAt"] as? Double ?? ProcessInfo.processInfo.systemUptime;self.note=next.isEmpty ? "\(source) no tiene una canción activa.":"Leyendo \(resolved)"
-    if changed{self.identity=key;self.artwork=self.cache.object(forKey:key as NSString);self.lastArtAttempt=0;self.artworkState=self.artwork==nil ? "Esperando portada":"Portada en caché"}
+    if changed{self.cancelArtwork();self.identity=key;self.artwork=self.cache.object(forKey:key as NSString);self.lastArtAttempt=0;self.artworkState=self.artwork==nil ? "Esperando portada":"Portada en caché"}
     if isBrowser{self.artworkState="Sin portada proporcionada por esta aplicación"}
     if resolved=="AirPlay"{self.artworkState="Sin portada"}
     guard resolved != "AirPlay",!isBrowser,!next.isEmpty,self.artwork==nil,!self.artBusy,ProcessInfo.processInfo.systemUptime-self.lastArtAttempt>=6 else{return}
+    let generation=self.artGeneration
     self.artBusy=true;self.lastArtAttempt=ProcessInfo.processInfo.systemUptime;self.artworkState="Leyendo portada de \(resolved)…"
     if (spotify || resolved=="Cider"),let address=info["art"] as? String,let url=URL(string:address),url.scheme=="https"{
-     Task{[weak self] in
+     self.artRequest=Task{[weak self] in
       let bytes=try? await ArtworkDownload.read(url)
+      guard !Task.isCancelled else{return}
       let image=bytes.flatMap{NSImage(data:$0)}
-      await MainActor.run{[weak self] in self?.finishArtwork(image,key:key,message:"Spotify aún no devuelve una portada válida")}
+      await MainActor.run{[weak self] in self?.finishArtwork(image,key:key,generation:generation,message:"Spotify aún no devuelve una portada válida")}
      }
     }else if !spotify && resolved != "Cider"{
      guard let executable=currentExecutableURL() else{self.artBusy=false;self.artworkState="No se encuentra el lector de portadas. Cierra y vuelve a abrir WirePulse.";return}
-     DispatchQueue.global(qos:.utility).async{[weak self] in let (bytes,error)=Self.run(arguments:["--music-artwork",pid],executable:executable);let image=bytes.flatMap{NSImage(data:$0)};DispatchQueue.main.async{self?.finishArtwork(image,key:key,message:error.isEmpty ? "Apple Music aún no ha cargado la portada":error)}}
+     DispatchQueue.global(qos:.utility).async{[weak self] in let (bytes,error)=Self.run(arguments:["--music-artwork",pid],executable:executable);let image=bytes.flatMap{NSImage(data:$0)};DispatchQueue.main.async{self?.finishArtwork(image,key:key,generation:generation,message:error.isEmpty ? "Apple Music aún no ha cargado la portada":error)}}
     }else{self.artBusy=false;self.artworkState="Spotify no ha proporcionado una URL de portada"}
    }
   }
  }
- private func finishArtwork(_ image:NSImage?,key:String,message:String){
-  artBusy=false;guard identity==key else{return}
+ private func finishArtwork(_ image:NSImage?,key:String,generation:UInt64,message:String){
+  guard identity==key,artGeneration==generation else{return}
+  artBusy=false;artRequest=nil
   if let image=image,image.isValid{artwork=image;cache.setObject(image,forKey:key as NSString);artworkState="Portada cargada"}else{artworkState=message}
  }
  private static func run(arguments:[String],executable:URL=URL(fileURLWithPath:"/usr/bin/osascript"))->(Data?,String){

@@ -82,7 +82,8 @@ final class SpectrumAnalyzer {
  private var estimateBpm = true, bassPulses = false
  func setBeatOptions(estimate:Bool,bass:Bool) {
   guard estimate != estimateBpm || bass != bassPulses else { return }
-  estimateBpm = estimate; bassPulses = bass; beatTracker = BeatTracker()
+  if bass != bassPulses { beatTracker = BeatTracker() }
+  estimateBpm = estimate; bassPulses = bass
   lock.lock(); publishedBeat = BeatFrame(); lock.unlock()
  }
  private func analyze(){

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.3.5 · Kaito
+
+- Respect focused Windows audio when a Bluetooth phone connects. Require an identifiable session instead of switching to the entire output.
+- Reset stale tempo history after silence and preserve onset response. Reuse deterministic star parameters.
+- Discard superseded artwork, bound video invalidations and avoid paused decoder polling.
+- Add optional CPU-side update and draw cadence percentiles to desktop diagnostics.
+
 ## 5.3.4 · Kaito
 
 - Animate Windows editor zoom on the compositor and keep the preview aligned with selection outlines.

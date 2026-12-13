@@ -32,7 +32,7 @@ public sealed class WallpaperView : Panel, IDisposable
         var spectrum=new Rect(w*options.SpectrumX/100,h*options.SpectrumY/100,w*options.SpectrumW/100,h*options.SpectrumH/100);
         return options with{Sphere=options.Sphere&&!orb.Intersects(center),Spectrum=options.Spectrum&&!spectrum.Intersects(center)};
     }
-    VisualizerOptions options; Bitmap? cover; string artKey = ""; bool loading, disposed,suspended; byte[]? artBytes; DateTime retryAt; readonly CancellationTokenSource artworkStop = new(); string measuredProvider = ""; double measuredTagSize, measuredTagWidth; int clockSecond=-1;string lastClock="",lastFont="",lastClockColor="";double lastClockSize,lastClockWidth;FormattedText? clockText;double cardAt; Track? previousTrack;
+    VisualizerOptions options; Bitmap? cover; string artKey = ""; bool disposed,suspended; byte[]? artBytes; DateTime retryAt; CancellationTokenSource? artworkRequest; string measuredProvider = ""; double measuredTagSize, measuredTagWidth; int clockSecond=-1;string lastClock="",lastFont="",lastClockColor="";double lastClockSize,lastClockWidth;FormattedText? clockText;double cardAt; Track? previousTrack;
     readonly Dictionary<string, IBrush> brushes = []; readonly Dictionary<(string, double, bool, IBrush), FormattedText> textCache = [];
     static readonly HttpClient Http = new(new HttpClientHandler{AllowAutoRedirect=false}) { Timeout = TimeSpan.FromSeconds(8) };
     public bool HasAnimatedMedia=>!transparent&&mediaBackdrop.Animated;public string MediaBackdropStatus=>mediaBackdrop.Status;public long VideoFrames=>sceneLayer?.VideoFrames??mediaBackdrop.VideoFrames;
@@ -136,7 +136,7 @@ public sealed class WallpaperView : Panel, IDisposable
     }
     void Text(DrawingContext c, string text, double x, double y, double width, double size, IBrush? color = null, bool bold = false, bool right = false) { var ink = color ?? Brush("#ffffff"); var key = (text, size, bold, ink); if (!textCache.TryGetValue(key, out var formatted)) { if (textCache.Count > 40) textCache.Clear(); formatted = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Inter", FontStyle.Normal, bold ? FontWeight.Bold : FontWeight.Normal), size, ink); textCache[key] = formatted; } using (c.PushClip(new Rect(x, y, Math.Max(0, width), size * 1.6))) c.DrawText(formatted, new Point(right ? x + width - formatted.Width : x, y)); }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); Dispose(); }
-    public void Dispose() { if (disposed) return; disposed = true; settings.Changed -= ConfigurationChanged;if(scenePreview!=null)scenePreview.Changed-=UpdateScene; painter.Dispose();mediaBackdrop.Dispose();sceneLayer?.Dispose();splash?.Dispose();Presenter?.Dispose(); artworkStop.Cancel(); cover?.Dispose();
+    public void Dispose() { if (disposed) return; disposed = true; settings.Changed -= ConfigurationChanged;if(scenePreview!=null)scenePreview.Changed-=UpdateScene; painter.Dispose();mediaBackdrop.Dispose();sceneLayer?.Dispose();splash?.Dispose();Presenter?.Dispose(); artworkRequest?.Cancel();artworkRequest=null; cover?.Dispose();
 #if WINDOWS
         native?.Dispose();
 #endif
@@ -213,11 +213,14 @@ public sealed class WallpaperView : Panel, IDisposable
     void UpdateArtwork(Track track)
     {
         string key = string.Join('|', track.Provider, track.Title, track.Artist, track.Album, track.Artwork);
-        if (key == artKey && ReferenceEquals(artBytes, track.ImageBytes) && (cover != null || loading || DateTime.UtcNow < retryAt)) return;
+        if (key == artKey && ReferenceEquals(artBytes, track.ImageBytes) && (cover != null || artworkRequest != null || DateTime.UtcNow < retryAt)) return;
+        artworkRequest?.Cancel(); artworkRequest=null;
         artKey = key; artBytes = track.ImageBytes; cover?.Dispose(); cover = null; retryAt = DateTime.UtcNow.AddSeconds(5);
         if (track.ImageBytes is { Length: > 0 }) { try { using var stream = new MemoryStream(track.ImageBytes); cover = Bitmap.DecodeToWidth(stream, 512); } catch { } return; }
-        if (loading || track.Artwork.Length == 0) return; loading = true;
-        _ = Task.Run(async () => { Bitmap? image = null; try { if (Uri.TryCreate(track.Artwork,UriKind.Absolute,out var url) && !url.IsUnc) {
+        if (track.Artwork.Length == 0) return;
+        var request = artworkRequest = new CancellationTokenSource();
+        request.CancelAfter(TimeSpan.FromSeconds(8));
+        _ = Task.Run(async () => { Bitmap? image = null; try { request.Token.ThrowIfCancellationRequested(); if (Uri.TryCreate(track.Artwork,UriKind.Absolute,out var url) && !url.IsUnc) {
             const int limit=20*1024*1024;
             if(url.IsFile&&url.Host.Length==0){
                 string path=url.LocalPath;
@@ -226,8 +229,7 @@ public sealed class WallpaperView : Panel, IDisposable
                 using var input=File.OpenRead(path);
                 if(input.Length<=limit){using var data=new MemoryStream();BoundedCopy.Copy(input,data,limit);data.Position=0;image=Bitmap.DecodeToWidth(data,512);}
             }else if(url.Scheme==Uri.UriSchemeHttps){
-                using var timeout=CancellationTokenSource.CreateLinkedTokenSource(artworkStop.Token);
-                timeout.CancelAfter(TimeSpan.FromSeconds(8));
+                var timeout=request;
                 using var response=await Http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,timeout.Token);
                 if(response.IsSuccessStatusCode&&response.Content.Headers.ContentLength is null or <=limit){
                     using var input=await response.Content.ReadAsStreamAsync(timeout.Token);
@@ -236,6 +238,17 @@ public sealed class WallpaperView : Panel, IDisposable
                     data.Position=0;image=Bitmap.DecodeToWidth(data,512);
                 }
             }
-        } } catch { } finally { await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { loading = false; if (!disposed && artKey == key) { cover = image; card.InvalidateVisual(); } else { image?.Dispose(); if (!disposed) artKey = ""; } }); } });
+        } } catch (OperationCanceledException) { }
+        catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Artwork: "+ex.GetType().Name); }
+        finally {
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
+                if (ReferenceEquals(artworkRequest,request)) {
+                    artworkRequest=null;
+                    if(!disposed && !request.IsCancellationRequested){cover=image;card.InvalidateVisual();}
+                    else image?.Dispose();
+                } else image?.Dispose();
+                request.Dispose();
+            });
+        } });
     }
 }

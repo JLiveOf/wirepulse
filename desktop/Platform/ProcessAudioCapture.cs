@@ -31,6 +31,9 @@ public sealed partial class AudioCapture
                     if (now >= inspect)
                     {
                         inspect = now + Stopwatch.Frequency;
+                        // Keep process loopback even when a phone is connected. A shared
+                        // system session cannot be isolated by process ID.
+                        var phone = bluetoothSource?.Invoke() ?? "";
                         var candidates = new List<(int Pid, string Name, int Priority)>();
                         var endpoints = devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
                         foreach (var endpoint in endpoints)
@@ -45,8 +48,16 @@ public sealed partial class AudioCapture
                                     try
                                     {
                                         using var app = Process.GetProcessById((int)session.GetProcessID);
-                                        string name = MusicApp(app.ProcessName);
-                                        if (name.Length == 0 && app.ProcessName.Equals("AMPLibraryAgent", StringComparison.OrdinalIgnoreCase))
+                                        string processName = app.ProcessName;
+                                        if (phone.Length > 0 && !processName.Equals("svchost", StringComparison.OrdinalIgnoreCase)
+                                            && !processName.Equals("audiodg", StringComparison.OrdinalIgnoreCase)
+                                            && string.Equals(session.DisplayName, phone, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            candidates.Add((app.Id, phone, 3));
+                                            continue;
+                                        }
+                                        string name = MusicApp(processName);
+                                        if (name.Length == 0 && processName.Equals("AMPLibraryAgent", StringComparison.OrdinalIgnoreCase))
                                             name = "Apple Music";
                                         if (name.Length > 0) candidates.Add((app.Id, name, Preference(name)));
                                     }
@@ -64,7 +75,9 @@ public sealed partial class AudioCapture
                             selected = next.Pid;
                             if (selected != 0) loopback = await ProcessLoopback.Open(selected, stop.Token);
                         }
-                        Status = loopback == null ? "Esperando audio de una app de música" : $"Escuchando {next.Name}";
+                        Status = loopback != null ? $"Escuchando {next.Name}" :
+                            phone.Length > 0 ? L10n.Text("Sin sesión Bluetooth aislable. Esperando una app de música.") :
+                            "Esperando audio de una app de música";
                     }
                     loopback?.Read(spectrum);
                     if (loopback == null) await Task.Delay(150, stop.Token);

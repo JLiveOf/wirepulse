@@ -14,7 +14,7 @@ public sealed partial class App
             ? track.Provider : "other";
         var fps = walls.FirstOrDefault()?.View.Statistics.Fps ?? 0;
         var line = FormattableString.Invariant(
-            $"[{DateTime.UtcNow:HH:mm:ss} UTC] rate={frame.SampleRate} fft={frame.FftSize} focus={settings.FocusMusicAudio} provider={provider} playing={track.Playing} displays={walls.Count} fps={fps:F1}");
+            $"[{DateTime.UtcNow:HH:mm:ss} UTC] rate={frame.SampleRate} fft={frame.FftSize} focus={settings.FocusMusicAudio} provider={provider} playing={track.Playing} displays={walls.Count} drawFps={fps:F1}");
         if (sessionReport.Count >= 10) sessionReport.Dequeue();
         sessionReport.Enqueue(line);
         RecoverySession.Append(line);
