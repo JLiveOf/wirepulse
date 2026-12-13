@@ -254,8 +254,13 @@ if CommandLine.arguments.contains("--editor-self-test"){
  RunLoop.current.run(until:Date().addingTimeInterval(0.2))
  precondition(chrome.hitTest(CGPoint(x:42,y:550))==nil,"Dismissed tutorial still blocks the canvas")
  hitWindow.orderOut(nil);precondition(abs(canvas.nearest([397,497,597],[0,500,1000])-3)<0.001)
- let root=SceneRoot(frame:CGRect(origin:.zero,size:size),config:model.draft,audio:SystemAudio(),media:NowPlaying());root.refresh();precondition(root.subviews.count==2);let originalNodes=root.subviews;model.update{$0.x=0.3};root.refresh();precondition(root.subviews[0] === originalNodes[0] && root.subviews[1] === originalNodes[1],"Dragging recreated views")
- model.update{$0.rotation=90};root.refresh();let rotatedNode=root.subviews.first!,r0=model.item!.rect(size),tip=rotatedNode.convert(CGPoint(x:rotatedNode.bounds.maxX,y:rotatedNode.bounds.midY),to:root)
+ let root=SceneRoot(frame:CGRect(origin:.zero,size:size),config:model.draft,audio:SystemAudio(),media:NowPlaying());root.refresh()
+ let originalNodes=root.subviews
+ precondition(originalNodes.count==3 && originalNodes[0].isHidden && !originalNodes[1].isHidden && originalNodes[2].isHidden)
+ model.update{$0.x=0.3}
+ root.refresh()
+ precondition(root.subviews.elementsEqual(originalNodes, by: { $0 === $1 }),"Dragging recreated views")
+ model.update{$0.rotation=90};root.refresh();let rotatedNode=originalNodes[1],r0=model.item!.rect(size),tip=rotatedNode.convert(CGPoint(x:rotatedNode.bounds.maxX,y:rotatedNode.bounds.midY),to:root)
  precondition(abs(tip.x-r0.midX)<0.01 && abs(tip.y-(r0.midY+r0.width/2))<0.01,"Native object rotation disagrees with editor handles")
  let cardConfig=source.preview()
  cardConfig.scene=SceneDocument(items:[SceneItem(kind:"card",x:0.2,y:0.3,width:0.24,height:0.12)])
