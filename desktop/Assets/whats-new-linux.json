@@ -1,10 +1,10 @@
 {
-  "version": "5.3.0-exp.19",
+  "version": "5.3.7",
   "features": [
     {
       "icon": "music",
-      "title": "Nombre del dispositivo en la tarjeta",
-      "description": "Cuando el teléfono no envía el título, la tarjeta muestra Audio de seguido del nombre del dispositivo Bluetooth."
+      "title": "Sincronización de letras",
+      "description": "Las letras siguen el reloj de reproducción y acortan sus transiciones en pasajes rápidos."
     }
   ]
 }

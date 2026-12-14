@@ -1,25 +1,15 @@
 {
-  "version": "5.3.6",
+  "version": "5.3.7",
   "features": [
     {
       "icon": "display",
-      "title": "Fondo fijo y guía del editor",
-      "description": "El fondo permanece al final de Objetos. La guía explica cómo desplazar el lienzo, cambiar el zoom y editar un objeto en exclusiva."
-    },
-    {
-      "icon": "display",
-      "title": "Privacidad y licencias en la aplicación",
-      "description": "Lee los documentos de WirePulse en español o inglés y consulta los avisos originales de terceros."
-    },
-    {
-      "icon": "display",
-      "title": "Diagnóstico en tiempo real",
-      "description": "Consulta los registros y el uso de CPU y memoria en Estadísticas técnicas. En Windows, la consulta de diagnósticos ya no bloquea el hilo del fondo."
+      "title": "Salida para OBS por Spout2",
+      "description": "En Windows, envía el diseño del monitor elegido a OBS sin abrir una ventana de captura."
     },
     {
       "icon": "music",
-      "title": "Audio Bluetooth en Windows",
-      "description": "La escucha centrada identifica mejor la sesión de audio del teléfono aunque el nombre de emparejamiento sea distinto."
+      "title": "Sincronización de letras",
+      "description": "Las letras siguen el reloj de reproducción y acortan sus transiciones en pasajes rápidos."
     }
   ]
 }

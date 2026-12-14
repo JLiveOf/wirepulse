@@ -938,5 +938,14 @@
   "Activar salida para OBS": "Enable OBS output",
   "Abrir salida": "Open output",
   "Cerrar salida": "Close output",
-  "Resolución": "Resolution"
+  "Resolución": "Resolution",
+  "Salida para OBS por Spout2": "Spout2 output for OBS",
+  "En Windows, envía el diseño del monitor elegido a OBS sin abrir una ventana de captura.": "On Windows, send the selected monitor design to OBS without opening a capture window.",
+  "Sincronización de letras": "Lyrics synchronization",
+  "Las letras siguen el reloj de reproducción y acortan sus transiciones en pasajes rápidos.": "Lyrics follow the playback clock and use shorter transitions in fast passages.",
+  "En OBS añade una fuente Spout2 y selecciona WirePulse.": "Add a Spout2 source in OBS and select WirePulse.",
+  "Iniciar emisión Spout2": "Start Spout2 output",
+  "Detener emisión Spout2": "Stop Spout2 output",
+  "El emisor Spout2 no está instalado.": "The Spout2 sender is not installed.",
+  "No se pudo iniciar o mantener la salida Spout2.": "Could not start or maintain Spout2 output."
 }

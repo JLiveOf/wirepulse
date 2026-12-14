@@ -1,5 +1,29 @@
 [
   {
+    "release": "5.3.6",
+    "icon": "display",
+    "title": "Fondo fijo y guía del editor",
+    "description": "El fondo permanece al final de Objetos. La guía explica cómo desplazar el lienzo, cambiar el zoom y editar un objeto en exclusiva."
+  },
+  {
+    "release": "5.3.6",
+    "icon": "display",
+    "title": "Privacidad y licencias en la aplicación",
+    "description": "Lee los documentos de WirePulse en español o inglés y consulta los avisos originales de terceros."
+  },
+  {
+    "release": "5.3.6",
+    "icon": "display",
+    "title": "Diagnóstico en tiempo real",
+    "description": "Consulta los registros y el uso de CPU y memoria en Estadísticas técnicas. En Windows, la consulta de diagnósticos ya no bloquea el hilo del fondo."
+  },
+  {
+    "release": "5.3.6",
+    "icon": "music",
+    "title": "Audio Bluetooth en Windows",
+    "description": "La escucha centrada identifica mejor la sesión de audio del teléfono aunque el nombre de emparejamiento sea distinto."
+  },
+  {
     "release": "5.3.5",
     "icon": "music",
     "title": "Escucha centrada en Windows",

@@ -1,18 +1,12 @@
-# WirePulse 5.3.6 Kaito
+# WirePulse 5.3.7 Kaito
 
-- Keep the background at the bottom of the layer list and prevent removal, duplication and reordering. The tutorial now covers canvas navigation and exclusive object editing.
-- Read privacy and license documents in the application, with localized WirePulse text and original third-party notices.
-- Inspect live logs and resource details in Technical statistics.
-- Move Windows diagnostics and startup polling off the wallpaper thread and improve focused Bluetooth capture when pairing aliases differ.
-
-## Known limits
-
-Bluetooth isolation requires a session Windows can identify. Some third-party notices remain in their original language.
+- Windows x64 can send a selected desktop design to OBS through Spout2. Enable OBS output in Settings → Third-party connections. Add a Spout2 Capture source in OBS and select WirePulse. The OBS plugin is available separately.
+- Synchronized lyrics follow playback position directly on Windows, Linux and macOS. Transitions adapt to the time available between lyric cues.
 
 ## Downloads
 
-- **Windows x64:** Setup executable and portable ZIP.
-- **Linux x64:** DEB package and portable tarball. Animated wallpaper requires X11 or a compatible XWayland session.
-- **macOS 14.2 or later, Apple Silicon:** DMG and ZIP. Drag WirePulse into Applications. The app is ad-hoc signed.
+- **Windows x64** · Setup and portable ZIP. OBS output requires the Spout2 Capture plugin for your OBS version.
+- **Linux x64** · DEB and portable tarball. Animated wallpaper requires X11 or a compatible XWayland session.
+- **macOS 14.2 or later, Apple Silicon** · DMG and ZIP. Drag WirePulse into Applications.
 
 Use the included SHA-256 checksums to verify the downloads.

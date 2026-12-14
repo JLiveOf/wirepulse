@@ -35,7 +35,9 @@ jobs:
           dotnet-version: '10.0.x'
       - if: runner.os == 'Windows'
         shell: pwsh
-        run: ./desktop/build-windows.ps1
+        run: |
+          ./desktop/packaging/windows/spout/build.ps1 -BuildDirectory "$env:RUNNER_TEMP/wirepulse-spout"
+          ./desktop/build-windows.ps1 -SpoutBuild "$env:RUNNER_TEMP/wirepulse-spout/build/Release"
       - if: runner.os == 'Linux' && !inputs.candidate_packages
         run: dotnet build desktop/WirePulse.csproj -c Release -f net10.0
       - if: runner.os == 'Linux' && inputs.candidate_packages
@@ -183,7 +185,9 @@ jobs:
       - name: Windows renderer, native WinUI settings and video cadence
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./build-windows.ps1 -Test
+        run: |
+          ./packaging/windows/spout/build.ps1 -BuildDirectory "$env:RUNNER_TEMP/wirepulse-spout"
+          ./build-windows.ps1 -Test -SpoutBuild "$env:RUNNER_TEMP/wirepulse-spout/build/Release"
       - name: Native WinUI welcome and update windows
         if: runner.os == 'Windows'
         shell: pwsh
