@@ -42,6 +42,8 @@ public sealed partial class App {
   var expected=Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"WirePulse"));
   if(!string.Equals(folder,expected,StringComparison.Ordinal))throw new IOException("Unexpected WirePulse settings path.");
 
+  CloseObsOutput();
+  obsEnabled=false;
   resettingEverything=true;
   try{
    CloseWalls();

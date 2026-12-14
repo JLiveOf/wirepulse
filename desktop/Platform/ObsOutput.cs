@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using System.Runtime.InteropServices;
+using Avalonia.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -106,6 +108,11 @@ sealed class ObsOutput : Window, IDisposable
         Background = Brushes.Black;
         Content = image;
         CanResize = false;
+        WindowDecorations = WindowDecorations.None;
+        PointerPressed += (_, e) =>
+        {
+            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
+        };
         Opened += (_, _) => ResizeClient();
         PropertyChanged += (_, e) =>
         {
@@ -115,6 +122,9 @@ sealed class ObsOutput : Window, IDisposable
     }
 
     bool minimized;
+
+    [DllImport("user32.dll")]
+    static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 
     public void Configure(PixelSize source, int height, int rate)
     {
@@ -133,6 +143,12 @@ sealed class ObsOutput : Window, IDisposable
         if (outputSize.Width == 0) return;
         Width = outputSize.Width / RenderScaling;
         Height = outputSize.Height / RenderScaling;
+        // Apply the capture size in physical pixels after Avalonia has laid out the window.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (disposed || TryGetPlatformHandle()?.Handle is not { } hwnd) return;
+            SetWindowPos(hwnd, IntPtr.Zero, 0, 0, outputSize.Width, outputSize.Height, 0x216);
+        }, DispatcherPriority.Background);
     }
 
     public void Capture(SKSurface surface)
@@ -152,8 +168,7 @@ sealed class ObsOutput : Window, IDisposable
 
             if (!surface.ReadPixels(size, staging.GetPixels(), staging.RowBytes, 0, 0)) return;
             long period = Stopwatch.Frequency / fps;
-            nextFrame = Math.Max(nextFrame + period, now - period / 2);
-            if (nextFrame <= now) nextFrame = now + period;
+            nextFrame = nextFrame == 0 || nextFrame + period <= now ? now + period : nextFrame + period;
             queued = true;
             Dispatcher.UIThread.Post(Present, DispatcherPriority.Render);
         }
