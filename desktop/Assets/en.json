@@ -933,5 +933,10 @@
   "Buscar documento": "Find a document",
   "Esperando registros…": "Waiting for logs…",
   "No se pudo leer la documentación.": "Could not read the documents.",
-  "Privacidad y licencias": "Privacy and licenses"
+  "Privacidad y licencias": "Privacy and licenses",
+  "Salida para OBS": "OBS output",
+  "Activar salida para OBS": "Enable OBS output",
+  "Abrir salida": "Open output",
+  "Cerrar salida": "Close output",
+  "Resolución": "Resolution"
 }

@@ -75,7 +75,7 @@ public sealed partial class App : Application
                     return IntPtr.Zero;
                 });
             }
-            life.Exit += (_, _) => { sessionWindow?.Close(); quitting = true; splashTimer?.Stop();splashSound?.Dispose(); maintenance?.Stop(); foreach (var wall in walls) { wall.Active = false; wall.Timer?.Dispose(); wall.View.Dispose(); } audio.Dispose(); bluetooth.Dispose(); tray?.Dispose(); screenProbe?.Close(); };
+            life.Exit += (_, _) => { sessionWindow?.Close(); quitting = true; CloseObsOutput(); splashTimer?.Stop();splashSound?.Dispose(); maintenance?.Stop(); foreach (var wall in walls) { wall.Active = false; wall.Timer?.Dispose(); wall.View.Dispose(); } audio.Dispose(); bluetooth.Dispose(); tray?.Dispose(); screenProbe?.Close(); };
             var menu = new NativeMenu(); var show = new NativeMenuItem(L10n.Text("Ajustes de WirePulse")); show.Click += (_, _) => ShowSettings(); menu.Add(show); var edit=new NativeMenuItem(L10n.Text("Editar escritorio…"));edit.Click+=(_,_)=>ShowEditor(settings,null);if (!Program.SafeMode) menu.Add(edit);
             var pause = new NativeMenuItem(L10n.Text("Pausar / reanudar animación")); pause.Click += (_, _) => { settings.Paused = !settings.Paused; foreach (var p in profiles.Values) p.Paused = settings.Paused; }; menu.Add(pause);
             var exit = new NativeMenuItem(L10n.Text("Salir")); exit.Click += (_, _) => life.Shutdown(); menu.Add(exit);
@@ -251,6 +251,7 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
     }
     void CloseWalls()
     {
+        DetachObsSource();
         foreach(var wall in walls){wall.Active=false;wall.Window.Close();wall.View.Dispose();}
         walls.Clear();
     }
@@ -267,6 +268,7 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
                 window.Closed += (_, _) => { surface.Active = false; surface.Timer?.Dispose(); }; window.Opened += (_, _) => { try { var handle = window.TryGetPlatformHandle() ?? throw new Exception("No existe ventana nativa"); view.UsePresenter(DesktopHost.Attach(handle.Handle, screen.Bounds.Width, screen.Bounds.Height, screen.Bounds.X, screen.Bounds.Y)); Schedule(surface); } catch (Exception e) { Console.Error.WriteLine(e); (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown(1); } }; window.Show();
             }
             ApplyMirroredEditor();
+            AttachObsSource();
             panel?.RefreshDisplays();
         }
         finally { rebuilding = false; }
@@ -327,6 +329,7 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
         if(pendingDesktopEditor&&!quitting&&!welcomePending&&welcome==null)RequestDesktopEditor();
         if (quitting) return; foreach (var w in walls) { w.Hz=DisplayTiming.RefreshRate(w.Bounds); try{if(w.View.Presenter==null)w.View.UsePresenter(DesktopHost.EnsurePresentation(w.Window.TryGetPlatformHandle()?.Handle??IntPtr.Zero));}catch(Exception error){Trace.WriteLine(error);}w.SuspensionReason=DisplayTiming.CoverageReason(w.Bounds,w.View.Configuration.SuspendFullscreen,w.View.Configuration.SuspendMaximized);
 if(editor!=null&&(editor.EditingScreen==w.Bounds||(!editor.InTutorial&&(!settings.IndependentDisplays||editor.TransferPreview(w.Name)!=null))))w.SuspensionReason="editor de escritorio";
+if (ReferenceEquals(w, obsSource) && w.SuspensionReason != "editor de escritorio") w.SuspensionReason = "";
 w.Covered=w.SuspensionReason.Length>0;w.View.Suspend(w.Covered); if (!w.Covered) Schedule(w); if (!w.Covered) w.View.Adapt(w.Target > 0 ? w.Target : 60); }
         if (OperatingSystem.IsWindows() && walls.Any(w => !DesktopHost.Alive(w.Window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero))) CreateWalls();
         SampleFluency();

@@ -174,7 +174,7 @@ sealed partial class SettingsWindow:Window {
   if(group=="Audio")Audio();
   if(group=="Inicio"){var welcome=Section("Bienvenida");Row(welcome,Button("Guía de personalización",()=>_=Apply(Command("tutorial-guide"))));Row(welcome,Button("¿Qué hay de nuevo?",()=>_=Apply(Command("show-news"))));Toggle(welcome,"Mostrar la splash en cada inicio",state["showSplash"]?.GetValue<bool>()??false,v=>_=Apply(Command("show-splash",value:JsonValue.Create(v))));var updates=Section("Actualizaciones");Toggle(updates,"Comprobar al iniciar",state["updates"]?["automatic"]?.GetValue<bool>()??true,v=>_=Apply(Command("update-automatic",value:JsonValue.Create(v))));Row(updates,Text("Canal de actualizaciones"));var channel=new ComboBox{ItemsSource=new[]{"Estable","Beta (prereleases)"},ItemTemplate=LocalizedChoices.Template,SelectedIndex=state["updates"]?["channel"]?.GetValue<string>()=="beta"?1:0,HorizontalAlignment=HorizontalAlignment.Stretch};channel.SelectionChanged+=(_,_)=>_=Apply(Command("update-channel",value:JsonValue.Create(channel.SelectedIndex==1?"beta":"stable")));Row(updates,channel);Row(updates,Button("Comprobar ahora",()=>_=Apply(Command("update-check"))));updateStatus=Text(state["updates"]?["status"]?.GetValue<string>()??"",true);Row(updates,updateStatus);var rows=Section("Inicio de sesión");Row(rows,Text("Idioma"));var language=new ComboBox{ItemsSource=new[]{"Idioma del sistema","Español","Inglés"},ItemTemplate=LocalizedChoices.Template,SelectedIndex=Array.IndexOf(new[]{"system","es","en"},L10n.Preference),HorizontalAlignment=HorizontalAlignment.Stretch};language.SelectionChanged+=(_,_)=>{if(language.SelectedIndex>=0)L10n.SetPreference(new[]{"system","es","en"}[language.SelectedIndex]);};Row(rows,language);Row(rows,Text("Reinicia WirePulse para aplicar el idioma.",true));Toggle(rows,"Abrir WirePulse al iniciar sesión",state["startup"]?.GetValue<bool>()==true,v=>_=Apply(Command("startup",value:JsonValue.Create(v))));Row(rows,Text("Se aplica a tu cuenta y a todas las pantallas. Al iniciar sesión el fondo se abre sin mostrar los ajustes.",true));Toggle(rows,"Inicio prioritario",state["startupPriority"]?.GetValue<bool>()==true,v=>_=Apply(Command("startup-priority",value:JsonValue.Create(v))));Row(rows,Text("Activarlo habilita el inicio automático mediante una tarea al iniciar sesión, sin retraso configurado. Windows decide el orden final. No cambia la prioridad de CPU.",true));Row(rows,Button("Gestionar aplicaciones de inicio",()=>OpenUri("ms-settings:startupapps")));}
 
-  if(group=="Conexiones de terceros"){BluetoothControls();var rows=Section("Cider");Input(rows,"Dirección local de Cider",state["ciderUrl"]?.GetValue<string>()??"","CiderUrl");Input(rows,"Token de la API de Cider",state["ciderToken"]?.GetValue<string>()??"","CiderToken",true);Row(rows,Text("Cider es una aplicación de terceros. WirePulse no está afiliado a Cider ni a Apple.",true));Row(rows,Text("En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros.",true));mediaStatus=Text("",true);Row(rows,mediaStatus);var spotify=Section("LRCLIB");Input(spotify,"ID público de LRCLIB (opcional)",state["lrclibAppId"]?.GetValue<string>()??"","LrclibAppId");Row(spotify,Text("LRCLIB funciona sin clave. Si quieres un ID opcional, crea una aplicación de cliente en lrclib.net/developers y pega su ID público aquí.",true));}
+  if(group=="Conexiones de terceros"){ObsControls();BluetoothControls();var rows=Section("Cider");Input(rows,"Dirección local de Cider",state["ciderUrl"]?.GetValue<string>()??"","CiderUrl");Input(rows,"Token de la API de Cider",state["ciderToken"]?.GetValue<string>()??"","CiderToken",true);Row(rows,Text("Cider es una aplicación de terceros. WirePulse no está afiliado a Cider ni a Apple.",true));Row(rows,Text("En Cider, abre Connectivity, activa la API local y crea un token con permisos Playback y Lyrics. Pégalo en WirePulse → Conexiones de terceros.",true));mediaStatus=Text("",true);Row(rows,mediaStatus);var spotify=Section("LRCLIB");Input(spotify,"ID público de LRCLIB (opcional)",state["lrclibAppId"]?.GetValue<string>()??"","LrclibAppId");Row(spotify,Text("LRCLIB funciona sin clave. Si quieres un ID opcional, crea una aplicación de cliente en lrclib.net/developers y pega su ID público aquí.",true));}
   bool scene=CurrentSettings["scene"]?.GetValue<bool>()==true;
   if(group=="Fondo animado"&&!scene){var rows=Section("Material");PropertyChoice(rows,"Tipo",["Estrellas","Malla"],CurrentSettings["backgroundStyle"]?.GetValue<string>()??"Estrellas","BackgroundStyle");tempo=Text("",true);Row(rows,tempo);Row(rows,Text("Sin sonido mantiene la velocidad base. Los beats aceleran el desplazamiento; los BPM se estiman a partir del audio.",true));}
   if(group=="Reloj"&&!scene){var rows=Section("Fuente");using var fonts=Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts");string[] names=new[]{"System","Segoe UI","Arial","Consolas"}.Concat(fonts?.GetValueNames().Select(s=>s.Replace(" (TrueType)","").Replace(" (OpenType)",""))??[]).Distinct().Order().ToArray();PropertyChoice(rows,"Fuente del reloj",names,CurrentSettings["clockFont"]?.GetValue<string>()??"System","ClockFont");}
@@ -386,6 +386,37 @@ sealed partial class SettingsWindow:Window {
  TextBlock? bluetoothStatus;
  Button? bluetoothConnect,bluetoothDisconnect;
  (string Id,string Name)[] bluetoothList=[];
+ void ObsControls()
+ {
+  var rows = Section("Salida para OBS");
+  var current = state["obs"];
+  var displays = state["displays"]!.AsObject().Select(pair => pair.Key).ToArray();
+  var heights = new[] { 0, 720, 1080, 1440, 2160 };
+  var rates = new[] { 30, 60 };
+  var monitor = new ComboBox { ItemsSource = displays,
+      SelectedIndex = Math.Max(0, Array.IndexOf(displays, current?["monitor"]?.GetValue<string>())) };
+  var resolution = new ComboBox { ItemsSource = new[] { L10n.Text("Original"), "720p", "1080p", "1440p", "4K" },
+      SelectedIndex = Math.Max(0, Array.IndexOf(heights, current?["height"]?.GetValue<int>() ?? 1080)) };
+  var fps = new ComboBox { ItemsSource = new[] { "30 FPS", "60 FPS" },
+      SelectedIndex = current?["fps"]?.GetValue<int>() == 30 ? 0 : 1 };
+  JsonObject RequestOutput(string action) => new()
+  {
+   ["op"] = "obs-output", ["action"] = action, ["monitor"] = monitor.SelectedItem as string ?? "",
+   ["height"] = heights[Math.Max(0, resolution.SelectedIndex)], ["fps"] = rates[Math.Max(0, fps.SelectedIndex)]
+  };
+  Toggle(rows, "Activar salida para OBS", current?["enabled"]?.GetValue<bool>() == true,
+      async enabled => { await Apply(RequestOutput(enabled ? "enable" : "disable")); BuildPage(); });
+  Row(rows, Text("Monitor")); Row(rows, monitor);
+  Row(rows, Text("Resolución")); Row(rows, resolution);
+  Row(rows, Text("FPS")); Row(rows, fps);
+  foreach (var choice in new[] { monitor, resolution, fps })
+      choice.SelectionChanged += async (_, _) => await Apply(RequestOutput("configure"));
+  var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+  buttons.Children.Add(Button("Abrir salida", async () => { await Apply(RequestOutput("open")); BuildPage(); }));
+  buttons.Children.Add(Button("Cerrar salida", async () => { await Apply(RequestOutput("close")); BuildPage(); }));
+  Row(rows, buttons);
+ }
+
  void BluetoothControls()
  {
   var rows=Section("Recepción de audio Bluetooth");
