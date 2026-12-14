@@ -390,6 +390,9 @@ sealed partial class SettingsWindow:Window {
  {
   var rows = Section("Salida para OBS");
   var current = state["obs"];
+  Row(rows, Text("En OBS añade una fuente Spout2 y selecciona WirePulse.", true));
+  if (current?["error"]?.GetValue<string>() is { Length: > 0 } error)
+      Row(rows, Text(error, true));
   var displays = state["displays"]!.AsObject().Select(pair => pair.Key).ToArray();
   var heights = new[] { 0, 720, 1080, 1440, 2160 };
   var rates = new[] { 30, 60 };
@@ -412,8 +415,8 @@ sealed partial class SettingsWindow:Window {
   foreach (var choice in new[] { monitor, resolution, fps })
       choice.SelectionChanged += async (_, _) => await Apply(RequestOutput("configure"));
   var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-  buttons.Children.Add(Button("Abrir salida", async () => { await Apply(RequestOutput("open")); BuildPage(); }));
-  buttons.Children.Add(Button("Cerrar salida", async () => { await Apply(RequestOutput("close")); BuildPage(); }));
+  buttons.Children.Add(Button("Iniciar emisión Spout2", async () => { await Apply(RequestOutput("open")); BuildPage(); }));
+  buttons.Children.Add(Button("Detener emisión Spout2", async () => { await Apply(RequestOutput("close")); BuildPage(); }));
   Row(rows, buttons);
  }
 

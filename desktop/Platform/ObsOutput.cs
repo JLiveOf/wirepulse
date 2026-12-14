@@ -1,13 +1,7 @@
 using System.Diagnostics;
-using System.Text.Json.Nodes;
 using System.Runtime.InteropServices;
-using Avalonia.Input;
+using System.Text.Json.Nodes;
 using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
-using Avalonia.Threading;
 using SkiaSharp;
 
 namespace WirePulse;
@@ -23,7 +17,7 @@ public sealed partial class App
     object? ObsStatus() => OperatingSystem.IsWindows() ? new
     {
         enabled = obsEnabled, monitor = obsMonitor, height = obsHeight,
-        fps = obsFps, open = obsOutput != null, frames = obsOutput?.Frames ?? 0
+        fps = obsFps, open = obsOutput != null, frames = obsOutput?.Frames ?? 0, error = obsOutput?.Error ?? ""
     } : null;
 
     void ChangeObsOutput(JsonObject request)
@@ -46,16 +40,7 @@ public sealed partial class App
                 if (obsOutput == null)
                 {
                     if (walls.Count == 0) throw new InvalidOperationException("No hay ningún monitor activo.");
-                    var output = new ObsOutput();
-                    obsOutput = output;
-                    output.Closed += (_, _) =>
-                    {
-                        if (obsOutput != output) return;
-                        DetachObsSource();
-                        output.Dispose();
-                        obsOutput = null;
-                    };
-                    output.Show();
+                    obsOutput = new ObsOutput();
                 }
                 break;
             case "configure": break;
@@ -86,45 +71,36 @@ public sealed partial class App
         source.View.SetObsCapture(output.Capture);
     }
 
-    void CloseObsOutput() => obsOutput?.Close();
+    void CloseObsOutput()
+    {
+        DetachObsSource();
+        obsOutput?.Dispose();
+        obsOutput = null;
+    }
 }
 
-sealed class ObsOutput : Window, IDisposable
+// One shared D3D11 texture and at most one frame awaiting upload.
+sealed class ObsOutput : IDisposable
 {
     readonly object gate = new();
-    readonly Image image = new() { Stretch = Stretch.Uniform };
-    SKBitmap? staging;
-    WriteableBitmap? bitmap;
+    readonly AutoResetEvent ready = new(false);
+    readonly Thread worker;
+    SKBitmap? staging, scaled;
     PixelSize sourceSize, outputSize;
-    long nextFrame;
+    long nextFrame, frames;
     int fps;
-    bool queued, disposed;
-    long frames;
-    public long Frames => frames;
+    bool pending, disposed;
+    string error = "";
+    public long Frames => Interlocked.Read(ref frames);
+    public string Error => Volatile.Read(ref error);
 
     public ObsOutput()
     {
-        Title = "WirePulse — OBS Output";
-        Background = Brushes.Black;
-        Content = image;
-        CanResize = false;
-        WindowDecorations = WindowDecorations.None;
-        PointerPressed += (_, e) =>
-        {
-            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
-        };
-        Opened += (_, _) => ResizeClient();
-        PropertyChanged += (_, e) =>
-        {
-            if (e.Property == WindowStateProperty)
-                lock (gate) minimized = WindowState == WindowState.Minimized;
-        };
+        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "WirePulseSpout.dll")))
+            throw new InvalidOperationException(L10n.Text("El emisor Spout2 no está instalado."));
+        worker = new Thread(Send) { IsBackground = true, Name = "WirePulse Spout2" };
+        worker.Start();
     }
-
-    bool minimized;
-
-    [DllImport("user32.dll")]
-    static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 
     public void Configure(PixelSize source, int height, int rate)
     {
@@ -134,28 +110,17 @@ sealed class ObsOutput : Window, IDisposable
             fps = rate;
             outputSize = height == 0 ? source : new PixelSize(
                 Math.Max(1, (int)Math.Round(height * (double)source.Width / source.Height)), height);
+            if (outputSize.Width > 8192 || outputSize.Height > 4320)
+                outputSize = source;
         }
-        ResizeClient();
-    }
-
-    void ResizeClient()
-    {
-        if (outputSize.Width == 0) return;
-        Width = outputSize.Width / RenderScaling;
-        Height = outputSize.Height / RenderScaling;
-        // Apply the capture size in physical pixels after Avalonia has laid out the window.
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (disposed || TryGetPlatformHandle()?.Handle is not { } hwnd) return;
-            SetWindowPos(hwnd, IntPtr.Zero, 0, 0, outputSize.Width, outputSize.Height, 0x216);
-        }, DispatcherPriority.Background);
     }
 
     public void Capture(SKSurface surface)
     {
-        lock (gate)
+        if (!Monitor.TryEnter(gate)) return;
+        try
         {
-            if (disposed || queued || minimized || fps == 0) return;
+            if (disposed || pending || fps == 0 || Error.Length != 0) return;
             long now = Stopwatch.GetTimestamp();
             if (now < nextFrame) return;
 
@@ -169,42 +134,62 @@ sealed class ObsOutput : Window, IDisposable
             if (!surface.ReadPixels(size, staging.GetPixels(), staging.RowBytes, 0, 0)) return;
             long period = Stopwatch.Frequency / fps;
             nextFrame = nextFrame == 0 || nextFrame + period <= now ? now + period : nextFrame + period;
-            queued = true;
-            Dispatcher.UIThread.Post(Present, DispatcherPriority.Render);
+            pending = true;
+            ready.Set();
         }
+        finally { Monitor.Exit(gate); }
     }
 
-    void Present()
+    void Send()
     {
-        lock (gate)
+        IntPtr sender = IntPtr.Zero;
+        try
         {
-            queued = false;
-            if (disposed || staging == null) return;
-            var size = new PixelSize(staging.Width, staging.Height);
-            if (bitmap == null || bitmap.PixelSize != size)
+            sender = WirePulseSpoutOpen();
+            if (sender == IntPtr.Zero) throw new InvalidOperationException();
+            while (true)
             {
-                image.Source = null;
-                bitmap?.Dispose();
-                bitmap = new WriteableBitmap(size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+                ready.WaitOne();
+                lock (gate)
+                {
+                    if (disposed) return;
+                    if (!pending || staging == null) continue;
+                    pending = false;
+                    var frame = staging;
+                    if (staging.Width != outputSize.Width || staging.Height != outputSize.Height)
+                    {
+                        if (scaled == null || scaled.Width != outputSize.Width || scaled.Height != outputSize.Height)
+                        {
+                            scaled?.Dispose();
+                            scaled = new SKBitmap(staging.Info.WithSize(new SKSizeI(outputSize.Width, outputSize.Height)));
+                        }
+                        if (!staging.ScalePixels(scaled, new SKSamplingOptions(SKFilterMode.Linear))) continue;
+                        frame = scaled;
+                    }
+
+                    if (WirePulseSpoutSend(sender, frame.GetPixels(), frame.Width, frame.Height, frame.RowBytes) == 0)
+                        throw new InvalidOperationException();
+                    Interlocked.Increment(ref frames);
+                }
             }
-            using (var buffer = bitmap.Lock())
-            using (var pixels = staging.PeekPixels())
-                pixels.ReadPixels(staging.Info, buffer.Address, buffer.RowBytes, 0, 0);
-            image.Source = bitmap;
-            image.InvalidateVisual();
-            frames++;
         }
+        catch (Exception ex) when (ex is DllNotFoundException or BadImageFormatException or
+            EntryPointNotFoundException or InvalidOperationException)
+        {
+            Volatile.Write(ref error, "No se pudo iniciar o mantener la salida Spout2.");
+        }
+        finally { if (sender != IntPtr.Zero) WirePulseSpoutClose(sender); }
     }
 
     public void ClearFrame()
     {
         lock (gate)
         {
-            image.Source = null;
-            bitmap?.Dispose();
-            bitmap = null;
+            pending = false;
             staging?.Dispose();
             staging = null;
+            scaled?.Dispose();
+            scaled = null;
             nextFrame = 0;
         }
     }
@@ -215,6 +200,19 @@ sealed class ObsOutput : Window, IDisposable
         {
             disposed = true;
             ClearFrame();
+            ready.Set();
         }
+        worker.Join();
+        ready.Dispose();
     }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    [DllImport("WirePulseSpout.dll", CallingConvention = CallingConvention.Cdecl)]
+    static extern IntPtr WirePulseSpoutOpen();
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    [DllImport("WirePulseSpout.dll", CallingConvention = CallingConvention.Cdecl)]
+    static extern int WirePulseSpoutSend(IntPtr sender, IntPtr pixels, int width, int height, int pitch);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    [DllImport("WirePulseSpout.dll", CallingConvention = CallingConvention.Cdecl)]
+    static extern void WirePulseSpoutClose(IntPtr sender);
 }
