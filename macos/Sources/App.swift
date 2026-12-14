@@ -193,6 +193,12 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   let menuBar=NSMenu(),appMenuItem=NSMenuItem();menuBar.addItem(appMenuItem);appMenuItem.submenu=menu.copy() as? NSMenu;NSApp.mainMenu=menuBar
   observers.append(NotificationCenter.default.addObserver(forName:Notification.Name("WirePulse.showNews"),object:nil,queue:.main){[weak self] _ in guard let self=self else{return};if let welcome=self.welcome{welcome.window.makeKeyAndOrderFront(nil);return};self.welcome=WelcomeController(audio:self.audio,startup:self.startup,initialSetup:false,playSound:true,showNews:true,directNews:true,onFinish:{[weak self] in self?.welcome=nil});self.welcome?.showNewsPage()})
   lastIndependent=config.independentDisplays;rebuild()
+  if CommandLine.arguments.contains("--syphon-test"), SyphonOutput.available {
+   DispatchQueue.main.asyncAfter(deadline:.now()+2) {
+    NSLog("WirePulse Syphon test starting, displays: %d", SyphonOutput.shared.displays.count)
+    SyphonOutput.shared.setEnabled(true)
+   }
+  }
   config.objectWillChange.sink{[weak self] _ in DispatchQueue.main.async{guard let self=self else{return};if self.lastIndependent != self.config.independentDisplays{self.lastIndependent=self.config.independentDisplays;if self.lastIndependent{for p in self.displayProfiles.values{if !p.hasSaved{p.copyLayout(from:self.config)}}};self.rebuild()}else{for surface in self.surfaces{surface.update(config:surface.config)}}}}.store(in:&subscriptions)
   observers.append(NotificationCenter.default.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main){[weak self] _ in self?.screenParametersChanged()})
   for name in [NSWorkspace.screensDidSleepNotification,NSWorkspace.sessionDidResignActiveNotification]{observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName:name,object:nil,queue:.main){[weak self] _ in guard let self=self else{return};self.resumeAudio=self.resumeAudio||self.audio.requested;self.audio.stop();self.sessionSuspended=true;self.updateSuspensions()})}
@@ -228,7 +234,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   splashSound=try? AVAudioPlayer(contentsOf:url)
   splashSound?.play()
  }
- private func rebuild(){displayGeometry=currentDisplayGeometry();if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}};applyMirroredEditor()}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,safeMode:safeMode,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target in self?.showTutorialGuide(target)},editDisplay:{[weak self] target,display in self?.openEditor(target,display:display)}))}}
+ private func rebuild(){displayGeometry=currentDisplayGeometry();if let window=settingsWindow{window.contentView=nil};for s in surfaces{s.close()};surfaces=[];do{for screen in NSScreen.screens{let profile=profileFor(screen);surfaces.append(try WallpaperSurface(screen:screen,config:config.independentDisplays ? profile:config,audio:audio,media:media));if let start=splashStarted{surfaces.last?.showSplash(start:start)}};MainActor.assumeIsolated { refreshSyphonDisplays() };applyMirroredEditor()}catch{NSAlert(error:L10n.error(error)).runModal()};if let window=settingsWindow{window.contentView=NSHostingView(rootView:DisplaySettingsView(root:config,audio:audio,media:media,profiles:displayProfiles,startup:startup,safeMode:safeMode,edit:{[weak self] target in self?.openEditor(target)},tutorial:{[weak self] target in self?.showTutorialGuide(target)},editDisplay:{[weak self] target,display in self?.openEditor(target,display:display)}))}}
  private func profileFor(_ screen:NSScreen)->Configuration{let key=displayKey(screen);if let p=displayProfiles[key]{return p};let p=Configuration(profile:key,template:config);displayProfiles[key]=p;p.objectWillChange.sink{[weak self] _ in DispatchQueue.main.async{guard let self=self else{return};for surface in self.surfaces{surface.update(config:surface.config)}}}.store(in:&subscriptions);return p}
  func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool{showSettings();return true}
  @objc func showSettings(){
@@ -265,7 +271,21 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   }
   editor.updateSecondaryCanvases(secondary,audio:audio,media:media)
  }
- private func updateSuspensions(){let windows=(CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]]) ?? [];for surface in surfaces{let editing=editorWindow.map{(!$0.model.tutorialSession && (!config.independentDisplays || $0.model.transferPreview(displayKey(surface.screen)) != nil)) || $0.screen.map(displayKey)==displayKey(surface.screen)} ?? false;surface.suspensionReason=sessionSuspended ? "sesión suspendida":editing ? "editor de escritorio":DisplayPolicy.reason(screen:surface.screen,config:surface.config,windows:windows);surface.suspend(!surface.suspensionReason.isEmpty)}}
+ @MainActor private func refreshSyphonDisplays() {
+  guard SyphonOutput.available else { return }
+  SyphonOutput.shared.setDisplays(surfaces.map {
+   let scale = $0.screen.backingScaleFactor
+   return SyphonOutput.Display(id:displayKey($0.screen), title:$0.screen.localizedName,
+                               window:CGWindowID($0.window.windowNumber),
+                               size:CGSize(width:$0.screen.frame.width * scale, height:$0.screen.frame.height * scale))
+  })
+ }
+ private func updateSuspensions(){
+  let syphonWindow = MainActor.assumeIsolated {
+   SyphonOutput.shared.setSuspended(sessionSuspended || editorWindow != nil || welcome != nil || splashStarted != nil)
+   return SyphonOutput.shared.activeWindow
+  }
+let windows=(CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]]) ?? [];for surface in surfaces{let editing=editorWindow.map{(!$0.model.tutorialSession && (!config.independentDisplays || $0.model.transferPreview(displayKey(surface.screen)) != nil)) || $0.screen.map(displayKey)==displayKey(surface.screen)} ?? false;surface.suspensionReason=sessionSuspended ? "sesión suspendida":editing ? "editor de escritorio":syphonWindow == CGWindowID(surface.window.windowNumber) ? "":DisplayPolicy.reason(screen:surface.screen,config:surface.config,windows:windows);surface.suspend(!surface.suspensionReason.isEmpty)}}
  @objc func toggleAnimation(){config.paused.toggle();for profile in displayProfiles.values{profile.paused=config.paused}}
  @objc func restartAudio(){audio.start()}
  private func resetSettings(page:String?,all:Bool,complete:Bool) {
@@ -326,7 +346,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
  }
  @objc func quit(){NSApp.terminate(nil)}
  func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{safeMode}
- func applicationWillTerminate(_ notification:Notification){if ownsRecoverySession{RecoverySession.end()};if let finderEditObserver{DistributedNotificationCenter.default().removeObserver(finderEditObserver)};if let sliderWheelMonitor{NSEvent.removeMonitor(sliderWheelMonitor)};audio.stop();for s in surfaces{s.close()};timer?.invalidate();coverageTimer?.invalidate();for observer in observers{NotificationCenter.default.removeObserver(observer);NSWorkspace.shared.notificationCenter.removeObserver(observer)}}
+ func applicationWillTerminate(_ notification:Notification){SyphonOutput.shared.setEnabled(false);if ownsRecoverySession{RecoverySession.end()};if let finderEditObserver{DistributedNotificationCenter.default().removeObserver(finderEditObserver)};if let sliderWheelMonitor{NSEvent.removeMonitor(sliderWheelMonitor)};audio.stop();for s in surfaces{s.close()};timer?.invalidate();coverageTimer?.invalidate();for observer in observers{NotificationCenter.default.removeObserver(observer);NSWorkspace.shared.notificationCenter.removeObserver(observer)}}
  private var sessionReport=[String]()
  private func captureReportSample() {
   let snapshot=audio.analyzer.snapshot()

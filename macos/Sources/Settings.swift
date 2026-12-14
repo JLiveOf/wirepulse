@@ -109,6 +109,7 @@ struct SettingsView:View {
       }
      }
     }
+    if selected=="Conexiones de terceros" && SyphonOutput.available && !safeMode { SyphonSettingsView() }
     if selected=="Conexiones de terceros"{Section(L10n.text("Canción actual")){
 
      TextField(L10n.text("Dirección local de Cider"),text:Binding(get:{(playback ?? config).ciderURL},set:{(playback ?? config).ciderURL=$0}))

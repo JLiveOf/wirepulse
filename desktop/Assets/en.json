@@ -947,5 +947,11 @@
   "Iniciar emisión Spout2": "Start Spout2 output",
   "Detener emisión Spout2": "Stop Spout2 output",
   "El emisor Spout2 no está instalado.": "The Spout2 sender is not installed.",
-  "No se pudo iniciar o mantener la salida Spout2.": "Could not start or maintain Spout2 output."
+  "No se pudo iniciar o mantener la salida Spout2.": "Could not start or maintain Spout2 output.",
+  "En OBS añade una fuente Cliente Syphon y elige WirePulse.": "In OBS, add a Syphon Client source and select WirePulse.",
+  "Permite la grabación de pantalla a WirePulse en Ajustes del Sistema y vuelve a activar la salida.": "Allow screen recording for WirePulse in System Settings and enable the output again.",
+  "Resolución de salida no válida.": "Invalid output resolution.",
+  "No se encontró la ventana del fondo de WirePulse.": "The WirePulse wallpaper window could not be found.",
+  "Se interrumpió la salida Syphon. Vuelve a activarla.": "Syphon output stopped. Enable it again to reconnect.",
+  "No se pudo iniciar la salida Syphon.": "Could not start Syphon output."
 }
