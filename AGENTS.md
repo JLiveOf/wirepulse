@@ -2,6 +2,10 @@
 
 Estas reglas sustituyen las directrices anteriores del proyecto. Se aplican a Windows, macOS y Linux, salvo excepciones explícitas por plataforma. Las instrucciones específicas de una tarea pueden concretar su alcance, pero no eludir la política de seguridad, aprobación y publicación. Este documento define el modo de trabajo; no autoriza por sí solo nuevas funcionalidades ni una publicación estable.
 
+## Pausa de Linux
+
+Desde el 15 de diciembre de 2026, el propietario ha pausado el desarrollo de Linux. Conserva su comportamiento cuando trabajes en código compartido. Centra las nuevas funciones, compilaciones experimentales y pruebas locales en Windows y macOS salvo que el propietario indique que se retoma Linux.
+
 ## 1. Arquitectura y paridad
 
 - Buscar máxima paridad funcional y visual, respetando las capacidades y convenciones nativas de cada sistema. No imponer tecnologías idénticas ni simular funcionalidades inexistentes. Documentar diferencias reales.
