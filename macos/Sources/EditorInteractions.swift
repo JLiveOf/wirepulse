@@ -325,7 +325,6 @@ struct HapticSlider: View {
 /// A repeating triangular mesh behind the editor preview, driven only by time.
 final class EditorMeshView: NSView {
     private let mesh = CAShapeLayer()
-    private let surface = CALayer()
     private let driftLayer = CALayer()
     private let columns = CAReplicatorLayer()
     private let rows = CAReplicatorLayer()
@@ -341,8 +340,7 @@ final class EditorMeshView: NSView {
         wantsLayer = true
         layer?.backgroundColor = NSColor(calibratedRed:0.035,green:0.05,blue:0.08,alpha:1).cgColor
         layer?.masksToBounds = true
-        layer?.addSublayer(surface)
-        surface.addSublayer(driftLayer)
+        layer?.addSublayer(driftLayer)
         driftLayer.addSublayer(mesh)
         driftLayer.addSublayer(rows)
         rows.addSublayer(columns)
@@ -400,7 +398,6 @@ final class EditorMeshView: NSView {
             guard let self,let viewport,let draft else{return}
             let area = viewport.animatedDesktop.map { self.convert($0, from:viewport.superview) }
                 ?? self.convert(viewport.document.bounds,from:viewport.document)
-            self.pose(area:area)
             self.fade(around:area,enabled:usesMesh(draft.scene))
         }
         viewport.viewportChanged?()
@@ -408,19 +405,6 @@ final class EditorMeshView: NSView {
             DispatchQueue.main.async{[weak viewport] in viewport?.viewportChanged?()}
         }
     }
-    private func pose(area: CGRect) {
-        guard bounds.width > 0 else { return }
-        let scale = area.width / bounds.width
-        guard scale.isFinite, scale > 0 else { return }
-        let period = 2 * repeatPitch * scale
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        surface.position = CGPoint(x:area.minX.truncatingRemainder(dividingBy:period),
-                                   y:area.minY.truncatingRemainder(dividingBy:period))
-        surface.setAffineTransform(CGAffineTransform(scaleX:scale,y:scale))
-        CATransaction.commit()
-    }
-
     override func layout() {
         super.layout()
         if meshSize != bounds.size {

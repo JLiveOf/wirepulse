@@ -300,12 +300,10 @@ sealed class EditorViewport : Grid
             context.FillRectangle(Background, new Rect(Bounds.Size));
             var (fade, desktop) = getDesktop();
 #if WINDOWS
-            double scale = Bounds.Width > 0 && desktop.Width > 0 ? desktop.Width / Bounds.Width : 1;
             double drift = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency * (Pitch / 4) % (2 * Repeat);
-            double ox = desktop.X + drift * scale, oy = desktop.Y + drift * scale;
-            double width = Bounds.Width / scale, height = Bounds.Height / scale;
-            double x0 = -ox / scale, y0 = -oy / scale;
-            using (context.PushTransform(Matrix.CreateScale(scale,scale) * Matrix.CreateTranslation(ox,oy)))
+            double width = Bounds.Width, height = Bounds.Height;
+            double x0 = -drift, y0 = -drift;
+            using (context.PushTransform(Matrix.CreateTranslation(drift,drift)))
             {
                 double x1 = x0 + width, y1 = y0 + height;
                 for (double y = FloorTo(y0,Pitch); y <= y1; y += Pitch)
