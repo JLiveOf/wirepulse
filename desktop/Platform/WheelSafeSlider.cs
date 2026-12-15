@@ -9,6 +9,6 @@ internal sealed class WheelSafeSlider : Slider
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
-        e.Handled = true;
+        e.Handled = !OperatingSystem.IsWindows();
     }
 }

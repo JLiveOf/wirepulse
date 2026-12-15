@@ -31,7 +31,11 @@ sealed partial class NativeEditorShell {
    ToggleProperties();await Task.Delay(80);if(!IsWindowVisible(WindowNative.GetWindowHandle(panel)))throw new Exception("Propiedades no recupera el panel oculto");Pass("Properties toggles the WinUI inspector and polling preserves its hidden state");
    await Request(Command("editor-test-focus"));await Task.Delay(150);var position=panel.AppWindow.Position;if(GetAncestor(WindowFromPoint(new ScreenPoint{X=position.X+40,Y=position.Y+40}),2)!=WindowNative.GetWindowHandle(panel))throw new Exception("El lienzo cubre el panel de propiedades después de activarse");Pass("Inspector remains above the activated editor canvas");
    var initialLayers=state["items"]!.AsArray();
-   if(layers.Items.Count!=3 || initialLayers.Count!=3 || initialLayers[2]!["kind"]!.GetValue<string>()!="background" || initialLayers[2]!["visible"]!.GetValue<bool>())throw new Exception("Faltan capas nativas");Pass("Owned native WinUI inspector and toolbar");
+   if(layers.Items.Count!=2 || initialLayers.Count!=3 || initialLayers[2]!["kind"]!.GetValue<string>()!="background" || initialLayers[2]!["visible"]!.GetValue<bool>())throw new Exception("Faltan capas nativas");
+   if(BackgroundId()!=initialLayers[2]!["id"]!.GetValue<string>() ||
+      !Controls<Button>(panelRoot).Any(b=>b.Content as string==L10n.Text("Fondo")) ||
+      versionLabel.Text!="WirePulse "+state["version"]!.GetValue<string>())throw new Exception("Falta el pie del inspector");
+   Pass("Owned native WinUI inspector and toolbar with pinned background and build version");
    var sliders=Controls<Slider>(panelRoot).ToArray();var density=sliders.Single(s=>Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(s)==L10n.Text("Densidad de malla"));if(sliders.Length<6||Controls<NumberBox>(panelRoot).Any())throw new Exception("El inspector sigue usando campos numéricos en vez de deslizadores");
    int renderer=state["rendererIdentity"]!.GetValue<int>();density.Value=27;await Task.Delay(200);await Drain();Apply(await Request(Command("editor-get")));
    if(state["selected"]!["style"]!["density"]!.GetValue<double>()!=27||state["savedUnchanged"]!.GetValue<bool>()!=true||state["rendererIdentity"]!.GetValue<int>()!=renderer)throw new Exception("El deslizador no conserva el renderizador o modifica el diseño antes de Guardar");Pass("Native slider updates retained renderer without saving the draft");
