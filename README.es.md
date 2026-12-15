@@ -11,6 +11,8 @@ Un fondo reactivo al audio para **Windows, macOS y Linux (Cinnamon X11 o GNOME W
 - Usa diseños compartidos o independientes en varias pantallas.
 - Busca actualizaciones de GitHub mediante canales estable y beta.
 
+> **El desarrollo de Linux queda en pausa hasta nuevo aviso.** Actualmente no hay una máquina Linux disponible para realizar pruebas. Los paquetes existentes siguen disponibles en [WirePulse 5.3.7](https://github.com/JLiveOf/wirepulse/releases/tag/v5.3.7).
+
 ## Descargar
 
 **[Descargar la última versión](https://github.com/JLiveOf/wirepulse/releases/latest)**
