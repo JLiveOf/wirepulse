@@ -11,6 +11,8 @@ An audio-reactive wallpaper for **Windows, macOS and Linux Mint / Cinnamon X11**
 - Use shared or independent layouts on multiple displays.
 - Check GitHub for updates, with stable and beta channels.
 
+> **Linux development is paused until further notice.** The project currently has no Linux machine available for testing. The existing Linux packages remain available in [WirePulse 5.3.7](https://github.com/JLiveOf/wirepulse/releases/tag/v5.3.7).
+
 ## Download
 
 **[Get the latest release](https://github.com/JLiveOf/wirepulse/releases/latest)**
