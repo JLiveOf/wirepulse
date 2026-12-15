@@ -74,7 +74,7 @@
     {
       "id": "left-spectrum",
       "kind": "spectrum",
-      "name": "Espectro",
+      "name": "Espectro izquierdo",
       "x": 0,
       "y": 0.0006944444444444445,
       "width": 0.14989583333333328,
@@ -282,7 +282,7 @@
     {
       "id": "right-spectrum",
       "kind": "spectrum",
-      "name": "Espectro · copia",
+      "name": "Espectro derecho",
       "x": 0.8501041666666667,
       "y": 0.0006944444444444445,
       "width": 0.14989583333333328,
