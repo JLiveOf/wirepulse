@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Require every supported platform before any release becomes public."""
+"""Require complete, matching packages for the active release platforms."""
 import hashlib,json,pathlib,subprocess,sys,tarfile,zipfile
 root=pathlib.Path(__file__).resolve().parent.parent
 version=(root/'VERSION').read_text().strip();folder=pathlib.Path(sys.argv[1])
-expected={'BUILD-INFO.json',f'WirePulse-{version}-win-x64-Setup.exe',f'WirePulse-{version}-win-x64.zip',f'WirePulse-{version}-linux-x64.tar.gz',f'wirepulse_{version}_amd64.deb',f'WirePulse-{version}-macOS-arm64.zip'}
-platforms={'windows','linux','linux-deb','macos'}
+platforms=set(json.loads((root/'scripts/release-targets.json').read_text()))
+assert platforms in ({'windows','macos'},{'windows','linux','linux-deb','macos'}), 'Unsupported release targets'
+expected={'BUILD-INFO.json',f'WirePulse-{version}-win-x64-Setup.exe',f'WirePulse-{version}-win-x64.zip',f'WirePulse-{version}-macOS-arm64.zip'}
+if 'linux' in platforms:
+ expected.update({f'WirePulse-{version}-linux-x64.tar.gz',f'wirepulse_{version}_amd64.deb'})
 if '-beta.' not in version:
  expected.add(f'WirePulse-{version}-macOS-arm64.dmg')
 actual={p.name for p in folder.iterdir() if p.is_file() and p.name!='SHA256SUMS.txt'}
@@ -26,6 +29,8 @@ for name in sorted(expected):
    assert z.testzip() is None,f'Corrupt ZIP: {name}'
    if 'macOS' in name:
     assert 'WirePulse.app/Contents/MacOS/WirePulse' in z.namelist()
+    assert 'WirePulse.app/Contents/Frameworks/Syphon.framework/Versions/A/Syphon' in z.namelist(), 'Missing compiled Syphon Metal framework'
+    assert 'WirePulse.app/Contents/Resources/ThirdPartyNotices/Syphon/License.txt' in z.namelist(), 'Missing Syphon license'
     assert json.loads(z.read('WirePulse.app/Contents/Resources/build-info.json'))==builds['macos'],'macOS source identity does not match manifest'
     for resource in ['Setup-intro.wav','Setup-loop.wav','Shutdown.wav','whats-new.json','whats-new-history.json','build-info.json']:assert 'WirePulse.app/Contents/Resources/'+resource in z.namelist(), 'Missing macOS resource: '+resource
     assert 'WirePulse.app/Contents/Resources/Welcome.wav' in z.namelist(), 'Missing macOS welcome audio'
@@ -34,7 +39,7 @@ for name in sorted(expected):
     assert json.loads(z.read(next(n for n in z.namelist() if n.endswith('/Assets/build-info.json'))))==builds['windows'],'Windows source identity does not match manifest'
     for resource in ['Setup-intro.wav','Setup-loop.wav','Shutdown.wav','whats-new.json','whats-new-history.json','build-info.json']:assert any(n.endswith('/Assets/'+resource) for n in z.namelist()), 'Missing Windows resource: '+resource
     assert any(n.endswith('/Assets/Welcome.wav') for n in z.namelist()), 'Missing Windows welcome audio'
-    for required in ['WindowsSettings/WirePulse.Settings.exe','WindowsSettings/WirePulse.Settings.pri']:
+    for required in ['WindowsSettings/WirePulse.Settings.exe','WindowsSettings/WirePulse.Settings.pri','WirePulseSpout.dll','ThirdPartyNotices/Spout2/LICENSE']:
      assert any(n.endswith('/'+required) for n in z.namelist()),f'Missing WinUI companion resource: {required}'
  elif name.endswith('.tar.gz'):
   with tarfile.open(path) as t:

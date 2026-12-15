@@ -966,5 +966,9 @@
   "Mostrar instrucciones del editor": "Show editor controls",
   "Desliza con dos dedos para desplazar y pellizca para ampliar. Con el marco naranja, los gestos mueven, amplían o giran el objeto.": "Scroll with two fingers and pinch to zoom. With the orange outline active, gestures move, resize, or rotate the object.",
   "⌘D duplica · Suprimir elimina · ⌘Z deshace · ⇧⌘Z rehace · ⌘S guarda.": "\u2318D duplicates \u00b7 Delete removes \u00b7 \u2318Z undoes \u00b7 \u21e7\u2318Z redoes \u00b7 \u2318S saves.",
-  "Ctrl + arrastrar mueve el lienzo. Ctrl + rueda cambia el zoom. Haz clic derecho sobre el orbe ya seleccionado para que el marco se vuelva naranja y el zoom cambie su tamaño. Arrastra el punto para girarlo. El fondo se edita al final de Objetos. Pulsa «Guardar diseño».": "Ctrl + drag pans the canvas. Ctrl + wheel zooms. Right-click the selected orb for the orange outline, then use zoom to resize it. Drag the handle to rotate it. Open Background at the bottom of Objects. Click Save Layout."
+  "Ctrl + arrastrar mueve el lienzo. Ctrl + rueda cambia el zoom. Haz clic derecho sobre el orbe ya seleccionado para que el marco se vuelva naranja y el zoom cambie su tamaño. Arrastra el punto para girarlo. El fondo se edita al final de Objetos. Pulsa «Guardar diseño».": "Ctrl + drag pans the canvas. Ctrl + wheel zooms. Right-click the selected orb for the orange outline, then use zoom to resize it. Drag the handle to rotate it. Open Background at the bottom of Objects. Click Save Layout.",
+  "Editor de escritorio": "Desktop editor",
+  "La malla y el patrón EDITOR MODE se animan juntos. El pie del panel reúne el fondo, la ayuda y la versión.": "The grid and EDITOR MODE pattern animate together. The inspector footer holds the background controls, help, and version.",
+  "Controles del editor en Windows": "Editor controls on Windows",
+  "El clic derecho alterna la selección exclusiva sobre el objeto seleccionado. La rueda sobre los deslizadores desplaza el panel.": "Right-click the selected object to toggle exclusive selection. The mouse wheel scrolls the panel over sliders."
 }

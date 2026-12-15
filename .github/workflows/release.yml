@@ -1,4 +1,4 @@
-name: Build and publish all platforms
+name: Build and publish active platforms
 on:
   workflow_dispatch:
     inputs:
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04, macos-15]
+        os: [windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -45,7 +45,10 @@ jobs:
           python scripts/build-info.py desktop/Assets/build-info.json
           dotnet publish desktop/WirePulse.csproj -c Release -f net10.0 -r linux-x64 --self-contained true -o desktop/publish
       - if: runner.os == 'macOS'
-        run: ./macos/build.sh
+        run: |
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          zsh ./macos/build-syphon.sh "$RUNNER_TEMP/wirepulse-syphon"
+          WIREPULSE_SYPHON_SDK="$RUNNER_TEMP/wirepulse-syphon/build/Build/Products/Release" ./macos/build.sh
       - name: Package Windows and Linux candidate
         if: inputs.candidate_packages && runner.os != 'macOS'
         shell: bash
@@ -103,6 +106,8 @@ jobs:
     outputs:
       number: ${{ steps.version.outputs.number }}
       desktop_beta: ${{ steps.version.outputs.desktop_beta }}
+      linux: ${{ steps.version.outputs.linux }}
+      desktop_matrix: ${{ steps.version.outputs.desktop_matrix }}
     steps:
       - uses: actions/checkout@v5
       - id: version
@@ -114,6 +119,12 @@ jobs:
           python3 scripts/check-parity.py
           python3 scripts/check-localization.py
           version=$(cat VERSION)
+          linux=$(jq -r 'index("linux") != null' scripts/release-targets.json)
+          echo "linux=$linux" >> "$GITHUB_OUTPUT"
+          matrix=$(jq -cn --argjson linux "$linux" '
+            {include: ([{os:"windows-latest",framework:"net10.0-windows10.0.19041.0",rid:"win-x64"}]
+            + (if $linux then [{os:"ubuntu-24.04",framework:"net10.0",rid:"linux-x64"}] else [] end))}')
+          echo "desktop_matrix=$matrix" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "Release tag and VERSION disagree" >&2
             exit 1
@@ -134,7 +145,7 @@ jobs:
           if [[ "$version" == *-beta.* ]]; then echo "desktop_beta=true"; else echo "desktop_beta=false"; fi >> "$GITHUB_OUTPUT"
   beta-linux-build:
     needs: version
-    if: needs.version.outputs.desktop_beta == 'true'
+    if: needs.version.outputs.linux == 'true' && needs.version.outputs.desktop_beta == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -150,17 +161,10 @@ jobs:
           if-no-files-found: error
   desktop:
     needs: [version, beta-linux-build]
-    if: always() && needs.version.result == 'success' && (needs.version.outputs.desktop_beta != 'true' || needs.beta-linux-build.result == 'success')
+    if: always() && needs.version.result == 'success' && (needs.version.outputs.linux != 'true' || needs.version.outputs.desktop_beta != 'true' || needs.beta-linux-build.result == 'success')
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            framework: net10.0-windows10.0.19041.0
-            rid: win-x64
-          - os: ubuntu-24.04
-            framework: net10.0
-            rid: linux-x64
+      matrix: ${{ fromJSON(needs.version.outputs.desktop_matrix) }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -300,7 +304,9 @@ jobs:
       - name: Build native Apple silicon app
         run: |
           test "$(uname -m)" = arm64
-          ./macos/build.sh
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          zsh ./macos/build-syphon.sh "$RUNNER_TEMP/wirepulse-syphon"
+          WIREPULSE_SYPHON_SDK="$RUNNER_TEMP/wirepulse-syphon/build/Build/Products/Release" ./macos/build.sh
       - name: FFT, Cider, display profiles and relocation
         run: |
           macos/dist/WirePulse.app/Contents/MacOS/WirePulse --effects-self-test
@@ -367,7 +373,7 @@ jobs:
   layout-compatibility:
     needs: [version, desktop, macos]
     if: always() && needs.desktop.result == 'success' && needs.macos.result == 'success'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ needs.version.outputs.linux == 'true' && 'ubuntu-24.04' || 'macos-15' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v7
@@ -375,15 +381,30 @@ jobs:
           pattern: layout-roundtrip-*
           path: layouts
       - uses: actions/download-artifact@v7
+        if: needs.version.outputs.linux == 'true'
         with:
           name: release-linux-x64
           path: linux-package
       - name: Import Windows, Linux and Swift exports with the common Linux reader
+        if: needs.version.outputs.linux == 'true'
         run: |
           mkdir -p layout-player checked
           tar -xzf linux-package/*.tar.gz -C layout-player
           for layout in layouts/*/*.wirepulse; do
             layout-player/*/WirePulse --layout-self-test "$layout" --layout-output "checked/$(basename "$(dirname "$layout")").wirepulse"
+          done
+      - uses: actions/download-artifact@v7
+        if: needs.version.outputs.linux != 'true'
+        with:
+          name: release-macOS-arm64
+          path: macos-package
+      - name: Import Windows and macOS exports with the macOS reader
+        if: needs.version.outputs.linux != 'true'
+        run: |
+          mkdir -p layout-player checked
+          ditto -x -k macos-package/*-macOS-arm64.zip layout-player
+          for layout in layouts/*/*.wirepulse; do
+            layout-player/WirePulse.app/Contents/MacOS/WirePulse --layout-self-test "$layout" --layout-output "checked/$(basename "$(dirname "$layout")").wirepulse"
           done
   release:
     needs: [version, desktop, macos, layout-compatibility]
@@ -407,7 +428,7 @@ jobs:
         env:
           WIREPULSE_UPDATE_SIGNING_KEY_PEM: ${{ secrets.WIREPULSE_UPDATE_SIGNING_KEY_PEM }}
         run: python3 scripts/sign-release.py packages "$GITHUB_REF_NAME"
-      - name: Publish one release with every platform
+      - name: Publish one release with all active platforms
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.number }}

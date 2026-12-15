@@ -1,15 +1,15 @@
 {
-  "version": "5.3.7",
+  "version": "5.3.8",
   "features": [
     {
       "icon": "display",
-      "title": "Salida para OBS por Spout2",
-      "description": "En Windows, envía el diseño del monitor elegido a OBS sin abrir una ventana de captura."
+      "title": "Editor de escritorio",
+      "description": "La malla y el patrón EDITOR MODE se animan juntos. El pie del panel reúne el fondo, la ayuda y la versión."
     },
     {
-      "icon": "music",
-      "title": "Sincronización de letras",
-      "description": "Las letras siguen el reloj de reproducción y acortan sus transiciones en pasajes rápidos."
+      "icon": "display",
+      "title": "Controles del editor en Windows",
+      "description": "El clic derecho alterna la selección exclusiva sobre el objeto seleccionado. La rueda sobre los deslizadores desplaza el panel."
     }
   ]
 }

@@ -49,6 +49,9 @@ print('PASS background modes and stable pulse controls across all three editors'
 
 workflow=(root/'.github/workflows/release.yml').read_text(encoding='utf8')
 assert 'macos:\n    needs: version\n    runs-on:' in workflow, 'macOS must build for beta releases too'
-assert "platforms=('windows','linux','linux-deb','macos')" in (root/'scripts/build-info.py').read_text(), 'Build manifest must contain all platforms'
+targets=set(json.loads((root/'scripts/release-targets.json').read_text()))
+assert targets in ({'windows','macos'},{'windows','linux','linux-deb','macos'}), 'Release targets must include Windows and macOS and pair the Linux packages'
+for script in ('build-info.py','check-release.py'):
+ assert 'release-targets.json' in (root/'scripts'/script).read_text(), 'Packaging and validation must use the same release targets'
 assert "expected.remove(f'WirePulse-{version}-macOS-arm64.zip')" not in (root/'scripts/check-release.py').read_text(), 'Release validation must require macOS'
-print('PASS every beta requires Windows, Linux and macOS packages from one source revision')
+print('PASS release packaging requires every active platform from one source revision')
