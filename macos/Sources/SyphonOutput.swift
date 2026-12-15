@@ -198,7 +198,7 @@ private final class SyphonCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         server.publishFrameTexture(texture, on: command,
             imageRegion: CGRect(x: 0, y: 0, width: width, height: height), flipped: false)
         command.addCompletedHandler { [inFlight, pending, image] _ in
-            withExtendedLifetime((pending, image)) { inFlight.signal() }
+            withExtendedLifetime((pending, image)) { _ = inFlight.signal() }
         }
         command.commit()
     }
