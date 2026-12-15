@@ -953,5 +953,18 @@
   "Resolución de salida no válida.": "Invalid output resolution.",
   "No se encontró la ventana del fondo de WirePulse.": "The WirePulse wallpaper window could not be found.",
   "Se interrumpió la salida Syphon. Vuelve a activarla.": "Syphon output stopped. Enable it again to reconnect.",
-  "No se pudo iniciar la salida Syphon.": "Could not start Syphon output."
+  "No se pudo iniciar la salida Syphon.": "Could not start Syphon output.",
+  "Instrucciones del editor": "Editor controls",
+  "Clic para seleccionar. Arrastra para mover, usa los tiradores para cambiar el tamaño y el punto exterior para girar.": "Click to select. Drag to move, use the handles to resize, and drag the outer handle to rotate.",
+  "Clic derecho sobre el objeto seleccionado alterna el marco naranja. Sobre otro lo selecciona y en vacío borra la selección.": "Right-click the selected object to toggle the orange outline. Right-click another object to select it or empty space to clear the selection.",
+  "Doble clic para alternar la selección exclusiva.": "Double-click to toggle exclusive selection.",
+  "Ctrl + arrastrar mueve el lienzo. Ctrl + rueda amplía el lienzo o el objeto en selección exclusiva.": "Ctrl + drag pans the canvas. Ctrl + wheel zooms the canvas or resizes an exclusively selected object.",
+  "Ctrl+D duplica · Supr elimina · Ctrl+Z deshace · Ctrl+Y rehace · Ctrl+S guarda.": "Ctrl+D duplicates \u00b7 Delete removes \u00b7 Ctrl+Z undoes \u00b7 Ctrl+Y redoes \u00b7 Ctrl+S saves.",
+  "Activa Magnetismo en la barra inferior para alinear los objetos.": "Enable Snapping in the toolbar to align objects.",
+  "Ocultar": "Hide",
+  "No volver a mostrar": "Don\u2019t show again",
+  "Mostrar instrucciones del editor": "Show editor controls",
+  "Desliza con dos dedos para desplazar y pellizca para ampliar. Con el marco naranja, los gestos mueven, amplían o giran el objeto.": "Scroll with two fingers and pinch to zoom. With the orange outline active, gestures move, resize, or rotate the object.",
+  "⌘D duplica · Suprimir elimina · ⌘Z deshace · ⇧⌘Z rehace · ⌘S guarda.": "\u2318D duplicates \u00b7 Delete removes \u00b7 \u2318Z undoes \u00b7 \u21e7\u2318Z redoes \u00b7 \u2318S saves.",
+  "Ctrl + arrastrar mueve el lienzo. Ctrl + rueda cambia el zoom. Haz clic derecho sobre el orbe ya seleccionado para que el marco se vuelva naranja y el zoom cambie su tamaño. Arrastra el punto para girarlo. El fondo se edita al final de Objetos. Pulsa «Guardar diseño».": "Ctrl + drag pans the canvas. Ctrl + wheel zooms. Right-click the selected orb for the orange outline, then use zoom to resize it. Drag the handle to rotate it. Open Background at the bottom of Objects. Click Save Layout."
 }

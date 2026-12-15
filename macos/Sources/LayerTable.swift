@@ -13,7 +13,7 @@ struct LayerTable: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing:2) {
-                ForEach(Array(model.document.items.reversed())) { item in
+                ForEach(Array(model.document.items.filter { !$0.isBackground }.reversed())) { item in
                     HStack(spacing:7) {
                         if !item.isBackground {
                         Text("⠿")

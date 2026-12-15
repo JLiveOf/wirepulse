@@ -250,7 +250,13 @@ sealed class EditorViewport : Grid
 
     sealed class Mesh : Control
     {
-        const double Pitch = 44;
+        const double Pitch = 44, Repeat = 8 * Pitch;
+#if WINDOWS
+        readonly FormattedText label = new("EDITOR MODE",System.Globalization.CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,new Typeface("monospace"),16,new SolidColorBrush(Color.Parse("#638faac3")));
+        static double FloorTo(double value,double interval) => Math.Floor(value/interval)*interval;
+#endif
+
         static readonly Pen Line = new(new SolidColorBrush(Color.Parse("#29486d")), 0.85);
         static readonly IBrush Background = new SolidColorBrush(Color.Parse("#090d14"));
         static readonly IBrush LeftShade = Shade(1,0.5,0,0.5);
@@ -281,21 +287,37 @@ sealed class EditorViewport : Grid
         public override void Render(DrawingContext context)
         {
             context.FillRectangle(Background, new Rect(Bounds.Size));
-            var phase = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency * (Pitch / 4) % Pitch;
+            var (fade, desktop) = getDesktop();
 #if WINDOWS
-            // Each diagonal is x + y = 2 * phase + n * Pitch.
-            var w = Bounds.Width;
-            var h = Bounds.Height;
-            for (double y = phase; y <= h + Pitch; y += Pitch)
-                context.DrawLine(Line, new Point(0, y), new Point(w, y));
-            for (double x = phase; x <= w + Pitch; x += Pitch)
-                context.DrawLine(Line, new Point(x, 0), new Point(x, h));
-            for (double sum = phase * 2 - Pitch; sum <= w + h + Pitch; sum += Pitch)
+            double scale = Bounds.Width > 0 && desktop.Width > 0 ? desktop.Width / Bounds.Width : 1;
+            double drift = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency * (Pitch / 4) % (2 * Repeat);
+            double ox = desktop.X + drift * scale, oy = desktop.Y + drift * scale;
+            double width = Bounds.Width / scale, height = Bounds.Height / scale;
+            double x0 = -ox / scale, y0 = -oy / scale;
+            using (context.PushTransform(Matrix.CreateScale(scale,scale) * Matrix.CreateTranslation(ox,oy)))
             {
-                double left = Math.Max(0, sum - h) - 1, right = Math.Min(sum, w) + 1;
-                if (right > left) context.DrawLine(Line, new Point(left, sum-left), new Point(right, sum-right));
+                double x1 = x0 + width, y1 = y0 + height;
+                for (double y = FloorTo(y0,Pitch); y <= y1; y += Pitch)
+                    context.DrawLine(Line, new Point(x0,y), new Point(x1,y));
+                for (double x = FloorTo(x0,Pitch); x <= x1; x += Pitch)
+                    context.DrawLine(Line, new Point(x,y0), new Point(x,y1));
+                for (double sum = FloorTo(x0+y0,Pitch); sum <= x1+y1; sum += Pitch)
+                {
+                    double left = Math.Max(x0,sum-y1), right = Math.Min(x1,sum-y0);
+                    if (right > left) context.DrawLine(Line,new Point(left,sum-left),new Point(right,sum-right));
+                }
+                for (double y = FloorTo(y0-64,Repeat); y <= y1+64; y += Repeat)
+                {
+                    double stagger = Math.Abs(y / Repeat % 2) * Repeat / 2;
+                    for (double x = FloorTo(x0-stagger-150,Repeat)+stagger; x <= x1; x += Repeat)
+                    {
+                        using var angle = context.PushTransform(Matrix.CreateRotation(-Math.PI/4) * Matrix.CreateTranslation(x,y));
+                        context.DrawText(label,new Point(0,-18));
+                    }
+                }
             }
 #else
+            var phase = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency * (Pitch / 4) % Pitch;
             for (double y = phase - 2 * Pitch; y <= Bounds.Height + Pitch; y += Pitch)
             {
                 context.DrawLine(Line, new Point(0, y), new Point(Bounds.Width, y));
@@ -307,7 +329,6 @@ sealed class EditorViewport : Grid
                 }
             }
 #endif
-            var (fade, desktop) = getDesktop();
             if (!fade || desktop.Width <= 0 || desktop.Height <= 0) return;
             const double band = 36;
             context.FillRectangle(LeftShade,new Rect(desktop.X-band,desktop.Y-band,band,desktop.Height+2*band));

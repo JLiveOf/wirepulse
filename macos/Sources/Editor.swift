@@ -998,12 +998,18 @@ struct EditorChrome: View {
   let finish: (Bool) -> Void
   var availableHeight: CGFloat? = nil
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @AppStorage("editorInstructionsHidden") private var instructionsHidden=false
+  @State private var instructionsDismissed=false
   @State private var tutorialReadyToSave=false
   fileprivate let hitRegions=EditorHitRegions()
   var body: some View {
     ZStack(alignment: .topTrailing) {
       if model.tutorial {
         tutorialCard.editorInteractiveArea().frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(18)
+      }
+      if !model.tutorial && !instructionsHidden && !instructionsDismissed {
+        instructionsCard.editorInteractiveArea()
+          .padding(18).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
       }
       if model.inspector {
         VStack(alignment: .leading, spacing: 10) {
@@ -1022,6 +1028,20 @@ struct EditorChrome: View {
               .onChange(of:model.tutorialPropertiesRequest){_,_ in
                 DispatchQueue.main.async{withAnimation(reduceMotion ? nil : .easeInOut(duration:0.22)){scroll.scrollTo("orb-type",anchor:.top)}}
               }
+          }
+          Divider()
+          HStack(spacing:6) {
+            Button(L10n.text("Fondo")) {
+              model.selected=model.document.items.first(where: { $0.isBackground })?.id
+            }
+            Button { instructionsHidden=false; instructionsDismissed=false } label: {
+              Image(systemName:"questionmark.circle")
+            }.accessibilityLabel(L10n.text("Mostrar instrucciones del editor"))
+              .help(L10n.text("Mostrar instrucciones del editor"))
+              .disabled(model.tutorial)
+            Spacer()
+            Text("WirePulse "+(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""))
+              .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
           }
         }.padding().frame(width: 290).frame(maxHeight: max(160, (availableHeight ?? model.size.height) - 120)).background(
           .regularMaterial, in: RoundedRectangle(cornerRadius: 14)
@@ -1048,6 +1068,24 @@ struct EditorChrome: View {
       .onPreferenceChange(EditorHitAreas.self){hitRegions.areas=$0.filter{$0.minX.isFinite && $0.minY.isFinite && $0.width.isFinite && $0.height.isFinite}}
       .onChange(of:model.tutorialHasOrb){_,hasOrb in if !hasOrb{tutorialReadyToSave=false}}
   }
+  private var instructionsCard: some View {
+    VStack(alignment:.leading,spacing:7) {
+      Text(L10n.text("Instrucciones del editor")).font(.headline)
+      ForEach([
+        "Clic para seleccionar. Arrastra para mover, usa los tiradores para cambiar el tamaño y el punto exterior para girar.",
+        "Doble clic para alternar la selección exclusiva.",
+        "Desliza con dos dedos para desplazar y pellizca para ampliar. Con el marco naranja, los gestos mueven, amplían o giran el objeto.",
+        "⌘D duplica · Suprimir elimina · ⌘Z deshace · ⇧⌘Z rehace · ⌘S guarda.",
+        "Activa Magnetismo en la barra inferior para alinear los objetos."
+      ],id:\.self) { Text(L10n.text($0)).font(.caption).fixedSize(horizontal:false,vertical:true) }
+      HStack {
+        Button(L10n.text("Ocultar")) { instructionsDismissed=true }
+        Button(L10n.text("No volver a mostrar")) { instructionsHidden=true }
+      }
+    }.padding(12).frame(width:284,alignment:.leading)
+      .background(.regularMaterial,in:RoundedRectangle(cornerRadius:10))
+  }
+
   private var tutorialCard:some View {
     let personalize=model.tutorialHasOrb && !tutorialReadyToSave
     let asset=personalize ? "tutorial-mac-orb":model.tutorialHasOrb ? "tutorial-mac-save":"tutorial-mac-add"

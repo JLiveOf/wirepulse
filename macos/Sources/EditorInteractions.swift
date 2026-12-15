@@ -325,6 +325,13 @@ struct HapticSlider: View {
 /// A repeating triangular mesh behind the editor preview, driven only by time.
 final class EditorMeshView: NSView {
     private let mesh = CAShapeLayer()
+    private let surface = CALayer()
+    private let driftLayer = CALayer()
+    private let columns = CAReplicatorLayer()
+    private let rows = CAReplicatorLayer()
+    private let label = CATextLayer()
+    private let repeatPitch: CGFloat = 352
+    private var meshSize: CGSize = .zero
     private var edges: [CAGradientLayer] = []
     private let pitch: CGFloat = 44
 
@@ -334,7 +341,21 @@ final class EditorMeshView: NSView {
         wantsLayer = true
         layer?.backgroundColor = NSColor(calibratedRed:0.035,green:0.05,blue:0.08,alpha:1).cgColor
         layer?.masksToBounds = true
-        layer?.addSublayer(mesh)
+        layer?.addSublayer(surface)
+        surface.addSublayer(driftLayer)
+        driftLayer.addSublayer(mesh)
+        driftLayer.addSublayer(rows)
+        rows.addSublayer(columns)
+        columns.addSublayer(label)
+        label.string = "EDITOR MODE"
+        label.font = NSFont.monospacedSystemFont(ofSize:16, weight:.regular)
+        label.fontSize = 16
+        label.bounds = CGRect(x:0,y:0,width:140,height:22)
+        label.position = CGPoint(x:-3*repeatPitch,y:-3*repeatPitch)
+        label.foregroundColor = NSColor(calibratedRed:0.56,green:0.67,blue:0.76,alpha:0.39).cgColor
+        label.setAffineTransform(CGAffineTransform(rotationAngle:.pi/4))
+        columns.instanceTransform = CATransform3DMakeTranslation(repeatPitch,0,0)
+        rows.instanceTransform = CATransform3DMakeTranslation(repeatPitch/2,repeatPitch,0)
         for _ in 0..<4 {
             let shade=CAGradientLayer()
             shade.colors=[NSColor.black.cgColor,NSColor.black.withAlphaComponent(0).cgColor]
@@ -379,6 +400,7 @@ final class EditorMeshView: NSView {
             guard let self,let viewport,let draft else{return}
             let area = viewport.animatedDesktop.map { self.convert($0, from:viewport.superview) }
                 ?? self.convert(viewport.document.bounds,from:viewport.document)
+            self.pose(area:area)
             self.fade(around:area,enabled:usesMesh(draft.scene))
         }
         viewport.viewportChanged?()
@@ -386,33 +408,52 @@ final class EditorMeshView: NSView {
             DispatchQueue.main.async{[weak viewport] in viewport?.viewportChanged?()}
         }
     }
+    private func pose(area: CGRect) {
+        guard bounds.width > 0 else { return }
+        let scale = area.width / bounds.width
+        guard scale.isFinite, scale > 0 else { return }
+        let period = 2 * repeatPitch * scale
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        surface.position = CGPoint(x:area.minX.truncatingRemainder(dividingBy:period),
+                                   y:area.minY.truncatingRemainder(dividingBy:period))
+        surface.setAffineTransform(CGAffineTransform(scaleX:scale,y:scale))
+        CATransaction.commit()
+    }
+
     override func layout() {
         super.layout()
-        let path = CGMutablePath()
-        let cols = Int(ceil(bounds.width/pitch))+3
-        let rows = Int(ceil(bounds.height/pitch))+3
-        for row in -2...rows {
-            let y = CGFloat(row)*pitch
-            path.move(to:CGPoint(x:-2*pitch,y:y))
-            path.addLine(to:CGPoint(x:CGFloat(cols)*pitch,y:y))
-            for col in -2...cols {
-                let x = CGFloat(col)*pitch
-                path.move(to:CGPoint(x:x,y:y))
-                path.addLine(to:CGPoint(x:x,y:y+pitch))
-                path.addLine(to:CGPoint(x:x+pitch,y:y))
+        if meshSize != bounds.size {
+            meshSize = bounds.size
+            label.contentsScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+            let margin = 3 * repeatPitch
+            let width = bounds.width * 2 + margin, height = bounds.height * 2 + margin
+            let path = CGMutablePath()
+            for y in stride(from:-margin,through:height,by:pitch) {
+                path.move(to:CGPoint(x:-margin,y:y));path.addLine(to:CGPoint(x:width,y:y))
             }
+            for x in stride(from:-margin,through:width,by:pitch) {
+                path.move(to:CGPoint(x:x,y:-margin));path.addLine(to:CGPoint(x:x,y:height))
+            }
+            let diagonal = width + height + 2 * margin
+            for y in stride(from:-margin-diagonal,through:height,by:pitch) {
+                path.move(to:CGPoint(x:-margin,y:y))
+                path.addLine(to:CGPoint(x:width,y:y+width+margin))
+            }
+            mesh.path = path
+            rows.instanceCount = Int(ceil((height+margin)/repeatPitch))+1
+            columns.instanceCount = Int(ceil((width+margin)/repeatPitch))+rows.instanceCount
         }
-        mesh.path = path
-        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && mesh.animation(forKey:"drift") == nil {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            driftLayer.removeAnimation(forKey:"drift")
+        } else if driftLayer.animation(forKey:"drift") == nil {
             let drift = CABasicAnimation(keyPath:"position")
             drift.fromValue = CGPoint.zero
-            drift.toValue = CGPoint(x:pitch,y:-pitch)
-            drift.duration = 4
+            drift.toValue = CGPoint(x:2*repeatPitch,y:-2*repeatPitch)
+            drift.duration = Double(8*repeatPitch/pitch)
             drift.timingFunction = CAMediaTimingFunction(name:.linear)
             drift.repeatCount = .infinity
-            mesh.add(drift,forKey:"drift")
-        } else if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            mesh.removeAnimation(forKey:"drift")
+            driftLayer.add(drift,forKey:"drift")
         }
     }
 }

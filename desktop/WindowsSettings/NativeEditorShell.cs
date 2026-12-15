@@ -66,17 +66,48 @@ sealed partial class NativeEditorShell {
   layerBlock.Children.Add(new Border{Padding=new Thickness(10),CornerRadius=new CornerRadius(8),Background=Brush("#202C3A"),Child=tutorial,Visibility=Visibility.Collapsed});
   layerBlock.Children.Add(orderActions);layerBlock.Children.Add(layers);
   panelRoot.Children.Add(header);Grid.SetRow(error,1);panelRoot.Children.Add(error);Grid.SetRow(layerBlock,2);panelRoot.Children.Add(layerBlock);
-  var scroll=new ScrollViewer{Content=properties,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};Grid.SetRow(scroll,3);panelRoot.Children.Add(scroll);panel.Content=panelRoot;
+  var scroll=new ScrollViewer{Content=properties,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+  Grid.SetRow(scroll,3);panelRoot.Children.Add(scroll);
+  panelRoot.RowDefinitions.Add(new(){Height=GridLength.Auto});
+  var footer=new Grid{ColumnSpacing=8};
+  footer.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});
+  footer.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+  var footerActions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};
+  var background=new Button{Content=L10n.Text("Fondo")};
+  background.Click+=async(_,_)=>{
+    var id=BackgroundId();
+    if(id!=null){await Send(Command("editor-select",id:id));ShowProperties();}
+  };
+  footerActions.Children.Add(background);
+  var help=new Button{Content="?"};
+  AutomationProperties.SetName(help,L10n.Text("Mostrar instrucciones del editor"));
+  ToolTipService.SetToolTip(help,L10n.Text("Mostrar instrucciones del editor"));
+  help.Click+=async(_,_)=>await Send(Command("editor-guide"));
+  footerActions.Children.Add(help);
+  footer.Children.Add(footerActions);
+  versionLabel.FontSize=11;versionLabel.Opacity=.65;versionLabel.VerticalAlignment=VerticalAlignment.Center;
+  Grid.SetColumn(versionLabel,1);footer.Children.Add(versionLabel);
+  Grid.SetRow(footer,4);panelRoot.Children.Add(footer);
+  panel.Content=panelRoot;
   toolbar.Content=new Border{Background=Brush("#242424"),CornerRadius=new CornerRadius(12),Padding=new Thickness(6),Child=commands,RequestedTheme=ElementTheme.Dark};
   layers.SelectionChanged+=async(_,_)=>{if(!updating&&layers.SelectedItem is ListViewItem row&&row.Tag is string id)await Send(Command("editor-select",id:id));};
   layers.DragItemsStarting+=(_,e)=>{
    if(e.Items.OfType<ListViewItem>().Any(row=>state["items"]!.AsArray().Any(n=>n!["kind"]!.GetValue<string>()=="background"&&n["id"]!.GetValue<string>()==(string)row.Tag)))e.Cancel=true;
   };
-  layers.DragItemsCompleted+=async(_,_)=>{if(updating)return;layerKey="";await Send(new(){["op"]="editor-order",["ids"]=new JsonArray(layers.Items.Cast<ListViewItem>().Select(x=>(JsonNode?)JsonValue.Create((string)x.Tag)).ToArray())});};
+  layers.DragItemsCompleted+=async(_,_)=>{
+   if(updating)return;
+   layerKey="";
+   var ids=layers.Items.Cast<ListViewItem>().Select(x=>(string)x.Tag)
+    .Concat(state["items"]!.AsArray().Where(x=>x?["kind"]?.GetValue<string>()=="background")
+     .Select(x=>x!["id"]!.GetValue<string>()));
+   await Send(new(){["op"]="editor-order",["ids"]=new JsonArray(ids.Select(id=>(JsonNode?)JsonValue.Create(id)).ToArray())});
+  };
   poll.Tick+=async(_,_)=>{if(closing||busy)return;busy=true;try{Apply(await Request(Command("editor-get")));}catch(Exception ex){if(!HostAlive())CloseAll();else Error(ex.Message);}finally{busy=false;}};
   flush.Tick+=(_,_)=>{if(pending.Count>0&&writes.IsCompleted)writes=Flush();};
   panelRoot.KeyDown+=Keys;commands.KeyDown+=Keys;
  }
+ readonly TextBlock versionLabel=new();
+ string? BackgroundId()=>state["items"]?.AsArray().FirstOrDefault(n=>n?["kind"]?.GetValue<string>()=="background")?["id"]?.GetValue<string>();
  public async void Start(){try{
   state=await Request(Command("editor-get"));if(state["open"]?.GetValue<bool>()!=true){CloseAll();return;}hostProcess=state["hostProcess"]!.GetValue<int>();
   var screen=state["screen"]!;double scaling=screen["scaling"]!.GetValue<double>();int x=screen["x"]!.GetValue<int>(),y=screen["y"]!.GetValue<int>(),w=screen["width"]!.GetValue<int>(),h=screen["height"]!.GetValue<int>();int margin=(int)Math.Round(16*scaling),width=Math.Min(w-margin*2,(int)Math.Round(340*scaling)),height=Math.Max(240,h-(int)Math.Round(120*scaling));
@@ -111,7 +142,8 @@ sealed partial class NativeEditorShell {
   UpdateTutorial(snapshot["tutorial"]?.GetValue<int>()??0);
   updating=true;
   try{
-   var items=snapshot["items"]!.AsArray();string key=string.Join('|',items.Select(n=>$"{n!["id"]}:{n["name"]}:{n["locked"]}:{n["visible"]}"));string next=snapshot["selectedId"]?.GetValue<string>()??"";
+   versionLabel.Text="WirePulse "+snapshot["version"]?.GetValue<string>();
+   var items=snapshot["items"]!.AsArray().Where(n=>n?["kind"]?.GetValue<string>()!="background").ToArray();string key=string.Join('|',items.Select(n=>$"{n!["id"]}:{n["name"]}:{n["locked"]}:{n["visible"]}"));string next=snapshot["selectedId"]?.GetValue<string>()??"";
    if(key!=layerKey){layerKey=key;layers.Items.Clear();foreach(var item in items.OfType<JsonObject>()){
     string id=item["id"]!.GetValue<string>();bool locked=item["locked"]!.GetValue<bool>();var row=new Grid{ColumnSpacing=8,Padding=new Thickness(2,4,2,4)};row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});row.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});row.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
     if(item["kind"]!.GetValue<string>()!="background")row.Children.Add(new FontIcon{Glyph="\uE700",FontSize=16,VerticalAlignment=VerticalAlignment.Center});var name=new TextBlock{Text=(item["visible"]!.GetValue<bool>()?"● ":"◌ ")+item["name"]!.GetValue<string>()};name.TextTrimming=TextTrimming.CharacterEllipsis;name.TextWrapping=TextWrapping.NoWrap;name.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(name,1);row.Children.Add(name);
@@ -138,7 +170,7 @@ sealed partial class NativeEditorShell {
   if(tutorialSave!=null)AutomationProperties.SetHelpText(tutorialSave,step==3?L10n.Text("Arrastra el orbe para colocarlo y pulsa «Guardar diseño»."):"");
   if(step==0)return;
   tutorialTitle.Text=L10n.Text(step switch{1=>"Añade tu primer orbe",2=>"Personaliza el orbe",_=>"Guardar diseño"});
-  tutorialHint.Text=L10n.Text(step switch{1=>"Abre «Añadir» en la barra inferior y elige «Orbe».",2=>"En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.",_=>"Ctrl + arrastrar mueve el lienzo. Ctrl + rueda cambia el zoom. Haz doble clic en el orbe para que el marco se vuelva naranja y el zoom cambie su tamaño. Arrastra el punto para girarlo. El fondo se edita al final de Objetos. Pulsa «Guardar diseño»."});
+  tutorialHint.Text=L10n.Text(step switch{1=>"Abre «Añadir» en la barra inferior y elige «Orbe».",2=>"En Propiedades, elige Original u Orbe con imagen. Prueba el color y el gradiente en Original, o elige una imagen y ajusta la opacidad. Con Canal de audio eliges si reacciona al lado izquierdo, al derecho o a ambos.",_=>"Ctrl + arrastrar mueve el lienzo. Ctrl + rueda cambia el zoom. Haz clic derecho sobre el orbe ya seleccionado para que el marco se vuelva naranja y el zoom cambie su tamaño. Arrastra el punto para girarlo. El fondo se edita al final de Objetos. Pulsa «Guardar diseño»."});
   tutorialReport.Visibility=step==3?Visibility.Visible:Visibility.Collapsed;
   tutorialNext.Visibility=tutorialProperties.Visibility=step==2?Visibility.Visible:Visibility.Collapsed;
   string photo=step switch{1=>"tutorial-win-add.png",2=>"tutorial-win-orb.png",_=>"tutorial-win-save.png"};

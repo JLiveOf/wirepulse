@@ -26,7 +26,8 @@ public sealed partial class EditorWindow:Window {
   initial=Snapshot();Title=L10n.Text("WirePulse · Editar escritorio · ")+display;WindowDecorations=WindowDecorations.None;ShowInTaskbar=false;Topmost=true;CanResize=false;Position=screen.Position;Width=viewport.Width;Height=viewport.Height;Background=Brushes.Black;
   windowsScreen=screen;windowsScaling=scaling;windowsOriginalSnapshot=JsonSerializer.Serialize(original.Scene);useWindowsEditor=OperatingSystem.IsWindows()?File.Exists(Path.Combine(AppContext.BaseDirectory,"WindowsSettings","WirePulse.Settings.exe")):OperatingSystem.IsLinux()&&LinuxSettingsHost.Available;Topmost=OperatingSystem.IsWindows();
   preview=new WallpaperView(draft,spectrum,media,editorOverflow:true);canvas=new EditorCanvas(()=>Document){Snapping=settings.EditorSnap,SelectedId=selected??draft.Scene.Items.FirstOrDefault(i=>i.Kind=="card"&&i.Visible)?.Id};var root=new Grid();var editorViewport=new EditorViewport(preview,canvas,()=>UsesMesh(Document));root.Children.Add(editorViewport);
-  var panel=new DockPanel{Margin=new Thickness(16)};var heading=new StackPanel{Spacing=8};heading.Children.Add(new TextBlock{Text=L10n.Text("Objetos"),FontSize=20,FontWeight=FontWeight.Bold});heading.Children.Add(new TextBlock{Text=L10n.Text("Arrastra ⠿ para ordenar capas · arriba queda delante"),TextWrapping=TextWrapping.Wrap,Foreground=Brushes.LightGray});heading.Children.Add(objects);DockPanel.SetDock(heading,Dock.Top);panel.Children.Add(heading);panel.Children.Add(new ScrollViewer{Content=properties});inspector=new Border{Width=300,MaxHeight=Math.Max(200,viewport.Height-120),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(16),Background=new SolidColorBrush(Color.Parse("#f21a202b")),BorderBrush=new SolidColorBrush(Color.Parse("#55667788")),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14),Child=panel};root.Children.Add(inspector);
+  if(OperatingSystem.IsWindows())root.Children.Add(CreateEditorInstructions(viewport.Width));
+  var panel=new DockPanel{Margin=new Thickness(16)};var heading=new StackPanel{Spacing=8};heading.Children.Add(new TextBlock{Text=L10n.Text("Objetos"),FontSize=20,FontWeight=FontWeight.Bold});heading.Children.Add(new TextBlock{Text=L10n.Text("Arrastra ⠿ para ordenar capas · arriba queda delante"),TextWrapping=TextWrapping.Wrap,Foreground=Brushes.LightGray});heading.Children.Add(objects);DockPanel.SetDock(heading,Dock.Top);panel.Children.Add(heading);if(OperatingSystem.IsWindows()){var footer=EditorFooter();DockPanel.SetDock(footer,Dock.Bottom);panel.Children.Add(footer);}panel.Children.Add(new ScrollViewer{Content=properties});inspector=new Border{Width=300,MaxHeight=Math.Max(200,viewport.Height-120),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(16),Background=new SolidColorBrush(Color.Parse("#f21a202b")),BorderBrush=new SolidColorBrush(Color.Parse("#55667788")),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14),Child=panel};root.Children.Add(inspector);
 inspector.IsVisible=!useWindowsEditor;
   var bar=new WrapPanel{Orientation=Orientation.Horizontal,ItemSpacing=8,LineSpacing=8};var add=new Button{Content=L10n.Text("＋ Añadir")};var menu=new ContextMenu();foreach(var pair in AvailableKinds()){string kind=pair.Key;var item=new MenuItem{Header=L10n.Text(pair.Value),IsEnabled=CanAddInSession(kind)};item.Click+=async(_,_)=>await Add(kind);menu.Items.Add(item);}var widgetFolder=new MenuItem{Header=L10n.Text("Widget desde carpeta…"),IsEnabled=CanAddInSession("widget")};widgetFolder.Click+=async(_,_)=>{var folders=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions{Title=L10n.Text("Carpeta del widget"),AllowMultiple=false});if(folders.Count>0)await Add("widget",folders[0].TryGetLocalPath());};menu.Items.Add(widgetFolder);add.Click+=(_,_)=>menu.Open(add);bar.Children.Add(add);
   Button(bar,"↶ Deshacer",()=>History(undo,redo));Button(bar,"↷ Rehacer",()=>History(redo,undo));var snap=new CheckBox{Content=L10n.Text("Magnetismo"),IsChecked=canvas.Snapping,VerticalAlignment=VerticalAlignment.Center};snap.IsCheckedChanged+=(_,_)=>{canvas.Snapping=snap.IsChecked==true;draft.EditorSnap=canvas.Snapping;};bar.Children.Add(snap);duplicateAction=Button(bar,"Duplicar",Duplicate);deleteAction=Button(bar,"Eliminar objeto",Delete);Button(bar,"Propiedades",()=>inspector.IsVisible=!inspector.IsVisible);Button(bar,"Cancelar",()=>Finish(false));var save=Button(bar,"Guardar diseño",()=>Finish(true));save.Background=new SolidColorBrush(Color.Parse("#26835a"));var dock=new Border{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(18),Padding=new Thickness(12),CornerRadius=new CornerRadius(14),Background=new SolidColorBrush(Color.Parse("#f21a202b")),Child=bar};root.Children.Add(dock);
@@ -166,7 +167,50 @@ RefreshList();Inspector();
  }
  void Changed(bool list=false){tutorialChanged?.Invoke();if(Document.Items.Any(i=>i.IsBackground))Document.Items=Document.Items.OrderBy(i=>!i.IsBackground).ToList();draft.Save();canvas.InvalidateVisual();if(list)RefreshList();}
  void History(Stack<string> source,Stack<string> destination){if(source.Count==0)return;destination.Push(Snapshot());var state=JsonSerializer.Deserialize<EditingSnapshot>(source.Pop())!;draft.Scene=state.Scene;foreach(var (name,document) in state.Destinations){if(!transferTargets.TryGetValue(name,out var target))continue;target.Draft.Scene=document;target.Draft.Save();}if(Selected==null)canvas.SelectedId=null;Changed(true);Inspector();}
- void RefreshList(){updating=true;objects.ItemsSource=Document.Items.AsEnumerable().Reverse().ToArray();objects.ItemTemplate=new Avalonia.Controls.Templates.FuncDataTemplate<SceneItem>((x,_)=>{if(x==null)return new TextBlock();var row=new DockPanel{LastChildFill=true};var padlock=new Button{Content=x.Locked?"🔒":"🔓",Padding=new Thickness(7,3),Margin=new Thickness(6,0,0,0)};Avalonia.Automation.AutomationProperties.SetName(padlock,(x.Locked?"Desbloquear ":"Bloquear ")+x.Name);ToolTip.SetTip(padlock,L10n.Text(x.Locked?"Desbloquear objeto":"Bloquear objeto"));padlock.Click+=(_,e)=>{Checkpoint();x.Locked=!x.Locked;canvas.SelectedId=x.Id;Changed(true);Inspector();e.Handled=true;};DockPanel.SetDock(padlock,Dock.Right);row.Children.Add(padlock);var grip=new TextBlock{Text=L10n.Text("⠿"),Margin=new Thickness(0,0,7,0),Cursor=new Cursor(StandardCursorType.SizeAll),VerticalAlignment=VerticalAlignment.Center};ToolTip.SetTip(grip,L10n.Text("Arrastra para cambiar el orden de la capa"));if(!x.IsBackground)row.Children.Add(grip);row.Children.Add(new TextBlock{Text=(x.Visible?"● ":"◌ ")+x.Name,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4)});var target=new Border{Child=row,Padding=new Thickness(0,2)};LayerDrop(target,x,grip);return target;});objects.SelectedItem=Selected;updating=false;}
+ Border? editorInstructions;
+ Border CreateEditorInstructions(double width)
+ {
+  var rows=new StackPanel{Spacing=7};
+  rows.Children.Add(new TextBlock{Text=L10n.Text("Instrucciones del editor"),FontSize=17,FontWeight=FontWeight.Bold});
+  foreach(var line in new[]{
+   "Clic para seleccionar. Arrastra para mover, usa los tiradores para cambiar el tamaño y el punto exterior para girar.",
+   OperatingSystem.IsWindows()
+    ? "Clic derecho sobre el objeto seleccionado alterna el marco naranja. Sobre otro lo selecciona y en vacío borra la selección."
+    : "Doble clic para alternar la selección exclusiva.",
+   "Ctrl + arrastrar mueve el lienzo. Ctrl + rueda amplía el lienzo o el objeto en selección exclusiva.",
+   "Ctrl+D duplica · Supr elimina · Ctrl+Z deshace · Ctrl+Y rehace · Ctrl+S guarda.",
+   "Activa Magnetismo en la barra inferior para alinear los objetos."
+  }) rows.Children.Add(new TextBlock{Text=L10n.Text(line),TextWrapping=TextWrapping.Wrap,FontSize=12});
+  var actions=new WrapPanel{ItemSpacing=6,LineSpacing=4};
+  Button(actions,"Ocultar",()=>editorInstructions!.IsVisible=false);
+  Button(actions,"No volver a mostrar",()=>SetEditorInstructions(false));
+  rows.Children.Add(actions);
+  return editorInstructions=new Border{Child=rows,Width=Math.Min(306,Math.Max(220,width-365)),
+   Margin=new Thickness(16),Padding=new Thickness(12),CornerRadius=new CornerRadius(10),
+   HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,
+   Background=new SolidColorBrush(Color.Parse("#f21a202b")),IsVisible=!tutorialActive&&!Settings.EditorGuideHidden};
+ }
+ void SetEditorInstructions(bool show)
+ {
+  Settings.EditorGuideHidden=!show;
+  if(editorInstructions!=null)editorInstructions.IsVisible=show&&!tutorialActive;
+ }
+ Control EditorFooter()
+ {
+  var row=new DockPanel{Margin=new Thickness(0,8,0,0)};
+  var version=new TextBlock{Text="WirePulse "+UpdateService.InstalledVersion,FontSize=11,Opacity=.65,
+   VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Right};
+  DockPanel.SetDock(version,Dock.Right);row.Children.Add(version);
+  var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};
+  Button(actions,"Fondo",()=>{canvas.SelectedId=Document.Items.FirstOrDefault(x=>x.IsBackground)?.Id;RefreshList();Inspector();canvas.InvalidateVisual();});
+  var help=Button(actions,"?",()=>SetEditorInstructions(true));
+  ToolTip.SetTip(help,L10n.Text("Mostrar instrucciones del editor"));
+  Avalonia.Automation.AutomationProperties.SetName(help,L10n.Text("Mostrar instrucciones del editor"));
+  row.Children.Add(actions);
+  return row;
+ }
+
+ void RefreshList(){updating=true;objects.ItemsSource=Document.Items.Where(x=>!OperatingSystem.IsWindows()||!x.IsBackground).Reverse().ToArray();objects.ItemTemplate=new Avalonia.Controls.Templates.FuncDataTemplate<SceneItem>((x,_)=>{if(x==null)return new TextBlock();var row=new DockPanel{LastChildFill=true};var padlock=new Button{Content=x.Locked?"🔒":"🔓",Padding=new Thickness(7,3),Margin=new Thickness(6,0,0,0)};Avalonia.Automation.AutomationProperties.SetName(padlock,(x.Locked?"Desbloquear ":"Bloquear ")+x.Name);ToolTip.SetTip(padlock,L10n.Text(x.Locked?"Desbloquear objeto":"Bloquear objeto"));padlock.Click+=(_,e)=>{Checkpoint();x.Locked=!x.Locked;canvas.SelectedId=x.Id;Changed(true);Inspector();e.Handled=true;};DockPanel.SetDock(padlock,Dock.Right);row.Children.Add(padlock);var grip=new TextBlock{Text=L10n.Text("⠿"),Margin=new Thickness(0,0,7,0),Cursor=new Cursor(StandardCursorType.SizeAll),VerticalAlignment=VerticalAlignment.Center};ToolTip.SetTip(grip,L10n.Text("Arrastra para cambiar el orden de la capa"));if(!x.IsBackground)row.Children.Add(grip);row.Children.Add(new TextBlock{Text=(x.Visible?"● ":"◌ ")+x.Name,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4)});var target=new Border{Child=row,Padding=new Thickness(0,2)};LayerDrop(target,x,grip);return target;});objects.SelectedItem=Selected;updating=false;}
  public void ReorderLayer(string source,string target,bool before){var order=Document.Items.AsEnumerable().Reverse().ToList();var item=order.FirstOrDefault(x=>x.Id==source);var destination=order.FirstOrDefault(x=>x.Id==target);if(item==null||item.IsBackground||destination==null||source==target)return;order.Remove(item);order.Insert(order.IndexOf(destination)+(before||destination.IsBackground?0:1),item);if(order.AsEnumerable().Reverse().SequenceEqual(Document.Items))return;Checkpoint();Document.Items=order.AsEnumerable().Reverse().ToList();canvas.SelectedId=source;Changed(true);Inspector();}
  void ClearDrop(){if(dropIndicator!=null){dropIndicator.BorderThickness=new Thickness(0);dropIndicator=null;}}
  void LayerDrop(Border row,SceneItem item,Control grip){

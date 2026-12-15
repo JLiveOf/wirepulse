@@ -63,9 +63,21 @@ public sealed class EditorCanvas:Control {
   return (top,SceneGeometry.Rotate(new Point(rect.Center.X,rect.Y-23),rect.Center,rotation));
  }
  SceneItem? Selected=>document().Items.FirstOrDefault(x=>x.Id==SelectedId);
- protected override void OnPointerPressed(PointerPressedEventArgs e){if(!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)return;Focus();Point point=DesktopPoint(e);
+ protected override void OnPointerPressed(PointerPressedEventArgs e){var press=e.GetCurrentPoint(this).Properties.PointerUpdateKind;
+  bool exclusiveClick=OperatingSystem.IsWindows() && press==PointerUpdateKind.RightButtonPressed;
+  if(!exclusiveClick && press!=PointerUpdateKind.LeftButtonPressed)return;
+  Focus();
+  Point point=DesktopPoint(e);
   var hit=document().Items.LastOrDefault(x=>x.Visible&&!x.Locked&&!x.IsBackground&&SceneGeometry.Contains(x.Bounds(Bounds.Size),x.Rotation,point));
-  if(e.ClickCount==2&&hit!=null){
+  if(exclusiveClick){
+   // Respect z-order, including a locked item that covers an unlocked item.
+   hit=document().Items.LastOrDefault(x=>x.Visible&&!x.IsBackground&&SceneGeometry.Contains(x.Bounds(Bounds.Size),x.Rotation,point));
+   bool toggle=hit is { Locked:false } && SelectedId==hit.Id && !Exclusive;
+   SelectedId=hit?.Id;
+   exclusiveId=toggle ? hit!.Id : null;
+   SelectionChanged?.Invoke();InvalidateVisual();e.Handled=true;return;
+  }
+  if(!OperatingSystem.IsWindows()&&e.ClickCount==2&&hit!=null){
    bool leave=exclusiveId==hit.Id;
    SelectedId=hit.Id;exclusiveId=leave?null:hit.Id;
    SelectionChanged?.Invoke();InvalidateVisual();e.Handled=true;return;

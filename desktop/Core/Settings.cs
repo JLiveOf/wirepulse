@@ -144,6 +144,17 @@ public sealed class Settings
         return ReadDocument(path)??ReadDocument(path+".bak")??throw new InvalidDataException("No se pudieron leer los ajustes.");
     }
 
+    const string EditorGuidePreference = "editor-guide.json";
+    internal static bool EditorGuideHidden
+    {
+        get => ReadDocument(Path.Combine(Folder,EditorGuidePreference))?["hidden"]?.GetValue<bool>() == true;
+        set
+        {
+            Directory.CreateDirectory(Folder);
+            WritePreferences(EditorGuidePreference, JsonSerializer.Serialize(new { hidden=value }));
+        }
+    }
+
     static void WritePreferences(string file,string json)
     {
         string target=Path.Combine(Folder,file);
