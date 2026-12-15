@@ -61,6 +61,17 @@ sealed class EditorViewport : Grid
     void Pan(object? sender, PointerEventArgs e)
     {
         if (panPointer != e.Pointer) return;
+        // A release can be delivered to another native window (e.g. the WinUI inspector).
+        // Capture alone does not mean the pan gesture is still active.
+#if WINDOWS
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            panPointer = null;
+            if (e.Pointer.Captured == this) e.Pointer.Capture(null);
+            e.Handled = true;
+            return;
+        }
+#endif
         var point = e.GetPosition(this);
         offset += point - panPosition;
         panPosition = point;
