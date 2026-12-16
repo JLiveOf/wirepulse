@@ -15,6 +15,7 @@ public sealed class StarMotion {
  public void Advance(int count,double dt,double speed,double direction,bool paused){
   if(paused)return;
   dt=Math.Clamp(dt,0,.1);time+=dt;
+  if(speed==0 || dt==0)return;
   double angle=direction*Math.PI/180;
   for(int i=0;i<Math.Min(count,x.Length);i++){
    ref readonly var star=ref stars[i];

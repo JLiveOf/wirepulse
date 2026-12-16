@@ -54,13 +54,12 @@ final class StarMotion {
   guard !paused else{return}
   let delta=min(0.1,max(0,dt)),angle=direction*Double.pi/180
   time+=delta
+  guard speed != 0, delta != 0 else{return}
   for i in 0..<max(0,min(count,400)){
    let star=Self.stars[i],sway=sin(time*(0.22+star.depth*0.2)+star.phase)*0.22
    let heading=angle+star.offset+sway
    x[i]+=cos(heading)*speed*star.depth*delta;y[i]+=sin(heading)*speed*star.depth*delta
   }
  }
- func position(_ index:Int,width:Double,height:Double)->(x:Double,y:Double){func wrap(_ v:Double,_ n:Double)->Double{if abs(v)<n{return v<0 ? v+n:v}
- if v>=n && v<2*n{return v-n}
- let r=v.truncatingRemainder(dividingBy:n);return r<0 ? r+n:r};return (wrap(Self.stars[index].x*width+x[index],width),wrap(Self.stars[index].y*height+y[index],height))}
+ func position(_ index:Int,width:Double,height:Double)->(x:Double,y:Double){func wrap(_ v:Double,_ n:Double)->Double{let r=v.truncatingRemainder(dividingBy:n);return r<0 ? r+n:r};return (wrap(Self.stars[index].x*width+x[index],width),wrap(Self.stars[index].y*height+y[index],height))}
 }
