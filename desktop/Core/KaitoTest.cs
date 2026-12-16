@@ -70,7 +70,13 @@ internal static class KaitoTest
         sky.RestoreDials([]);
         Require(sky.Style["bgspeed"]!.GetValue<double>()==28,"Aurora defaults restored");
         if(OperatingSystem.IsWindows()){
-            var ciderSong=new Track("Cider",Title:"Test",Playing:true){Bpm=120};
+            var ciderSong=new Track("Cider",Title:"Test",Playing:true){Bpm=120,CiderId="A"};
+            var missing=ciderSong with {Bpm=0,Position=12,Rate=1.5};
+            var retained=PlaybackTempo.Retain(ciderSong,missing);
+            Require(retained.Bpm==120 && retained.Position==12 && PlaybackTempo.FromCider(retained)==180,"Cider retains raw tempo with fresh playback");
+            Require(PlaybackTempo.Retain(missing,ciderSong).Bpm==120 && PlaybackTempo.Retain(retained,ciderSong with {Bpm=127}).Bpm==127,"Late and revised Cider tempo");
+            Require(PlaybackTempo.Retain(ciderSong,missing with {CiderId="B"}).Bpm==0 && PlaybackTempo.Retain(ciderSong,missing with {Provider="Spotify"}).Bpm==0,"Cider tempo isolated by song and source");
+            Require(PlaybackTempo.FromCider(PlaybackTempo.Retain(ciderSong,missing with {Playing=false}))==0,"Retained tempo respects pause");
             var detector=new Spectrum{TempoTrack=()=>ciderSong,EstimateBpm=false};
             var samples=new float[800];
             double MeasurePulse(int frame){

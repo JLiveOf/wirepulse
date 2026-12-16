@@ -38,6 +38,10 @@ final class NowPlaying:ObservableObject {
  private func cancelArtwork(){
   artGeneration &+= 1;artRequest?.cancel();artRequest=nil;artBusy=false
  }
+ static func retainedTempo(_ incoming:Double,previous:Double,sameSong:Bool)->Double{
+  if incoming.isFinite && (20...400).contains(incoming){return incoming}
+  return sameSong && previous.isFinite && (20...400).contains(previous) ? previous : 0
+ }
  static func playbackTime(position:Double,duration:Double,playing:Bool,sampledAt:Double,now:Double,rate:Double=1)->Double {
   let elapsed=max(0,position+(playing ? max(0,now-sampledAt)*rate:0))
   return duration>0 ? min(duration,elapsed):elapsed
@@ -105,11 +109,16 @@ final class NowPlaying:ObservableObject {
     let next=info["title"] as? String ?? "",artist=info["artist"] as? String ?? "",album=info["album"] as? String ?? "",pid=info["id"] as? String ?? ""
     let resolved=info["provider"] as? String ?? "Audio del sistema",isBrowser=info["kind"] as? String=="browser",spotify=resolved=="Spotify" && !isBrowser
     let ciderTrackID=info["ciderTrackID"] as? String ?? ""
+    let duration=info["duration"] as? Double ?? 0
+    let matchesID = ciderTrackID.isEmpty
+     ? self.ciderTrackID.isEmpty && !artist.isEmpty && self.album==album && duration>0 && abs(self.duration-duration)<0.5
+     : self.ciderTrackID==ciderTrackID
+    let sameSong = self.provider=="Cider" && !next.isEmpty && self.title==next && self.artist==artist && matchesID
     if self.ciderTrackID != ciderTrackID {self.ciderTrackID=ciderTrackID}
     let factor=info["rate"] as? Double ?? 1
     self.speed=(0.1...4).contains(factor) ? factor:1
     self.songKey=resolved=="Cider" ? (info["key"] as? String ?? "") : ""
-    self.provider=resolved;self.bpm=resolved=="Cider" ? info["bpm"] as? Double ?? 0:0
+    self.provider=resolved;self.bpm=resolved=="Cider" ? Self.retainedTempo(info["bpm"] as? Double ?? 0,previous:self.bpm,sameSong:sameSong):0
     let key=resolved+"|"+pid+"|"+next+"|"+artist+"|"+album,changed=key != self.identity
     let sample=info["position"] as? Double
     self.hasPosition=info["hasPosition"] as? Bool ?? (sample.map{$0.isFinite && $0>=0} ?? false)

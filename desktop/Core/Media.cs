@@ -41,6 +41,10 @@ public sealed partial class MediaService(Settings settings, Func<Track?>? blueto
             Track? cider = null; if (settings.MediaSource is "Automático" or "Cider") try { cider = await Cider(); } catch { }
 
             if (settings.MediaSource!=requestedSource) return;
+            // Poll every snapshot, even after a successful read. Retain the raw
+            // tempo only; position, speed, pause and freshness come from this poll.
+            if (OperatingSystem.IsWindows() && cider != null)
+                cider = PlaybackTempo.Retain(Current, cider);
             if ((settings.MediaSource == "Cider" || cider?.Playing == true) && cider != null) { Current = cider; Status = "Leyendo Cider"; return; }
             var native = await Native();
             if (settings.MediaSource!=requestedSource) return;

@@ -419,6 +419,11 @@ if CommandLine.arguments.contains("--scene-self-test"){
  for _ in 1..<30{precondition(grid.step(hit,dt:1/60,bpm:120,audible:true)<1)}
  precondition(grid.step(hit,dt:1/60,bpm:120,audible:true)==1)
  precondition(grid.step(hit,dt:1/60,bpm:120,audible:false)==0)
+ precondition(NowPlaying.retainedTempo(127,previous:0,sameSong:true)==127)
+ precondition(NowPlaying.retainedTempo(0,previous:127,sameSong:true)==127)
+ precondition(NowPlaying.retainedTempo(128,previous:127,sameSong:true)==128)
+ precondition(NowPlaying.retainedTempo(0,previous:127,sameSong:false)==0)
+ print("PASS late, missing and revised Cider BPM")
  let player=NowPlaying();player.provider="Cider";player.playing=true;player.bpm=128.5;precondition(player.availableCiderBpm==128.5);player.playing=false;precondition(player.availableCiderBpm==0);player.playing=true;player.provider="Spotify";precondition(player.availableCiderBpm==0)
  print("PASS independent stars, pause and optional Cider BPM with audio fallback")
 
