@@ -22,3 +22,8 @@ El propietario de WirePulse declara haber compuesto y producido personalmente en
 El inventario por archivo está en docs/legal/assets.csv en Git y en assets.csv en esta carpeta en los paquetes. Los commits son evidencia de incorporación, no de titularidad. Pendientes los gráficos de marca, fondos de instalador, vistas de inicio, tutoriales, muestras GIF y vídeo y material promocional. La autoría humana o por IA de estos gráficos no se ha acreditado. Solicitar originales, licencias y permisos de imagen. Revisar [GitHub Logos](https://github.com/logos) y los materiales autorizados de Ko-fi antes de usar sus símbolos. Alternativa de respaldo para los dos botones, mantener el texto sin marca gráfica.
 
 La demo histórica editor-demo.mp4 no tiene pista sonora. El muestreo visual muestra vídeo con personas, tarjeta musical y carátula. No se ha descartado contenido protegido entre las muestras. Se suspende su inclusión automática en nuevas entregas. Para volver a grabar usar una sesión limpia, orbe y espectros propios, tonos sintetizados, metadatos ficticios, portada geométrica original y ningún elemento personal. Revisar el vídeo íntegro y el JPG antes de publicar. Las fuentes tipográficas incluidas por los paquetes se documentan aparte en THIRD-PARTY-NOTICES.md.
+
+
+## Neko Rain
+
+`desktop/Assets/neko-rain.json` contains the five original face drawings supplied by the WirePulse owner on 2026-12-16. The strokes were traced from the supplied image, centered and simplified to line segments. No generated substitute artwork. Source SHA-256 `62214a024b809882fa48942a526d26f4822c3b7eab09fa1baf5727e0c5053c44`. Authorized for this local prototype. Confirm distribution terms before shipping.

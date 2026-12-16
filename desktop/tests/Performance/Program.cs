@@ -1,3 +1,4 @@
+using SkiaSharp;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -8,6 +9,24 @@ using System.Text.Json;
 using WirePulse;
 if(args.Contains("--lyrics")){LyricsLab.Run(args.Contains("--legacy-cadence"));return;}
 AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).UseSkia().WithInterFont().SetupWithoutStarting();
+if(args.Contains("--backgrounds")){
+ foreach(var style in new[]{"Neko Rain","Aurora","Estrellas","Malla"}){
+  using var renderer=new SpaceBackground();
+  using var bitmap=new SKBitmap(960,540);
+  using var canvas=new SKCanvas(bitmap);
+  var o=new SpaceOptions(true,style,30,80,40,120,2,true,.8,1,SKColors.White);
+  byte[] Frame(bool pause){
+   canvas.Clear(SKColors.Transparent);
+   renderer.Draw(canvas,960,540,.1,.05,o,0,120,pause,false,false);
+   return bitmap.Bytes;
+  }
+  var first=Frame(false);
+  if(!first.Any(x=>x!=0)||!first.SequenceEqual(Frame(true))||first.SequenceEqual(Frame(false)))
+   throw new Exception("Invalid animation: "+style);
+  Console.WriteLine("PASS visible, pause, advance: "+style);
+ }
+ return;
+}
 if(args.Contains("--lyrics-render")){LyricsRenderLab.Run(args.Contains("--legacy-cadence"));return;}
 // Exercise the counted C ABI on every native platform, even on CI without a physical GPU.
 if(!SkiaLines.Available)throw new Exception("Native Skia line batching export could not be loaded");
