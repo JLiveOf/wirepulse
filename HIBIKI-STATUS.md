@@ -1,4 +1,14 @@
-# WirePulse 6.0.0 — Hibiki Prototype 002
+# WirePulse 6.0.0 — Hibiki Prototype 004
+
+16 de diciembre de 2026. Seguir [el plan maestro](HIBIKI-MASTER.md). Desarrollo local, sin CI ni publicación. Linux y BluePulse en pausa.
+
+- 003 · 4002a3a, pruebas y procedencia en hibiki-003-local. Estrellas, Aurora y Neko Rain con los cinco dibujos originales. Compilado en Windows x64 y macOS ARM64. Skia comprobó visibilidad, pausa y avance. Falta revisión física de los fondos en ambas GPU. Sin instalación independiente.
+- 004 · c468ea785fdf165ca3f6106ab22ad180d76322a8. Incluye 003. Audio permite activar golpes visuales al ritmo de los BPM. El detector clásico se conserva. La cuadrícula comienza en un ataque real, ajusta la fase un 22 % ante desviaciones inferiores a 0,22 ciclos y abandona la predicción al perder señal o ataques. Prioriza tempo reciente de Cider ajustado a velocidad, admite estimación local con confianza mínima 0,45 y conserva el pulso tradicional sin tempo fiable. Sin nuevas dependencias.
+- Cider v2 local en Windows respondió a reproducción, posición de cola y letras. Una pista devolvió 109 BPM, clave 12A y velocidad 1. Pendiente mostrar tonalidad, probar cambios de velocidad y saltos, medir desfase y validar el efecto visual con música real. No se almacenaron credenciales en el repositorio.
+- Windows x64 instalado en %LOCALAPPDATA%/Programs/WirePulse-Hibiki-004, ZIP en outputs/hib004. Versión del ejecutable e integridad de 859 archivos del inventario verificadas. Pasó --self-test. Mac M1 instalado en ~/Applications/WirePulse-Hibiki-004.app, ZIP en ~/hib001/Hibiki004.zip. Verificados build-info, firma local, --self-test, --kaito-self-test y --scene-self-test. Pruebas de pulsos con reloj sintético de 120 BPM. Sin medidas nuevas de rendimiento ni prueba física Intel.
+- Respaldos en %LOCALAPPDATA%/WirePulseBackups/Hibiki004 y ~/hib001/backup004. Cerrar la versión activa antes de cambiar de aplicación. Comparten preferencias. Ambos ZIP pasaron legal-check con revisiones manuales pendientes de derechos, SDK, muestras, permisos y componentes WebView2 y Windows SDK. Ninguna autorización de distribución.
+
+## Hibiki Prototype 002
 
 16 de diciembre de 2026. Candidatas locales 6.0.0-exp.2, código 6e67ba25f84896909116fec3feca87a8841a7318, checkpoint hibiki-002-local. Rama development/hibiki-6.0.0. Sin publicación ni Actions. Exclusivamente Windows x64 y Mac ARM64.
 

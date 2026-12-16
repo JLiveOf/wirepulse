@@ -1,6 +1,10 @@
 # WirePulse 6 Hibiki (響)
 
-001 y 002 tienen candidatas locales. Priorizar las funciones nuevas y optimizar después con cargas representativas. Mantener controles de regresión en cada bloque. Plan para Windows x64 y macOS 14.2+ ARM64, con Intel en investigación. Linux permanece en pausa. Ninguna investigación habilita distribución. Conservar las funciones de Kaito y Accuracy First. Los números corresponden al encargo original.
+[Plan maestro vigente](HIBIKI-MASTER.md) · [Evidencias por prototipo](HIBIKI-STATUS.md)
+
+El plan maestro sustituye las previsiones anteriores en caso de discrepancia. Avatares 3D y macOS Intel son requisitos para la estable. Gaia requiere privacidad durante la emisión y al compartir. Mantener BluePulse fuera de 6.0 y Linux en pausa.
+
+001, 002 y 004 tienen candidatas locales instaladas. 003 se conserva como checkpoint. Priorizar las funciones nuevas y optimizar después con cargas representativas. Mantener controles de regresión en cada bloque. Plan para Windows x64 y macOS 14.2+ ARM64, con Intel obligatorio al mismo nivel mínimo. Linux permanece en pausa. Ninguna investigación habilita distribución. Conservar las funciones de Kaito y Accuracy First. Los números corresponden al encargo original.
 
 | Estado | Alcance |
 |---|---|
@@ -656,14 +660,14 @@ Utiliza inicialmente esta planificación, ajustándola cuando las dependencias t
 |---|---|
 | 001 | Foundation, Performance Lab y optimizaciones iniciales |
 | 002 | Gestión de memoria y multimedia |
-| 003 | Cadencias de renderizado independientes |
-| 004 | Análisis musical avanzado y evaluación de Cider v2 |
-| 005 | Motor procedural y estrellas |
-| 006 | Aurora y Neko Rain |
+| 003 | Fondos procedurales, Estrellas, Aurora y Neko Rain |
+| 004 | Pulsos opcionales y velocidad de Cider v2 |
+| 005 | Análisis musical, tonalidad y comprobación de sincronización |
+| 006 | Completar controles visuales y cadencias independientes |
 | 007 | Infraestructura 3D |
 | 008 | Gaia |
 | 009 | Investigación técnica y legal de avatares |
-| 010 | Avatares 3D, si resultan viables |
+| 010 | Avatares 3D obligatorios |
 | 011 | Motor de animaciones |
 | 012 | Formato .wirepulse V2 |
 | 013 | Biblioteca de escritorios |
