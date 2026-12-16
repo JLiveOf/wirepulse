@@ -146,6 +146,30 @@ final class NowPlaying:ObservableObject {
  }
 }
 
+struct ProviderBadge:View{
+ @ObservedObject var media:NowPlaying
+ let audio:SystemAudio
+ let size:CGFloat
+ private func tempo()->String{
+  if !media.playing && !media.title.isEmpty{return ""}
+  let exact=media.availableCiderBpm
+  if exact>0{return String(format:"%.0f BPM",exact)}
+  let frame=audio.analyzer.snapshot()
+  guard frame.age<0.5,frame.beatConfidence>=0.45,frame.bpm>0,audio.analyzer.analysis.rms>0 else{return ""}
+  return String(format:"≈%.0f BPM",frame.bpm)
+ }
+ var body:some View{
+  VStack(spacing:2){
+   Text(media.provider=="Audio del sistema" ? L10n.text(media.provider):media.provider)
+    .padding(6).background(.white.opacity(0.12),in:RoundedRectangle(cornerRadius:6))
+   TimelineView(.periodic(from:.now,by:0.5)){_ in
+    let label=tempo()
+    if !label.isEmpty{Text(label).monospacedDigit().foregroundStyle(.white.opacity(0.85))}
+   }
+  }.font(.system(size:size)).lineLimit(1).minimumScaleFactor(0.75)
+ }
+}
+
 struct MusicCard:View {
  @ObservedObject var config:Configuration;@ObservedObject var media:NowPlaying;@ObservedObject var audio:SystemAudio
  private func stamp(_ t:Double)->String{let s=max(0,Int(t));return String(format:"%d:%02d",s/60,s%60)}
@@ -162,7 +186,7 @@ struct MusicCard:View {
        Text(media.title.isEmpty ? "WirePulse para macOS":media.artist).font(.system(size:max(12,h*0.0225))).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
        Text(media.title.isEmpty ? (audio.running ? "Orbe y LED reactivos al audio real":audio.status):media.album).font(.system(size:max(10,h*0.019))).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
       }.frame(maxWidth:.infinity,alignment:.leading)
-      Text(media.title.isEmpty ? "Audio del sistema":media.provider).font(.system(size:max(9,h*0.016))).padding(6).background(.white.opacity(0.12),in:RoundedRectangle(cornerRadius:7))
+      ProviderBadge(media:media,audio:audio,size:max(9,h*0.016))
      }
      if media.provider != "AirPlay" { DisplayFrames(active:!config.paused && (media.playing || config.gradient("accent").isMoving)){ frame in
       let ink=config.gradient("accent").shape(config.color("accent"),at:frame)

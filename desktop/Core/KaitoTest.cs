@@ -74,7 +74,7 @@ internal static class KaitoTest
             var detector=new Spectrum{TempoTrack=()=>ciderSong,EstimateBpm=false};
             var samples=new float[800];
             double MeasurePulse(int frame){
-                for(int i=0;i<800;i++)samples[i]=(float)((frame==15?.95:.01)*Math.Sin((frame*800+i)*Math.Tau*120/48000));
+                for(int i=0;i<800;i++)samples[i]=(float)((frame<15?0:frame==15?.95:.01)*Math.Sin((frame*800+i)*Math.Tau*120/48000));
                 detector.Push(samples,samples.Length,1,48000);
                 return detector.Snapshot().Beat;
             }

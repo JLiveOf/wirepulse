@@ -510,7 +510,7 @@ final class SceneNode: NSView {
         child = NSHostingView(rootView: ClockOverlay(config: proxy))
       } else if next.kind == "card" {
         proxy.values["card"] = 1
-        child = NSHostingView(rootView: SceneMusicCard(config: proxy, media: media))
+        child = NSHostingView(rootView: SceneMusicCard(audio: audio, config: proxy, media: media))
       } else if next.kind == "widget" {
         let view = NativeWidget(path: next.asset, audio: audio, media: media)
         widget = view
@@ -610,6 +610,7 @@ final class SceneNode: NSView {
   }
 }
 struct SceneMusicCard: View {
+  let audio: SystemAudio
   @ObservedObject var config: Configuration
   @ObservedObject var media: NowPlaying
   func stamp(_ time: Double) -> String {
@@ -635,8 +636,7 @@ struct SceneMusicCard: View {
             Text(media.artist).font(.system(size: max(8, h * 0.12)))
             Text(media.album).font(.system(size: max(7, h * 0.1))).foregroundStyle(.secondary)
           }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-          Text(media.provider=="Audio del sistema" ? L10n.text(media.provider):media.provider).font(.system(size: max(7, h * 0.09))).padding(6).background(
-            .white.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+          ProviderBadge(media:media,audio:audio,size:max(7,h*0.09))
         }
         if media.provider != "AirPlay" {
           let accent = config.gradient("accent")
