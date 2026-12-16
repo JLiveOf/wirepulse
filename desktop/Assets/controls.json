@@ -380,6 +380,16 @@
     "step": 1
   },
   {
+    "key": "bgbase",
+    "title": "Color de fondo",
+    "kind": "color",
+    "value": "#000000",
+    "group": "Fondo animado",
+    "min": 0,
+    "max": 1,
+    "step": 1
+  },
+  {
     "key": "bgcolor",
     "title": "Color del material",
     "kind": "color",

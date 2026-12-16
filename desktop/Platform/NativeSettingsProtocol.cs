@@ -163,12 +163,12 @@ public sealed partial class App {
   object Values(Settings s)=>new{gradients=s.Gradients,values=s.Values,scene=s.Scene!=null,profile=s.RenderProfile,backgroundStyle=s.BackgroundStyle,clockFont=s.ClockFont,suspendMaximized=s.SuspendMaximized,suspendFullscreen=s.SuspendFullscreen};
   var spectrumFrame=spectrum.Snapshot();
   var song=media.Current;
-  var key=song.Provider=="Cider" && song.Title.Length>0 && (DateTimeOffset.UtcNow-song.Updated).TotalSeconds<6 ? song.MusicalKey : "";
+  var musicKey=song.Provider=="Cider" && song.Title.Length>0 && (DateTimeOffset.UtcNow-song.Updated).TotalSeconds<6 ? song.MusicalKey : "";
   var ciderTempo=PlaybackTempo.FromCider(song);
   var metrics=spectrum.Analysis;
   bool audible=spectrumFrame.Age<.5 && metrics.Rms>0;
   string analysis=spectrumFrame.Age<.5 ? metrics.Describe() : "";
-  if(key.Length>0)analysis=L10n.Text("Tonalidad de Cider")+"   "+key+"\n"+analysis;
+  if(musicKey.Length>0)analysis=L10n.Text("Tonalidad de Cider")+"   "+musicKey+"\n"+analysis;
   bool startup=false,startupPriority=false;
   // The Windows pipe host supplies these values outside the render dispatcher.
   if(!OperatingSystem.IsWindows())try{var registration=new StartupRegistration();startup=registration.Enabled;startupPriority=registration.PriorityEnabled;}catch{}

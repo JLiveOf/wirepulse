@@ -7,6 +7,35 @@ public sealed class SceneItem {
  public string Id{get;set;}=Guid.NewGuid().ToString("N");public string Kind{get;set;}="orb";public string Name{get;set;}="Orbe";
  public double X{get;set;}=.35;public double Y{get;set;}=.3;public double Width{get;set;}=.3;public double Height{get;set;}=.4;
  public string BackgroundMode { get; set; } = "stars";
+ // Keep the other material's controls when toggling Aurora in the editor.
+ public void SelectBackground(string mode)
+ {
+     bool leaving=BackgroundMode=="aurora";
+     BackgroundMode=mode;
+     if(leaving==(mode=="aurora"))return;
+     var current=leaving?"aurora.":"particles.";
+     var target=leaving?"particles.":"aurora.";
+     bool first=!leaving&&!Style.ContainsKey("aurora.saved");
+     Style[current+"saved"]=JsonValue.Create(true);
+     foreach(string key in new[]{"bgopacity","bgwave","bgcurtain","bgspeed","bgboost","bgcolor","bgreact"}){
+         if(Style.Remove(key,out var old))Style[current+key]=old;
+         if(Style.Remove(target+key,out var restored))Style[key]=restored;
+     }
+     if(Gradients.Remove("bgcolor",out var gradient))Gradients[current+"bgcolor"]=gradient;
+     if(Gradients.Remove(target+"bgcolor",out var stored))Gradients["bgcolor"]=stored;
+     if(!first)return;
+     AuroraDials();
+     Style["bgreact"]=true;
+     Style["bgcolor"]="#FFFFFF";
+     Gradients["bgcolor"]=new(true,"#007AFF",171){
+         Animated=true,LinearMotion=true,Speed=1,
+         Stops=[new(0,"#FFFFFF"),new(71d/72,"#00F8FF")]
+     };
+ }
+ void AuroraDials(){
+     Style["bgopacity"]=.5;Style["bgwave"]=1.35;Style["bgcurtain"]=.35;
+     Style["bgspeed"]=28d;Style["bgboost"]=8d;
+ }
  public string SpectrumMode { get; set; } = "original";
  public string OrbMode { get; set; } = "original";
  public string AudioChannel { get; set; } = "both";
@@ -32,7 +61,8 @@ public sealed class SceneItem {
   MediaPulseIntensity = defaults.MediaPulseIntensity;
   CoverBrightness = defaults.CoverBrightness;
   GradientSpeed = defaults.GradientSpeed;
-  Gradients = Gradients.ToDictionary(pair => pair.Key, pair => pair.Value with { Angle = 0, Speed = 1 });
+  Gradients = Gradients.ToDictionary(pair => pair.Key, pair => pair.Key.Contains('.') ? pair.Value : pair.Value with { Angle = BackgroundMode=="aurora" && pair.Key=="bgcolor"?171:0, Speed = 1 });
+  if(IsBackground && BackgroundMode=="aurora")AuroraDials();
  }
  public bool ShowsStyle(string key) => Kind switch
  {

@@ -73,9 +73,21 @@ public sealed class SceneNode:Decorator,IDisposable {
  internal bool IsVideo=>kind=="media"&&mediaBackground?.IsVideo==true;
  internal bool IsWidget=>kind=="widget";
  public SceneNode(SceneItem item,Settings root,Spectrum spectrum,MediaService media){this.item=item;this.root=root;this.spectrum=spectrum;this.media=media;proxy=root.Preview();proxy.Scene=null;ClipToBounds=true;Update(item);}
+ IBrush? backdrop;
+ public override void Render(DrawingContext context){
+  if(backdrop!=null)context.FillRectangle(backdrop,new Rect(Bounds.Size));
+  base.Render(context);
+ }
  public void Update(SceneItem next){
   item=next;ClipToBounds=next.Kind!="orb";
   string nextKind=next.IsBackground?(next.BackgroundMode switch{"cover"=>"cover","custom"=>"custom","media"=>"media","desktop"=>"desktop","mesh"=>"mesh","neko"=>"neko","aurora"=>"aurora",_=>"stars"}):next.Kind;
+  Color? fill=nextKind is "stars" or "mesh" or "neko" or "aurora" &&
+      next.Style.GetValueOrDefault("bgbase") is System.Text.Json.Nodes.JsonValue raw &&
+      raw.TryGetValue<string>(out var hex) && Color.TryParse(hex,out var parsed) ? parsed : null;
+  if((backdrop as SolidColorBrush)?.Color!=fill){
+      backdrop=fill is Color color ? new SolidColorBrush(color) : null;
+      InvalidateVisual();
+  }
   bool rebuild=kind!=nextKind||((next.Kind is "image" or "widget")&&assetPath!=next.Asset);
   if(rebuild){kind=nextKind;assetPath=next.Asset;mediaBackground?.Dispose();mediaBackground=null;coverGradient?.Dispose();coverGradient=null;lyricsVisual=null;View?.Dispose();image?.Dispose();asset?.Dispose();View=null;image=null;asset=null;text=null;previousSize=default;applied=null;
    if(kind is "image" or "widget"){try{if(kind=="image"){image=new ImageFrames(next.Asset,asynchronous:true);asset=new AssetVisual(image){ImageOpacity=next.Opacity};}else asset=new AssetVisual(next.Asset,spectrum,media);Child=asset;}catch(Exception e){Child=new TextBlock{Text="No se puede mostrar "+next.Name+"\n"+e.Message,Foreground=Brushes.Orange};}return;}

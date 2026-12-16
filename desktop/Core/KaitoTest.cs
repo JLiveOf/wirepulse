@@ -55,6 +55,16 @@ internal static class KaitoTest
         }
 
         Require(PlaybackTempo.Key("12A")=="C♯m · Camelot 12A" && PlaybackTempo.Key("8B")=="C · Camelot 8B" && PlaybackTempo.Key(null)=="" && PlaybackTempo.Key("13A")=="","Camelot validation");
+        var sky=new SceneItem{Kind="background",BackgroundMode="neko"};
+        sky.Style["bgspeed"]=15d;sky.Style["bgbase"]="#123456";
+        sky.SelectBackground("aurora");
+        Require(sky.Style["bgwave"]!.GetValue<double>()==1.35 && sky.Gradients["bgcolor"].Angle==171,"Aurora initial gradient and wave");
+        sky.Style["bgspeed"]=42d;sky.SelectBackground("mesh");
+        Require(sky.Style["bgspeed"]!.GetValue<double>()==15 && !sky.Gradients.ContainsKey("bgcolor"),"Particle options restored");
+        sky.SelectBackground("aurora");
+        Require(sky.Style["bgspeed"]!.GetValue<double>()==42 && sky.Style["bgbase"]!.GetValue<string>()=="#123456","Aurora edits and base retained");
+        sky.RestoreDials([]);
+        Require(sky.Style["bgspeed"]!.GetValue<double>()==28,"Aurora defaults restored");
         var grid=new TempoGrid();
         var hit=new BeatFrame(.7,120,.8,1);
         Require(grid.Step(hit with {Count=0},1d/60,120,true)==0 && grid.Step(hit,1d/60,120,true)==1,"Tempo waits for onset");

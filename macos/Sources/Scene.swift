@@ -26,6 +26,29 @@ struct SceneItem: Codable, Identifiable, Equatable {
   var textSize=0.0,textSpeed=1.0,textDistance=12.0
   var textBold=false,textItalic=false,textAlign="center",textAnimation="none"
   var style = [String: SceneValue]()
+  mutating func selectBackground(_ mode:String){
+    let leaving=backgroundMode=="aurora"
+    backgroundMode=mode
+    guard leaving != (mode=="aurora") else{return}
+    let current=leaving ? "aurora." : "particles.",target=leaving ? "particles." : "aurora."
+    let first = !leaving && style["aurora.saved"]==nil
+    style[current+"saved"] = .bool(true)
+    for key in ["bgopacity","bgwave","bgcurtain","bgspeed","bgboost","bgcolor","bgreact"]{
+      style[current+key]=style[key]
+      style[key]=style.removeValue(forKey:target+key)
+    }
+    gradients[current+"bgcolor"]=gradients["bgcolor"]
+    gradients["bgcolor"]=gradients.removeValue(forKey:target+"bgcolor")
+    guard first else{return}
+    auroraDials()
+    style["bgreact"] = .bool(true)
+    style["bgcolor"] = .string("#FFFFFF")
+    gradients["bgcolor"]=GradientSpec(enabled:true,end:"#007AFF",angle:171,stops:[GradientPoint(offset:0,color:"#FFFFFF"),GradientPoint(offset:71.0/72,color:"#00F8FF")],animated:true,linearMotion:true,reverse:false,speed:1)
+  }
+  private mutating func auroraDials(){
+    style["bgopacity"] = .number(0.5);style["bgwave"] = .number(1.35);style["bgcurtain"] = .number(0.35)
+    style["bgspeed"] = .number(28);style["bgboost"] = .number(8)
+  }
   mutating func restoreDials() {
     let defaults = SceneItem()
     // Legacy numeric controls are stored in style. Preserve switches and content.
@@ -43,11 +66,11 @@ struct SceneItem: Codable, Identifiable, Equatable {
     mediaPulseIntensity = defaults.mediaPulseIntensity
     coverBrightness = defaults.coverBrightness
     gradientSpeed = defaults.gradientSpeed
-    gradients = gradients.mapValues { value in
-      var gradient = value
-      gradient.angle = 0
-      gradient.speed = 1
-      return gradient
+    let aurora=renderingKind=="aurora"
+    if aurora{auroraDials()}
+    for key in Array(gradients.keys) where !key.contains("."){
+      gradients[key]?.angle = aurora && key=="bgcolor" ? 171 : 0
+      gradients[key]?.speed = 1
     }
   }
   mutating func cleanEffects(){textSize=textSize.isFinite ? min(512,max(0,textSize)):0;textSpeed=textSpeed.isFinite ? min(5,max(0.1,textSpeed)):1;textDistance=textDistance.isFinite ? min(200,max(0,textDistance)):12;if !TextMotion.modes.contains(textAnimation){textAnimation="none"};if !["left","center","right"].contains(textAlign){textAlign="center"};gradients=Dictionary(uniqueKeysWithValues:gradients.prefix(32).map{($0.key,$0.value.cleaned())})}
@@ -408,6 +431,9 @@ final class SceneNode: NSView {
     updateMirroring(next)
     if alphaValue != next.opacity{alphaValue = next.opacity}
     let renderKind = next.renderingKind
+    if ["stars","mesh","neko","aurora"].contains(renderKind),case .string(let hex)=next.style["bgbase"]{
+      layer?.backgroundColor=NSColor(hex:hex).cgColor
+    }else{layer?.backgroundColor=nil}
     let signature = renderKind + "|" + next.orbMode + "|" + (next.carriesAsset ? next.asset : "")
     let rebuild = self.signature != signature
     proxy.visualAudioChannel = next.audioChannel

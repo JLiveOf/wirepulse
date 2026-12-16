@@ -46,6 +46,7 @@ let controls: [ControlSpec] = [
  .init(id:"quality",title:"Resolución de dibujo",group:"Rendimiento",kind:.slider(0.5,1.5,0.25)),
  .init(id:"bgshow",title:"Mostrar fondo animado",group:"Fondo animado",kind:.toggle),
  .init(id:"bgreact",title:"Acelerar con los beats",group:"Fondo animado",kind:.toggle),
+ .init(id:"bgbase",title:"Color de fondo",group:"Fondo animado",kind:.color),
  .init(id:"bgcolor",title:"Color del material",group:"Fondo animado",kind:.color),
  .init(id:"bgopacity",title:"Opacidad",group:"Fondo animado",kind:.slider(0.05,1,0.05)),
  .init(id:"bgsize",title:"Tamaño de partículas",group:"Fondo animado",kind:.slider(0.5,4,0.1)),

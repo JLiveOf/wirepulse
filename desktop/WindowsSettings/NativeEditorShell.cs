@@ -300,7 +300,7 @@ sealed partial class NativeEditorShell {
   foreach(var spec in state["specs"]!.AsArray().OfType<JsonObject>().Where(s=>s["group"]!.GetValue<string>()==group)){
    string key=spec["key"]!.GetValue<string>(),title=spec["title"]!.GetValue<string>(),type=spec["kind"]!.GetValue<string>();var value=item["style"]?[key]??state["defaults"]?[key]??spec["value"];
    if(type=="slider")Range(title,key,value?.GetValue<double>()??0,spec["min"]!.GetValue<double>(),spec["max"]!.GetValue<double>(),spec["step"]!.GetValue<double>(),true);
-   else if(type=="color")ColorInput(title,key,value?.GetValue<string>()??"#FFFFFF",true);
+   else if(type=="color")ColorInput(title,key,value?.GetValue<string>()??"#FFFFFF",true,key!="bgbase");
    else if(type is "bool" or "toggle"){bool on=value is JsonValue v&&(v.TryGetValue<bool>(out bool b)?b:v.TryGetValue<double>(out var n)&&n>.5);Toggle(title,on,key,true);}
   }
   if(kind=="text"){
