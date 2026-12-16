@@ -319,7 +319,7 @@ let windows=(CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElem
     switch category {
     case "Audio":
      audio.focusMusic=false
-     audio.tempoPulses=false;audio.bassPulses=false
+     media.useCiderBpm=false;audio.tempoPulses=false;audio.bassPulses=false
      audio.estimateBpm=true
     case "Conexiones de terceros":
      config.ciderURL="http://127.0.0.1:10767"

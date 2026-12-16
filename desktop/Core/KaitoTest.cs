@@ -69,6 +69,22 @@ internal static class KaitoTest
         Require(sky.Gradients["bgcolor"].Animated && sky.Style["bgspeed"]!.GetValue<double>()==42 && sky.Style["bgbase"]!.GetValue<string>()=="#123abc","Aurora edits and base retained");
         sky.RestoreDials([]);
         Require(sky.Style["bgspeed"]!.GetValue<double>()==28,"Aurora defaults restored");
+        if(OperatingSystem.IsWindows()){
+            var ciderSong=new Track("Cider",Title:"Test",Playing:true){Bpm=120};
+            var detector=new Spectrum{TempoTrack=()=>ciderSong,EstimateBpm=false};
+            var samples=new float[800];
+            double MeasurePulse(int frame){
+                for(int i=0;i<800;i++)samples[i]=(float)((frame==15?.95:.01)*Math.Sin((frame*800+i)*Math.Tau*120/48000));
+                detector.Push(samples,samples.Length,1,48000);
+                return detector.Snapshot().Beat;
+            }
+            detector.UseCiderBpm=true;
+            double peak=0;
+            for(int i=0;i<55;i++){double value=MeasurePulse(i);if(i>=43)peak=Math.Max(peak,value);}
+            Require(peak>.95,"Cider pulse without local BPM estimation");
+            detector.UseCiderBpm=false;
+            Require(MeasurePulse(55)<.5,"Cider opt-out restores traditional pulse");
+        }
         var grid=new TempoGrid();
         var hit=new BeatFrame(.7,120,.8,1);
         Require(grid.Step(hit with {Count=0},1d/60,120,true)==0 && grid.Step(hit,1d/60,120,true)==1,"Tempo waits for onset");

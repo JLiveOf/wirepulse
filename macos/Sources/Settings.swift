@@ -87,7 +87,8 @@ struct SettingsView:View {
     if selected=="Reloj" && config.scene==nil{Section(L10n.text("Fuente")){Picker(L10n.text("Fuente del reloj"),selection:$config.clockFont){Text(L10n.text("Sistema")).tag("System");ForEach(EditorChrome.fonts,id:\.self){font in Text(font).tag(font)}}}}
     if selected=="Audio"{
      Section(L10n.text("Audio del sistema")){
-      Toggle(L10n.text("Golpes visuales al ritmo de los BPM"),isOn:$audio.tempoPulses)
+      Toggle(L10n.text("Usar los BPM de Cider para los golpes visuales"),isOn:$media.useCiderBpm)
+      Toggle(L10n.text("Golpes visuales con BPM estimados"),isOn:$audio.tempoPulses)
       Toggle(L10n.text("Centrar la escucha en la app de música"),isOn:$audio.focusMusic)
       TimelineView(.periodic(from:.now,by:0.5)){_ in
        Text(musicReport(audio,media)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
@@ -255,6 +256,7 @@ private func musicReport(_ audio:SystemAudio,_ media:NowPlaying)->String{
  }else if frame.age<0.5 && analysis.rms>0 && frame.bpm>0 && frame.beatConfidence>=0.45{
   rows.append(L10n.text("BPM estimados")+String(format:"   %.1f · ",frame.bpm)+L10n.text("Confianza del ritmo")+String(format:" %.0f%%",frame.beatConfidence*100))
  }
+ if media.useCiderBpm && media.tempoBpm==0{rows.append(L10n.text(media.currentCiderSong ? "Cider no indica los BPM de esta canción" : "Esperando reproducción en Cider"))}
  if !media.musicalKey.isEmpty{rows.append(L10n.text("Tonalidad de Cider")+"   "+media.musicalKey)}
  if frame.age<0.5{rows.append(analysis.description)}
  return rows.joined(separator:"\n")

@@ -419,7 +419,7 @@ if CommandLine.arguments.contains("--scene-self-test"){
  for _ in 1..<30{precondition(grid.step(hit,dt:1/60,bpm:120,audible:true)<1)}
  precondition(grid.step(hit,dt:1/60,bpm:120,audible:true)==1)
  precondition(grid.step(hit,dt:1/60,bpm:120,audible:false)==0)
- let player=NowPlaying();player.provider="Cider";player.playing=true;player.bpm=128.5;precondition(player.tempoBpm==128.5);player.playing=false;precondition(player.tempoBpm==0);player.playing=true;player.provider="Spotify";precondition(player.tempoBpm==0)
+ let player=NowPlaying();player.provider="Cider";player.playing=true;player.bpm=128.5;precondition(player.availableCiderBpm==128.5);player.playing=false;precondition(player.availableCiderBpm==0);player.playing=true;player.provider="Spotify";precondition(player.availableCiderBpm==0)
  print("PASS independent stars, pause and optional Cider BPM with audio fallback")
 
  do {

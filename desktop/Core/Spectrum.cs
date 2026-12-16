@@ -23,7 +23,7 @@ public sealed class Spectrum
     MusicAnalysis analysis;
     int analysisCountdown;
     internal MusicAnalysis Analysis { get { lock(sync) return analysis; } }
-    public volatile bool BassPulses, TempoPulses;
+    public volatile bool BassPulses, TempoPulses, UseCiderBpm;
     internal Func<Track>? TempoTrack;
     readonly TempoGrid grid=new();
     Track? previousTrack;
@@ -97,12 +97,15 @@ public sealed class Spectrum
         int first=bassOnly?starts[0]:0, end=bassOnly?Math.Min(power.Length,(int)(160d*n/rate)+1):power.Length;
         for(int k=first;k<end;k++)energy+=power[k];
         var tempo=beat.Feed(bands,high,Math.Sqrt(energy),Math.Max(1,rate/60)/(double)rate,EstimateBpm,bassOnly);
-        if(TempoPulses && TempoTrack?.Invoke() is Track track){
+        bool local=TempoPulses, useCider=UseCiderBpm;
+        var song=(local || useCider)?TempoTrack?.Invoke():null;
+        double ciderBpm=useCider && song!=null ? PlaybackTempo.FromCider(song):0;
+        if(song is Track track && (local || ciderBpm>0)){
             if(previousTrack?.Title!=track.Title || previousTrack.Artist!=track.Artist || previousTrack.Provider!=track.Provider || previousTrack.CiderId!=track.CiderId)
                 grid.Reset(tempo.Count);
             previousTrack=track;
-            double bpm=PlaybackTempo.FromCider(track);
-            if(bpm==0 && tempo.Confidence>=.45)bpm=tempo.Bpm;
+            double bpm=ciderBpm;
+            if(bpm==0 && local && tempo.Confidence>=.45)bpm=tempo.Bpm;
             bool active=track.Playing || track.Title.Length==0;
             tempo=tempo with {Pulse=grid.Step(tempo,Math.Max(1,rate/60)/(double)rate,bpm,active && energy>=1e-8)};
         }else grid.Reset(tempo.Count);

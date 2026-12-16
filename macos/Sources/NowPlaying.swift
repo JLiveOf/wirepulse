@@ -16,7 +16,15 @@ final class NowPlaying:ObservableObject {
  @Published var bpm=0.0
  var onTempo:((String,Double,Double,Bool)->Void)?
  private var speed=1.0
- var tempoBpm:Double{provider=="Cider" && playing && ProcessInfo.processInfo.systemUptime-updated<6 ? bpm*speed:0}
+ @Published var useCiderBpm=UserDefaults.standard.bool(forKey:"useCiderBpm"){
+  didSet{
+   UserDefaults.standard.set(useCiderBpm,forKey:"useCiderBpm")
+   onTempo?(identity,tempoBpm,updated+6,playing || title.isEmpty)
+  }
+ }
+ var currentCiderSong:Bool{provider=="Cider" && playing && !title.isEmpty && ProcessInfo.processInfo.systemUptime-updated<6}
+ var tempoBpm:Double{useCiderBpm ? availableCiderBpm : 0}
+ var availableCiderBpm:Double{provider=="Cider" && playing && ProcessInfo.processInfo.systemUptime-updated<6 ? bpm*speed:0}
  @Published var artwork:NSImage?
  @Published var artworkState="Sin portada"
  @Published var note="Selecciona Apple Music o Spotify para mostrar sus metadatos."
