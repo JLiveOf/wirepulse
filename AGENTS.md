@@ -4,7 +4,7 @@ Estas reglas sustituyen las directrices anteriores del proyecto. Se aplican a Wi
 
 ## Hibiki 6
 
-En `development/hibiki-6.0.0`, consultar HIBIKI-STATUS.md y la hoja de ruta antes de retomar. Para 001 solo hay autorización local de compilación, laboratorio, pruebas e instalación en Windows y Mac. Sin push, CI, distribución ni claves estables. Detenerse entre prototipos. Conservar los dibujos originales de Neko Rain sin sustituirlos por arte generado.
+En `development/hibiki-6.0.0`, consultar HIBIKI-STATUS.md y la hoja de ruta antes de retomar. Para 001 y 002 solo hay autorización local de compilación, laboratorio, pruebas e instalación en Windows y Mac. Sin push, CI, distribución ni claves estables. Detenerse entre prototipos. Conservar los dibujos originales de Neko Rain sin sustituirlos por arte generado.
 
 ## Pausa de Linux
 

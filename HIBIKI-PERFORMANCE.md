@@ -1,4 +1,11 @@
-# Performance Lab · Hibiki 001
+# Performance Lab · Hibiki 001–002
+
+## 002 · Multimedia
+
+Ejecutar `python scripts/hibiki-media.py` en Windows o `python3 scripts/hibiki-media.py` en macOS. Usa Git local con la revisión de 001 disponible y el mismo banco para ambas versiones. Comparación de memoria privada en tres procesos por versión, con calentamiento, cuatro PNG opacos 3840×2160 de rutas distintas y cuatro duplicados. Mediana 253,27 → 126,45 MiB adicionales. Duplicados 0,00 MiB a precisión de dos decimales. Tras liberar las referencias quedaron 0,25–0,32 MiB de diferencia en 002. No mide memoria de GPU ni RAM global en uso normal.
+
+En M1, mediana de 11 rondas de carga de 32 copias de dependent.gif ya abierto, 78,84 → 2,06 ms. Es una medición de inicialización con caché caliente. No demuestra una mejora general de FPS ni de tiempos de vídeo.
+
 
 ## Protocolo reproducible
 

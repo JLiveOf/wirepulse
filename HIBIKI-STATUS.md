@@ -1,3 +1,11 @@
+# WirePulse 6.0.0 — Hibiki Prototype 002
+
+16 de diciembre de 2026. Candidatas locales 6.0.0-exp.2, código 6e67ba25f84896909116fec3feca87a8841a7318, checkpoint hibiki-002-local. Rama development/hibiki-6.0.0. Sin publicación ni Actions. Exclusivamente Windows x64 y Mac ARM64.
+
+- Windows instalado en %LOCALAPPDATA%/Programs/WirePulse-Hibiki-002/WirePulse.exe. ZIP en outputs/hib002. Mac en ~/Applications/WirePulse-Hibiki-002.app, paquete ~/hib001/Hibiki002.zip. Verificadas identidades y controles de integridad. Se mantienen 001 y Kaito en paralelo, cerrar una versión antes de abrir otra porque comparten datos.
+- Cambios y pruebas en los documentos de arquitectura, rendimiento y regresiones. Sin modificación del decodificador de vídeo ni de la calibración musical.
+- Prioridad posterior: añadir funciones antes de otra ronda de optimización. Validar visualmente varias fotos 4K y copias desfasadas de un GIF, alternar pausa y volver al editor. No se ha hecho prueba humana. La información siguiente corresponde a checkpoints anteriores.
+
 # WirePulse 6.0.0 — Hibiki Prototype 001 · 16 diciembre 2026
 
 Rama local development/hibiki-6.0.0. Kaito 5.3.8 de referencia 918bba97b477c308bd583bf3138393af7ded6ffd, incluidos los cambios de macOS posteriores a la etiqueta. Sin cambios rastreados pendientes al partir. Se preservó outputs/ local. Código instalado 34e0ed3f700709d07bbf5b1ee5c17348de52c4a0, versión 6.0.0-exp.1. El checkpoint documental y del laboratorio se resuelve con `git rev-parse hibiki-001-local^{commit}`. Sin publicación ni Actions.

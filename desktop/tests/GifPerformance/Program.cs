@@ -32,6 +32,24 @@ if(args.Contains("--still")){
  }finally{dir.Delete(true);}
  return;
 }
+if(args.Contains("--release")){
+ string path=Path.Combine(AppContext.BaseDirectory,"dependent.gif");
+ long before=ImageFrames.CachedFrameBytes;
+ for(int cycle=0;cycle<5;cycle++){
+  using(var a=new ImageFrames(path)){
+   for(int i=1;i<100;i++)a.Update(.040001,false);
+   if(a.DecodedFrames!=100)throw new Exception("incomplete fixture");
+   using var b=new ImageFrames(path);
+   b.Update(.201,false);
+   a.Dispose();
+   b.Update(.040001,false);
+   if(b.DecodedFrames!=0||b.CacheHits!=3)throw new Exception("lost cached animation");
+  }
+  if(ImageFrames.CachedFrameBytes!=before)throw new Exception("retained GIF budget");
+ }
+ Console.WriteLine("PASS 5 full cache lifecycles and independent playback after decoder release");
+ return;
+}
 string fixture=Path.Combine(AppContext.BaseDirectory,"dependent.gif");using var codec=SKCodec.Create(fixture);using var legacy=new SKBitmap(codec.Info);using var actual=new SKBitmap(codec.Info);using var canvas=new SKCanvas(actual);using var frames=new ImageFrames(fixture);int count=codec.FrameCount;double oldMs=0;long start;
 for(int loop=0;loop<3;loop++)for(int i=0;i<count;i++){
  start=Stopwatch.GetTimestamp();var result=codec.GetPixels(legacy.Info,legacy.GetPixels(),new SKCodecOptions(i));oldMs+=Stopwatch.GetElapsedTime(start).TotalMilliseconds;if(result!=SKCodecResult.Success)throw new Exception("Fixture decode failed");

@@ -1,4 +1,11 @@
-# Hibiki 001 · Decisiones
+# Hibiki 001–002 · Decisiones
+
+## 002 · Recursos multimedia
+
+En Windows se difiere el búfer BGRA hasta la primera lectura. Las fotos se marcan inmutables antes de crear SKImage. Se libera el decodificador y el búfer de trabajo bajo el cerrojo de lectura cuando todos los fotogramas tienen una referencia de caché. Los GIF que superan el presupuesto conservan el decodificador para fotogramas ausentes. Si en el futuro se expulsan fotogramas individuales habrá que reabrir el decodificador antes de leer. El código C# es compartido, sin cambios específicos ni compilación en Linux.
+
+AppKit comparte la fuente ImageIO y tiempos acumulados por identidad de archivo con valores débiles en el hilo principal. La búsqueda binaria conserva el primer final estrictamente posterior al tiempo. Cada vista conserva su temporizador y su pausa. NSCache mantiene el presupuesto anterior. La ruta de vídeo sigue usando Media Foundation y transferencia a superficie DXGI en Windows y AVQueuePlayer con AVPlayerLayer en macOS. Estas rutas no garantizan decodificación física por hardware para todos los códecs. No compartir reproductores con tiempos independientes.
+
 
 Partimos de Kaito 5.3.8 con las correcciones de Syphon y DMG. Se conserva Windows x64 (WinUI, Avalonia, Skia y backends nativos) y macOS ARM64 (SwiftUI, AppKit, Metal, Accelerate). Continúan los caminos de OBS, audio, editor, widgets, letras y multipantalla. No se incorporan servicios ni dependencias. Se bloquean las comprobaciones manuales y automáticas del actualizador para compilaciones exp. La instalación experimental paralela comparte identidad y datos con Kaito. No iniciar ambas versiones juntas.
 

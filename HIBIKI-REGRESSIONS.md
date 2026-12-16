@@ -1,4 +1,11 @@
-# Regresiones y recuperación · 001
+# Regresiones y recuperación · 001–002
+
+## 002 · Verificación
+
+Windows superó 300 comparaciones de fotograma, equivalencia temporal a 60/75/165/240 Hz, 15 GIF concurrentes, cinco ciclos de liberación de presupuesto, duplicados y autoprueba. M1 superó reproducción y pausa independientes, liberación de la vista original, autopruebas generales y Kaito. ZIP de ambas plataformas comprobados con legal-check, en Mac con signed002.cdx.json posterior a la firma ad hoc. Pendiente revisión manual de derechos y SDK antes de distribuir.
+
+Para volver, cerrar 002 y abrir la versión anterior conservada. Si hace falta recuperar datos, seguir las precauciones de 001 usando %LOCALAPPDATA%/WirePulseBackups/Hibiki002/Data o ~/hib001/backup002/Data. Se verificaron los archivos instalados de Windows frente al SBOM y la firma del bundle instalado de Mac.
+
 
 - Windows x64, comprobación local en el ejecutable instalado con `--self-test` correcta. Banco Performance en ambas revisiones con lotes Skia, cambio de resolución 0,5–1,5 y FFT estéreo en contrafase a 44,1/48/96/192 kHz, error máximo observado 7,08 × 10⁻¹⁶.
 - Mac ARM64, `--self-test` en la copia instalada y `--kaito-self-test` en el paquete correctos (silencio, fase, DC, Nyquist, tiempos LRC, splash y oclusión). Firma local ad hoc comprobada con codesign --verify --deep --strict. Se conservan Spout2 y Syphon en sus plataformas.

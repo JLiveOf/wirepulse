@@ -1,6 +1,6 @@
 # WirePulse 6 Hibiki (響)
 
-Solo el prototipo 001 está en curso. Plan para Windows x64 y macOS 14.2+ ARM64, con Intel en investigación. Linux permanece en pausa. Ninguna investigación habilita distribución. Conservar las funciones de Kaito y Accuracy First. Los números corresponden al encargo original.
+001 y 002 tienen candidatas locales. Priorizar las funciones nuevas y optimizar después con cargas representativas. Mantener controles de regresión en cada bloque. Plan para Windows x64 y macOS 14.2+ ARM64, con Intel en investigación. Linux permanece en pausa. Ninguna investigación habilita distribución. Conservar las funciones de Kaito y Accuracy First. Los números corresponden al encargo original.
 
 | Estado | Alcance |
 |---|---|
