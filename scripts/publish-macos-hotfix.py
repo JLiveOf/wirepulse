@@ -29,6 +29,8 @@ def verify_signature(folder):
 
 repo = os.environ["GITHUB_REPOSITORY"]
 approved_build = sys.argv[2] if len(sys.argv) > 2 else None
+dmg_only = sys.argv[3:] == ["--dmg-only"]
+assert len(sys.argv) <= 3 or dmg_only
 commit = approved_build or os.environ["GITHUB_SHA"]
 base = f"repos/{repo}/releases"
 version = Path("VERSION").read_text().strip()
@@ -39,12 +41,14 @@ assert not release["draft"] and not release["prerelease"]
 old = {asset["name"]: asset for asset in release["assets"]}
 zip_name = f"WirePulse-{version}-macOS-arm64.zip"
 dmg_name = f"WirePulse-{version}-macOS-arm64.dmg"
-names = [zip_name, dmg_name, "BUILD-INFO.json", "SHA256SUMS.txt"]
+identity_name = "BUILD-INFO.json"
+checksums_name = "SHA256SUMS.txt"
+names = [dmg_name, checksums_name] if dmg_only else [zip_name, dmg_name, identity_name, checksums_name]
 signed_names = ["UPDATE-MANIFEST.json", "UPDATE-MANIFEST.sig"]
 assert all(name in old for name in signed_names) or not any(name in old for name in signed_names)
 signed = all(name in old for name in signed_names)
-assert signed or not approved_build, "The approved hotfix requires a signed stable base"
-metadata = names[2:] + (signed_names if signed else [])
+assert signed or not (approved_build or dmg_only), "The approved hotfix requires a signed stable base"
+metadata = [identity_name, checksums_name] + (signed_names if signed else [])
 gh("release", "download", tag, "--repo", repo, "--dir", str(folder),
    *(argument for name in metadata for argument in ("--pattern", name)))
 for name in metadata:
@@ -57,15 +61,18 @@ if signed:
     for name, entry in signed_manifest["assets"].items():
         assert old[name]["digest"] == "sha256:" + entry["sha256"]
         assert old[name]["size"] == entry["size"]
-with zipfile.ZipFile(folder / zip_name) as archive:
-    assert archive.testzip() is None
-    build = json.loads(archive.read("WirePulse.app/Contents/Resources/build-info.json"))
-assert build["id"] == commit and build["version"] == version
-builds = json.loads((folder / "BUILD-INFO.json").read_text())
-assert build["sequence"] > builds["macos"]["sequence"]
-builds["macos"] = build
-(folder / "BUILD-INFO.json").write_text(json.dumps(builds, indent=2) + "\n")
-manifest = folder / "SHA256SUMS.txt"
+builds = json.loads((folder / identity_name).read_text())
+if dmg_only:
+    assert builds["macos"]["id"] == commit and builds["macos"]["version"] == version
+else:
+    with zipfile.ZipFile(folder / zip_name) as archive:
+        assert archive.testzip() is None
+        build = json.loads(archive.read("WirePulse.app/Contents/Resources/build-info.json"))
+    assert build["id"] == commit and build["version"] == version
+    assert build["sequence"] > builds["macos"]["sequence"]
+    builds["macos"] = build
+    (folder / identity_name).write_text(json.dumps(builds, indent=2) + "\n")
+manifest = folder / checksums_name
 lines = []
 for line in manifest.read_text().splitlines():
     previous, name = line.split(maxsplit=1)
@@ -98,6 +105,8 @@ description = (
     "and the source is set to Automatic. Only macOS downloads were updated."
 )
 notes = release["body"] + f"\n\n### macOS hotfix\n\n{description}\n\nHotfix source: https://github.com/{repo}/commit/{commit}\n"
+if dmg_only:
+    notes = release["body"].rstrip() + "\n\nThe macOS DMG now gives the native Finder labels a light backing for better contrast.\n"
 
 # Stage each verified replacement before changing the public download names.
 staged = {}

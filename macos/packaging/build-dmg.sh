@@ -19,7 +19,9 @@ mkdir -p "$output_dir"
 output="$output_dir/WirePulse-$version-macOS-$architecture.dmg"
 [[ ! -e "$output" ]] || { print -u2 "The disk image already exists: $output"; exit 1; }
 
+layout_assets=$(mktemp -d)
+trap 'rm -f -- "$layout_assets/FinderBackground.png" "$layout_assets/FinderBackground@2x.png"; rmdir "$layout_assets"' EXIT
 "$python_bin" -m dmgbuild -s "$project_dir/packaging/FinderLayout.py" \
-  -D "app=${app:A}" -D "project=$project_dir" WirePulse "$output"
+  -D "app=${app:A}" -D "project=$project_dir" -D "layout_assets=$layout_assets" WirePulse "$output"
 hdiutil verify "$output"
 shasum -a 256 "$output"
