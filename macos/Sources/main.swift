@@ -387,6 +387,13 @@ if CommandLine.arguments.contains("--scene-self-test"){
  print("PASS lyric row timing and sampled playback clock")
  let stars=StarMotion(),a=stars.position(0,width:1920,height:1080),b=stars.position(1,width:1920,height:1080);for _ in 0..<60{stars.advance(count:120,dt:1/60,speed:20,direction:135,paused:false)};let aa=stars.position(0,width:1920,height:1080),bb=stars.position(1,width:1920,height:1080);precondition(abs((aa.x-a.x)-(bb.x-b.x))>1);stars.advance(count:120,dt:0.1,speed:200,direction:0,paused:true);precondition(stars.position(0,width:1920,height:1080).x==aa.x)
  precondition(CiderReader.tempo(["bpm":128.5])==128.5 && CiderReader.tempo(["attributes":["tempo":"128.5"]])==128.5 && CiderReader.tempo(["bpm":true])==0 && CiderReader.tempo(["bpm":9999])==0 && CiderReader.tempo([:])==0)
+ var grid=TempoGrid()
+ let hit=BeatFrame(pulse:0.7,bpm:120,confidence:0.8,count:1)
+ precondition(grid.step(BeatFrame(),dt:1/60,bpm:120,audible:true)==0)
+ precondition(grid.step(hit,dt:1/60,bpm:120,audible:true)==1)
+ for _ in 1..<30{precondition(grid.step(hit,dt:1/60,bpm:120,audible:true)<1)}
+ precondition(grid.step(hit,dt:1/60,bpm:120,audible:true)==1)
+ precondition(grid.step(hit,dt:1/60,bpm:120,audible:false)==0)
  let player=NowPlaying();player.provider="Cider";player.playing=true;player.bpm=128.5;precondition(player.tempoBpm==128.5);player.playing=false;precondition(player.tempoBpm==0);player.playing=true;player.provider="Spotify";precondition(player.tempoBpm==0)
  print("PASS independent stars, pause and optional Cider BPM with audio fallback")
 

@@ -1,10 +1,10 @@
 {
-  "version": "6.0.0-exp.3",
+  "version": "6.0.0-exp.4",
   "features": [
     {
       "icon": "display",
-      "title": "WirePulse 6.0.0 — Hibiki Prototype 003",
-      "description": "Neko Rain · Aurora · Experimental"
+      "title": "WirePulse 6.0.0 — Hibiki Prototype 004",
+      "description": "Neko Rain · Aurora · BPM · Experimental"
     }
   ]
 }

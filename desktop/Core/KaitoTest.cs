@@ -52,6 +52,11 @@ internal static class KaitoTest
                 "Stereo selector isolates both channels");
         }
 
+        var grid=new TempoGrid();
+        var hit=new BeatFrame(.7,120,.8,1);
+        Require(grid.Step(hit with {Count=0},1d/60,120,true)==0 && grid.Step(hit,1d/60,120,true)==1,"Tempo waits for onset");
+        for(int i=1;i<30;i++)Require(grid.Step(hit,1d/60,120,true)<1,"No duplicate pulse");
+        Require(grid.Step(hit,1d/60,120,true)>.99 && grid.Step(hit,1d/60,120,false)==0 && grid.Step(hit,1d/60,120,true)==0,"Tempo grid and silence");
         var bassDetector=new BeatTracker();
         var frequencies=Enumerable.Repeat(6000d,64).ToArray();frequencies[0]=80;
         var synthetic=new double[64];synthetic[34]=1;

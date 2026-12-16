@@ -27,6 +27,13 @@ struct SpectrumSnapshot {
  var maximumHz:Double {sampleRate/2}
 }
 final class SpectrumAnalyzer {
+ private var grid=TempoGrid(),song="",tempo=0.0,expiry=0.0,active=true
+ var tempoPulses=false
+ func playback(_ id:String,_ bpm:Double,_ until:Double,_ playing:Bool){
+  if id != song{grid.reset(beatTrackerCount);song=id}
+  tempo=bpm;expiry=until;active=playing
+ }
+ private var beatTrackerCount:Int64=0
  private var beatTracker=BeatTracker(),publishedBeat=BeatFrame()
  private var fft:vDSP_DFT_Setup?
  private var count=0,rate=0.0,cursor=0,hop=0,hopSize=800
@@ -43,7 +50,7 @@ final class SpectrumAnalyzer {
  func configure(rate:Double){
   guard rate.isFinite,rate>=8000,rate<=768000,rate != self.rate else{return}
   if let fft=fft{vDSP_DFT_DestroySetup(fft)}
-  beatTracker=BeatTracker();self.rate=rate;count=8192;while Double(count)<rate/6 && count<65536{count *= 2}
+  grid.reset(0);beatTracker=BeatTracker();self.rate=rate;count=8192;while Double(count)<rate/6 && count<65536{count *= 2}
   fft=vDSP_DFT_zop_CreateSetup(nil,vDSP_Length(count),.FORWARD)!;cursor=0;hop=0;hopSize=max(1,Int(rate/60))
   left=[Float](repeating:0,count:count);right=left;window=left;real=left;imag=left;outReal=left;outImag=left;power=[Float](repeating:0,count:count/2+1)
   channelPower = [power,power]
@@ -107,7 +114,13 @@ final class SpectrumAnalyzer {
   }
   var maximum:Float=0;var index=0;for k in 0...half{if power[k]>maximum{maximum=power[k];index=k}}
   let energyBins = bassPulses ? starts[0]..<min(power.count,Int(160 * Double(count) / rate)+1) : power.indices
-  let beat=beatTracker.feed(bands:bins,ranges:ranges,energy:sqrt(power[energyBins].reduce(0.0){$0+Double($1)}),dt:Double(hopSize)/rate,estimateBpm:estimateBpm,bassOnly:bassPulses)
+  let energy=sqrt(power[energyBins].reduce(0.0){$0+Double($1)})
+  var beat=beatTracker.feed(bands:bins,ranges:ranges,energy:energy,dt:Double(hopSize)/rate,estimateBpm:estimateBpm,bassOnly:bassPulses)
+  beatTrackerCount=beat.count
+  if tempoPulses{
+   let bpm=tempo>0 && ProcessInfo.processInfo.systemUptime<expiry ? tempo : (beat.confidence>=0.45 ? beat.bpm : 0)
+   beat.pulse=grid.step(beat,dt:Double(hopSize)/rate,bpm:bpm,audible:active && energy>=0.0001)
+  }else{grid.reset(beat.count)}
   lock.lock();publishedBeat=beat;published=bins;publishedLeft=leftBins;publishedRight=rightBins;lastSample=ProcessInfo.processInfo.systemUptime;frames+=1;peak=bins.max() ?? 0;peakHz=Double(index)*rate/Double(count);lock.unlock()
  }
  func snapshot()->SpectrumSnapshot{lock.lock();defer{lock.unlock()};return SpectrumSnapshot(bands:published,age:ProcessInfo.processInfo.systemUptime-lastSample,frames:frames,peak:peak,sampleRate:publishedRate,fftSize:publishedSize,binWidthHz:publishedRate/Double(max(1,publishedSize)),peakFrequencyHz:peakHz,beat:publishedBeat.pulse,bpm:publishedBeat.bpm,beatConfidence:publishedBeat.confidence,leftBands:publishedLeft,rightBands:publishedRight,ranges:publishedRanges)}
@@ -129,13 +142,19 @@ final class SystemAudio: ObservableObject {
  @Published var estimateBpm = UserDefaults.standard.object(forKey:"estimateBpm") as? Bool ?? true {
   didSet { UserDefaults.standard.set(estimateBpm,forKey:"estimateBpm"); updateBeatOptions() }
  }
+ @Published var tempoPulses=UserDefaults.standard.bool(forKey:"tempoPulses"){
+  didSet{UserDefaults.standard.set(tempoPulses,forKey:"tempoPulses");updateBeatOptions()}
+ }
+ func playback(_ id:String,_ bpm:Double,_ until:Double,_ playing:Bool){
+  queue.async{self.analyzer.playback(id,bpm,until,playing)}
+ }
  @Published var bassPulses = UserDefaults.standard.bool(forKey:"bassPulses") {
   didSet { UserDefaults.standard.set(bassPulses,forKey:"bassPulses"); updateBeatOptions() }
  }
  init() { updateBeatOptions() }
  private func updateBeatOptions() {
-  let estimate = estimateBpm, bass = bassPulses
-  queue.async { self.analyzer.setBeatOptions(estimate:estimate,bass:bass) }
+  let estimate = estimateBpm, bass = bassPulses, enabled = tempoPulses
+  queue.async { self.analyzer.tempoPulses=enabled; self.analyzer.setBeatOptions(estimate:estimate,bass:bass) }
  }
  private var tap:AudioObjectID=0,aggregate:AudioObjectID=0,proc:AudioDeviceIOProcID?
  private var formatListener:AudioObjectPropertyListenerBlock?

@@ -12,7 +12,9 @@ final class NowPlaying:ObservableObject {
  @Published var hasPosition=false
  @Published var position=0.0
  @Published var bpm=0.0
- var tempoBpm:Double{provider=="Cider" && playing && ProcessInfo.processInfo.systemUptime-updated<6 ? bpm:0}
+ var onTempo:((String,Double,Double,Bool)->Void)?
+ private var speed=1.0
+ var tempoBpm:Double{provider=="Cider" && playing && ProcessInfo.processInfo.systemUptime-updated<6 ? bpm*speed:0}
  @Published var artwork:NSImage?
  @Published var artworkState="Sin portada"
  @Published var note="Selecciona Apple Music o Spotify para mostrar sus metadatos."
@@ -26,18 +28,18 @@ final class NowPlaying:ObservableObject {
  private func cancelArtwork(){
   artGeneration &+= 1;artRequest?.cancel();artRequest=nil;artBusy=false
  }
- static func playbackTime(position:Double,duration:Double,playing:Bool,sampledAt:Double,now:Double)->Double {
-  let elapsed=max(0,position+(playing ? max(0,now-sampledAt):0))
+ static func playbackTime(position:Double,duration:Double,playing:Bool,sampledAt:Double,now:Double,rate:Double=1)->Double {
+  let elapsed=max(0,position+(playing ? max(0,now-sampledAt)*rate:0))
   return duration>0 ? min(duration,elapsed):elapsed
  }
  func elapsed()->Double {
-  Self.playbackTime(position:position,duration:duration,playing:playing && hasPosition,sampledAt:updated,now:ProcessInfo.processInfo.systemUptime)
+  Self.playbackTime(position:position,duration:duration,playing:playing && hasPosition,sampledAt:updated,now:ProcessInfo.processInfo.systemUptime,rate:speed)
  }
  func poll(source:String,ciderURL:String="http://127.0.0.1:10767",ciderToken:String=""){
   guard ["Ninguno","Apple Music","Spotify","Cider","Automático"].contains(source) else{return}
   if activeSource != source {cancelArtwork();lastArtAttempt=0}
   activeSource=source
-  guard source != "Ninguno" else{playing=false;position=0;duration=0;updated=ProcessInfo.processInfo.systemUptime;bpm=0;title="";artist="";album="";identity="";ciderTrackID="";provider="Audio del sistema";artwork=nil;artworkState="Sin fuente seleccionada";return}
+  guard source != "Ninguno" else{onTempo?("",0,0,true);speed=1;playing=false;position=0;duration=0;updated=ProcessInfo.processInfo.systemUptime;bpm=0;title="";artist="";album="";identity="";ciderTrackID="";provider="Audio del sistema";artwork=nil;artworkState="Sin fuente seleccionada";return}
   guard !busy else{return};busy=true
   let hadCider=provider=="Cider" && !title.isEmpty
   DispatchQueue.global(qos:.utility).async{[weak self] in
@@ -81,6 +83,7 @@ final class NowPlaying:ObservableObject {
    }
    let result=info
    DispatchQueue.main.async{guard let self=self else{return};self.busy=false;guard self.activeSource==source else{return}
+    defer{self.onTempo?(self.identity,self.tempoBpm,self.updated+6,self.playing || self.title.isEmpty)}
     guard let info=result,(error.isEmpty || ["Cider","AirPlay"].contains(result?["provider"] as? String ?? "") || appleMusicOutput) else{self.note="Autoriza WirePulse en Privacidad y seguridad → Automatización para leer \(source).";return}
     if info["provider"] as? String=="Cider",info["title"]==nil,
        self.provider=="Cider",!self.title.isEmpty {
@@ -93,6 +96,8 @@ final class NowPlaying:ObservableObject {
     let resolved=info["provider"] as? String ?? "Audio del sistema",isBrowser=info["kind"] as? String=="browser",spotify=resolved=="Spotify" && !isBrowser
     let ciderTrackID=info["ciderTrackID"] as? String ?? ""
     if self.ciderTrackID != ciderTrackID {self.ciderTrackID=ciderTrackID}
+    let factor=info["rate"] as? Double ?? 1
+    self.speed=(0.1...4).contains(factor) ? factor:1
     self.provider=resolved;self.bpm=resolved=="Cider" ? info["bpm"] as? Double ?? 0:0
     let key=resolved+"|"+pid+"|"+next+"|"+artist+"|"+album,changed=key != self.identity
     let sample=info["position"] as? Double

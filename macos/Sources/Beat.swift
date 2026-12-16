@@ -63,3 +63,33 @@ final class StarMotion {
  }
  func position(_ index:Int,width:Double,height:Double)->(x:Double,y:Double){func wrap(_ v:Double,_ n:Double)->Double{let r=v.truncatingRemainder(dividingBy:n);return r<0 ? r+n:r};return (wrap(Self.stars[index].x*width+x[index],width),wrap(Self.stars[index].y*height+y[index],height))}
 }
+
+struct TempoGrid {
+ private var count:Int64=0
+ private var period=0.0,phase=0.0,pulse=0.0,sinceHit=0.0
+ mutating func reset(_ beats:Int64){
+  count=beats;period=0;phase=0;pulse=0;sinceHit=0
+ }
+ mutating func step(_ beat:BeatFrame,dt:Double,bpm:Double,audible:Bool)->Double {
+  let hit=beat.count>count
+  count=beat.count
+  guard audible else{reset(count);return 0}
+  guard (20...400).contains(bpm) else{reset(count);return beat.pulse}
+  let next=60/bpm
+  if abs(period-next)>next*0.1{reset(count)}
+  if period==0{
+   guard hit else{return 0}
+   period=next;pulse=1;return pulse
+  }
+  period+=(next-period)*0.1
+  phase+=dt/period;sinceHit+=dt;pulse*=exp(-dt*9)
+  if hit{
+   sinceHit=0
+   let error=phase-phase.rounded()
+   if abs(error)<0.22{phase-=error*0.22}
+  }
+  if sinceHit>max(1,period*3){reset(count);return 0}
+  if phase>=1-1e-9{phase-=1;pulse=1}
+  return pulse
+ }
+}

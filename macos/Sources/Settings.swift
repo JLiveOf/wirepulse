@@ -60,7 +60,7 @@ struct SettingsView:View {
  }
  var body:some View{
   NavigationSplitView{
-   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Estadísticas técnicas":"chart.bar.xaxis","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Hibiki Prototype 003")).navigationSplitViewColumnWidth(225)
+   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Estadísticas técnicas":"chart.bar.xaxis","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Hibiki Prototype 004")).navigationSplitViewColumnWidth(225)
     .safeAreaInset(edge:.bottom,spacing:0){
      VStack(alignment:.leading,spacing:8){
       if let credits=SupportCredits.current{
@@ -87,7 +87,8 @@ struct SettingsView:View {
     if selected=="Reloj" && config.scene==nil{Section(L10n.text("Fuente")){Picker(L10n.text("Fuente del reloj"),selection:$config.clockFont){Text(L10n.text("Sistema")).tag("System");ForEach(EditorChrome.fonts,id:\.self){font in Text(font).tag(font)}}}}
     if selected=="Audio"{
      Section(L10n.text("Audio del sistema")){
-      Toggle(L10n.text("Centrar la escucha en la app de música"),isOn:$audio.focusMusic)
+      Toggle(L10n.text("Golpes visuales al ritmo de los BPM"),isOn:$audio.tempoPulses)
+ Toggle(L10n.text("Centrar la escucha en la app de música"),isOn:$audio.focusMusic)
 
 
       Text(L10n.text(audio.status)).textSelection(.enabled)

@@ -21,3 +21,37 @@ public sealed class BeatTracker {
   if(bestLag>0&&confidence>.18){double candidate=60/(bestLag*dt);bpm=bpm==0||Math.Abs(bpm-candidate)>15?candidate:bpm*.7+candidate*.3;}
  }
 }
+
+internal sealed class TempoGrid
+{
+    long count;
+    double period, phase, pulse, sinceHit;
+    public void Reset(long beats) { count=beats; period=phase=pulse=sinceHit=0; }
+
+    public double Step(BeatFrame beat,double dt,double bpm,bool audible)
+    {
+        bool hit=beat.Count>count;
+        count=beat.Count;
+        if(!audible){Reset(count);return 0;}
+        if(!(bpm>=20 && bpm<=400)){Reset(count);return beat.Pulse;}
+        double next=60/bpm;
+        if(Math.Abs(period-next)>next*.10) Reset(count);
+        if(period==0){
+            if(!hit)return 0;
+            period=next;
+            return pulse=1;
+        }
+        period+=(next-period)*.1;
+        phase+=dt/period;
+        sinceHit+=dt;
+        pulse*=Math.Exp(-dt*9);
+        if(hit){
+            sinceHit=0;
+            double error=phase-Math.Round(phase);
+            if(Math.Abs(error)<.22)phase-=error*.22;
+        }
+        if(sinceHit>Math.Max(1,period*3)){Reset(count);return 0;}
+        if(phase>=1-1e-9){phase-=1;pulse=1;}
+        return pulse;
+    }
+}

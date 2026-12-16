@@ -20,7 +20,10 @@ public sealed class Spectrum
 {
     internal event Action<double[]>? FramePublished;
     volatile bool estimateBpm=true;
-    public volatile bool BassPulses;
+    public volatile bool BassPulses, TempoPulses;
+    internal Func<Track>? TempoTrack;
+    readonly TempoGrid grid=new();
+    Track? previousTrack;
     public bool EstimateBpm { get=>estimateBpm; set=>estimateBpm=value; }
     readonly object input = new();
     public void Reset()
@@ -36,7 +39,7 @@ public sealed class Spectrum
     SpectrumFrame published = new(new double[64], new double[64], new double[64], 0, 0, 0, 0, 999);
     public void Configure(int sampleRate)
     {
-        if (rate == sampleRate) return; if (sampleRate < 8000 || sampleRate > 768000) throw new ArgumentOutOfRangeException(nameof(sampleRate)); rate = sampleRate;beat=new BeatTracker(); n = 8192; while (n < rate / 6d && n < 65536) n *= 2;
+        if (rate == sampleRate) return; if (sampleRate < 8000 || sampleRate > 768000) throw new ArgumentOutOfRangeException(nameof(sampleRate)); rate = sampleRate;beat=new BeatTracker();grid.Reset(0); n = 8192; while (n < rate / 6d && n < 65536) n *= 2;
         left = new double[n]; right = new double[n]; window = new double[n]; re = new double[n]; im = new double[n]; power = new double[n / 2 + 1]; leftPower = new double[power.Length]; rightPower = new double[power.Length]; reverse = new int[n]; cos = new double[n / 2]; sin = new double[n / 2]; sum = 0; int bits = System.Numerics.BitOperations.Log2((uint)n);
         for (int i = 0; i < n; i++) { window[i] = .5 - .5 * Math.Cos(2 * Math.PI * i / n); sum += window[i]; int x = i, r = 0; for (int j = 0; j < bits; j++) { r = (r << 1) | (x & 1); x >>= 1; } reverse[i] = r; }
         for (int i = 0; i < n / 2; i++) { double angle = -2 * Math.PI * i / n; cos[i] = Math.Cos(angle); sin[i] = Math.Sin(angle); }
@@ -86,6 +89,15 @@ public sealed class Spectrum
         int first=bassOnly?starts[0]:0, end=bassOnly?Math.Min(power.Length,(int)(160d*n/rate)+1):power.Length;
         for(int k=first;k<end;k++)energy+=power[k];
         var tempo=beat.Feed(bands,high,Math.Sqrt(energy),Math.Max(1,rate/60)/(double)rate,EstimateBpm,bassOnly);
+        if(TempoPulses && TempoTrack?.Invoke() is Track track){
+            if(previousTrack?.Title!=track.Title || previousTrack.Artist!=track.Artist || previousTrack.Provider!=track.Provider || previousTrack.CiderId!=track.CiderId)
+                grid.Reset(tempo.Count);
+            previousTrack=track;
+            double bpm=PlaybackTempo.FromCider(track);
+            if(bpm==0 && tempo.Confidence>=.45)bpm=tempo.Bpm;
+            bool active=track.Playing || track.Title.Length==0;
+            tempo=tempo with {Pulse=grid.Step(tempo,Math.Max(1,rate/60)/(double)rate,bpm,active && energy>=1e-8)};
+        }else grid.Reset(tempo.Count);
         lock (sync) { last = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency; published = new(bands, low, high, rate, n, peak * (double)rate / n, ++frames, 0,tempo.Pulse,tempo.Bpm,tempo.Confidence) { LeftBands = leftBands, RightBands = rightBands }; }
         FramePublished?.Invoke(bands);
     }

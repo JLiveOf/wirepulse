@@ -49,7 +49,7 @@ public sealed partial class App : Application
             if(Program.Option("--winui-editor-test-output") is string editorTestOutput){RunWindowsEditorTest(life,editorTestOutput);base.OnFrameworkInitializationCompleted();return;}
 #endif
             if(Program.Args.Contains("--welcome-smoke-test")){WelcomeSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;}
-            if(Program.Args.Contains("--widget-smoke-test")){WidgetSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;}if(Program.Args.Contains("--renderer-smoke-test")){RendererSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;} settings = new();if(!settings.HasSaved)settings.Scene=SceneDocument.CreateDefault();UpdateService.Current.Available+=release=>Dispatcher.UIThread.Post(()=>{pendingUpdate=release;OfferPendingUpdate();});if(!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&!welcomeState.NeedsSetup(settings.StartupAsked)&&!welcomeState.NeedsNews(UpdateService.NewsIdentity))_=Task.Run(async()=>{await Task.Delay(5000);await UpdateService.Current.CheckAsync();}); media = new(settings, BluetoothTrack); spectrum.EstimateBpm=settings.EstimateBpm;spectrum.BassPulses=settings.BassPulses;audio = CreateAudioCapture(); audioPaused = Program.SafeMode; if (!audioPaused) audio.Start();
+            if(Program.Args.Contains("--widget-smoke-test")){WidgetSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;}if(Program.Args.Contains("--renderer-smoke-test")){RendererSmoke.Run(life);base.OnFrameworkInitializationCompleted();return;} settings = new();if(!settings.HasSaved)settings.Scene=SceneDocument.CreateDefault();UpdateService.Current.Available+=release=>Dispatcher.UIThread.Post(()=>{pendingUpdate=release;OfferPendingUpdate();});if(!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&!welcomeState.NeedsSetup(settings.StartupAsked)&&!welcomeState.NeedsNews(UpdateService.NewsIdentity))_=Task.Run(async()=>{await Task.Delay(5000);await UpdateService.Current.CheckAsync();}); media = new(settings, BluetoothTrack); spectrum.TempoTrack=()=>media.Current; spectrum.EstimateBpm=settings.EstimateBpm;spectrum.TempoPulses=settings.TempoPulses;spectrum.BassPulses=settings.BassPulses;audio = CreateAudioCapture(); audioPaused = Program.SafeMode; if (!audioPaused) audio.Start();
             // The wallpaper HWND is reparented under Explorer. Keep a top-level
             // HWND to receive session messages even when settings are closed.
             Window? sessionWindow = null;
@@ -115,7 +115,7 @@ public sealed partial class App : Application
         });
     void ApplyAudioSettings()
     {
-        spectrum.EstimateBpm=settings.EstimateBpm;spectrum.BassPulses=settings.BassPulses;
+        spectrum.EstimateBpm=settings.EstimateBpm;spectrum.TempoPulses=settings.TempoPulses;spectrum.BassPulses=settings.BassPulses;
         if(audioPaused||audio.Focused==(settings.FocusMusicAudio))return;
         audio.Dispose();spectrum.Reset();audio=CreateAudioCapture();audio.Start();
     }
