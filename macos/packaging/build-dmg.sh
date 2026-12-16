@@ -20,6 +20,6 @@ output="$output_dir/WirePulse-$version-macOS-$architecture.dmg"
 [[ ! -e "$output" ]] || { print -u2 "The disk image already exists: $output"; exit 1; }
 
 "$python_bin" -m dmgbuild -s "$project_dir/packaging/FinderLayout.py" \
-  -D "app=${app:A}" WirePulse "$output"
+  -D "app=${app:A}" -D "project=$project_dir" WirePulse "$output"
 hdiutil verify "$output"
 shasum -a 256 "$output"

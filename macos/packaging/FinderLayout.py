@@ -1,7 +1,7 @@
 from pathlib import Path
 
 app = defines["app"]
-project_dir = Path(__file__).resolve().parents[1]
+project_dir = Path(defines["project"])
 format = "UDZO"
 files = [app]
 symlinks = {"Applications": "/Applications"}
