@@ -1,5 +1,7 @@
 # WirePulse 6.0.0 — Hibiki Prototype 005
 
+Revisión 005 BPM2 · 6aed9f37ede0e4989dfb8776cdde053ea7a2f797. Instalada junto a BPM en Windows y Mac M1. Consulta periódica de Cider sin peticiones extra. Conserva el tempo original ante valores vacíos de la misma canción y acepta correcciones. Autopruebas en ambos sistemas. Prueba local de la DLL de Windows con respuestas sucesivas nulo, 127, nulo, 128, nulo, cambio de ID a nulo, 190. Coincidieron los 190 BPM de Cider y Ajustes en reproducción real. Sin prueba de pérdida de metadatos inducida en Cider real.
+
 Revisión 005 BPM · 9a240452dc843a8db068c4d240c223dc3946c44b. Instalación independiente WirePulse-Hibiki-005-BPM en Windows y Mac ARM64. Audio permite activar los golpes con BPM de Cider incluso sin estimación. La opción de estimación permite sincronizar cuando faltan datos. La tarjeta muestra el tempo del proveedor o ≈ para estimaciones fiables, independientemente de los efectos. Pruebas de audio Windows con pulsos sintéticos, autopruebas macOS y comprobación en Ajustes de Windows de ambas opciones y del aviso ante BPM nulos. Falta validar visualmente la tarjeta en ambos equipos. Los ZIP siguientes corresponden al 005 original.
 
 16 de diciembre de 2026. Código b8a61cdfc3c23746acd29efd84ccdd9cefbb3112. Checkpoint hibiki-005-local. Plan maestro vigente. Sin publicación, CI o dependencias nuevas.
