@@ -60,5 +60,5 @@ final class StarMotion {
    x[i]+=cos(heading)*speed*star.depth*delta;y[i]+=sin(heading)*speed*star.depth*delta
   }
  }
- func position(_ index:Int,width:Double,height:Double)->(x:Double,y:Double){func wrap(_ v:Double,_ n:Double)->Double{let r=v.truncatingRemainder(dividingBy:n);return r<0 ? r+n:r};return (wrap(Self.stars[index].x*width+x[index],width),wrap(Self.stars[index].y*height+y[index],height))}
+ func position(_ index:Int,width:Double,height:Double)->(x:Double,y:Double){func wrap(_ v:Double,_ n:Double)->Double{if v>=0 && v<n{return v};let r=v.truncatingRemainder(dividingBy:n);return r<0 ? r+n:r};return (wrap(Self.stars[index].x*width+x[index],width),wrap(Self.stars[index].y*height+y[index],height))}
 }

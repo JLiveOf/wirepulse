@@ -1,15 +1,10 @@
 {
-  "version": "5.3.8",
+  "version": "6.0.0-exp.1",
   "features": [
     {
       "icon": "display",
-      "title": "Editor de escritorio",
-      "description": "La malla y el patrón EDITOR MODE se animan juntos. El pie del panel reúne el fondo, la ayuda y la versión."
-    },
-    {
-      "icon": "display",
-      "title": "Controles del editor en Windows",
-      "description": "El clic derecho alterna la selección exclusiva sobre el objeto seleccionado. La rueda sobre los deslizadores desplaza el panel."
+      "title": "WirePulse 6.0.0 — Hibiki Prototype 001",
+      "description": "Performance Lab · Experimental"
     }
   ]
 }

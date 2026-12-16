@@ -1,5 +1,17 @@
 [
   {
+    "release": "5.3.8",
+    "icon": "display",
+    "title": "Editor de escritorio",
+    "description": "La malla y el patrón EDITOR MODE se animan juntos. El pie del panel reúne el fondo, la ayuda y la versión."
+  },
+  {
+    "release": "5.3.8",
+    "icon": "display",
+    "title": "Controles del editor en Windows",
+    "description": "El clic derecho alterna la selección exclusiva sobre el objeto seleccionado. La rueda sobre los deslizadores desplaza el panel."
+  },
+  {
     "release": "5.3.7",
     "icon": "display",
     "title": "Salida para OBS por Spout2",

@@ -7,7 +7,9 @@ public sealed record SpaceOptions(bool Visible,string Style,int Stars,double Spa
 }
 public sealed class SpaceBackground:IDisposable {
  readonly GradientShaderCache shader=new();readonly BackgroundMotion motion=new();readonly StarMotion stars=new();double pulse;readonly SKPaint paint=new(){IsAntialias=true,Style=SKPaintStyle.Stroke,StrokeCap=SKStrokeCap.Round};readonly SKPath path=new();SKPoint[] points=[];SKPoint[] grid=[];
- public static double Wrap(double value,double extent)=>((value%extent)+extent)%extent;
+ public static double Wrap(double value,double extent)=>
+  // Preserve Kaito's rounding after addition and wrap exactly at the upper edge.
+  value>=0 && value<extent && value+extent<2*extent ? (value+extent)-extent : ((value%extent)+extent)%extent;
  void Capacity(int count){if(points.Length<count)points=new SKPoint[count];}
  public void Draw(SKCanvas c,double w,double h,double time,double dt,SpaceOptions o,double beat,double bpm,bool paused,bool gpu,bool light){if(!o.Visible)return;double target=o.Reactive?beat:0;pulse+=(target-pulse)*(1-Math.Exp(-Math.Clamp(dt,0,.1)*18));motion.Advance(dt,o.Speed,o.Direction,o.Reactive?o.Boost:0,pulse,bpm,paused);paint.Shader=shader.Get(o.Gradient,o.Color,w,h);paint.Color=(paint.Shader!=null?SKColors.White:o.Color).WithAlpha((byte)(255*Math.Clamp(o.Opacity*(1+pulse*.8),0,1)));paint.StrokeWidth=(float)o.Line;
   if(o.Style=="Estrellas"){int count=Math.Clamp(o.Stars,10,400);if(light)count=Math.Min(count,80);stars.Advance(count,dt,motion.Speed,o.Direction,paused);Capacity(count*16);int starPoints=0;for(int i=0;i<count;i++){var p=stars.Position(i,w,h);double r=StarMotion.Radius(i)*(1+pulse*.5);for(int j=0;j<8;j++){var a=StarMotion.Ring[j];var b=StarMotion.Ring[j+1];points[starPoints++]=new((float)(p.X+a.X*r),(float)(p.Y+a.Y*r));points[starPoints++]=new((float)(p.X+b.X*r),(float)(p.Y+b.Y*r));}}if(gpu)SkiaLines.Draw(c,points,starPoints,paint,path);else{path.Rewind();for(int i=0;i<starPoints;i+=2){path.MoveTo(points[i]);path.LineTo(points[i+1]);}c.DrawPath(path,paint);}return;}
