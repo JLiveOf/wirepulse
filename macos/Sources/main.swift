@@ -244,6 +244,16 @@ if CommandLine.arguments.contains("--editor-self-test"){
  canvas.mouseDown(with:pointer(.leftMouseDown,CGPoint(x:160,y:110)));canvas.mouseDragged(with:pointer(.leftMouseDragged,CGPoint(x:235,y:150)));canvas.mouseUp(with:pointer(.leftMouseUp,CGPoint(x:235,y:150)));precondition(abs(model.item!.x-0.175)<0.001 && abs(model.item!.y-1.0/6)<0.001,"Native pointer did not move original text");let r=model.item!.rect(size);canvas.mouseDown(with:pointer(.leftMouseDown,CGPoint(x:r.maxX,y:r.maxY)));canvas.mouseDragged(with:pointer(.leftMouseDragged,CGPoint(x:r.maxX+40,y:r.maxY+24)));canvas.mouseUp(with:pointer(.leftMouseUp,CGPoint(x:r.maxX+40,y:r.maxY+24)));precondition(abs(model.item!.width-0.24)<0.001)
  let hitWindow=NSWindow(contentRect:CGRect(origin:.zero,size:size),styleMask:.borderless,backing:.buffered,defer:false)
  let hitRoot=NSView(frame:CGRect(origin:.zero,size:size));hitWindow.contentView=hitRoot
+ // Test tutorial hit regions with the separate instructions panel hidden.
+ let defaults=UserDefaults.standard, argumentDomain=UserDefaults.argumentDomain
+ let previousArguments=defaults.volatileDomain(forName:argumentDomain)
+ func setInstructionsHiddenForTest(_ hidden:Bool) {
+  var arguments=previousArguments
+  arguments["editorInstructionsHidden"]=hidden
+  defaults.removeVolatileDomain(forName:argumentDomain)
+  defaults.setVolatileDomain(arguments,forName:argumentDomain)
+ }
+ setInstructionsHiddenForTest(true)
  let chrome=EditorHostingView(rootView:EditorChrome(model:model){_ in});chrome.frame=hitRoot.bounds;hitRoot.addSubview(chrome)
  model.tutorial=true;hitWindow.orderFront(nil)
  RunLoop.current.run(until:Date().addingTimeInterval(0.3));hitRoot.layoutSubtreeIfNeeded()
@@ -253,6 +263,15 @@ if CommandLine.arguments.contains("--editor-self-test"){
  model.tutorial=false
  RunLoop.current.run(until:Date().addingTimeInterval(0.2))
  precondition(chrome.hitTest(CGPoint(x:42,y:550))==nil,"Dismissed tutorial still blocks the canvas")
+ chrome.removeFromSuperview()
+ setInstructionsHiddenForTest(false)
+ let instructions=EditorHostingView(rootView:EditorChrome(model:model){_ in})
+ instructions.frame=hitRoot.bounds;hitRoot.addSubview(instructions)
+ RunLoop.current.run(until:Date().addingTimeInterval(0.2));hitRoot.layoutSubtreeIfNeeded()
+ precondition(instructions.hitTest(CGPoint(x:42,y:550)) != nil,"Editor instructions fall through to canvas")
+ precondition(instructions.hitTest(CGPoint(x:400,y:300)) == nil,"Editor instructions block the canvas outside their panel")
+ defaults.removeVolatileDomain(forName:argumentDomain)
+ defaults.setVolatileDomain(previousArguments,forName:argumentDomain)
  hitWindow.orderOut(nil);precondition(abs(canvas.nearest([397,497,597],[0,500,1000])-3)<0.001)
  let root=SceneRoot(frame:CGRect(origin:.zero,size:size),config:model.draft,audio:SystemAudio(),media:NowPlaying());root.refresh()
  let originalNodes=root.subviews
