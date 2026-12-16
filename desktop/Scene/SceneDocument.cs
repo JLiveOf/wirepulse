@@ -8,21 +8,38 @@ public sealed class SceneItem {
  public double X{get;set;}=.35;public double Y{get;set;}=.3;public double Width{get;set;}=.3;public double Height{get;set;}=.4;
  public string BackgroundMode { get; set; } = "stars";
  // Keep the other material's controls when toggling Aurora in the editor.
+ internal static readonly HashSet<string> PaletteKeys =
+     new[]{"stars","mesh","neko","aurora"}.SelectMany(mode=>new[]{mode+".bgbase",mode+".bgcolor"}).ToHashSet();
  public void SelectBackground(string mode)
  {
+     if(mode==BackgroundMode)return;
+     bool first=mode=="aurora"&&!Style.ContainsKey("aurora.saved")&&!Style.ContainsKey("aurora.bgcolor")&&!Gradients.ContainsKey("aurora.bgcolor");
+     // Keep the active palette in the original fields for Kaito layouts.
+     if(BackgroundMode is "stars" or "mesh" or "neko" or "aurora"){
+         foreach(var key in new[]{"bgbase","bgcolor"}){
+             var slot=BackgroundMode+"."+key;
+             Style.Remove(slot);
+             if(Style.Remove(key,out var value))Style[slot]=value;
+         }
+         if(Gradients.Remove("bgcolor",out var gradient))Gradients[BackgroundMode+".bgcolor"]=gradient;
+     }
+     if(mode is "stars" or "mesh" or "neko" or "aurora"){
+         foreach(var key in new[]{"bgbase","bgcolor"}){
+             if(Style.Remove(mode+"."+key,out var value) && value is JsonValue scalar &&
+                scalar.TryGetValue<string>(out var hex) && Avalonia.Media.Color.TryParse(hex,out _))Style[key]=hex;
+         }
+         if(Gradients.Remove(mode+".bgcolor",out var saved))Gradients["bgcolor"]=saved;
+     }
      bool leaving=BackgroundMode=="aurora";
      BackgroundMode=mode;
      if(leaving==(mode=="aurora"))return;
      var current=leaving?"aurora.":"particles.";
      var target=leaving?"particles.":"aurora.";
-     bool first=!leaving&&!Style.ContainsKey("aurora.saved");
      Style[current+"saved"]=JsonValue.Create(true);
-     foreach(string key in new[]{"bgopacity","bgwave","bgcurtain","bgspeed","bgboost","bgcolor","bgreact"}){
+     foreach(string key in new[]{"bgopacity","bgwave","bgcurtain","bgspeed","bgboost","bgreact"}){
          if(Style.Remove(key,out var old))Style[current+key]=old;
          if(Style.Remove(target+key,out var restored))Style[key]=restored;
      }
-     if(Gradients.Remove("bgcolor",out var gradient))Gradients[current+"bgcolor"]=gradient;
-     if(Gradients.Remove(target+"bgcolor",out var stored))Gradients["bgcolor"]=stored;
      if(!first)return;
      AuroraDials();
      Style["bgreact"]=true;

@@ -59,10 +59,14 @@ internal static class KaitoTest
         sky.Style["bgspeed"]=15d;sky.Style["bgbase"]="#123456";
         sky.SelectBackground("aurora");
         Require(sky.Style["bgwave"]!.GetValue<double>()==1.35 && sky.Gradients["bgcolor"].Angle==171,"Aurora initial gradient and wave");
-        sky.Style["bgspeed"]=42d;sky.SelectBackground("mesh");
+        Require(!sky.Style.ContainsKey("bgbase"),"Aurora does not inherit particle base");
+        sky.Style["bgbase"]="#123abc";sky.Style["bgspeed"]=42d;sky.SelectBackground("mesh");
         Require(sky.Style["bgspeed"]!.GetValue<double>()==15 && !sky.Gradients.ContainsKey("bgcolor"),"Particle options restored");
+        sky.Style["bgbase"]="#998877";sky.Style["bgcolor"]="#ABCDEF";
+        sky.SelectBackground("neko");
+        Require(sky.Style["bgbase"]!.GetValue<string>()=="#123456" && !sky.Style.ContainsKey("bgcolor"),"Independent Neko palette");
         sky.SelectBackground("aurora");
-        Require(sky.Style["bgspeed"]!.GetValue<double>()==42 && sky.Style["bgbase"]!.GetValue<string>()=="#123456","Aurora edits and base retained");
+        Require(sky.Gradients["bgcolor"].Animated && sky.Style["bgspeed"]!.GetValue<double>()==42 && sky.Style["bgbase"]!.GetValue<string>()=="#123abc","Aurora edits and base retained");
         sky.RestoreDials([]);
         Require(sky.Style["bgspeed"]!.GetValue<double>()==28,"Aurora defaults restored");
         var grid=new TempoGrid();

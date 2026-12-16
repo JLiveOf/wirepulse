@@ -26,19 +26,31 @@ struct SceneItem: Codable, Identifiable, Equatable {
   var textSize=0.0,textSpeed=1.0,textDistance=12.0
   var textBold=false,textItalic=false,textAlign="center",textAnimation="none"
   var style = [String: SceneValue]()
+  static let paletteKeys=Set(["stars","mesh","neko","aurora"].flatMap{[$0+".bgbase",$0+".bgcolor"]})
   mutating func selectBackground(_ mode:String){
+    guard mode != backgroundMode else{return}
+    let first = mode=="aurora" && style["aurora.saved"]==nil && style["aurora.bgcolor"]==nil && gradients["aurora.bgcolor"]==nil
+    let materials=["stars","mesh","neko","aurora"]
+    if materials.contains(backgroundMode){
+      for key in ["bgbase","bgcolor"]{style[backgroundMode+"."+key]=style.removeValue(forKey:key)}
+      gradients[backgroundMode+".bgcolor"]=gradients.removeValue(forKey:"bgcolor")
+    }
+    if materials.contains(mode){
+      for key in ["bgbase","bgcolor"]{
+        if case .string(let hex)=style.removeValue(forKey:mode+"."+key),[7,9].contains(hex.utf8.count),
+           hex.first=="#",hex.dropFirst().allSatisfy({$0.isHexDigit}){style[key] = .string(hex)}
+      }
+      if let saved=gradients.removeValue(forKey:mode+".bgcolor"){gradients["bgcolor"]=saved}
+    }
     let leaving=backgroundMode=="aurora"
     backgroundMode=mode
     guard leaving != (mode=="aurora") else{return}
     let current=leaving ? "aurora." : "particles.",target=leaving ? "particles." : "aurora."
-    let first = !leaving && style["aurora.saved"]==nil
     style[current+"saved"] = .bool(true)
-    for key in ["bgopacity","bgwave","bgcurtain","bgspeed","bgboost","bgcolor","bgreact"]{
+    for key in ["bgopacity","bgwave","bgcurtain","bgspeed","bgboost","bgreact"]{
       style[current+key]=style[key]
       style[key]=style.removeValue(forKey:target+key)
     }
-    gradients[current+"bgcolor"]=gradients["bgcolor"]
-    gradients["bgcolor"]=gradients.removeValue(forKey:target+"bgcolor")
     guard first else{return}
     auroraDials()
     style["bgreact"] = .bool(true)
