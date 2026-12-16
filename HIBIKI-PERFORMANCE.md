@@ -1,4 +1,10 @@
-# Performance Lab · Hibiki 001–002
+# Performance Lab · Hibiki
+
+## Pendiente para la ronda de optimización · Neko Rain
+
+El propietario observa caídas de FPS cuando hay muchas caras simultáneas. Aún sin medición controlada. Comparar Estrellas y Neko Rain a igual resolución, cadencia, opacidad y velocidad, con 10, 110, 200 y 400 partículas. Repetir con giro y degradado animado, registrar p50/p95 de CPU y GPU donde estén disponibles, fotogramas presentados y lotes de líneas en Windows y Metal. Conservar los trazos originales, densidad y calidad. El 005 no reduce el número de gatos.
+
+## 001–002
 
 ## 002 · Multimedia
 

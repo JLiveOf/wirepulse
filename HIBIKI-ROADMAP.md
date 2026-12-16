@@ -662,7 +662,7 @@ Utiliza inicialmente esta planificación, ajustándola cuando las dependencias t
 | 002 | Gestión de memoria y multimedia |
 | 003 | Fondos procedurales, Estrellas, Aurora y Neko Rain |
 | 004 | Pulsos opcionales y velocidad de Cider v2 |
-| 005 | Análisis musical, tonalidad y comprobación de sincronización |
+| 005 | Análisis de energía estéreo, clave Camelot de Cider, paletas independientes y preajuste de Aurora |
 | 006 | Completar controles visuales y cadencias independientes |
 | 007 | Infraestructura 3D |
 | 008 | Gaia |

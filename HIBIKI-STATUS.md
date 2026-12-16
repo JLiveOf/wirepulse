@@ -1,4 +1,13 @@
-# WirePulse 6.0.0 — Hibiki Prototype 004
+# WirePulse 6.0.0 — Hibiki Prototype 005
+
+16 de diciembre de 2026. Código b8a61cdfc3c23746acd29efd84ccdd9cefbb3112. Checkpoint hibiki-005-local. Plan maestro vigente. Sin publicación, CI o dependencias nuevas.
+
+- Audio muestra RMS estéreo en dBFS, balance de amplitud, energía relativa de 20–250, 250–4000 y 4000–20000 Hz y centroide ponderado por magnitud. Reutiliza una de cada seis FFT, sin cambiar la calibración. Distingue BPM de Cider y estimación con confianza mínima 0,45. Solo se convierte una clave Camelot válida. Cider v2 real devolvió campos nulos en dos pistas y luego 190 BPM y 6A en dos lecturas. Comprobada conversión a Gm mediante pruebas, sin validación visual de la interfaz en reproducción.
+- Editor de Windows y Mac con paletas independientes de Estrellas, Malla, Neko Rain y Aurora. Selector de fondo sólido. Preajuste Aurora al elegirla por primera vez, sin migrar la apariencia al cargar diseños. La separación histórica de colores de un diseño que guardaba una sola paleta no puede reconstruirse.
+- Windows x64 y macOS M1 compilados e instalados junto a 004 en %LOCALAPPDATA%/Programs/WirePulse-Hibiki-005 y ~/Applications/WirePulse-Hibiki-005.app. Cerrar la versión activa antes de abrir otra. Respaldos en WirePulseBackups/Hibiki005 y ~/hib001/backup005. ZIP en outputs/hib005 y ~/hib001. Controles de inventario y firma local Mac superados. Pendientes revisiones manuales de derechos y SDK antes de distribuir.
+- Autopruebas Windows y Mac, escena y Kaito en Mac, señal mono por cada canal de 1 kHz, Camelot, paletas y restauración de Aurora superadas. Exportación de prueba Windows → Mac con tres colores inactivos y degradado animado conservados. Falta prueba física Intel, revisión visual, cambios de velocidad, precisión de fase y corrección de medio/doble tempo. Neko Rain con alta densidad anotado en HIBIKI-PERFORMANCE.md. Sin cifras nuevas de rendimiento.
+
+## Hibiki Prototype 004
 
 16 de diciembre de 2026. Seguir [el plan maestro](HIBIKI-MASTER.md). Desarrollo local, sin CI ni publicación. Linux y BluePulse en pausa.
 
