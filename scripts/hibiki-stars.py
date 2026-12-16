@@ -29,9 +29,10 @@ print(hash,times[5000],times[9500],times[9900])
 """)
         subprocess.run(['xcrun','swiftc','-O','main.swift','-o','bench'],cwd=d,check=True)
         return [str(d/'bench')]
-    wrap = source(ref,'desktop/Rendering/SpaceBackground.cs').split('public static double Wrap')[1].split(';')[0]
+    wrap = source(ref,'desktop/Rendering/SpaceBackground.cs').split('public static double Wrap')[1]
+    wrap = wrap.split(';')[0]+';' if '=>' in wrap.splitlines()[0] else wrap.split('\n }')[0]+'}'
     (d/'Stars.cs').write_text(source(ref,'desktop/Rendering/StarMotion.cs')+
-        'static class SpaceBackground { public static double Wrap'+wrap+'; }')
+        'static class SpaceBackground { public static double Wrap'+wrap+' }')
     (d/'bench.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><OutputType>Exe</OutputType></PropertyGroup></Project>')
     (d/'Program.cs').write_text("""using System.Diagnostics;
 var stars=new WirePulse.StarMotion();
