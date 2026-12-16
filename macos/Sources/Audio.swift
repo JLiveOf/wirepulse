@@ -26,7 +26,41 @@ struct SpectrumSnapshot {
  }
  var maximumHz:Double {sampleRate/2}
 }
+struct MusicAnalysis {
+ var rms=0.0,balance=0.0,bass=0.0,mid=0.0,high=0.0,centroid=0.0
+ static func measure(_ left:[Float],_ right:[Float],_ power:[Float],_ rate:Double)->MusicAnalysis{
+  var l=0.0,r=0.0,bass=0.0,mid=0.0,high=0.0,mass=0.0,moment=0.0
+  for i in left.indices{
+   let a=Double(left[i]),b=Double(right[i])
+   l+=a*a;r+=b*b
+  }
+  let rms=sqrt((l+r)/(2*Double(left.count)))
+  guard rms.isFinite,rms>=0.0001 else{return MusicAnalysis()}
+  let width=rate/Double(left.count)
+  for i in 1..<power.count{
+   let hz=Double(i)*width
+   if hz<20{continue}
+   if hz>20000{break}
+   let p=Double(power[i]),mag=sqrt(p)
+   if hz<250{bass+=p}else if hz<4000{mid+=p}else{high+=p}
+   mass+=mag;moment+=hz*mag
+  }
+  let total=bass+mid+high
+  guard total.isFinite,total>0 else{return MusicAnalysis()}
+  return MusicAnalysis(rms:rms,balance:(sqrt(r)-sqrt(l))/(sqrt(r)+sqrt(l)),bass:bass/total,mid:mid/total,high:high/total,centroid:moment/mass)
+ }
+ var description:String{
+  if rms==0{return L10n.text("Silencio detectado")}
+  let side=abs(balance)<0.005 ? L10n.text("Centro estéreo") : L10n.text(balance<0 ? "Canal izquierdo":"Canal derecho")+String(format:" %.0f%%",abs(balance)*100)
+  let level=String(format:"RMS %.1f dBFS · ",20*log10(rms))+L10n.text("Balance estéreo")+"   "+side
+  let bands=L10n.text("Graves · medios · agudos")+String(format:"   %.0f%% · %.0f%% · %.0f%%",bass*100,mid*100,high*100)
+  return level+"\n"+bands+"\n"+L10n.text("Centroide espectral")+String(format:"   %.0f Hz",centroid)
+ }
+}
+
 final class SpectrumAnalyzer {
+ private var metrics=MusicAnalysis(),analysisCountdown=0
+ var analysis:MusicAnalysis{lock.lock();defer{lock.unlock()};return metrics}
  private var grid=TempoGrid(),song="",tempo=0.0,expiry=0.0,active=true
  var tempoPulses=false
  func playback(_ id:String,_ bpm:Double,_ until:Double,_ playing:Bool){
@@ -50,7 +84,7 @@ final class SpectrumAnalyzer {
  func configure(rate:Double){
   guard rate.isFinite,rate>=8000,rate<=768000,rate != self.rate else{return}
   if let fft=fft{vDSP_DFT_DestroySetup(fft)}
-  grid.reset(0);beatTracker=BeatTracker();self.rate=rate;count=8192;while Double(count)<rate/6 && count<65536{count *= 2}
+  analysisCountdown=0;grid.reset(0);beatTracker=BeatTracker();self.rate=rate;count=8192;while Double(count)<rate/6 && count<65536{count *= 2}
   fft=vDSP_DFT_zop_CreateSetup(nil,vDSP_Length(count),.FORWARD)!;cursor=0;hop=0;hopSize=max(1,Int(rate/60))
   left=[Float](repeating:0,count:count);right=left;window=left;real=left;imag=left;outReal=left;outImag=left;power=[Float](repeating:0,count:count/2+1)
   channelPower = [power,power]
@@ -100,6 +134,12 @@ final class SpectrumAnalyzer {
    for i in 0..<count{real[i]=(channel==0 ? left[(cursor+i)%count]:right[(cursor+i)%count])*window[i]}
    vDSP_DFT_Execute(fft,real,imag,&outReal,&outImag)
    for k in 0...half{let scale:Float=(k==0 || k==half ? 1:2)/windowSum;let level = (outReal[k]*outReal[k]+outImag[k]*outImag[k])*scale*scale;channelPower[channel][k] = level;power[k] += level*0.5}
+  }
+  analysisCountdown-=1
+  if analysisCountdown<=0{
+   analysisCountdown=6
+   let current=MusicAnalysis.measure(left,right,power,rate)
+   lock.lock();metrics=current;lock.unlock()
   }
   var bins=[Float](repeating:0,count:64), leftBins=bins, rightBins=bins
   for band in 0..<64 {

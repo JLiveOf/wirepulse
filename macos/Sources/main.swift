@@ -387,6 +387,17 @@ if CommandLine.arguments.contains("--scene-self-test"){
  print("PASS lyric row timing and sampled playback clock")
  let stars=StarMotion(),a=stars.position(0,width:1920,height:1080),b=stars.position(1,width:1920,height:1080);for _ in 0..<60{stars.advance(count:120,dt:1/60,speed:20,direction:135,paused:false)};let aa=stars.position(0,width:1920,height:1080),bb=stars.position(1,width:1920,height:1080);precondition(abs((aa.x-a.x)-(bb.x-b.x))>1);stars.advance(count:120,dt:0.1,speed:200,direction:0,paused:true);precondition(stars.position(0,width:1920,height:1080).x==aa.x)
  precondition(CiderReader.tempo(["bpm":128.5])==128.5 && CiderReader.tempo(["attributes":["tempo":"128.5"]])==128.5 && CiderReader.tempo(["bpm":true])==0 && CiderReader.tempo(["bpm":9999])==0 && CiderReader.tempo([:])==0)
+ precondition(CiderReader.musicalKey("6A")=="Gm · Camelot 6A" && CiderReader.musicalKey("8B")=="C · Camelot 8B")
+ precondition(CiderReader.musicalKey(nil)=="" && CiderReader.musicalKey("13A")=="")
+ for channel in 0...1{
+  let analyzer=SpectrumAnalyzer()
+  var pcm=[Float](repeating:0,count:48000)
+  for i in 0..<24000{pcm[i*2+channel]=Float(0.8*sin(Double(i)*Double.pi/24))}
+  pcm.withUnsafeBufferPointer{analyzer.ingest($0.baseAddress!,frames:24000,channels:2,rate:48000)}
+  let metrics=analyzer.analysis
+  precondition(abs(metrics.rms-0.4)<0.005 && metrics.balance==Double(channel*2-1) && metrics.mid>0.99 && abs(metrics.centroid-1000)<15)
+ }
+ print("PASS Cider key, RMS, balance, midrange and centroid")
  var grid=TempoGrid()
  let hit=BeatFrame(pulse:0.7,bpm:120,confidence:0.8,count:1)
  precondition(grid.step(BeatFrame(),dt:1/60,bpm:120,audible:true)==0)

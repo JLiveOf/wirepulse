@@ -7,6 +7,14 @@ final class CiderReader:NSObject,URLSessionTaskDelegate {
  static func loadToken()->String{var result:CFTypeRef?;let query:[String:Any]=[kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:key,kSecAttrAccount as String:"local-api",kSecReturnData as String:true,kSecMatchLimit as String:kSecMatchLimitOne];guard SecItemCopyMatching(query as CFDictionary,&result)==errSecSuccess,let data=result as? Data else{return ""};return String(data:data,encoding:.utf8) ?? ""}
  static func saveToken(_ token:String){let query:[String:Any]=[kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:key,kSecAttrAccount as String:"local-api"];if token.isEmpty{SecItemDelete(query as CFDictionary);return};let data=Data(token.utf8);let result=SecItemUpdate(query as CFDictionary,[kSecValueData as String:data] as CFDictionary);if result==errSecItemNotFound{var q=query;q[kSecValueData as String]=data;q[kSecAttrAccessible as String]=kSecAttrAccessibleAfterFirstUnlock;SecItemAdd(q as CFDictionary,nil)}}
  func urlSession(_ session:URLSession,task:URLSessionTask,willPerformHTTPRedirection response:HTTPURLResponse,newRequest request:URLRequest,completionHandler:@escaping(URLRequest?)->Void){completionHandler(nil)}
+ static func musicalKey(_ raw:String?)->String{
+  let code=(raw ?? "").trimmingCharacters(in:.whitespacesAndNewlines).uppercased()
+  guard let mode=code.last,mode=="A" || mode=="B",let number=Int(code.dropLast()),
+        (1...12).contains(number),String(number)==code.dropLast() else{return ""}
+  let minor=["G♯","D♯","B♭","F","C","G","D","A","E","B","F♯","C♯"]
+  let major=["B","F♯","D♭","A♭","E♭","B♭","F","C","G","D","A","E"]
+  return (mode=="A" ? minor[number-1]+"m" : major[number-1])+" · Camelot "+code
+ }
  static func tempo(_ info:[String:Any])->Double{let nodes=[info,info["attributes"] as? [String:Any] ?? [:],info["audioFeatures"] as? [String:Any] ?? [:],info["audioAnalysis"] as? [String:Any] ?? [:]];for node in nodes{for key in ["bpm","tempo"]{let value:Double;if let number=node[key] as? NSNumber,CFGetTypeID(number) != CFBooleanGetTypeID(){value=number.doubleValue}else if let text=node[key] as? String,let number=Double(text){value=number}else{continue};if value.isFinite && value>=20 && value<=400{return value}}};return 0}
  static func trackID(_ value:Any?)->String {
   if let id=value as? String {return id}
@@ -33,6 +41,6 @@ final class CiderReader:NSObject,URLSessionTaskDelegate {
   let ciderID=directID.isEmpty ? trackID((info["playParams"] as? [String:Any])?["id"]) : directID
   let artwork=(info["artwork"] as? [String:Any])?["url"] as? String ?? ""
   let sample=time?["currentTime"] as? Double ?? info["currentPlaybackTime"] as? Double
-  return ["positionSampledAt":positionSampledAt,"hasPosition":sample.map{$0.isFinite && $0>=0} ?? false,"rate":snapshot?["rate"] as? Double ?? 1,"bpm":tempo(info),"provider":"Cider","kind":"player","title":name,"artist":info["artistName"] as? String ?? "","album":info["albumName"] as? String ?? "","duration":time?["duration"] as? Double ?? (info["durationInMillis"] as? Double ?? 0)/1000,"position":sample ?? 0,"playing":playing,"art":artwork.replacingOccurrences(of:"{w}",with:"600").replacingOccurrences(of:"{h}",with:"600"),"id":ciderID.isEmpty ? name : ciderID,"ciderTrackID":ciderID]
+  return ["positionSampledAt":positionSampledAt,"hasPosition":sample.map{$0.isFinite && $0>=0} ?? false,"rate":snapshot?["rate"] as? Double ?? 1,"key":musicalKey(info["key"] as? String),"bpm":tempo(info),"provider":"Cider","kind":"player","title":name,"artist":info["artistName"] as? String ?? "","album":info["albumName"] as? String ?? "","duration":time?["duration"] as? Double ?? (info["durationInMillis"] as? Double ?? 0)/1000,"position":sample ?? 0,"playing":playing,"art":artwork.replacingOccurrences(of:"{w}",with:"600").replacingOccurrences(of:"{h}",with:"600"),"id":ciderID.isEmpty ? name : ciderID,"ciderTrackID":ciderID]
  }
 }

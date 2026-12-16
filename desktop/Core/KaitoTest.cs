@@ -44,6 +44,8 @@ internal static class KaitoTest
                 pcm[sample * 2 + channel] = (float)(.8 * Math.Sin(sample * Math.Tau * 1000 / 48_000));
             spectrum.Push(pcm, pcm.Length, 2, 48_000);
             var frame = spectrum.Snapshot();
+            var stats=spectrum.Analysis;
+            if(OperatingSystem.IsWindows())Require(stats.Mid>.99 && Math.Abs(stats.Centroid-1000)<15 && Math.Abs(stats.Rms-.4)<.005 && stats.Balance==channel*2-1,"Stereo RMS, balance, midrange and centroid");
             Require(frame.FftSize==8192&&frame.Low[0]==0&&Math.Abs(frame.High[^1]-24_000)<.001,
                 "Spectrum keeps the beta 6 FFT size and full frequency range");
             var active = frame.SelectChannel(channel == 0 ? "left" : "right");
@@ -52,6 +54,7 @@ internal static class KaitoTest
                 "Stereo selector isolates both channels");
         }
 
+        Require(PlaybackTempo.Key("12A")=="C♯m · Camelot 12A" && PlaybackTempo.Key("8B")=="C · Camelot 8B" && PlaybackTempo.Key(null)=="" && PlaybackTempo.Key("13A")=="","Camelot validation");
         var grid=new TempoGrid();
         var hit=new BeatFrame(.7,120,.8,1);
         Require(grid.Step(hit with {Count=0},1d/60,120,true)==0 && grid.Step(hit,1d/60,120,true)==1,"Tempo waits for onset");

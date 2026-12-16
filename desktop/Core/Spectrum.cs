@@ -20,6 +20,9 @@ public sealed class Spectrum
 {
     internal event Action<double[]>? FramePublished;
     volatile bool estimateBpm=true;
+    MusicAnalysis analysis;
+    int analysisCountdown;
+    internal MusicAnalysis Analysis { get { lock(sync) return analysis; } }
     public volatile bool BassPulses, TempoPulses;
     internal Func<Track>? TempoTrack;
     readonly TempoGrid grid=new();
@@ -39,7 +42,7 @@ public sealed class Spectrum
     SpectrumFrame published = new(new double[64], new double[64], new double[64], 0, 0, 0, 0, 999);
     public void Configure(int sampleRate)
     {
-        if (rate == sampleRate) return; if (sampleRate < 8000 || sampleRate > 768000) throw new ArgumentOutOfRangeException(nameof(sampleRate)); rate = sampleRate;beat=new BeatTracker();grid.Reset(0); n = 8192; while (n < rate / 6d && n < 65536) n *= 2;
+        if (rate == sampleRate) return; if (sampleRate < 8000 || sampleRate > 768000) throw new ArgumentOutOfRangeException(nameof(sampleRate)); rate = sampleRate;beat=new BeatTracker();grid.Reset(0); analysisCountdown=0; n = 8192; while (n < rate / 6d && n < 65536) n *= 2;
         left = new double[n]; right = new double[n]; window = new double[n]; re = new double[n]; im = new double[n]; power = new double[n / 2 + 1]; leftPower = new double[power.Length]; rightPower = new double[power.Length]; reverse = new int[n]; cos = new double[n / 2]; sin = new double[n / 2]; sum = 0; int bits = System.Numerics.BitOperations.Log2((uint)n);
         for (int i = 0; i < n; i++) { window[i] = .5 - .5 * Math.Cos(2 * Math.PI * i / n); sum += window[i]; int x = i, r = 0; for (int j = 0; j < bits; j++) { r = (r << 1) | (x & 1); x >>= 1; } reverse[i] = r; }
         for (int i = 0; i < n / 2; i++) { double angle = -2 * Math.PI * i / n; cos[i] = Math.Cos(angle); sin[i] = Math.Sin(angle); }
@@ -84,6 +87,11 @@ public sealed class Spectrum
             leftBands[b] = Band(l, bins);
             rightBands[b] = Band(r, bins);
         }
+        if(OperatingSystem.IsWindows() && --analysisCountdown<=0){
+            analysisCountdown=6;
+            var metrics=MusicAnalysis.Measure(left,right,power,rate);
+            lock(sync)analysis=metrics;
+        }
         bool bassOnly=BassPulses;
         double energy=0;
         int first=bassOnly?starts[0]:0, end=bassOnly?Math.Min(power.Length,(int)(160d*n/rate)+1):power.Length;
@@ -102,4 +110,39 @@ public sealed class Spectrum
         FramePublished?.Invoke(bands);
     }
     public SpectrumFrame Snapshot() { lock (sync) return published with { Bpm=EstimateBpm?published.Bpm:0, BeatConfidence=EstimateBpm?published.BeatConfidence:0, Age = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency - last }; }
+}
+
+// Unwindowed channel RMS and relative power from the existing linear FFT.
+// Positive balance points right. The centroid is weighted by magnitude.
+internal readonly record struct MusicAnalysis(double Rms,double Balance,double Bass,double Mid,double High,double Centroid)
+{
+    internal static MusicAnalysis Measure(double[] left,double[] right,double[] power,int rate)
+    {
+        double l=0,r=0,bass=0,mid=0,high=0,mass=0,moment=0;
+        for(int i=0;i<left.Length;i++){l+=left[i]*left[i];r+=right[i]*right[i];}
+        double rms=Math.Sqrt((l+r)/(2*left.Length));
+        if(!double.IsFinite(rms)||rms<.0001)return default;
+        double width=(double)rate/left.Length;
+        for(int i=1;i<power.Length;i++){
+            double hz=i*width;
+            if(hz<20)continue;
+            if(hz>20000)break;
+            double p=power[i],mag=Math.Sqrt(p);
+            if(hz<250)bass+=p;else if(hz<4000)mid+=p;else high+=p;
+            mass+=mag;moment+=hz*mag;
+        }
+        double total=bass+mid+high;
+        if(!(total>0)||!double.IsFinite(total))return default;
+        return new(rms,(Math.Sqrt(r)-Math.Sqrt(l))/(Math.Sqrt(r)+Math.Sqrt(l)),bass/total,mid/total,high/total,moment/mass);
+    }
+
+    internal string Describe()
+    {
+        if(Rms==0)return L10n.Text("Silencio detectado");
+        string side=Math.Abs(Balance)<.005 ? L10n.Text("Centro estéreo") :
+            L10n.Text(Balance<0?"Canal izquierdo":"Canal derecho")+$" {Math.Abs(Balance):P0}";
+        return $"RMS {20*Math.Log10(Rms):F1} dBFS · {L10n.Text("Balance estéreo")}   {side}\n"+
+            $"{L10n.Text("Graves · medios · agudos")}   {Bass:P0} · {Mid:P0} · {High:P0}\n"+
+            $"{L10n.Text("Centroide espectral")}   {Centroid:F0} Hz";
+    }
 }

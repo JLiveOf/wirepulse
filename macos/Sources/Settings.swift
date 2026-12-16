@@ -60,7 +60,7 @@ struct SettingsView:View {
  }
  var body:some View{
   NavigationSplitView{
-   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Estadísticas técnicas":"chart.bar.xaxis","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Hibiki Prototype 004")).navigationSplitViewColumnWidth(225)
+   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Estadísticas técnicas":"chart.bar.xaxis","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Hibiki Prototype 005")).navigationSplitViewColumnWidth(225)
     .safeAreaInset(edge:.bottom,spacing:0){
      VStack(alignment:.leading,spacing:8){
       if let credits=SupportCredits.current{
@@ -88,7 +88,10 @@ struct SettingsView:View {
     if selected=="Audio"{
      Section(L10n.text("Audio del sistema")){
       Toggle(L10n.text("Golpes visuales al ritmo de los BPM"),isOn:$audio.tempoPulses)
- Toggle(L10n.text("Centrar la escucha en la app de música"),isOn:$audio.focusMusic)
+      Toggle(L10n.text("Centrar la escucha en la app de música"),isOn:$audio.focusMusic)
+      TimelineView(.periodic(from:.now,by:0.5)){_ in
+       Text(musicReport(audio,media)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+      }
 
 
       Text(L10n.text(audio.status)).textSelection(.enabled)
@@ -242,4 +245,17 @@ struct DisplaySettingsView:View{
   } catch { NSAlert(error:L10n.error(error)).runModal() }
  }
  var body:some View{VStack(spacing:0){VStack{HStack{Toggle(L10n.text("Ajustar cada pantalla por separado"),isOn:Binding(get:{root.independentDisplays},set:changeDisplayLayoutMode));Spacer();Button(L10n.text("Editar escritorio…")){editDisplay(activeConfig,selected)}.disabled(safeMode);Button(L10n.text("Importar layout…")){activeConfig.transferLayout(importing:true)};Button(L10n.text("Exportar layout…")){activeConfig.transferLayout(importing:false)}}.disabled(activeConfig.layoutTransferRunning);if NSScreen.screens.count>1{Picker(L10n.text("Pantalla"),selection:$selected){ForEach(NSScreen.screens,id:\.self){screen in Text(screen.localizedName).tag(displayKey(screen))}}.frame(maxWidth:300)}}.padding();Divider();SettingsView(config:activeConfig,audio:audio,media:media,startup:startup,playback:root,safeMode:safeMode,edit:edit,tutorial:tutorial)}.frame(minWidth:820,minHeight:700).onAppear{if selected.isEmpty{selected=NSScreen.screens.first.map{displayKey($0)} ?? ""}}}
+}
+
+private func musicReport(_ audio:SystemAudio,_ media:NowPlaying)->String{
+ let frame=audio.analyzer.snapshot(),analysis=audio.analyzer.analysis
+ var rows=[String]()
+ if media.tempoBpm>0{
+  rows.append(String(format:"%.1f BPM · Cider",media.tempoBpm))
+ }else if frame.age<0.5 && analysis.rms>0 && frame.bpm>0 && frame.beatConfidence>=0.45{
+  rows.append(L10n.text("BPM estimados")+String(format:"   %.1f · ",frame.bpm)+L10n.text("Confianza del ritmo")+String(format:" %.0f%%",frame.beatConfidence*100))
+ }
+ if !media.musicalKey.isEmpty{rows.append(L10n.text("Tonalidad de Cider")+"   "+media.musicalKey)}
+ if frame.age<0.5{rows.append(analysis.description)}
+ return rows.joined(separator:"\n")
 }

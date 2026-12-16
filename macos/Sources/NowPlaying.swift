@@ -11,6 +11,8 @@ final class NowPlaying:ObservableObject {
  @Published var duration=0.0
  @Published var hasPosition=false
  @Published var position=0.0
+ @Published private var songKey=""
+ var musicalKey:String{provider=="Cider" && !title.isEmpty && ProcessInfo.processInfo.systemUptime-updated<6 ? songKey : ""}
  @Published var bpm=0.0
  var onTempo:((String,Double,Double,Bool)->Void)?
  private var speed=1.0
@@ -88,7 +90,7 @@ final class NowPlaying:ObservableObject {
     if info["provider"] as? String=="Cider",info["title"]==nil,
        self.provider=="Cider",!self.title.isEmpty {
      self.position=(info["position"] as? Double).flatMap{$0.isFinite && $0>=0 ? $0 : nil} ?? self.elapsed()
-     self.playing=false
+     self.playing=false;self.songKey=""
      self.updated=ProcessInfo.processInfo.systemUptime
      return
     }
@@ -98,6 +100,7 @@ final class NowPlaying:ObservableObject {
     if self.ciderTrackID != ciderTrackID {self.ciderTrackID=ciderTrackID}
     let factor=info["rate"] as? Double ?? 1
     self.speed=(0.1...4).contains(factor) ? factor:1
+    self.songKey=resolved=="Cider" ? (info["key"] as? String ?? "") : ""
     self.provider=resolved;self.bpm=resolved=="Cider" ? info["bpm"] as? Double ?? 0:0
     let key=resolved+"|"+pid+"|"+next+"|"+artist+"|"+album,changed=key != self.identity
     let sample=info["position"] as? Double
