@@ -1,5 +1,5 @@
 """Offline release checks. No telemetry, production access or extraction."""
-import csv, hashlib, json, pathlib, re, subprocess, sys, tarfile, zipfile
+import csv, hashlib, json, os, pathlib, re, stat, subprocess, sys, tarfile, zipfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'desktop/packaging'))
@@ -52,7 +52,8 @@ def verify(files):
     if base.endswith('Contents/Resources/'):
         base = base[:-len('Resources/')]
         # Bundle signing rewrites the Mach-O. Require a separate post-signing record.
-        signed = json.loads((root/'docs/legal/osx-arm64/signed.cdx.json').read_bytes())
+        record = os.environ.get('WIREPULSE_MACOS_SIGNED_SBOM', 'docs/legal/osx-arm64/signed.cdx.json')
+        signed = json.loads((root / record).read_bytes())
         expected = next(c['hashes'][0]['content'] for c in signed['components'] if c['name']=='MacOS/WirePulse')
         binary = next(c for c in sbom['components'] if c['name']=='MacOS/WirePulse')
         binary['hashes'][0]['content'] = expected
@@ -88,6 +89,15 @@ for arg in sys.argv[1:]:
             for entry in archive.infolist():
                 if not entry.is_dir() and not entry.filename.startswith('__MACOSX/'):
                     add(entry.filename, archive.open(entry))
+            framework = 'WirePulse.app/Contents/Frameworks/Syphon.framework/'
+            alias = framework + 'Syphon'
+            current = framework + 'Versions/Current'
+            binary = framework + 'Versions/A/Syphon'
+            if all(name in files for name in (alias, current, binary)):
+                if (all(stat.S_ISLNK(archive.getinfo(name).external_attr >> 16) for name in (alias, current))
+                        and archive.read(alias) == b'Versions/Current/Syphon'
+                        and archive.read(current) == b'A'):
+                    files[alias] = files[binary]
     else:
         with tarfile.open(arg) as archive:
             for entry in archive:

@@ -1,0 +1,34 @@
+name: Publish the verified macOS 5.3.8 hotfix
+on:
+  push:
+    branches: [hotfix/macos-5.3.8-syphon]
+    paths: [.github/workflows/macos-538-stable-hotfix.yml]
+permissions:
+  contents: write
+concurrency: macos-stable-5.3.8
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch and verify the approved macOS packages
+        run: |
+          mkdir packages
+          gh release download v5.3.8-macos-hotfix.1 --dir packages --pattern '*.dmg' --pattern 'staged-*.zip'
+          mv packages/staged-WirePulse-5.3.8-macOS-arm64.zip packages/WirePulse-5.3.8-macOS-arm64.zip
+          (
+            cd packages
+            sha256sum --check <<'HASHES'
+          92070ed2258a4f91e180ecddb7bae9b9c5572ee8a25b1f7e2e7721c1642e729a  WirePulse-5.3.8-macOS-arm64.dmg
+          702c9750f96da9d4277b186e18f3d9876062518286b76815b1721d65dd8c467a  WirePulse-5.3.8-macOS-arm64.zip
+          HASHES
+          )
+          WIREPULSE_MACOS_SIGNED_SBOM=docs/legal/osx-arm64/5.3.8-hotfix-signed.cdx.json \
+            python3 scripts/legal-check.py packages/*.zip
+      - name: Update the existing stable macOS downloads with a signed manifest
+        env:
+          WIREPULSE_UPDATE_SIGNING_KEY_PEM: ${{ secrets.WIREPULSE_UPDATE_SIGNING_KEY_PEM }}
+        run: |
+          python3 scripts/publish-macos-hotfix.py packages 919d07e9d4ae60d5ee0bc4db8dcd5e509f5d364f

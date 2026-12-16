@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import zipfile
 
 
@@ -16,8 +17,19 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def describe(path):
+    return {"size": path.stat().st_size, "sha256": digest(path)}
+
+
+def verify_signature(folder):
+    subprocess.run(["openssl", "dgst", "-sha256", "-verify", "desktop/Assets/update-root.pem",
+                    "-signature", str(folder / "UPDATE-MANIFEST.sig"),
+                    str(folder / "UPDATE-MANIFEST.json")], check=True)
+
+
 repo = os.environ["GITHUB_REPOSITORY"]
-commit = os.environ["GITHUB_SHA"]
+approved_build = sys.argv[2] if len(sys.argv) > 2 else None
+commit = approved_build or os.environ["GITHUB_SHA"]
 base = f"repos/{repo}/releases"
 version = Path("VERSION").read_text().strip()
 tag = f"v{version}"
@@ -28,10 +40,23 @@ old = {asset["name"]: asset for asset in release["assets"]}
 zip_name = f"WirePulse-{version}-macOS-arm64.zip"
 dmg_name = f"WirePulse-{version}-macOS-arm64.dmg"
 names = [zip_name, dmg_name, "BUILD-INFO.json", "SHA256SUMS.txt"]
+signed_names = ["UPDATE-MANIFEST.json", "UPDATE-MANIFEST.sig"]
+assert all(name in old for name in signed_names) or not any(name in old for name in signed_names)
+signed = all(name in old for name in signed_names)
+assert signed or not approved_build, "The approved hotfix requires a signed stable base"
+metadata = names[2:] + (signed_names if signed else [])
 gh("release", "download", tag, "--repo", repo, "--dir", str(folder),
-   "--pattern", "BUILD-INFO.json", "--pattern", "SHA256SUMS.txt")
-for name in names[2:]:
+   *(argument for name in metadata for argument in ("--pattern", name)))
+for name in metadata:
     assert old[name]["digest"] == "sha256:" + digest(folder / name)
+if signed:
+    verify_signature(folder)
+    signed_manifest = json.loads((folder / signed_names[0]).read_text())
+    assert signed_manifest["schema"] == 1 and signed_manifest["tag"] == tag
+    assert set(signed_manifest["assets"]) == set(old) - set(signed_names)
+    for name, entry in signed_manifest["assets"].items():
+        assert old[name]["digest"] == "sha256:" + entry["sha256"]
+        assert old[name]["size"] == entry["size"]
 with zipfile.ZipFile(folder / zip_name) as archive:
     assert archive.testzip() is None
     build = json.loads(archive.read("WirePulse.app/Contents/Resources/build-info.json"))
@@ -48,6 +73,31 @@ for line in manifest.read_text().splitlines():
     assert old[name]["digest"] == "sha256:" + previous
     lines.append(f"{digest(folder / name) if name in names else previous}  {name}")
 manifest.write_text("\n".join(lines) + "\n")
+
+if signed:
+    signing_key = os.environ.pop("WIREPULSE_UPDATE_SIGNING_KEY_PEM", "").strip()
+    assert signing_key, "The stable update signing key is required"
+    signed_manifest["assets"].update({name: describe(folder / name) for name in names})
+    manifest_path, signature_path = (folder / name for name in signed_names)
+    manifest_path.write_bytes((json.dumps(signed_manifest, separators=(",", ":"), sort_keys=True) + "\n").encode())
+    with tempfile.TemporaryDirectory() as working:
+        key = Path(working) / "key.pem"
+        fd = os.open(key, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as output:
+            output.write(signing_key + "\n")
+        subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(key),
+                        "-out", str(signature_path), str(manifest_path)], check=True)
+    verify_signature(folder)
+    names += signed_names
+
+description = (
+    "Syphon now publishes video in the correct orientation. The macOS DMG has the new Finder design. "
+    "The macOS DMG, updater ZIP and signed release metadata were updated in place."
+    if approved_build else
+    "The music card now shows **AirPlay audio** when the Mac receives active AirPlay audio "
+    "and the source is set to Automatic. Only macOS downloads were updated."
+)
+notes = release["body"] + f"\n\n### macOS hotfix\n\n{description}\n\nHotfix source: https://github.com/{repo}/commit/{commit}\n"
 
 # Stage each verified replacement before changing the public download names.
 staged = {}
@@ -71,6 +121,7 @@ try:
     assert all(assets[n]["id"] == staged[n]["id"] for n in names)
     assert all(assets[n]["id"] == a["id"] and assets[n]["digest"] == a["digest"]
                for n, a in old.items() if n not in names)
+    gh("api", "--method", "PATCH", f"{base}/{release['id']}", "-f", f"body={notes}")
 except Exception:
     for asset in staged.values():
         gh("api", "--method", "DELETE", f"{base}/assets/{asset['id']}")
@@ -80,11 +131,4 @@ except Exception:
 
 for name in backups:
     gh("api", "--method", "DELETE", f"{base}/assets/{old[name]['id']}")
-notes = release["body"] + (
-    "\n\n### macOS hotfix\n\n"
-    "The music card now shows **AirPlay audio** when the Mac receives active AirPlay audio "
-    "and the source is set to Automatic. Only macOS downloads were updated.\n\n"
-    f"Hotfix source: https://github.com/{repo}/commit/{commit}\n"
-)
-gh("api", "--method", "PATCH", f"{base}/{release['id']}", "-f", f"body={notes}")
 print("Verified macOS replacements and preserved all non-macOS downloads.")

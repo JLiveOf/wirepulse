@@ -1,0 +1,464 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "WirePulse-osx-arm64",
+      "version": "5.3.8"
+    }
+  },
+  "components": [
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Syphon",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "18fe9ae240309a2a879bbce1cea3f2e58d4eaf2c915e8f558af74b8beb4af50a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/Syphon.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "badf119b6cf4cc659c1ef07f87c4c68beedbe9e740181f525640559c6f0975d6"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonClient.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "264f1c4932836370d909da6f231ff57a0d118251fbfe79b968247f5975df7118"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonClientBase.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cd02d465eef873a24ef718c1897fb1b8751a81ea1f6be6e35f698d5e16f21968"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonImage.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "55fbf1a5b8c3c219bec5537d4abbd059af54341c324cd21f2aa8d527420b5263"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonImageBase.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "198fc99fada2b911e990ee9ef00febb160897d29ba68c59dd342b89b278c6413"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonMetalClient.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2a4f45dedc6f3d052b044ab22768697e1487d4afc926a993cba3db0e20afed26"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonMetalServer.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2d06b90b7116cbcc7430b9e34d4958d5adb9afaf868567b1f5999675002be2b4"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonOpenGLClient.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "63d613d14a607509e019df3c0b7907674d29277bfa2aa3ec604ae1a71f996750"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonOpenGLImage.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ac5c8b839b052751523ce5acac0d6882d26cac1089c6c5bdc58300fecc144a7a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonOpenGLServer.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dfb5e25433d0f90fdf393bf47223e7f544aa133957487181b88b76382b4ba80d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonServer.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6e74d907583167344e73d23adbfea8ac5a292a9cd92d6b930cf5cf84c243043f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonServerBase.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e081678221d32c2f695213362cfcb8f31be3887a9d6423c7a6a9747e6139c7a3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonServerDirectory.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e4d83273244066707e502147863f6b8136cb27d1178e317f5bec46703d2fbc8f"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Headers/SyphonSubclassing.h",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0b9c6ef88f1e0991fc44272151798a3a1c62c479f6d126b50979ad151982ab07"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Modules/module.modulemap",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ce6cb5e3b44024f00fc727469739fa4d0e195caeb4e37e2df693a7daec16f134"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Resources/Info.plist",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "572709017718b24c69ed36b594c2c5dd77caaed9ecdedbca62b552cbb081430b"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Resources/default.metallib",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4fcdcea3b9e9a32c1a0ef34994d708f7a06a5cd6dc0df16ffc448a4d1b38a5fa"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Resources/en.lproj/InfoPlist.strings",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "39cf2ee07b7b333e7c179d0bf4d798a5b72af6a4e584f51e642703bbfa4fc828"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Frameworks/Syphon.framework/Versions/A/Syphon",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "18fe9ae240309a2a879bbce1cea3f2e58d4eaf2c915e8f558af74b8beb4af50a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Info.plist",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "938db8489c0e31f1b5b1414f00b8ea7f304d51bada936acdaaf270d6c793c7db"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "MacOS/WirePulse",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7e0f19b51ef988df29f13924cb8736c20ce1972d018467bf8a61c60fe6363790"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "PlugIns/WirePulseFinder.appex/Contents/Info.plist",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8e6b096dc8f24ac6c24200eb963895eb8625b2d1a7accb21ce6132d86215707d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "PlugIns/WirePulseFinder.appex/Contents/MacOS/WirePulseFinder",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9657a531b102406caaa06d9af70f62dc1297a7183e8a567e1de7566737000f89"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/Setup-intro.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0ac5409733be36bc2ee4440c90b7054a5ac844c751befadb024d5ed937baff70"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/Setup-loop.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b4c4927caee2bedc46646422680fc5611d754c082f90c5bfe4a27c06d10b4ede"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/Shutdown.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ba5d4367e69afb825d5f247ab918242c30a218847348790c05ecc31c4fc1350d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/Welcome.wav",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a60dc818aaf67b5b122d182ae57386ca9cf0310e32c74449799bdb6ba8fdc544"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/WirePulse.icns",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5d6546983cd06a5f1f8a584470d3ba51e0635957950dce0f9547e0ce0d15f295"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/build-info.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3aabb4594e3889af11368d99dc45338a065538689042f403e1d25cef8e063fd7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/default-scene.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "60a783320b2a4c1b58f95c802998dd5b6291a0ef139ecfd966f72b221e485499"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/en.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "315115c49dd1170f8893dfa2f19fb30df71c84f74964d215c69f040cb392ed39"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/en.lproj/InfoPlist.strings",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7aca6dc1b85039b64d22609d99b2192fcbc5968826bc5a7d82dd52ab2699b1af"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/es.lproj/InfoPlist.strings",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b71e824d22c3c91cf138e5d4441e6a86b2da35ad8c529537f8cf53eaffe32b46"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/onboarding-clean.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "16649af5b70d9500f1f57db94936cb6fda06282d267fd352add58461692d8b0d"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/onboarding-default.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a5a3e4b67184d35166f09779ce1d3547b32118315c72aafde2b7a231f4c3d765"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/support-github.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "04dd0d1d11e50d3050ac4148199c166b08c3073a04064b2c6819553cf9b5b520"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/support-kofi.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "eb0483fb0461f3f21e673ea70425af4ff8e0d60d5558fe0f5da42e33ffe84976"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/supporters.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c19d98750a26552690c5c64d846f26989ec562c31d392ffc1afa93b4d4b41cac"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/tutorial-mac-add.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7f585b2d920f215dbabeb62b073f9ad75624d9eb374a6f4714726aabfc9dc535"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/tutorial-mac-orb.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ada2713663235e9ce9d34686a83286a22133f6c19250ad9dfb33bd3c37b03318"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/tutorial-mac-save.png",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6d09a1a6f7b01b1cee14baf10682a1add43347e8fcb131384fc86ef5245ebdb7"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/update-root.pem",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "606839932cf745ffb71d0a3991b3309004de3d1a91dc638c1b9e90735fd8b3f2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/whats-new-history.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "de56c7e9f57186fddd78462595f0c83d3d3dc1da0d41ea8c9f65f9bd384f315a"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Resources/whats-new.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3741be1c9825d71715454b6704eab6c2f5830cc97e77d00b6f934990e74f3405"
+        }
+      ]
+    }
+  ]
+}
