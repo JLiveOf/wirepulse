@@ -52,7 +52,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
   }
   mutating func cleanEffects(){textSize=textSize.isFinite ? min(512,max(0,textSize)):0;textSpeed=textSpeed.isFinite ? min(5,max(0.1,textSpeed)):1;textDistance=textDistance.isFinite ? min(200,max(0,textDistance)):12;if !TextMotion.modes.contains(textAnimation){textAnimation="none"};if !["left","center","right"].contains(textAlign){textAlign="center"};gradients=Dictionary(uniqueKeysWithValues:gradients.prefix(32).map{($0.key,$0.value.cleaned())})}
   mutating func normalizeModes() {
-    if !["stars","mesh","cover","custom","media","desktop"].contains(backgroundMode) {backgroundMode="stars"}
+    if !["stars","mesh","neko","aurora","cover","custom","media","desktop"].contains(backgroundMode) {backgroundMode="stars"}
     if !["original","minimal"].contains(spectrumMode) {spectrumMode="original"}
     if !["original","image"].contains(orbMode) {orbMode="original"}
     if !["both","left","right"].contains(audioChannel) {audioChannel="both"}
@@ -253,7 +253,7 @@ struct SceneDocument: Codable, Equatable {
       doc.items.append(item)
     }
     add("background", CGRect(origin: .zero, size: size), c.on("bgshow"))
-    doc.items[0].backgroundMode = c.n("bgstyle") < 0.5 ? "stars" : "mesh"
+    doc.items[0].backgroundMode = [1:"mesh",2:"neko",3:"aurora"][Int(c.n("bgstyle"))] ?? "stars"
     add(
       "orb",
       CGRect(
@@ -417,7 +417,7 @@ final class SceneNode: NSView {
     if !rebuild {for key in SceneDocument.layoutKeys{values[key]=proxy.n(key)}}
     for key in ["sphere","spectrum","card","clockshow","bgshow"]{values[key]=0}
     values[next.kind == "orb" ? "sphere":next.kind == "spectrum" ? "spectrum":next.kind == "card" ? "card":next.kind == "clock" ? "clockshow":"bgshow"]=1
-    values["bgstyle"]=renderKind == "mesh" ? 1:0
+    values["bgstyle"]=(renderKind == "neko" ? 2 : renderKind == "aurora" ? 3 : renderKind == "mesh" ? 1 : 0)
     for key in ["sensitivity","bass","gate","smoothing","fps","unlimitedfps","quality"]{values[key]=root.n(key)}
     if ["pulse","deformation","glow"].contains(where:{proxy.n($0) != (values[$0] ?? 0)}){previousFrame = .null}
     colors["backgroundcolor"]="#000000"
@@ -437,7 +437,7 @@ final class SceneNode: NSView {
         child = NSHostingView(rootView: SceneGradientBackground(media:media,audio:audio.analyzer,item:next))
       } else if next.imageOrb {
         child = PulsingOrbView(asset:next.asset,audio:audio.analyzer,config:proxy)
-      } else if ["orb", "spectrum", "stars", "mesh"].contains(renderKind),
+      } else if ["orb", "spectrum", "stars", "mesh", "neko", "aurora"].contains(renderKind),
         let device = MTLCreateSystemDefaultDevice(),
         let renderer = try? WallpaperRenderer(
           config: proxy, analyzer: audio.analyzer, device: device, media: media)
@@ -455,7 +455,7 @@ final class SceneNode: NSView {
         child = view
         proxy.values[
           next.kind == "orb" ? "sphere" : next.kind == "spectrum" ? "spectrum" : "bgshow"] = 1
-        proxy.values["bgstyle"] = renderKind == "mesh" ? 1 : 0
+        proxy.values["bgstyle"] = (renderKind == "neko" ? 2 : renderKind == "aurora" ? 3 : renderKind == "mesh" ? 1 : 0)
       } else if next.kind == "image" {
         let view = TimedImageView()
         view.load(next.asset)

@@ -15,6 +15,7 @@ if [[ -f "$project_dir/../desktop/Assets/update-root.pem" ]]; then
 else
  rm -f "$app_dir/Contents/Resources/update-root.pem"
 fi
+cp "$project_dir/../desktop/Assets/neko-rain.json" "$app_dir/Contents/Resources/"
 cp "$project_dir/../desktop/Assets/default-scene.json" "$app_dir/Contents/Resources/default-scene.json"
 cp "$project_dir"/../desktop/Assets/tutorial-mac-*.png "$project_dir"/../desktop/Assets/onboarding-*.png "$app_dir/Contents/Resources/"
 cp "$project_dir/../desktop/Assets/Shutdown.wav" "$app_dir/Contents/Resources/Shutdown.wav"

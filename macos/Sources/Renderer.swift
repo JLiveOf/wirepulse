@@ -17,6 +17,7 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
  var spaceNodes=[SIMD2<Float>]()
  var backgroundMotion=BackgroundMotion()
  let stars=StarMotion()
+ var spacePhase=0.0
  private var vertices=[WireVertex](),angle:Float=0,last=ProcessInfo.processInfo.systemUptime
  private var buffers=[MTLBuffer?](repeating:nil,count:3),bufferIndex=0
  private let inFlight=DispatchSemaphore(value:3)

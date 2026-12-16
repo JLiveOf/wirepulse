@@ -1189,6 +1189,8 @@ struct EditorChrome: View {
           Picker(L10n.text("Tipo"),selection:binding(item.backgroundMode){$0.backgroundMode=$1}) {
             Text(L10n.text("Estrellas")).tag("stars")
             Text(L10n.text("Malla")).tag("mesh")
+            Text("Neko Rain").tag("neko")
+            Text("Aurora").tag("aurora")
             Text(L10n.text("Gradiente de portada")).tag("cover")
             Text(L10n.text("Gradiente personalizado")).tag("custom")
             Text(L10n.text("Foto/Video")).tag("media")
@@ -1252,13 +1254,17 @@ struct EditorChrome: View {
             ? "Espectro"
             : item.kind == "card" ? "Tarjeta" : item.kind == "clock" ? "Reloj" : "Fondo animado"
         if !["text", "image", "widget", "lyrics"].contains(item.kind)
-          && !(item.kind == "background" && !["stars","mesh"].contains(item.backgroundMode)) {
+          && !(item.kind == "background" && !["stars","mesh","neko","aurora"].contains(item.backgroundMode)) {
           ForEach(
             controls.filter {
               $0.group == group && !SceneDocument.layoutKeys.contains($0.id)
                 && (!item.imageOrb || $0.id == "pulse")
                 && !(item.kind == "spectrum" && item.spectrumMode == "minimal" && $0.id == "segmented")
                 && !["sphere", "spectrum", "card", "clockshow", "bgshow"].contains($0.id)
+                && (!["bgsize","bgspin","bgdensity"].contains($0.id) || ["stars","neko"].contains(item.renderingKind))
+                && (!["bgwave","bgcurtain"].contains($0.id) || item.renderingKind == "aurora")
+                && ($0.id != "bgspacing" || item.renderingKind == "mesh")
+                && (item.renderingKind != "aurora" || !["bgdirection","bgline"].contains($0.id))
             }
           ) { spec in style(spec) }
         }
