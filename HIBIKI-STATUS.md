@@ -1,3 +1,19 @@
+# WirePulse 6.0.0 — Hibiki Prototype 001 · 16 diciembre 2026
+
+Rama local development/hibiki-6.0.0. Kaito 5.3.8 de referencia 918bba97b477c308bd583bf3138393af7ded6ffd, incluidos los cambios de macOS posteriores a la etiqueta. Sin cambios rastreados pendientes al partir. Se preservó outputs/ local. Código instalado 34e0ed3f700709d07bbf5b1ee5c17348de52c4a0, versión 6.0.0-exp.1. El checkpoint documental y del laboratorio se resuelve con `git rev-parse hibiki-001-local^{commit}`. Sin publicación ni Actions.
+
+- Windows x64 instalado en %LOCALAPPDATA%/Programs/WirePulse-Hibiki-001/WirePulse.exe. ZIP y EXE Inno en outputs/hib001. Se comprobó el contenido instalado contra el SBOM y la versión en Assets/build-info.json.
+- Mac M1 instalado en ~/Applications/WirePulse-Hibiki-001.app. ZIP y SBOM posterior a firma en ~/hib001. Firma ad hoc y versión verificadas. Comprobación cruzada x86_64 sin Syphon, sin prueba física ni instalación Intel. Linux en pausa.
+- Las sesiones normales de Kaito siguen en uso. El prototipo se ejecutó en modo de autoprueba. Salir de Kaito antes de abrir Hibiki, comparten perfil. Copias y checklist en HIBIKI-REGRESSIONS.md.
+- HIBIKI-PERFORMANCE.md recoge resultados, costes y límites. HIBIKI-ARCHITECTURE.md cubre decisiones y compatibilidad. HIBIKI-ROADMAP.md contiene el plan y las referencias originales de Neko Rain.
+
+Siguiente acción de 001 para validación humana: abrir cada candidata por separado y comparar el mismo diseño exportado, con música y OBS, midiendo presentación y respuesta del editor nativo. Verificar que la mejora del núcleo se conserva bajo carga. No iniciar 002 sin nueva autorización.
+
+
+---
+
+## Archivo anterior a Foundation
+
 # Hibiki · Accuracy First · 2026-12-13
 
 Prototipo local experimental sin validación humana. Rama local/hibiki-lyrics-accuracy sobre Kaito 5.3.6 (6f175bb). No se encontró una base Hibiki independiente en este checkout. Sin instalación, publicación ni Actions. Mediciones en [HIBIKI-PERFORMANCE.md](HIBIKI-PERFORMANCE.md).

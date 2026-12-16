@@ -54,7 +54,7 @@ Console.WriteLine($"{hash} {times[5000]:F0} {times[9500]:F0} {times[9900]:F0}");
     subprocess.run(['dotnet','build','-c','Release','-v:q'],cwd=d,check=True,stdout=sys.stderr)
     return ['dotnet',str(d/'bin/Release/net10.0/bench.dll')]
 with tempfile.TemporaryDirectory() as tmp:
-    refs=['918bba97b477c308bd583bf3138393af7ded6ffd',sys.argv[1] if len(sys.argv)>1 else 'HEAD']
+    refs=['918bba97b477c308bd583bf3138393af7ded6ffd',next((a for a in sys.argv[1:] if a!='--static'),'HEAD')]
     cmds=[build(r,pathlib.Path(tmp)/str(i)) for i,r in enumerate(refs)]
     rows=[[],[]]
     hashes=set()

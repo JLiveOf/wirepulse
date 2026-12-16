@@ -2,6 +2,10 @@
 
 Estas reglas sustituyen las directrices anteriores del proyecto. Se aplican a Windows, macOS y Linux, salvo excepciones explícitas por plataforma. Las instrucciones específicas de una tarea pueden concretar su alcance, pero no eludir la política de seguridad, aprobación y publicación. Este documento define el modo de trabajo; no autoriza por sí solo nuevas funcionalidades ni una publicación estable.
 
+## Hibiki 6
+
+En `development/hibiki-6.0.0`, consultar HIBIKI-STATUS.md y la hoja de ruta antes de retomar. Para 001 solo hay autorización local de compilación, laboratorio, pruebas e instalación en Windows y Mac. Sin push, CI, distribución ni claves estables. Detenerse entre prototipos. Conservar los dibujos originales de Neko Rain sin sustituirlos por arte generado.
+
 ## Pausa de Linux
 
 Desde el 15 de diciembre de 2026, el propietario ha pausado el desarrollo de Linux. Conserva su comportamiento cuando trabajes en código compartido. Centra las nuevas funciones, compilaciones experimentales y pruebas locales en Windows y macOS salvo que el propietario indique que se retoma Linux.
