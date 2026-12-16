@@ -64,14 +64,12 @@ jobs:
         run: |
           version=$(cat VERSION)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          mkdir -p candidate-packages dmg-root
+          mkdir -p candidate-packages
           codesign --verify --deep --strict macos/dist/WirePulse.app
           ditto -c -k --sequesterRsrc --keepParent macos/dist/WirePulse.app "candidate-packages/WirePulse-$version-macOS-arm64.zip"
-          ditto macos/dist/WirePulse.app dmg-root/WirePulse.app
-          ln -s /Applications dmg-root/Applications
-          image="candidate-packages/WirePulse-$version-macOS-arm64.dmg"
-          hdiutil create -volname WirePulse -srcfolder dmg-root -format UDZO "$image"
-          hdiutil verify "$image"
+          python3 -m venv "$RUNNER_TEMP/wirepulse-dmg"
+          "$RUNNER_TEMP/wirepulse-dmg/bin/python" -m pip install "dmgbuild==1.6.5"
+          WIREPULSE_DMG_PYTHON="$RUNNER_TEMP/wirepulse-dmg/bin/python" macos/packaging/build-dmg.sh macos/dist/WirePulse.app candidate-packages
       - uses: actions/upload-artifact@v6
         if: inputs.candidate_packages
         with:
@@ -343,11 +341,10 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.number }}
         run: |
-          mkdir dmg-root
-          ditto macos/dist/WirePulse.app dmg-root/WirePulse.app
-          ln -s /Applications dmg-root/Applications
+          python3 -m venv "$RUNNER_TEMP/wirepulse-dmg"
+          "$RUNNER_TEMP/wirepulse-dmg/bin/python" -m pip install "dmgbuild==1.6.5"
+          WIREPULSE_DMG_PYTHON="$RUNNER_TEMP/wirepulse-dmg/bin/python" macos/packaging/build-dmg.sh macos/dist/WirePulse.app packages
           image="packages/WirePulse-$VERSION-macOS-arm64.dmg"
-          hdiutil create -volname WirePulse -srcfolder dmg-root -format UDZO "$image"
           verified=false
           for attempt in 1 2 3 4 5; do
             if hdiutil verify "$image"; then verified=true; break; fi
