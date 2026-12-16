@@ -33,9 +33,42 @@ final class TimedImageView: NSImageView {
     return image
   }
 
+  // Main-thread views share the source and immutable timing table, never their clocks.
+  private final class Animation {
+    let source: CGImageSource
+    let ends: [Double]
+    init?(_ url: URL) {
+      guard let gif = CGImageSourceCreateWithURL(url as CFURL, nil),
+            CGImageSourceGetType(gif) as String? == "com.compuserve.gif",
+            CGImageSourceGetCount(gif) > 1 else { return nil }
+      source = gif
+      var times = [Double]()
+      times.reserveCapacity(CGImageSourceGetCount(gif))
+      var end = 0.0
+      for index in 0..<CGImageSourceGetCount(gif) {
+        let properties = CGImageSourceCopyPropertiesAtIndex(gif, index, nil) as? [String: Any]
+        let delays = properties?[kCGImagePropertyGIFDictionary as String] as? [String: Any]
+        let delay = delays?[kCGImagePropertyGIFUnclampedDelayTime as String] as? Double
+          ?? delays?[kCGImagePropertyGIFDelayTime as String] as? Double ?? 0.1
+        end += delay.isFinite && delay > 0 ? delay : 0.1
+        times.append(end)
+      }
+      ends = times
+    }
+
+    func index(at time: Double) -> Int {
+      var low = 0, high = ends.count
+      while low < high {
+        let mid = low + (high - low) / 2
+        if ends[mid] > time { high = mid } else { low = mid + 1 }
+      }
+      return low == ends.count ? 0 : low
+    }
+  }
+
+  private static let animations = NSMapTable<NSString, Animation>.strongToWeakObjects()
+  private var animation: Animation?
   private var resourceKey: String?
-  private var source: CGImageSource?
-  private var frameEnds: [Double] = []
   private var timer: Timer?
   private var started = 0.0
   private var elapsed = 0.0
@@ -45,9 +78,8 @@ final class TimedImageView: NSImageView {
   func load(_ path: String) {
     timer?.invalidate()
     timer = nil
-    source = nil
+    animation = nil
     resourceKey = nil
-    frameEnds = []
     elapsed = 0
     frameIndex = -1
     image = nil
@@ -59,21 +91,14 @@ final class TimedImageView: NSImageView {
       image = cached
       return
     }
-    guard let gif = CGImageSourceCreateWithURL(url as CFURL, nil),
-          CGImageSourceGetType(gif) as String? == "com.compuserve.gif",
-          CGImageSourceGetCount(gif) > 1 else {
+    if let key = resourceKey, let shared = Self.animations.object(forKey: key as NSString) {
+      animation = shared
+    } else if let created = Animation(url) {
+      animation = created
+      if let key = resourceKey { Self.animations.setObject(created, forKey: key as NSString) }
+    } else {
       image = Self.stillImage(url)
       return
-    }
-    source = gif
-    var end = 0.0
-    for index in 0..<CGImageSourceGetCount(gif) {
-      let properties = CGImageSourceCopyPropertiesAtIndex(gif, index, nil) as? [String: Any]
-      let delays = properties?[kCGImagePropertyGIFDictionary as String] as? [String: Any]
-      let delay = delays?[kCGImagePropertyGIFUnclampedDelayTime as String] as? Double
-        ?? delays?[kCGImagePropertyGIFDelayTime as String] as? Double ?? 0.1
-      end += delay.isFinite && delay > 0 ? delay : 0.1
-      frameEnds.append(end)
     }
     started = ProcessInfo.processInfo.systemUptime
     tick()
@@ -94,16 +119,16 @@ final class TimedImageView: NSImageView {
   }
 
   private func tick() {
-    guard let source, let duration = frameEnds.last else { return }
+    guard let animation, let duration = animation.ends.last else { return }
     let time = (elapsed + (paused ? 0 : ProcessInfo.processInfo.systemUptime - started))
       .truncatingRemainder(dividingBy: duration)
-    let index = frameEnds.firstIndex { $0 > time } ?? 0
+    let index = animation.index(at: time)
     if frameIndex != index {
       let key = resourceKey.map { "\($0)|\(index)" as NSString }
       if let key, let cached = Self.frames.object(forKey: key) {
         image = cached
         frameIndex = index
-      } else if let frame = CGImageSourceCreateImageAtIndex(source, index, nil) {
+      } else if let frame = CGImageSourceCreateImageAtIndex(animation.source, index, nil) {
         let decoded = NSImage(cgImage: frame, size: .zero)
         if let key {
           let (cost, overflow) = frame.bytesPerRow.multipliedReportingOverflow(by: frame.height)
@@ -116,7 +141,7 @@ final class TimedImageView: NSImageView {
       }
     }
     guard !paused else { return }
-    let timer = Timer(timeInterval: max(0.001, frameEnds[index] - time), repeats: false) { [weak self] _ in
+    let timer = Timer(timeInterval: max(0.001, animation.ends[index] - time), repeats: false) { [weak self] _ in
       self?.tick()
     }
     self.timer = timer

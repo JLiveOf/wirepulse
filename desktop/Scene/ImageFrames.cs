@@ -175,8 +175,9 @@ public sealed class ImageFrames : IDisposable
         internal static long CachedTextureBytes => Interlocked.Read(ref textureBytes);
 
         readonly FileKey key;
-        readonly SKCodec codec;
-        readonly SKBitmap bitmap;
+        SKCodec? codec;
+        SKBitmap? bitmap;
+        int cachedCount;
         readonly SKCodecFrameInfo[] frames;
         readonly Frame?[] cache;
         readonly object decodeGate = new(), textureGate = new();
@@ -230,7 +231,7 @@ public sealed class ImageFrames : IDisposable
                     total += Animated ? Math.Clamp(frames[i].Duration, 20, 60000) : 1000;
                     Ends[i] = total;
                 }
-                bitmap = new SKBitmap(new SKImageInfo(Width, Height, SKColorType.Bgra8888, SKAlphaType.Premul));
+
             }
             catch { codec.Dispose(); throw; }
         }
@@ -247,15 +248,19 @@ public sealed class ImageFrames : IDisposable
                     cached = true;
                     return hit.Retain();
                 }
+                // Allocate only once a worker actually starts decoding.
+                bitmap ??= new SKBitmap(new SKImageInfo(Width, Height, SKColorType.Bgra8888, SKAlphaType.Premul));
                 long start = Stopwatch.GetTimestamp();
                 int prior = Animated && decoded >= 0 && decoded < index && decoded >= frames[index].RequiredFrame ? decoded : -1;
-                var result = codec.GetPixels(bitmap.Info, bitmap.GetPixels(), new SKCodecOptions(index, prior));
+                var result = codec!.GetPixels(bitmap.Info, bitmap.GetPixels(), new SKCodecOptions(index, prior));
                 if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
                 {
                     decoded = -1;
                     return null;
                 }
                 bitmap.NotifyPixelsChanged();
+                // A still never needs a subsequent delta decode. Skia may share its pixel storage.
+                if (!Animated) bitmap.SetImmutable();
                 var frame = new Frame(SKImage.FromBitmap(bitmap));
                 decoded = index;
                 milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
@@ -264,6 +269,8 @@ public sealed class ImageFrames : IDisposable
                 {
                     if (Animated) reserved += bytes;
                     cache[index] = frame.Retain();
+                    // Cached frames live until the last cursor releases this resource.
+                    if (++cachedCount == cache.Length) ReleaseDecoder();
                 }
                 return frame;
             }
@@ -331,14 +338,21 @@ public sealed class ImageFrames : IDisposable
             DisposeResources();
         }
 
+        void ReleaseDecoder()
+        {
+            bitmap?.Dispose();
+            bitmap = null;
+            codec?.Dispose();
+            codec = null;
+        }
+
         void DisposeResources()
         {
             lock (decodeGate)
             {
                 disposed = true;
                 foreach (var frame in cache) frame?.Release();
-                bitmap.Dispose();
-                codec.Dispose();
+                ReleaseDecoder();
                 Interlocked.Add(ref cachedBytes, -reserved);
             }
             lock (textureGate)

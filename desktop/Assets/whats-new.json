@@ -1,10 +1,10 @@
 {
-  "version": "6.0.0-exp.1",
+  "version": "6.0.0-exp.2",
   "features": [
     {
       "icon": "display",
-      "title": "WirePulse 6.0.0 — Hibiki Prototype 001",
-      "description": "Performance Lab · Experimental"
+      "title": "WirePulse 6.0.0 — Hibiki Prototype 002",
+      "description": "Multimedia · Experimental"
     }
   ]
 }

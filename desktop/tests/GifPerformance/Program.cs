@@ -1,6 +1,37 @@
 using SkiaSharp;
 using WirePulse;
 using System.Diagnostics;
+if(args.Contains("--still")){
+ var dir=Directory.CreateTempSubdirectory("hibiki-");
+ var paths=Enumerable.Range(0,4).Select(i=>Path.Combine(dir.FullName,i+".png")).ToArray();
+ try{
+  using(var src=new SKBitmap(3840,2160)){
+   src.Erase(SKColors.CadetBlue);
+   using var data=src.Encode(SKEncodedImageFormat.Png,100);
+   foreach(string path in paths)File.WriteAllBytes(path,data.ToArray());
+  }
+  using var process=Process.GetCurrentProcess();
+  long Private(){process.Refresh();return process.PrivateMemorySize64;}
+  using var surface=new SKBitmap(3840,2160);
+  using var target=new SKCanvas(surface);
+  target.Clear(SKColors.Transparent);
+  using(var warm=new ImageFrames(paths[0]))warm.Draw(target,new(0,0,3840,2160));
+  long initial=Private();
+  var photos=paths.Select(path=>new ImageFrames(path)).ToArray();
+  long loaded=Private();
+  var clones=paths.Select(path=>new ImageFrames(path)).ToArray();
+  long duplicated=Private();
+  foreach(var photo in photos)photo.Dispose();
+  foreach(var clone in clones){
+   target.Clear(SKColors.Transparent);
+   clone.Draw(target,new(0,0,3840,2160));
+   if(clone.CacheHits!=1 || surface.GetPixel(1920,1080)!=SKColors.CadetBlue)throw new Exception("Invalid shared pixels");
+   clone.Dispose();
+  }
+  Console.WriteLine($"4x4K private delta MiB={(loaded-initial)/1048576d:F2} duplicate={(duplicated-loaded)/1048576d:F2} released={(Private()-initial)/1048576d:F2}");
+ }finally{dir.Delete(true);}
+ return;
+}
 string fixture=Path.Combine(AppContext.BaseDirectory,"dependent.gif");using var codec=SKCodec.Create(fixture);using var legacy=new SKBitmap(codec.Info);using var actual=new SKBitmap(codec.Info);using var canvas=new SKCanvas(actual);using var frames=new ImageFrames(fixture);int count=codec.FrameCount;double oldMs=0;long start;
 for(int loop=0;loop<3;loop++)for(int i=0;i<count;i++){
  start=Stopwatch.GetTimestamp();var result=codec.GetPixels(legacy.Info,legacy.GetPixels(),new SKCodecOptions(i));oldMs+=Stopwatch.GetElapsedTime(start).TotalMilliseconds;if(result!=SKCodecResult.Success)throw new Exception("Fixture decode failed");
