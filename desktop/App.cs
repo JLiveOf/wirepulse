@@ -90,7 +90,11 @@ public sealed partial class App : Application
             screenProbe = new Window(); screenProbe.Screens.Changed += (_, _) => { if (!quitting) Dispatcher.UIThread.Post(CreateWalls); }; lastIndependent = settings.IndependentDisplays; CreateWalls();
             if(OperatingSystem.IsLinux()&&Program.Option("--gtk-ui-test-output")!=null)ShowLinuxSettings();
             settings.Changed += () => { ApplyAudioSettings(); if (lastIndependent != settings.IndependentDisplays) { lastIndependent = settings.IndependentDisplays; if (lastIndependent) foreach (var key in profiles.Keys.ToArray()) { if (!profiles[key].HasSaved) profiles[key] = new Settings(key, settings); profiles[key].Save(); } CreateWalls(); } };
-            Program.Singleton?.Listen(edit => Dispatcher.UIThread.Post(edit ? RequestDesktopEditor : ShowSettings)); bool onboarding=!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&welcomeState.NeedsSetup(settings.StartupAsked); bool news=!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&welcomeState.NeedsNews(UpdateService.NewsIdentity); bool splash=!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&welcomeState.ShowOnStartup;if(Program.Args.Contains("--edit-desktop"))RequestDesktopEditor();else if(splash||onboarding)QueueWelcome(onboarding,news);else if(news)ShowWelcome(false);else if (!Program.Args.Contains("--no-settings")) ShowSettings(); maintenance = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, Maintain); maintenance.Start(); Maintain(null, EventArgs.Empty);
+            Program.Singleton?.Listen(edit => Dispatcher.UIThread.Post(edit ? RequestDesktopEditor : ShowSettings)); bool onboarding=!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&welcomeState.NeedsSetup(settings.StartupAsked); bool news=!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&welcomeState.NeedsNews(UpdateService.NewsIdentity); bool splash=!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings"))&&welcomeState.ShowOnStartup;if(Program.Args.Contains("--edit-desktop"))RequestDesktopEditor();else if(splash||onboarding)QueueWelcome(onboarding,news);else {
+                if(!Program.Args.Any(a=>a.StartsWith("--")&&a is not("--autostart" or "--no-settings")))BetaNotice();
+                if(news)ShowWelcome(false);else if (!Program.Args.Contains("--no-settings")) ShowSettings();
+            }
+            maintenance = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, Maintain); maintenance.Start(); Maintain(null, EventArgs.Empty);
 
             if (double.TryParse(Program.Option("--probe-seconds"), out var seconds)) { var stop = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) }; stop.Tick += (_, _) => { WriteStatus(); if (Program.Option("--render-output") is string output && walls.Count > 0) { var view = walls[0].View; using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize((int)view.Bounds.Width, (int)view.Bounds.Height)); bitmap.Render(view); bitmap.Save(output, new Avalonia.Media.Imaging.PngBitmapEncoderOptions()); } life.Shutdown(); }; stop.Start(); }
         }
@@ -144,6 +148,14 @@ updatePrompt=new UpdatePrompt(release,()=>life.Shutdown());updatePrompt.Closed+=
         splashTimer.Start();
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int MessageBoxW(IntPtr owner,string text,string title,uint flags);
+    static void BetaNotice()
+    {
+        if(!OperatingSystem.IsWindows() || !(UpdateService.BuildVersion.StartsWith("6.0.0-exp.") || UpdateService.BuildVersion.Contains("-beta.")))return;
+        MessageBoxW(IntPtr.Zero,L10n.Text("Esto es una versión beta de WirePulse. Carece de las optimizaciones y el control de calidad de las versiones estables, por lo que ve con pies de plomo y reporta a GitHub cada error que encuentres. De verdad, sería una ayuda genial."),"WirePulse · Beta",0x00010030);
+    }
+
     void QueueWelcome(bool initialSetup,bool news)
     {
         welcomePending=true;
@@ -158,6 +170,7 @@ updatePrompt=new UpdatePrompt(release,()=>life.Shutdown());updatePrompt.Closed+=
             foreach(var wall in walls)wall.View.SetDesktopSplash(null);
             welcomePending=false;
             if(quitting)return;
+            BetaNotice();
             if(initialSetup||news)ShowWelcome(initialSetup);
             else if(!Program.Args.Contains("--no-settings")&&!Program.Args.Contains("--autostart"))ShowSettings();
             OfferPendingUpdate();

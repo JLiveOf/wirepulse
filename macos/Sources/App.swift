@@ -210,7 +210,18 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   let initialSetup=WelcomeController.needsSetup()
   let needsNews=WelcomeController.needsNews(UpdateManager.newsIdentity)
   let presentWelcome = { [weak self] in
-   guard let self, initialSetup || needsNews else{return};self.welcome=WelcomeController(audio:self.audio,startup:self.startup,config:self.config,initialSetup:initialSetup,showNews:needsNews,skipIntro:true,onLayoutChoice:initialSetup ? {[weak self] clean,tour in
+   guard let self else{return}
+   let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
+   if version.hasPrefix("6.0.0-exp.") || version.contains("-beta.") {
+    let notice=NSAlert()
+    notice.alertStyle = .warning
+    notice.messageText="WirePulse · Beta"
+    notice.informativeText=L10n.text("Esto es una versión beta de WirePulse. Carece de las optimizaciones y el control de calidad de las versiones estables, por lo que ve con pies de plomo y reporta a GitHub cada error que encuentres. De verdad, sería una ayuda genial.")
+    NSApp.activate(ignoringOtherApps:true)
+    notice.runModal()
+   }
+   guard initialSetup || needsNews else{return}
+   self.welcome=WelcomeController(audio:self.audio,startup:self.startup,config:self.config,initialSetup:initialSetup,showNews:needsNews,skipIntro:true,onLayoutChoice:initialSetup ? {[weak self] clean,tour in
     guard let self else{return}
     if tour{self.openEditor(self.config,tutorial:true,clean:clean)}
     else if let layout=SceneDocument.startingLayout(clean:clean){self.config.scene=layout;self.config.backgroundPath=""}
