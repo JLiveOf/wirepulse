@@ -112,11 +112,15 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
    guard let url=Bundle.main.url(forResource:"neko-"+String(i+1),withExtension:"png"),
          let src=CGImageSourceCreateWithURL(url as CFURL,nil),
          let image=CGImageSourceCreateImageAtIndex(src,0,nil),
-         let ctx=CGContext(data:nil,width:256,height:256,bitsPerComponent:8,bytesPerRow:256,space:nil,bitmapInfo:CGImageAlphaInfo.alphaOnly.rawValue) else{return nil}
+         let ctx=CGContext(data:nil,width:256,height:256,bitsPerComponent:8,bytesPerRow:1024,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else{return nil}
    ctx.interpolationQuality = .high
    let scale=256.0/CGFloat(box.2)
    ctx.draw(image,in:CGRect(x:128-CGFloat(box.0)*scale,y:128-CGFloat(image.height-box.1)*scale,width:CGFloat(image.width)*scale,height:CGFloat(image.height)*scale))
-   atlas.replace(region:MTLRegionMake2D(i%4*256,i/4*256,256,256),mipmapLevel:0,withBytes:ctx.data!,bytesPerRow:256)
+   let rgba=ctx.data!.assumingMemoryBound(to:UInt8.self)
+   let alpha=(0..<65536).map{rgba[4*$0+3]}
+   alpha.withUnsafeBytes { bytes in
+    atlas.replace(region:MTLRegionMake2D(i%4*256,i/4*256,256,256),mipmapLevel:0,withBytes:bytes.baseAddress!,bytesPerRow:256)
+   }
   }
   guard let command=commandQueue.makeCommandBuffer(),let blit=command.makeBlitCommandEncoder() else{return nil}
   blit.generateMipmaps(for:atlas);blit.endEncoding();command.commit()
