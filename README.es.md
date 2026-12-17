@@ -13,6 +13,29 @@ Un fondo reactivo al audio para **Windows, macOS y Linux Mint / Cinnamon X11**.
 
 > **El desarrollo de Linux queda en pausa hasta nuevo aviso.** Actualmente no hay una máquina Linux disponible para realizar pruebas. Los paquetes existentes siguen disponibles en [WirePulse 5.3.7](https://github.com/JLiveOf/wirepulse/releases/tag/v5.3.7).
 
+## Sobre el uso de la inteligencia artificial
+
+Como creador de WirePulse, considero importante ser transparente respecto al papel que desempeña la inteligencia artificial en el desarrollo del proyecto.
+
+Al no disponer de formación en programación, utilizo la IA exclusivamente como herramienta de asistencia para programar la aplicación, automatizar tareas y resolver problemas técnicos.
+
+La dirección creativa, el concepto, la identidad visual y las decisiones sobre el futuro de WirePulse son personales.
+
+**Autoría artística y musical**
+
+- Toda la música original ha sido compuesta por mí, a excepción del efecto sonoro de apagado de televisión.
+- Todo el arte original ha sido dibujado digitalmente por mí, a excepción del icono de WirePulse.
+
+Mi intención no es sustituir mi creatividad mediante la inteligencia artificial, sino utilizarla como una herramienta que me permita superar mis limitaciones técnicas y materializar mis propias ideas.
+
+WirePulse es un proyecto gratuito que desarrollo principalmente para mi disfrute personal. Yo mismo lo defino como «el fondo de pantalla de mis sueños».
+
+Soy consciente de que el uso de la inteligencia artificial puede generar opiniones negativas y rechazo. Sin embargo, esto no hará que abandone el proyecto, ya que su principal usuario soy yo mismo y disfruto trabajando en él.
+
+A pesar de su carácter personal, WirePulse está abierto a la comunidad. Las sugerencias, nuevas ideas y críticas constructivas siempre serán bienvenidas.
+
+**La inteligencia artificial me ayuda a construir WirePulse, pero su identidad creativa nace de mí.**
+
 ## Descargar
 
 **[Descargar la última versión](https://github.com/JLiveOf/wirepulse/releases/latest)**
