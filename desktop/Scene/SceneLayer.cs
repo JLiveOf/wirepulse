@@ -88,8 +88,9 @@ public sealed class SceneNode:Decorator,IDisposable {
       backdrop=fill is Color color ? new SolidColorBrush(color) : null;
       InvalidateVisual();
   }
-  bool rebuild=kind!=nextKind||((next.Kind is "image" or "widget")&&assetPath!=next.Asset);
-  if(rebuild){kind=nextKind;assetPath=next.Asset;mediaBackground?.Dispose();mediaBackground=null;coverGradient?.Dispose();coverGradient=null;lyricsVisual=null;View?.Dispose();image?.Dispose();asset?.Dispose();View=null;image=null;asset=null;text=null;previousSize=default;applied=null;
+  var revision=nextKind=="avatar"?LocalAvatar.Revision.ToString():next.Asset;
+  bool rebuild=(nextKind=="avatar"&&assetPath!=revision)||kind!=nextKind||((next.Kind is "image" or "widget")&&assetPath!=next.Asset);
+  if(rebuild){kind=nextKind;assetPath=revision;mediaBackground?.Dispose();mediaBackground=null;coverGradient?.Dispose();coverGradient=null;lyricsVisual=null;View?.Dispose();image?.Dispose();asset?.Dispose();View=null;image=null;asset=null;text=null;previousSize=default;applied=null;
    if(kind is "image" or "widget" or "gaia" or "avatar"){try{if(kind=="image"){image=new ImageFrames(next.Asset,asynchronous:true);asset=new AssetVisual(image){ImageOpacity=next.Opacity};}else {
     if(kind=="avatar"&&!LocalAvatar.Ready){Child=null;return;}
     var path=kind=="avatar"?LocalAvatar.Page:kind is "gaia" ? System.IO.Path.Combine(AppContext.BaseDirectory,"Assets","Hibiki3D",kind+".html") : next.Asset;

@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 import SwiftUI
 import ServiceManagement
 
@@ -60,7 +61,7 @@ struct SettingsView:View {
  }
  var body:some View{
   NavigationSplitView{
-   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Estadísticas técnicas":"chart.bar.xaxis","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Hibiki Prototype 010")).navigationSplitViewColumnWidth(225)
+   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Estadísticas técnicas":"chart.bar.xaxis","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Hibiki Prototype 011")).navigationSplitViewColumnWidth(225)
     .safeAreaInset(edge:.bottom,spacing:0){
      VStack(alignment:.leading,spacing:8){
       if let credits=SupportCredits.current{
@@ -114,6 +115,7 @@ struct SettingsView:View {
       }
      }
     }
+    if selected=="Conexiones de terceros"{AvatarSettings(config:config)}
     if selected=="Conexiones de terceros" && SyphonOutput.available && !safeMode { SyphonSettingsView() }
     if selected=="Conexiones de terceros"{Section(L10n.text("Canción actual")){
 
@@ -260,4 +262,35 @@ private func musicReport(_ audio:SystemAudio,_ media:NowPlaying)->String{
  if !media.musicalKey.isEmpty{rows.append(L10n.text("Tonalidad de Cider")+"   "+media.musicalKey)}
  if frame.age<0.5{rows.append(analysis.description)}
  return rows.joined(separator:"\n")
+}
+
+private struct AvatarSettings:View {
+ @ObservedObject var config:Configuration
+ @State private var enabled=LocalAvatar.enabled
+ @State private var revision=0
+ var body:some View {
+  Section(L10n.text("Avatares 3D")){
+   Toggle(L10n.text("Activar avatares"),isOn:$enabled).onChange(of:enabled){_,value in
+    LocalAvatar.enabled=value
+    config.objectWillChange.send()
+   }
+   picker("Añadir modelo 3D (.glb)","glb")
+   picker("Añadir datos Mii (.dat)","dat")
+   picker("Añadir personaje Mii (.ffsd)","ffsd")
+   Text(L10n.text("El cuerpo completo usa el GLB. Los datos Mii se vinculan solo en este equipo.")).font(.caption).foregroundStyle(.secondary)
+  }.id(revision)
+ }
+ private func picker(_ title:String,_ ext:String)->some View {
+  HStack{
+   Button(L10n.text(title)){
+    let panel=NSOpenPanel()
+    panel.allowedContentTypes=[UTType(filenameExtension:ext) ?? .data]
+    guard panel.runModal() == .OK,let url=panel.url else{return}
+    do{try LocalAvatar.select(url,ext);revision+=1;config.objectWillChange.send()}
+    catch{let alert=NSAlert();alert.messageText=L10n.text("Datos de avatar no válidos");alert.runModal()}
+   }
+   let selected=LocalAvatar.source(ext)
+   if FileManager.default.fileExists(atPath:selected.path){Text(selected.lastPathComponent).font(.caption).lineLimit(1).truncationMode(.middle)}
+  }
+ }
 }

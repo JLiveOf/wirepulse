@@ -453,7 +453,7 @@ final class SceneNode: NSView {
     if ["stars","mesh","neko","aurora"].contains(renderKind),case .string(let hex)=next.style["bgbase"]{
       layer?.backgroundColor=NSColor(hex:hex).cgColor
     }else{layer?.backgroundColor = renderKind=="neko" ? NSColor(hex:"#005DFF").cgColor : nil}
-    let signature = renderKind + "|" + next.orbMode + "|" + (next.carriesAsset ? next.asset : "")
+    let signature = (renderKind=="avatar" ? String(LocalAvatar.revision) : "") + renderKind + "|" + next.orbMode + "|" + (next.carriesAsset ? next.asset : "")
     let rebuild = self.signature != signature
     proxy.visualAudioChannel = next.audioChannel
     proxy.minimalSpectrumColor = next.spectrumMode == "minimal" ? next.color : nil
@@ -988,9 +988,38 @@ struct LiquidInk: Equatable {
 enum LocalAvatar {
   static let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".wirepulse-avatar")
   static let page=root.appendingPathComponent("body10.html")
-  static let model=root.appendingPathComponent("body.glb")
+  static var revision=0
+  static var enabled:Bool {
+    get{!UserDefaults.standard.bool(forKey:"avatarsDisabled")}
+    set{UserDefaults.standard.set(!newValue,forKey:"avatarsDisabled");revision+=1}
+  }
+  static func source(_ ext:String)->URL{
+    if let url=UserDefaults.standard.url(forKey:"avatarSource."+ext){return url}
+    return root.appendingPathComponent(ext=="glb" ? "body.glb" : ext=="dat" ? "resource.dat" : "character.ffsd")
+  }
+  static var model:URL{source("glb")}
+  static func select(_ url:URL,_ ext:String)throws{
+    guard let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize,(21...33554432).contains(size) else{throw CocoaError(.fileReadCorruptFile)}
+    let file=try FileHandle(forReadingFrom:url)
+    defer{try? file.close()}
+    let data=try file.read(upToCount:96) ?? Data()
+    var crc:UInt16=0
+    for byte in data{
+      crc ^= UInt16(byte)<<8
+      for _ in 0..<8{crc = (crc<<1) ^ ((crc & 32768) != 0 ? 0x1021 : 0)}
+    }
+    let valid:Bool
+    switch ext {
+    case "dat":valid=size>64 && data.starts(with:"FFRA".utf8)
+    case "ffsd":valid=size==96 && crc==0 && data.contains(where:{$0 != 0})
+    default:valid=data.starts(with:[103,108,84,70,2,0,0,0]) && data.dropFirst(8).prefix(4).reversed().reduce(0){($0<<8)+Int($1)}==size
+    }
+    guard valid else{throw CocoaError(.fileReadCorruptFile)}
+    UserDefaults.standard.set(url,forKey:"avatarSource."+ext)
+    revision+=1
+  }
   static var ready:Bool {
-    guard FileManager.default.fileExists(atPath:page.path),
+    guard enabled,FileManager.default.fileExists(atPath:page.path),
       FileManager.default.fileExists(atPath:root.appendingPathComponent("body10.js").path),
       let size=try? model.resourceValues(forKeys:[.fileSizeKey]).fileSize,(21...33554432).contains(size),
       let file=try? FileHandle(forReadingFrom:model) else{return false}

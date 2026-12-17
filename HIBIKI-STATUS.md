@@ -1,3 +1,7 @@
+# Conexiones de terceros · Avatares 3D
+
+Probar en Windows y Mac la activación y la selección independiente de GLB, DAT y FFSD. Comprobar que al desactivar se conserva el diseño. Solo se representan modelos GLB con visor instalado. DAT y FFSD quedan vinculados para uso futuro, sin conversión. Sin pruebas humanas. Para recuperar, volver a la instalación previa.
+
 # Hibiki · Animaciones del avatar
 
 Checkpoint experimental sin pruebas humanas. Windows y Mac usan tools/avatar-viewer con Three.js r180 (MIT). Empaquetar main.js con esbuild --bundle como body10.js junto a body10.html en la carpeta privada del visor. No incluye modelos. Las versiones previas conservan su propio visor.

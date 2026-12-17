@@ -116,7 +116,7 @@ public sealed class WallpaperView : Panel, IDisposable
         if(scenePreview!=null)scenePreview.Changed+=UpdateScene;
         UpdateScene();
     }
-    void UpdateScene()
+    internal void UpdateScene()
     {
         var sceneSettings=scenePreview??settings;
         bool active=sceneSettings.Scene!=null;

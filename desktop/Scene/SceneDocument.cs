@@ -201,10 +201,43 @@ internal static class LocalAvatar {
  static readonly string Root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".wirepulse-avatar");
  public static readonly string Page=System.IO.Path.Combine(Root,"body10.html");
  static string Model=>System.IO.File.ReadAllText(System.IO.Path.Combine(Root,"body.path")).Trim();
+ static readonly string Disabled=System.IO.Path.Combine(Root,"disabled");
+ public static int Revision{get;private set;}
+ public static bool Enabled=>!System.IO.File.Exists(Disabled);
+ public static void Enable(bool value){
+  System.IO.Directory.CreateDirectory(Root);
+  if(value)System.IO.File.Delete(Disabled);else System.IO.File.WriteAllText(Disabled,"");
+  Revision++;
+ }
+ public static string Label(string key){
+  try{return System.IO.Path.GetFileName(System.IO.File.ReadAllText(System.IO.Path.Combine(Root,key+".path")).Trim());}catch{return "";}
+ }
+ public static void Select(string path){
+  var ext=System.IO.Path.GetExtension(path).ToLowerInvariant();
+  using var f=System.IO.File.OpenRead(path);
+  using var r=new System.IO.BinaryReader(f);
+  var key=ext switch{
+   ".glb" when f.Length is >20 and <=33554432 && r.ReadUInt32()==0x46546C67 && r.ReadUInt32()==2 && r.ReadUInt32()==f.Length=>"body",
+   ".dat" when f.Length is >64 and <=33554432 && r.ReadUInt32()==0x41524646=>"resource",
+   ".ffsd" when f.Length==96 && ValidCharacter(r.ReadBytes(96))=>"character",
+   _=>throw new InvalidDataException(L10n.Text("Datos de avatar no válidos"))
+  };
+  System.IO.Directory.CreateDirectory(Root);
+  System.IO.File.WriteAllText(System.IO.Path.Combine(Root,key+".path"),path);
+  Revision++;
+ }
+ static bool ValidCharacter(byte[] bytes){
+  int crc=0;
+  foreach(byte b in bytes){
+   crc^=b<<8;
+   for(int i=0;i<8;i++)crc=((crc<<1)^((crc&32768)!=0?0x1021:0))&65535;
+  }
+  return crc==0&&bytes.Any(b=>b!=0);
+ }
  public static bool Ready {
   get{
    try{
-    if(!System.IO.File.Exists(Page)||!System.IO.File.Exists(System.IO.Path.Combine(Root,"body10.js")))return false;
+    if(!Enabled||!System.IO.File.Exists(Page)||!System.IO.File.Exists(System.IO.Path.Combine(Root,"body10.js")))return false;
     using var file=System.IO.File.OpenRead(Model);
     using var reader=new System.IO.BinaryReader(file);
     return file.Length is >20 and <=33554432 && reader.ReadUInt32()==0x46546C67 &&
