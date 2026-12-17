@@ -13,6 +13,29 @@ An audio-reactive wallpaper for **Windows, macOS and Linux Mint / Cinnamon X11**
 
 > **Linux development is paused until further notice.** The project currently has no Linux machine available for testing. The existing Linux packages remain available in [WirePulse 5.3.7](https://github.com/JLiveOf/wirepulse/releases/tag/v5.3.7).
 
+## About the use of artificial intelligence
+
+As the creator of WirePulse, I believe it is important to be transparent about the role artificial intelligence plays in the development of this project.
+
+Since I have no formal programming education, I use AI exclusively as an assistance tool for programming the application, automating tasks, and solving technical problems.
+
+The creative direction, concept, visual identity, and decisions regarding the future of WirePulse are my own.
+
+**Artistic and musical authorship**
+
+- All original music was composed by me, with the exception of the television power-off sound effect.
+- All original artwork was digitally drawn by me, with the exception of the WirePulse application icon.
+
+My intention is not to replace my creativity with artificial intelligence, but rather to use it as a tool that allows me to overcome my technical limitations and bring my own ideas to life.
+
+WirePulse is a free project that I develop primarily for my own personal enjoyment. I like to call it “the wallpaper of my dreams.”
+
+I understand that the use of artificial intelligence may attract criticism and negative opinions. However, that will not make me abandon the project. After all, I am WirePulse's primary user, and I genuinely enjoy working on it.
+
+Despite being a personal project, WirePulse is open to the community. Suggestions, new ideas, and constructive criticism are always welcome.
+
+**Artificial intelligence helps me build WirePulse, but its creative identity comes from me.**
+
 ## Download
 
 **[Get the latest release](https://github.com/JLiveOf/wirepulse/releases/latest)**
