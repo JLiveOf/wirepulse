@@ -1,10 +1,10 @@
 {
-  "version": "6.0.0-exp.9",
+  "version": "6.0.0-exp.10",
   "features": [
     {
       "icon": "display",
-      "title": "WirePulse 6.0.0 — Hibiki Prototype 009",
-      "description": "Gaia + Avatar 3D · Experimental"
+      "title": "WirePulse 6.0.0 — Hibiki Prototype 010",
+      "description": "Avatar 3D · Experimental"
     }
   ]
 }

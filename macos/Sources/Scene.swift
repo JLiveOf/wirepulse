@@ -987,11 +987,11 @@ struct LiquidInk: Equatable {
 
 enum LocalAvatar {
   static let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".wirepulse-avatar")
-  static let page=root.appendingPathComponent("body.html")
+  static let page=root.appendingPathComponent("body10.html")
   static let model=root.appendingPathComponent("body.glb")
   static var ready:Bool {
     guard FileManager.default.fileExists(atPath:page.path),
-      FileManager.default.fileExists(atPath:root.appendingPathComponent("body.js").path),
+      FileManager.default.fileExists(atPath:root.appendingPathComponent("body10.js").path),
       let size=try? model.resourceValues(forKeys:[.fileSizeKey]).fileSize,(21...33554432).contains(size),
       let file=try? FileHandle(forReadingFrom:model) else{return false}
     defer{try? file.close()}

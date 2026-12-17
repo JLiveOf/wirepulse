@@ -199,12 +199,12 @@ public static class SceneGeometry {
 
 internal static class LocalAvatar {
  static readonly string Root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".wirepulse-avatar");
- public static readonly string Page=System.IO.Path.Combine(Root,"body.html");
+ public static readonly string Page=System.IO.Path.Combine(Root,"body10.html");
  static string Model=>System.IO.File.ReadAllText(System.IO.Path.Combine(Root,"body.path")).Trim();
  public static bool Ready {
   get{
    try{
-    if(!System.IO.File.Exists(Page)||!System.IO.File.Exists(System.IO.Path.Combine(Root,"body.js")))return false;
+    if(!System.IO.File.Exists(Page)||!System.IO.File.Exists(System.IO.Path.Combine(Root,"body10.js")))return false;
     using var file=System.IO.File.OpenRead(Model);
     using var reader=new System.IO.BinaryReader(file);
     return file.Length is >20 and <=33554432 && reader.ReadUInt32()==0x46546C67 &&

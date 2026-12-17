@@ -1,3 +1,9 @@
+# Hibiki · Animaciones del avatar
+
+Checkpoint experimental sin pruebas humanas. Windows y Mac usan tools/avatar-viewer con Three.js r180 (MIT). Empaquetar main.js con esbuild --bundle como body10.js junto a body10.html en la carpeta privada del visor. No incluye modelos. Las versiones previas conservan su propio visor.
+
+Comprobar manualmente que al reproducir música el torso y las extremidades bailan según el tempo. Silenciar 7 segundos para sentarse y 22 para tumbarse. Reanudar y comprobar que se incorpora. Verificar encuadre vertical y pausa del escritorio. Sin expresiones faciales ni clips originales. Para volver, cerrar y abrir la instalación anterior. Instalación paralela prevista en ambos equipos.
+
 # Hibiki · Gaia y avatar de cuerpo completo
 
 Windows usa WindowsSceneBuffer para pasar fotogramas WebGL por memoria compartida, con lectura GPU y copia a la superficie. macOS conserva WebKit. Scene usa un visor privado de GLB de Mii Creator (https://mii.nxw.pw/app), Three.js r180 MIT. Sin modelos de usuario en Git. No hay clips de baile o sueño. El visor externo local requiere body.html y body.js en ~/.wirepulse-avatar, body.path en Windows o body.glb en Mac. Los demás widgets conservan la ruta anterior.
