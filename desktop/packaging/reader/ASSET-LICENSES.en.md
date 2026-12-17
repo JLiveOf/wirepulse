@@ -22,3 +22,23 @@ Separate verification. Keep projects, dates and exports private. Identify any Ap
 See docs/legal/assets.csv in Git or assets.csv in this folder in distributed packages for the file inventory. Commits show inclusion, not ownership. Brand graphics, installer backgrounds, startup views, tutorials, sample GIFs and videos, and promotional material are pending review. Human or AI authorship of these graphics has not been established. Request originals, licenses and image permissions. Review [GitHub Logos](https://github.com/logos) and authorized Ko-fi materials before using their symbols. As a fallback, keep the text on both buttons without the logos.
 
 The historical editor-demo.mp4 has no audio track. Visual sampling shows footage of people, a music card and cover artwork. Protected content between samples has not been ruled out. Automatic inclusion in new releases is suspended. To record it again, use a clean session, original orb and spectra, synthesized tones, fictional metadata, original geometric cover artwork and no personal material. Review the entire video and JPG before publication. Fonts included by packages are documented separately in THIRD-PARTY-NOTICES.md.
+
+## Gaia · Earth
+
+NASA Visualization Technology Applications and Development (VTAD) — Earth 3D Model
+
+https://solarsystem.nasa.gov/system/resources/gltf_files/2393_Earth_1_12756.glb
+
+GLB mesh and color texture repackaged for local use. No NASA endorsement.
+
+https://www.nasa.gov/nasa-brand-center/images-and-media/
+
+## Gaia · Moon
+
+NASA Scientific Visualization Studio / LRO — Dan Gallagher (eMITS), Ernie Wright (USRA), Tuomas Kankola, Josh Klint (Leadwerks Game Engine), Aaron E. Lepsch (ADNET Systems, Inc.)
+
+https://svs.gsfc.nasa.gov/14959/
+
+GLB mesh and color texture repackaged for local use. No NASA endorsement.
+
+https://www.nasa.gov/nasa-brand-center/images-and-media/

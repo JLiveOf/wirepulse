@@ -27,3 +27,23 @@ La demo histórica editor-demo.mp4 no tiene pista sonora. El muestreo visual mue
 ## Neko Rain
 
 The seven transparent PNG drawings in `desktop/Assets/neko-1.png` through `neko-7.png` were supplied by the WirePulse owner on 2026-12-17 for Neko Rain. Original files are preserved. The renderer uses their alpha channels for tinting. Artwork rights remain with the author.
+
+## Gaia · Earth
+
+NASA Visualization Technology Applications and Development (VTAD) — Earth 3D Model
+
+https://solarsystem.nasa.gov/system/resources/gltf_files/2393_Earth_1_12756.glb
+
+Malla y textura de color del GLB empaquetadas para uso local. Sin respaldo de la NASA.
+
+https://www.nasa.gov/nasa-brand-center/images-and-media/
+
+## Gaia · Moon
+
+NASA Scientific Visualization Studio / LRO — Dan Gallagher (eMITS), Ernie Wright (USRA), Tuomas Kankola, Josh Klint (Leadwerks Game Engine), Aaron E. Lepsch (ADNET Systems, Inc.)
+
+https://svs.gsfc.nasa.gov/14959/
+
+Malla y textura de color del GLB empaquetadas para uso local. Sin respaldo de la NASA.
+
+https://www.nasa.gov/nasa-brand-center/images-and-media/

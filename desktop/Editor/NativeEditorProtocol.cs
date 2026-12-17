@@ -71,7 +71,7 @@ public sealed partial class EditorWindow {
      case "mediaDim" when item is { IsBackground:true, BackgroundMode:"media" }:item.MediaDim=ReadPercent();break;
      case "coverBrightness" when item.IsBackground:item.CoverBrightness=Math.Clamp(value!.GetValue<double>(),0,100);break;
      case "gradientSpeed" when item.IsBackground:item.GradientSpeed=Math.Clamp(value!.GetValue<double>(),.1,3);break;
-     case "backgroundMode" when item.IsBackground:item.SelectBackground(ReadChoice("stars","mesh","neko","aurora","cover","custom","media","desktop"));break;
+     case "backgroundMode" when item.IsBackground:item.SelectBackground(ReadChoice("stars","mesh","neko","aurora","gaia","cover","custom","media","desktop"));break;
      case "spectrumMode" when item.Kind=="spectrum":item.SpectrumMode=ReadChoice("original","minimal");break;
      case "orbMode" when item.Kind=="orb":item.OrbMode=ReadChoice("original","image");break;
      case "audioChannel" when item.Kind is "orb" or "spectrum":item.AudioChannel=ReadChoice("both","left","right");break;

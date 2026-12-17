@@ -30,6 +30,7 @@ public sealed class SceneItem {
              if(Style.Remove(mode+"."+key,out var value) && value is JsonValue scalar &&
                 scalar.TryGetValue<string>(out var hex) && Avalonia.Media.Color.TryParse(hex,out _))Style[key]=hex;
          }
+         if(mode=="neko")Style.TryAdd("bgbase","#005DFF");
          if(Gradients.Remove(mode+".bgcolor",out var saved))Gradients["bgcolor"]=saved;
      }
      // Legacy Aurora layouts kept the previous particle values under particles.*.
@@ -94,7 +95,7 @@ public sealed class SceneItem {
  }
  public bool ShowsStyle(string key) => Kind switch
  {
-     "background" when BackgroundMode is "cover" or "custom" or "media" or "desktop" => false,
+     "background" when BackgroundMode is "gaia" or "cover" or "custom" or "media" or "desktop" => false,
      "background" when key=="bgcollision" => BackgroundMode=="neko",
      "background" when key is "bgwave" or "bgcurtain" => BackgroundMode=="aurora",
      "background" when BackgroundMode=="aurora" => key is not ("bgdensity" or "bgspacing" or "bgsize" or "bgspin" or "bgdirection" or "bgline"),
@@ -144,7 +145,7 @@ public sealed class SceneDocument {
  x.GradientSpeed=Finite(x.GradientSpeed,.1,3,1);
  x.CoverBrightness=Finite(x.CoverBrightness,0,100,80);
  if(x.IsBackground){x.X=x.Y=x.Rotation=0;x.Width=x.Height=1;x.MediaDim=Finite(x.MediaDim,0,100,0);x.MediaPulseIntensity=Finite(x.MediaPulseIntensity,0,100,45);}
- if(x.BackgroundMode is not ("stars" or "mesh" or "neko" or "aurora" or "cover" or "custom" or "media" or "desktop"))x.BackgroundMode="stars";
+ if(x.BackgroundMode is not ("stars" or "mesh" or "neko" or "aurora" or "gaia" or "cover" or "custom" or "media" or "desktop"))x.BackgroundMode="stars";
  if(x.SpectrumMode is not ("original" or "minimal"))x.SpectrumMode="original";
  if(x.OrbMode is not ("original" or "image"))x.OrbMode="original";
  if(x.AudioChannel is not ("both" or "left" or "right"))x.AudioChannel="both";

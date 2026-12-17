@@ -1191,6 +1191,7 @@ struct EditorChrome: View {
             Text(L10n.text("Malla")).tag("mesh")
             Text("Neko Rain").tag("neko")
             Text("Aurora").tag("aurora")
+            Text("Gaia").tag("gaia")
             Text(L10n.text("Gradiente de portada")).tag("cover")
             Text(L10n.text("Gradiente personalizado")).tag("custom")
             Text(L10n.text("Foto/Video")).tag("media")

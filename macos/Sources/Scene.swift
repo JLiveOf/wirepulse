@@ -43,6 +43,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
         if case .string(let hex)=style.removeValue(forKey:mode+"."+key),[7,9].contains(hex.utf8.count),
            hex.first=="#",hex.dropFirst().allSatisfy({$0.isHexDigit}){style[key] = .string(hex)}
       }
+      if mode=="neko",style["bgbase"]==nil{style["bgbase"] = .string("#005DFF")}
       if let saved=gradients.removeValue(forKey:mode+".bgcolor"){gradients["bgcolor"]=saved}
     }
     if materials.contains(backgroundMode){
@@ -93,7 +94,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
   }
   mutating func cleanEffects(){textSize=textSize.isFinite ? min(512,max(0,textSize)):0;textSpeed=textSpeed.isFinite ? min(5,max(0.1,textSpeed)):1;textDistance=textDistance.isFinite ? min(200,max(0,textDistance)):12;if !TextMotion.modes.contains(textAnimation){textAnimation="none"};if !["left","center","right"].contains(textAlign){textAlign="center"};gradients=Dictionary(uniqueKeysWithValues:gradients.prefix(32).map{($0.key,$0.value.cleaned())})}
   mutating func normalizeModes() {
-    if !["stars","mesh","neko","aurora","cover","custom","media","desktop"].contains(backgroundMode) {backgroundMode="stars"}
+    if !["stars","mesh","neko","aurora","gaia","cover","custom","media","desktop"].contains(backgroundMode) {backgroundMode="stars"}
     if !["original","minimal"].contains(spectrumMode) {spectrumMode="original"}
     if !["original","image"].contains(orbMode) {orbMode="original"}
     if !["both","left","right"].contains(audioChannel) {audioChannel="both"}
@@ -451,7 +452,7 @@ final class SceneNode: NSView {
     let renderKind = next.renderingKind
     if ["stars","mesh","neko","aurora"].contains(renderKind),case .string(let hex)=next.style["bgbase"]{
       layer?.backgroundColor=NSColor(hex:hex).cgColor
-    }else{layer?.backgroundColor=nil}
+    }else{layer?.backgroundColor = renderKind=="neko" ? NSColor(hex:"#005DFF").cgColor : nil}
     let signature = renderKind + "|" + next.orbMode + "|" + (next.carriesAsset ? next.asset : "")
     let rebuild = self.signature != signature
     proxy.visualAudioChannel = next.audioChannel
@@ -517,6 +518,10 @@ final class SceneNode: NSView {
       } else if next.kind == "card" {
         proxy.values["card"] = 1
         child = NSHostingView(rootView: SceneMusicCard(audio: audio, config: proxy, media: media))
+      } else if renderKind=="gaia",let path=Bundle.main.path(forResource:"gaia",ofType:"html",inDirectory:"Hibiki3D") {
+        let view=NativeWidget(path:path,audio:audio,media:media)
+        widget=view
+        child=view
       } else if next.kind == "widget" {
         let view = NativeWidget(path: next.asset, audio: audio, media: media)
         widget = view

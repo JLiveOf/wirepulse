@@ -263,7 +263,7 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
   if(item.Kind is "text" or "clock" or "lyrics"){Label("Fuente");var fonts=new ComboBox{ItemTemplate=LocalizedChoices.Template,ItemsSource=new[]{"System"}.Concat(FontManager.Current.SystemFonts.Select(x=>x.Name)).Distinct().OrderBy(x=>x),SelectedItem=item.Font,HorizontalAlignment=HorizontalAlignment.Stretch};fonts.SelectionChanged+=(_,_)=>{Checkpoint();item.Font=fonts.SelectedItem?.ToString()??"System";Changed();};properties.Children.Add(fonts);}
   Range("Opacidad",item.Opacity,0,1,.01,x=>item.Opacity=x);
   Label("Apariencia y comportamiento");
-  if(item.IsBackground)Choice("Tipo de fondo",["stars","mesh","neko","aurora","cover","custom","media","desktop"],["Estrellas","Malla","Neko Rain","Aurora","Gradiente de portada","Gradiente personalizado","Foto/Video","Fondo del sistema"],item.BackgroundMode,v=>item.BackgroundMode=v);
+  if(item.IsBackground)Choice("Tipo de fondo",["stars","mesh","neko","aurora","gaia","cover","custom","media","desktop"],["Estrellas","Malla","Neko Rain","Aurora","Gaia","Gradiente de portada","Gradiente personalizado","Foto/Video","Fondo del sistema"],item.BackgroundMode,v=>item.BackgroundMode=v);
   if(item is { IsBackground:true, BackgroundMode:"cover" or "custom" }){
    Range("Brillo del gradiente",item.CoverBrightness,0,100,1,v=>item.CoverBrightness=v);
    Range("Velocidad de animación",item.GradientSpeed,.1,3,.1,v=>item.GradientSpeed=v);

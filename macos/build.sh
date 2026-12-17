@@ -8,6 +8,7 @@ mkdir -p "$extension_dir/Contents/MacOS"
 python3 "$project_dir/../scripts/build-info.py" "$app_dir/Contents/Resources/build-info.json"
 cp "$project_dir/Resources/Info.plist" "$app_dir/Contents/Info.plist"
 cp -R "$project_dir/Resources/en.lproj" "$project_dir/Resources/es.lproj" "$app_dir/Contents/Resources/"
+cp -R "$project_dir/../desktop/Assets/Hibiki3D" "$app_dir/Contents/Resources/"
 cp "$project_dir/../desktop/Assets/en.json" "$app_dir/Contents/Resources/en.json"
 cp "$project_dir/../desktop/Assets/supporters.json" "$project_dir"/../desktop/Assets/support-*.png "$app_dir/Contents/Resources/"
 if [[ -f "$project_dir/../desktop/Assets/update-root.pem" ]]; then
