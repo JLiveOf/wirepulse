@@ -120,10 +120,26 @@ public sealed partial class MediaService(Settings settings, Func<Track?>? blueto
     async Task<Track?> Cider()
     {
         if (!Uri.TryCreate(settings.CiderUrl, UriKind.Absolute, out var host) || !host.IsLoopback || host.Scheme != "http") return null;
-        var authToken = settings.CiderToken; async Task<JsonNode?> Get(string path) { using var req = new HttpRequestMessage(HttpMethod.Get, new Uri(host, path)); if (authToken.Length > 0) req.Headers.Add("apptoken", authToken); using var r = await Http.SendAsync(req); if (r.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) { ciderAuthorizationRejected = true; Status = "Cider requiere un token de Playback válido"; return null; } return r.IsSuccessStatusCode ? JsonNode.Parse(await r.Content.ReadAsStringAsync()) : null; }
+        var authToken = settings.CiderToken; async Task<JsonNode?> Get(string path,CancellationToken cancel=default) { using var req = new HttpRequestMessage(HttpMethod.Get, new Uri(host, path)); if (authToken.Length > 0) req.Headers.Add("apptoken", authToken); using var r = await Http.SendAsync(req,cancel); if (r.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) { ciderAuthorizationRejected = true; Status = "Cider requiere un token de Playback válido"; return null; } return r.IsSuccessStatusCode ? JsonNode.Parse(await r.Content.ReadAsStringAsync()) : null; }
         var v2 = (await Get("/api/v2/playback"))?["data"]; var info = v2?["nowPlaying"]; bool playing; double position, duration; long sampledAt = Stopwatch.GetTimestamp();
         if (info != null) { playing = v2?["state"]?.GetValue<string>() == "playing"; position = v2?["time"]?["currentTime"]?.GetValue<double>() ?? double.NaN; duration = v2?["time"]?["duration"]?.GetValue<double>() ?? info["durationInMillis"]?.GetValue<double>() / 1000 ?? 0; }
         else { info = (await Get("/api/v1/playback/now-playing"))?["info"]; if (info == null) return null; sampledAt = Stopwatch.GetTimestamp(); playing = (await Get("/api/v1/playback/is-playing"))?["is_playing"]?.GetValue<bool>() == true; position = info["currentPlaybackTime"]?.GetValue<double>() ?? double.NaN; duration = info["durationInMillis"]?.GetValue<double>() / 1000 ?? 0; }
-        return new("Cider", info["name"]?.GetValue<string>() ?? "", info["artistName"]?.GetValue<string>() ?? "", info["albumName"]?.GetValue<string>() ?? "", duration, double.IsFinite(position) ? position : 0, playing, (info["artwork"]?["url"]?.GetValue<string>() ?? "").Replace("{w}", "600").Replace("{h}", "600")){SampledAt=sampledAt,HasPlaybackPosition=double.IsFinite(position)&&position>=0,Rate=v2?["rate"] is JsonValue speed && speed.TryGetValue<double>(out var factor) && factor is >=.1 and <=4 ? factor : 1,MusicalKey=PlaybackTempo.Key(info["key"]?.ToString()),Bpm=PlaybackTempo.Read(info),Isrc=PlaybackTempo.Recording(info["isrc"]?.ToString()),CiderId=(info["id"]??info["playParams"]?["id"])?.ToString()??""};
+        double bpm=PlaybackTempo.Read(info);
+        string recording=PlaybackTempo.Recording(info["isrc"]?.ToString());
+        string id=(info["id"]??info["playParams"]?["id"])?.ToString()??"";
+        if(playing && v2?["nowPlaying"]!=null && bpm==0 &&
+           (Current.Provider!="Cider" || Current.CiderId!=id || Current.Title!=info["name"]?.ToString())){
+            // The legacy snapshot sometimes receives analysis first during a crossfade.
+            using var timeout=new CancellationTokenSource(350);
+            try {
+                var alt=(await Get("/api/v1/playback/now-playing",timeout.Token))?["info"];
+                string other=PlaybackTempo.Recording(alt?["isrc"]?.ToString());
+                bool matches=recording.Length>0 && other.Length>0 ? recording==other :
+                    id.Length>0 && id==(alt?["id"]??alt?["playParams"]?["id"])?.ToString();
+                if(matches && alt?["name"]?.ToString()==info["name"]?.ToString() &&
+                   alt?["artistName"]?.ToString()==info["artistName"]?.ToString())bpm=PlaybackTempo.Read(alt);
+            } catch(Exception e) when(e is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException or InvalidOperationException) {}
+        }
+        return new("Cider", info["name"]?.GetValue<string>() ?? "", info["artistName"]?.GetValue<string>() ?? "", info["albumName"]?.GetValue<string>() ?? "", duration, double.IsFinite(position) ? position : 0, playing, (info["artwork"]?["url"]?.GetValue<string>() ?? "").Replace("{w}", "600").Replace("{h}", "600")){SampledAt=sampledAt,HasPlaybackPosition=double.IsFinite(position)&&position>=0,Rate=v2?["rate"] is JsonValue speed && speed.TryGetValue<double>(out var factor) && factor is >=.1 and <=4 ? factor : 1,MusicalKey=PlaybackTempo.Key(info["key"]?.ToString()),Bpm=bpm,Isrc=recording,CiderId=id};
     }
 }

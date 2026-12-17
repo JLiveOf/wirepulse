@@ -21,10 +21,10 @@ final class CiderReader:NSObject,URLSessionTaskDelegate {
   if let id=value as? NSNumber,CFGetTypeID(id) != CFBooleanGetTypeID(){return id.stringValue}
   return ""
  }
- static func read(address:String,token:String)->[String:Any]?{
+ static func read(address:String,token:String,previousID:String="")->[String:Any]?{
   guard let host=URL(string:address),host.scheme=="http",["127.0.0.1","localhost","[::1]","::1"].contains(host.host ?? "") else{return nil}
   let delegate=CiderReader(),session=URLSession(configuration:.ephemeral,delegate:delegate,delegateQueue:nil);defer{session.invalidateAndCancel()}
-  func get(_ path:String)->[String:Any]?{guard let url=URL(string:path,relativeTo:host) else{return nil};var request=URLRequest(url:url);request.timeoutInterval=1;request.setValue(token,forHTTPHeaderField:"apptoken");let sem=DispatchSemaphore(value:0);var value:[String:Any]?;session.dataTask(with:request){bytes,response,_ in defer{sem.signal()};if let response=response as? HTTPURLResponse,response.statusCode==200,let bytes=bytes{value=(try? JSONSerialization.jsonObject(with:bytes)) as? [String:Any]}}.resume();guard sem.wait(timeout:.now()+1.3) == .success else{return nil};return value}
+  func get(_ path:String,timeout:Double=1)->[String:Any]?{guard let url=URL(string:path,relativeTo:host) else{return nil};var request=URLRequest(url:url);request.timeoutInterval=timeout;request.setValue(token,forHTTPHeaderField:"apptoken");let sem=DispatchSemaphore(value:0);var value:[String:Any]?;session.dataTask(with:request){bytes,response,_ in defer{sem.signal()};if let response=response as? HTTPURLResponse,response.statusCode==200,let bytes=bytes{value=(try? JSONSerialization.jsonObject(with:bytes)) as? [String:Any]}}.resume();guard sem.wait(timeout:.now()+1.3) == .success else{return nil};return value}
   let snapshot=get("/api/v2/playback")?["data"] as? [String:Any]
   var positionSampledAt=ProcessInfo.processInfo.systemUptime
   let track=(snapshot?["nowPlaying"] as? [String:Any]) ?? (get("/api/v1/playback/now-playing")?["info"] as? [String:Any])
@@ -43,6 +43,14 @@ final class CiderReader:NSObject,URLSessionTaskDelegate {
   let sample=time?["currentTime"] as? Double ?? info["currentPlaybackTime"] as? Double
   let raw=(info["isrc"] as? String ?? "").uppercased()
   let recording=raw.range(of:"^[A-Z0-9]{12}$",options:.regularExpression) == nil ? "" : raw
-  return ["recording":recording,"positionSampledAt":positionSampledAt,"hasPosition":sample.map{$0.isFinite && $0>=0} ?? false,"rate":snapshot?["rate"] as? Double ?? 1,"key":musicalKey(info["key"] as? String),"bpm":tempo(info),"provider":"Cider","kind":"player","title":name,"artist":info["artistName"] as? String ?? "","album":info["albumName"] as? String ?? "","duration":time?["duration"] as? Double ?? (info["durationInMillis"] as? Double ?? 0)/1000,"position":sample ?? 0,"playing":playing,"art":artwork.replacingOccurrences(of:"{w}",with:"600").replacingOccurrences(of:"{h}",with:"600"),"id":ciderID.isEmpty ? name : ciderID,"ciderTrackID":ciderID]
+  var bpm=tempo(info)
+  if playing,snapshot?["nowPlaying"] != nil,bpm==0,ciderID != previousID,
+     let alt=get("/api/v1/playback/now-playing",timeout:0.35)?["info"] as? [String:Any],
+     alt["name"] as? String == name,(alt["artistName"] as? String)==(info["artistName"] as? String) {
+   let other=(alt["isrc"] as? String ?? "").uppercased()
+   let matches = !recording.isEmpty && !other.isEmpty ? recording==other : (!ciderID.isEmpty && ciderID==trackID(alt["id"]))
+   if matches {bpm=tempo(alt)}
+  }
+  return ["recording":recording,"positionSampledAt":positionSampledAt,"hasPosition":sample.map{$0.isFinite && $0>=0} ?? false,"rate":snapshot?["rate"] as? Double ?? 1,"key":musicalKey(info["key"] as? String),"bpm":bpm,"provider":"Cider","kind":"player","title":name,"artist":info["artistName"] as? String ?? "","album":info["albumName"] as? String ?? "","duration":time?["duration"] as? Double ?? (info["durationInMillis"] as? Double ?? 0)/1000,"position":sample ?? 0,"playing":playing,"art":artwork.replacingOccurrences(of:"{w}",with:"600").replacingOccurrences(of:"{h}",with:"600"),"id":ciderID.isEmpty ? name : ciderID,"ciderTrackID":ciderID]
  }
 }

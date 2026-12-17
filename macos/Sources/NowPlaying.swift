@@ -67,9 +67,10 @@ final class NowPlaying:ObservableObject {
   activeSource=source
   guard source != "Ninguno" else{onTempo?("",0,0,true);speed=1;playing=false;position=0;duration=0;updated=ProcessInfo.processInfo.systemUptime;bpm=0;title="";artist="";album="";identity="";ciderTrackID="";provider="Audio del sistema";artwork=nil;artworkState="Sin fuente seleccionada";return}
   guard !busy else{return};busy=true
+  let previousID=ciderTrackID
   let hadCider=provider=="Cider" && !title.isEmpty
   DispatchQueue.global(qos:.utility).async{[weak self] in
-  let cider = source=="Cider" || source=="Automático" ? CiderReader.read(address:ciderURL,token:ciderToken):nil
+  let cider = source=="Cider" || source=="Automático" ? CiderReader.read(address:ciderURL,token:ciderToken,previousID:previousID):nil
   let ciderPlaying = cider?["playing"] as? Bool == true
   let outputs = source=="Automático" && !ciderPlaying ? ProviderDetection.activeOutputBundles() : []
   let appleMusicOutput = ProviderDetection.hasAppleMusicOutput(in: outputs)
