@@ -84,6 +84,7 @@ public sealed class SceneItem {
  public bool ShowsStyle(string key) => Kind switch
  {
      "background" when BackgroundMode is "cover" or "custom" or "media" or "desktop" => false,
+     "background" when key=="bgcollision" => BackgroundMode=="neko",
      "background" when key is "bgwave" or "bgcurtain" => BackgroundMode=="aurora",
      "background" when BackgroundMode=="aurora" => key is not ("bgdensity" or "bgspacing" or "bgsize" or "bgspin" or "bgdirection" or "bgline"),
      "background" when BackgroundMode == "mesh" && key is "bgsize" or "bgspin" => false,

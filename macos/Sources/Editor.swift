@@ -1262,6 +1262,7 @@ struct EditorChrome: View {
                 && !(item.kind == "spectrum" && item.spectrumMode == "minimal" && $0.id == "segmented")
                 && !["sphere", "spectrum", "card", "clockshow", "bgshow"].contains($0.id)
                 && (!["bgsize","bgspin","bgdensity"].contains($0.id) || ["stars","neko"].contains(item.renderingKind))
+                && ($0.id != "bgcollision" || item.renderingKind == "neko")
                 && (!["bgwave","bgcurtain"].contains($0.id) || item.renderingKind == "aurora")
                 && ($0.id != "bgspacing" || item.renderingKind == "mesh")
                 && (item.renderingKind != "aurora" || !["bgdirection","bgline"].contains($0.id))

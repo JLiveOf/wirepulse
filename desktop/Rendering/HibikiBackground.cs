@@ -9,6 +9,7 @@ internal sealed class HibikiBackground
     static class Artwork
     {
         internal static readonly int[][] Faces = Read();
+        internal static readonly int MaxSegments = Faces.Max(f=>f.Length)/4;
         static int[][] Read()
         {
             using var stream = typeof(HibikiBackground).Assembly.GetManifestResourceStream("WirePulse.Neko")!;
@@ -53,7 +54,9 @@ internal sealed class HibikiBackground
             motion.Advance(n, dt, speed, o.Direction, paused);
             if (!paused) phase += dt * o.Spin;
             bool neko = o.Style == "Neko Rain";
-            int capacity = n * (neko ? 100 : 8);
+            if (neko && o.Collisions && !paused && dt>0)
+                motion.Separate(n,w,h,6*o.Size*(1+pulse*.5));
+            int capacity = n * (neko ? Artwork.MaxSegments : 8);
             if (buffer.Length < capacity) buffer = new Segment[capacity];
             for (int i = 0; i < n; i++)
             {

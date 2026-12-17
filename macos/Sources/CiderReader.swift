@@ -41,6 +41,8 @@ final class CiderReader:NSObject,URLSessionTaskDelegate {
   let ciderID=directID.isEmpty ? trackID((info["playParams"] as? [String:Any])?["id"]) : directID
   let artwork=(info["artwork"] as? [String:Any])?["url"] as? String ?? ""
   let sample=time?["currentTime"] as? Double ?? info["currentPlaybackTime"] as? Double
-  return ["positionSampledAt":positionSampledAt,"hasPosition":sample.map{$0.isFinite && $0>=0} ?? false,"rate":snapshot?["rate"] as? Double ?? 1,"key":musicalKey(info["key"] as? String),"bpm":tempo(info),"provider":"Cider","kind":"player","title":name,"artist":info["artistName"] as? String ?? "","album":info["albumName"] as? String ?? "","duration":time?["duration"] as? Double ?? (info["durationInMillis"] as? Double ?? 0)/1000,"position":sample ?? 0,"playing":playing,"art":artwork.replacingOccurrences(of:"{w}",with:"600").replacingOccurrences(of:"{h}",with:"600"),"id":ciderID.isEmpty ? name : ciderID,"ciderTrackID":ciderID]
+  let raw=(info["isrc"] as? String ?? "").uppercased()
+  let recording=raw.range(of:"^[A-Z0-9]{12}$",options:.regularExpression) == nil ? "" : raw
+  return ["recording":recording,"positionSampledAt":positionSampledAt,"hasPosition":sample.map{$0.isFinite && $0>=0} ?? false,"rate":snapshot?["rate"] as? Double ?? 1,"key":musicalKey(info["key"] as? String),"bpm":tempo(info),"provider":"Cider","kind":"player","title":name,"artist":info["artistName"] as? String ?? "","album":info["albumName"] as? String ?? "","duration":time?["duration"] as? Double ?? (info["durationInMillis"] as? Double ?? 0)/1000,"position":sample ?? 0,"playing":playing,"art":artwork.replacingOccurrences(of:"{w}",with:"600").replacingOccurrences(of:"{h}",with:"600"),"id":ciderID.isEmpty ? name : ciderID,"ciderTrackID":ciderID]
  }
 }

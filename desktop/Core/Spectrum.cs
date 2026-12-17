@@ -96,12 +96,16 @@ public sealed class Spectrum
         double energy=0;
         int first=bassOnly?starts[0]:0, end=bassOnly?Math.Min(power.Length,(int)(160d*n/rate)+1):power.Length;
         for(int k=first;k<end;k++)energy+=power[k];
-        var tempo=beat.Feed(bands,high,Math.Sqrt(energy),Math.Max(1,rate/60)/(double)rate,EstimateBpm,bassOnly);
+        double lowEnergy=0;
+        if(OperatingSystem.IsWindows() && EstimateBpm)
+            for(int k=Math.Max(1,(int)Math.Ceiling(30d*n/rate));k<power.Length && k*(double)rate/n<=160;k++)
+                lowEnergy+=power[k];
+        var tempo=beat.Feed(bands,high,Math.Sqrt(energy),Math.Max(1,rate/60)/(double)rate,EstimateBpm,bassOnly,Math.Sqrt(lowEnergy));
         bool local=TempoPulses, useCider=UseCiderBpm;
         var song=(local || useCider)?TempoTrack?.Invoke():null;
         double ciderBpm=useCider && song!=null ? PlaybackTempo.FromCider(song):0;
         if(song is Track track && (local || ciderBpm>0)){
-            if(previousTrack?.Title!=track.Title || previousTrack.Artist!=track.Artist || previousTrack.Provider!=track.Provider || previousTrack.CiderId!=track.CiderId)
+            if(previousTrack?.Title!=track.Title || previousTrack.Artist!=track.Artist || previousTrack.Provider!=track.Provider || (track.Provider=="Cider" && !PlaybackTempo.Same(previousTrack,track)))
                 grid.Reset(tempo.Count);
             previousTrack=track;
             double bpm=ciderBpm;

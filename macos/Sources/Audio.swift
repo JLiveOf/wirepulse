@@ -155,7 +155,12 @@ final class SpectrumAnalyzer {
   var maximum:Float=0;var index=0;for k in 0...half{if power[k]>maximum{maximum=power[k];index=k}}
   let energyBins = bassPulses ? starts[0]..<min(power.count,Int(160 * Double(count) / rate)+1) : power.indices
   let energy=sqrt(power[energyBins].reduce(0.0){$0+Double($1)})
-  var beat=beatTracker.feed(bands:bins,ranges:ranges,energy:energy,dt:Double(hopSize)/rate,estimateBpm:estimateBpm,bassOnly:bassPulses)
+  var lowEnergy=0.0
+  if estimateBpm{
+   let start=max(1,Int(ceil(30*Double(count)/rate))),end=min(power.count,Int(160*Double(count)/rate)+1)
+   if start<end{for k in start..<end{lowEnergy+=Double(power[k])}}
+  }
+  var beat=beatTracker.feed(bands:bins,ranges:ranges,energy:energy,dt:Double(hopSize)/rate,estimateBpm:estimateBpm,bassOnly:bassPulses,bassLevel:sqrt(lowEnergy))
   beatTrackerCount=beat.count
   let ciderActive=tempo>0 && ProcessInfo.processInfo.systemUptime<expiry
   if tempoPulses || ciderActive{

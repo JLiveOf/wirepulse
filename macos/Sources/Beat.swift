@@ -2,11 +2,12 @@ import Foundation
 
 struct BeatFrame {var pulse=0.0,bpm=0.0,confidence=0.0;var count:Int64=0}
 final class BeatTracker {
+ private let bassPeriod=BassPeriod()
  private var previous=[Double](repeating:0,count:64),history=[Double](repeating:0,count:480),intervals=[Double](repeating:0,count:12)
  private var cursor=0,samples=0,intervalCount=0,intervalCursor=0,estimateAt=0
  private var time=0.0,lastBeat = -100.0,mean=0.001,pulse=0.0,bpm=0.0,confidence=0.0,quiet=0.0,previousEnergy=0.0
  private var beats:Int64=0
- func feed(bands:[Float],ranges:[ClosedRange<Double>],energy:Double,dt:Double,estimateBpm:Bool=true,bassOnly:Bool=false)->BeatFrame{
+ func feed(bands:[Float],ranges:[ClosedRange<Double>],energy:Double,dt:Double,estimateBpm:Bool=true,bassOnly:Bool=false,bassLevel:Double=0)->BeatFrame{
   time+=dt;pulse*=exp(-dt*7);var novelty=0.0,weight=0.0
   for i in 0..<64{if bassOnly && ranges[i].upperBound>160 {break};let w=ranges.indices.contains(i) && ranges[i].upperBound<=250 ? 2.0:1.0;novelty+=max(0,Double(bands[i])-previous[i])*w;weight+=w;previous[i]=Double(bands[i])}
   novelty/=max(1,weight);novelty=max(novelty,max(0,energy-previousEnergy)*0.25);previousEnergy=energy
@@ -20,7 +21,8 @@ final class BeatTracker {
    cursor=0;samples=0;intervalCount=0;intervalCursor=0;estimateAt=0;bpm=0;confidence=0
   }
   if quiet>2{pulse=0}
-  return BeatFrame(pulse:pulse,bpm:bpm,confidence:confidence,count:beats)
+  let classic=BeatFrame(pulse:pulse,bpm:bpm,confidence:confidence,count:beats)
+  return bassPeriod.apply(classic,bassLevel,novelty,dt,estimateBpm && quiet<0.4)
  }
  private func estimate(dt:Double){guard samples>=180,intervalCount>=2 else{return};let sorted=Array(intervals.prefix(intervalCount)).sorted();var prior=60/sorted[sorted.count/2];while prior<40{prior*=2};while prior>240{prior/=2}
   var best=0.0,bestLag=0;let minimum=max(2,Int(floor(60/(240*dt)))),maximum=min(samples/2,Int(ceil(60/(40*dt))))
@@ -50,6 +52,23 @@ final class StarMotion {
   }
  }
  static let stars=(0..<400).map{Star(UInt32($0))}
+ private var points=[SIMD2<Double>](repeating:.zero,count:400)
+ func separate(count:Int,width:Double,height:Double,scale:Double){
+  for i in 0..<count {
+   let p=position(i,width:width,height:height)
+   points[i]=SIMD2(p.x,p.y)
+   for j in 0..<i {
+    let delta=points[i]-points[j],limit=scale*Double(Self.stars[i].radius+Self.stars[j].radius)
+    if abs(delta.x)>=limit {continue}
+    let d2=delta.x*delta.x+delta.y*delta.y
+    if d2>=limit*limit {continue}
+    let distance=sqrt(d2),push=(limit-distance)*0.5
+    let shift=distance>0 ? delta*(push/distance):SIMD2(push,0)
+    x[i]+=shift.x;y[i]+=shift.y;x[j]-=shift.x;y[j]-=shift.y
+    points[i]+=shift;points[j]-=shift
+   }
+  }
+ }
  func advance(count:Int,dt:Double,speed:Double,direction:Double,paused:Bool){
   guard !paused else{return}
   let delta=min(0.1,max(0,dt)),angle=direction*Double.pi/180
@@ -91,5 +110,55 @@ struct TempoGrid {
   if sinceHit>max(1,period*3){reset(count);return 0}
   if phase>=1-1e-9{phase-=1;pulse=1}
   return pulse
+ }
+}
+
+private final class BassPeriod {
+ private var bass=[Double](repeating:0,count:360),wide=[Double](repeating:0,count:360)
+ private var scores=[Double](repeating:0,count:182)
+ private var head=0,length=0,ticks=0
+ private var previous=0.0,tempo=0.0,confidence=0.0
+ func apply(_ classic:BeatFrame,_ level:Double,_ flux:Double,_ dt:Double,_ enabled:Bool)->BeatFrame{
+  guard enabled,level.isFinite,level>=0 else{
+   head=0;length=0;ticks=0;previous=0;tempo=0;confidence=0;return classic
+  }
+  let envelope=log(1+100*level)
+  bass[head]=max(0,envelope-previous);wide[head]=flux
+  previous=envelope;head=(head+1)%360;length=min(360,length+1)
+  ticks+=1
+  if ticks>=24{ticks=0;estimate(dt)}
+  guard confidence>=0.45 else{return classic}
+  var result=classic;result.bpm=tempo;result.confidence=confidence;return result
+ }
+ private func estimate(_ dt:Double){
+  confidence=0
+  guard length>=144,dt>0 else{return}
+  let first=max(2,Int(floor(60/(240*dt)))),last=min(90,length/2,Int(ceil(60/(40*dt))))
+  guard first<=last else{return}
+  let limit=min(last*2,length*2/3)
+  for lag in (first-1)...(limit+1){
+   var dot=0.0,a=0.0,b=0.0,cross=0.0,x=0.0,y=0.0
+   for i in lag..<length{
+    let j=(head-i-1+360)%360,k=(j+lag)%360
+    dot+=bass[j]*bass[k];a+=bass[j]*bass[j];b+=bass[k]*bass[k]
+    cross+=wide[j]*wide[k];x+=wide[j]*wide[j];y+=wide[k]*wide[k]
+   }
+   scores[lag]=0.8*dot/sqrt(max(1e-8,a*b))+0.2*cross/sqrt(max(1e-12,x*y))
+  }
+  var best=0.0,peak=0
+  for lag in first...last{
+   let value=scores[lag]
+   if value<0.45 || value<scores[lag-1] || value<scores[lag+1]{continue}
+   let support=lag*2<=limit ? scores[lag*2] : value
+   var score=0.78*value+0.22*support
+   if tempo>0 && abs(60/(dt*Double(lag))-tempo)<4{score+=0.035}
+   if score>best*1.14{best=score;peak=lag}
+  }
+  guard peak>0 else{return}
+  let l=scores[peak-1],r=scores[peak+1],center=scores[peak]
+  let offset=min(0.5,max(-0.5,0.5*(r-l)/max(1e-8,2*center-l-r)))
+  let candidate=min(240.0,max(40.0,60/(dt*(Double(peak)+offset))))
+  tempo=abs(tempo-candidate)<5 ? 0.65*tempo+0.35*candidate : candidate
+  confidence=min(1,center)
  }
 }

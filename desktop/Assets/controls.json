@@ -370,6 +370,14 @@
     "step": 1
   },
   {
+    "key": "bgcollision",
+    "title": "Colisiones entre gatos",
+    "kind": "bool",
+    "value": false,
+    "group": "Fondo animado",
+    "min": 0, "max": 1, "step": 1
+  },
+  {
     "key": "bgreact",
     "title": "Acelerar con los beats",
     "kind": "bool",

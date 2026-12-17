@@ -29,6 +29,18 @@ final class NowPlaying:ObservableObject {
  @Published var artworkState="Sin portada"
  @Published var note="Selecciona Apple Music o Spotify para mostrar sus metadatos."
  private var updated=ProcessInfo.processInfo.systemUptime,busy=false,artBusy=false
+ private struct TempoSample {
+  let name,artist,album,id,recording:String
+  let duration,bpm,time:Double
+  func matches(_ other:TempoSample)->Bool {
+   guard !name.isEmpty,name==other.name,artist==other.artist else{return false}
+   if !recording.isEmpty && !other.recording.isEmpty{return recording==other.recording}
+   if !id.isEmpty && id==other.id{return true}
+   return (id.isEmpty || other.id.isEmpty || id.hasPrefix("i.") != other.id.hasPrefix("i.")) &&
+    !artist.isEmpty && album==other.album && duration>0 && abs(duration-other.duration)<0.5
+  }
+ }
+ private var tempos=[TempoSample]()
  private var activeSource="",identity="",lastArtAttempt=0.0
  private var artRequest:Task<Void,Never>?
  private var artGeneration:UInt64=0
@@ -110,16 +122,22 @@ final class NowPlaying:ObservableObject {
     let resolved=info["provider"] as? String ?? "Audio del sistema",isBrowser=info["kind"] as? String=="browser",spotify=resolved=="Spotify" && !isBrowser
     let ciderTrackID=info["ciderTrackID"] as? String ?? ""
     let duration=info["duration"] as? Double ?? 0
-    let matchesID = ciderTrackID.isEmpty
-     ? self.ciderTrackID.isEmpty && !artist.isEmpty && self.album==album && duration>0 && abs(self.duration-duration)<0.5
-     : self.ciderTrackID==ciderTrackID
-    let sameSong = self.provider=="Cider" && !next.isEmpty && self.title==next && self.artist==artist && matchesID
+    let raw=info["bpm"] as? Double ?? 0
+    let sampleTempo=TempoSample(name:next,artist:artist,album:album,id:ciderTrackID,recording:info["recording"] as? String ?? "",duration:duration,bpm:raw,time:sampleTime)
+    self.tempos.removeAll{sampleTime-$0.time>=15}
+    let prior=self.tempos.first{$0.matches(sampleTempo)}
+    if resolved=="Cider" && ((20...400).contains(raw) || prior != nil) {
+     self.tempos.removeAll{$0.matches(sampleTempo)}
+     self.tempos.insert(TempoSample(name:next,artist:artist,album:album,id:ciderTrackID,recording:sampleTempo.recording.isEmpty ? (prior?.recording ?? "") : sampleTempo.recording,duration:duration,bpm:Self.retainedTempo(raw,previous:prior?.bpm ?? 0,sameSong:prior != nil),time:sampleTime),at:0)
+     if self.tempos.count>2 {self.tempos.removeLast()}
+    }
     if self.ciderTrackID != ciderTrackID {self.ciderTrackID=ciderTrackID}
     let factor=info["rate"] as? Double ?? 1
     self.speed=(0.1...4).contains(factor) ? factor:1
     self.songKey=resolved=="Cider" ? (info["key"] as? String ?? "") : ""
-    self.provider=resolved;self.bpm=resolved=="Cider" ? Self.retainedTempo(info["bpm"] as? Double ?? 0,previous:self.bpm,sameSong:sameSong):0
-    let key=resolved+"|"+pid+"|"+next+"|"+artist+"|"+album,changed=key != self.identity
+    self.provider=resolved;self.bpm=resolved=="Cider" ? Self.retainedTempo(info["bpm"] as? Double ?? 0,previous:prior?.bpm ?? 0,sameSong:prior != nil):0
+    let stableID=resolved=="Cider" && !sampleTempo.recording.isEmpty ? sampleTempo.recording : pid
+    let key=resolved+"|"+stableID+"|"+next+"|"+artist+"|"+album,changed=key != self.identity
     let sample=info["position"] as? Double
     self.hasPosition=info["hasPosition"] as? Bool ?? (sample.map{$0.isFinite && $0>=0} ?? false)
     self.title=next;self.artist=artist;self.album=album;self.duration=info["duration"] as? Double ?? 0;self.position=self.hasPosition ? (sample ?? 0) : 0;self.playing=info["playing"] as? Bool ?? false;self.updated=info["positionSampledAt"] as? Double ?? sampleTime;self.note=next.isEmpty ? "\(source) no tiene una canción activa.":"Leyendo \(resolved)"

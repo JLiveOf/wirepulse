@@ -12,6 +12,23 @@ public sealed class StarMotion {
    Seed(n,0x1234abcd),Seed(n,0xbadf00d),1.5+Seed(n,0xabcdef01)*2);
  }).ToArray();
  public static double Radius(int index)=>stars[index].Radius;
+ // Project overlapping circular bounds apart, carrying offsets into the next frame.
+ public void Separate(int count,double width,double height,double scale){
+  Span<(double X,double Y)> points=stackalloc (double,double)[count];
+  for(int i=0;i<count;i++){
+   points[i]=Position(i,width,height);
+   for(int j=0;j<i;j++){
+    double dx=points[i].X-points[j].X, limit=scale*(Radius(i)+Radius(j));
+    if(Math.Abs(dx)>=limit)continue;
+    double dy=points[i].Y-points[j].Y,d2=dx*dx+dy*dy;
+    if(d2>=limit*limit)continue;
+    double distance=Math.Sqrt(d2),push=(limit-distance)*.5;
+    double a=distance>0?dx/distance*push:push,b=distance>0?dy/distance*push:0;
+    x[i]+=a;y[i]+=b;x[j]-=a;y[j]-=b;
+    points[i].X+=a;points[i].Y+=b;points[j].X-=a;points[j].Y-=b;
+   }
+  }
+ }
  public void Advance(int count,double dt,double speed,double direction,bool paused){
   if(paused)return;
   dt=Math.Clamp(dt,0,.1);time+=dt;

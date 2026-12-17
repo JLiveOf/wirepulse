@@ -6,7 +6,7 @@ private enum NekoArt {
   guard let file=Bundle.main.url(forResource:"neko-rain",withExtension:"json"),
         let data=try? Data(contentsOf:file),
         let paths=try? JSONDecoder().decode([[Int]].self,from:data),
-        paths.count==5,paths.allSatisfy({$0.count%4==0}) else {return []}
+        paths.count==7,paths.allSatisfy({$0.count%4==0}) else {return []}
   return paths
  }()
 }
@@ -46,6 +46,9 @@ extension WallpaperRenderer {
    let count=min(config.renderProfile=="Ligero" ? 80:400,Int(config.n("bgdensity")))
    stars.advance(count:count,dt:Double(dt),speed:backgroundMotion.speed,direction:config.n("bgdirection"),paused:config.paused)
    let size=Float(config.n("bgsize")),spin=config.n("bgspin")
+   if style==2 && config.on("bgcollision") && !config.paused && dt>0 {
+    stars.separate(count:count,width:Double(width),height:Double(height),scale:6*Double(size)*(1+Double(pulse)*0.5))
+   }
    if !config.paused {spacePhase += Double(dt)*spin}
    for i in 0..<count{
     let p=stars.position(i,width:Double(width),height:Double(height))
@@ -57,7 +60,7 @@ extension WallpaperRenderer {
     }
     if style==2 {
      guard !NekoArt.faces.isEmpty else {return}
-     let face=NekoArt.faces[i%5]
+     let face=NekoArt.faces[i%NekoArt.faces.count]
      for j in stride(from:0,to:face.count,by:4){
       line(point(Float(face[j])*0.105,Float(face[j+1])*0.105),
            point(Float(face[j+2])*0.105,Float(face[j+3])*0.105),thickness,color)

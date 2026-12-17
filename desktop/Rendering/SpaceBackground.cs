@@ -3,12 +3,13 @@ namespace WirePulse;
 
 public sealed record SpaceOptions(bool Visible,string Style,int Stars,double Spacing,double Speed,double Direction,double Boost,bool Reactive,double Opacity,double Line,SKColor Color){
  public double Size {get;init;}=1;
+ public bool Collisions {get;init;}
  public double Spin {get;init;}
  public double Wave {get;init;}=1;
  public double Curtain {get;init;}=1;
  public bool Procedural => Style is "Neko Rain" or "Aurora" || Style=="Estrellas" && (Size!=1 || Spin!=0);
  public GradientSpec? Gradient{get;init;}
- public static SpaceOptions Read(Settings s){var c=Avalonia.Media.Color.Parse(s.Text("bgcolor"));return new(s.On("bgshow"),s.BackgroundStyle,(int)s.N("bgdensity"),s.N("bgspacing"),s.N("bgspeed"),s.N("bgdirection"),s.N("bgboost"),s.On("bgreact"),s.N("bgopacity"),s.N("bgline"),new SKColor(c.R,c.G,c.B,c.A)){Size=s.N("bgsize"),Spin=s.N("bgspin"),Wave=s.N("bgwave"),Curtain=s.N("bgcurtain"),Gradient=s.Gradient("bgcolor")};}
+ public static SpaceOptions Read(Settings s){var c=Avalonia.Media.Color.Parse(s.Text("bgcolor"));return new(s.On("bgshow"),s.BackgroundStyle,(int)s.N("bgdensity"),s.N("bgspacing"),s.N("bgspeed"),s.N("bgdirection"),s.N("bgboost"),s.On("bgreact"),s.N("bgopacity"),s.N("bgline"),new SKColor(c.R,c.G,c.B,c.A)){Size=s.N("bgsize"),Collisions=s.On("bgcollision"),Spin=s.N("bgspin"),Wave=s.N("bgwave"),Curtain=s.N("bgcurtain"),Gradient=s.Gradient("bgcolor")};}
 }
 public sealed class SpaceBackground:IDisposable {
  readonly GradientShaderCache shader=new();readonly BackgroundMotion motion=new();readonly StarMotion stars=new();double pulse;readonly SKPaint paint=new(){IsAntialias=true,Style=SKPaintStyle.Stroke,StrokeCap=SKStrokeCap.Round};readonly SKPath path=new();SKPoint[] points=[];SKPoint[] grid=[];

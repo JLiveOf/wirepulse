@@ -72,6 +72,9 @@ internal static class KaitoTest
         if(OperatingSystem.IsWindows()){
             var ciderSong=new Track("Cider",Title:"Test",Playing:true){Bpm=120,CiderId="A"};
             var missing=ciderSong with {Bpm=0,Position=12,Rate=1.5};
+            var library=ciderSong with {CiderId="i.foo",Isrc="USABC2600001"};
+            Require(PlaybackTempo.Retain(library,missing with {CiderId="123",Isrc=library.Isrc}).Bpm==120 &&
+                PlaybackTempo.Retain(library,missing with {Isrc="USABC2600002"}).Bpm==0,"Cider crossfade aliases and distinct recordings");
             var retained=PlaybackTempo.Retain(ciderSong,missing);
             Require(retained.Bpm==120 && retained.Position==12 && PlaybackTempo.FromCider(retained)==180,"Cider retains raw tempo with fresh playback");
             Require(PlaybackTempo.Retain(missing,ciderSong).Bpm==120 && PlaybackTempo.Retain(retained,ciderSong with {Bpm=127}).Bpm==127,"Late and revised Cider tempo");
