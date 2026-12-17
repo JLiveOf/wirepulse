@@ -125,7 +125,11 @@ RefreshList();Inspector();
  sealed record EditingSnapshot(SceneDocument Scene,Dictionary<string,SceneDocument> Destinations);
  string Snapshot()=>JsonSerializer.Serialize(new EditingSnapshot(Document,transferTargets.ToDictionary(p=>p.Key,p=>p.Value.Draft.Scene!)));
  void Checkpoint(){undo.Push(Snapshot());if(undo.Count>80){var keep=undo.Take(80).Reverse().ToArray();undo.Clear();foreach(var s in keep)undo.Push(s);}redo.Clear();}
- Dictionary<string,string> AvailableKinds()=>SceneDocument.Names.Where(pair=>pair.Key!="background").ToDictionary(pair=>pair.Key,pair=>pair.Value);
+ Dictionary<string,string> AvailableKinds(){
+  var menu=SceneDocument.Names.Where(pair=>pair.Key!="background").ToDictionary(pair=>pair.Key,pair=>pair.Value);
+  menu["avatar"]="Avatar 3D";
+  return menu;
+ }
  readonly Dictionary<string,(Settings Profile,Settings Draft,SceneDocument Baseline)> transferTargets=[];
  internal void SetTransferTargets(IEnumerable<(string Name,Settings Profile,Size Size)> targets)
  {

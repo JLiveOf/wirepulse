@@ -10,7 +10,7 @@ namespace WirePulse;
 public sealed partial class EditorWindow {
  internal const string TutorialAdd="Abre «Añadir» en la barra inferior y elige «Orbe».";
  readonly bool tutorialActive;
- bool CanAddInSession(string kind)=>kind!="background"&&(!tutorialActive||kind=="orb");
+ bool CanAddInSession(string kind)=>kind!="avatar"&&kind!="background"&&(!tutorialActive||kind=="orb");
  readonly HashSet<string> tutorialOrbIds=[];
  Action? tutorialChanged;
  SceneItem? TutorialOrb=>Document.Items.LastOrDefault(item=>tutorialOrbIds.Contains(item.Id));

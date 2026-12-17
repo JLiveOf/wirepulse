@@ -13,10 +13,10 @@ public sealed class StarMotion {
  }).ToArray();
  public static double Radius(int index)=>stars[index].Radius;
  // Project overlapping circular bounds apart, carrying offsets into the next frame.
- public void Separate(int count,double width,double height,double scale){
+ public void Separate(int count,double width,double height,double scale,double size){
   Span<(double X,double Y)> points=stackalloc (double,double)[count];
   for(int i=0;i<count;i++){
-   points[i]=Position(i,width,height);
+   points[i]=CatPosition(i,width,height,size);
    for(int j=0;j<i;j++){
     double dx=points[i].X-points[j].X, limit=scale*(Radius(i)+Radius(j));
     if(Math.Abs(dx)>=limit)continue;
@@ -40,6 +40,12 @@ public sealed class StarMotion {
    x[i]+=Math.Cos(heading)*speed*star.Depth*dt;
    y[i]+=Math.Sin(heading)*speed*star.Depth*dt;
   }
+ }
+ // Fixed half-diagonal at maximum pulse keeps the wrap period independent of beat and spin.
+ public (double X,double Y) CatPosition(int index,double width,double height,double size){
+  double margin=Radius(index)*size*6.825*1.5*Math.Sqrt(2);
+  return (SpaceBackground.Wrap(stars[index].X*width+x[index]+margin,width+2*margin)-margin,
+          SpaceBackground.Wrap(stars[index].Y*height+y[index]+margin,height+2*margin)-margin);
  }
  public (double X,double Y) Position(int index,double width,double height)=>
   (SpaceBackground.Wrap(stars[index].X*width+x[index],width),SpaceBackground.Wrap(stars[index].Y*height+y[index],height));

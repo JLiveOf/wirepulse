@@ -53,9 +53,9 @@ final class StarMotion {
  }
  static let stars=(0..<400).map{Star(UInt32($0))}
  private var points=[SIMD2<Double>](repeating:.zero,count:400)
- func separate(count:Int,width:Double,height:Double,scale:Double){
+ func separate(count:Int,width:Double,height:Double,scale:Double,size:Double){
   for i in 0..<count {
-   let p=position(i,width:width,height:height)
+   let p=position(i,width:width,height:height,catSize:size)
    points[i]=SIMD2(p.x,p.y)
    for j in 0..<i {
     let delta=points[i]-points[j],limit=scale*Double(Self.stars[i].radius+Self.stars[j].radius)
@@ -80,7 +80,12 @@ final class StarMotion {
    x[i]+=cos(heading)*speed*star.depth*delta;y[i]+=sin(heading)*speed*star.depth*delta
   }
  }
- func position(_ index:Int,width:Double,height:Double)->(x:Double,y:Double){func wrap(_ v:Double,_ n:Double)->Double{let r=v.truncatingRemainder(dividingBy:n);return r<0 ? r+n:r};return (wrap(Self.stars[index].x*width+x[index],width),wrap(Self.stars[index].y*height+y[index],height))}
+ func position(_ index:Int,width:Double,height:Double,catSize:Double=0)->(x:Double,y:Double){func wrap(_ v:Double,_ n:Double)->Double{let r=v.truncatingRemainder(dividingBy:n);return r<0 ? r+n:r}
+  // Keep the period stable at every rotation and pulse amplitude.
+  let margin=Double(Self.stars[index].radius)*catSize*6.825*1.5*sqrt(2.0)
+  return (wrap(Self.stars[index].x*width+x[index]+margin,width+2*margin)-margin,
+          wrap(Self.stars[index].y*height+y[index]+margin,height+2*margin)-margin)
+ }
 }
 
 struct TempoGrid {

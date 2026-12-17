@@ -1,3 +1,9 @@
+# Hibiki · Desarrollo tras Beta 2
+
+Beta 2 publicada. Siguiente entrega en preparación. Avatar 3D debe ser un objeto independiente del escritorio. Mantenerlo deshabilitado en Añadir hasta importar y validar datos Mii. No incluir avatares de sustitución ni arte generado. La importación y la revisión de formatos y derechos siguen pendientes. Gaia queda pendiente de recursos aprobados. Se corrige el salto de Neko Rain usando un margen constante por tamaño que cubre el giro y el pulso máximo.
+
+La optimización queda aplazada. Consultar [el inventario](HIBIKI-ROADMAP.md) y [las tareas completas](HIBIKI-OPTIMIZATION.md).
+
 # WirePulse 6.0.0 — Hibiki Prototype 005
 
 Revisión 005 BPM2 · 6aed9f37ede0e4989dfb8776cdde053ea7a2f797. Instalada junto a BPM en Windows y Mac M1. Consulta periódica de Cider sin peticiones extra. Conserva el tempo original ante valores vacíos de la misma canción y acepta correcciones. Autopruebas en ambos sistemas. Prueba local de la DLL de Windows con respuestas sucesivas nulo, 127, nulo, 128, nulo, cambio de ID a nulo, 190. Coincidieron los 190 BPM de Cider y Ajustes en reproducción real. Sin prueba de pérdida de metadatos inducida en Cider real.

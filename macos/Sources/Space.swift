@@ -39,11 +39,11 @@ extension WallpaperRenderer {
    stars.advance(count:count,dt:Double(dt),speed:backgroundMotion.speed,direction:config.n("bgdirection"),paused:config.paused)
    let size=Float(config.n("bgsize")),spin=config.n("bgspin")
    if style==2 && config.on("bgcollision") && !config.paused && dt>0 {
-    stars.separate(count:count,width:Double(width),height:Double(height),scale:6*Double(size)*(1+Double(pulse)*0.5))
+    stars.separate(count:count,width:Double(width),height:Double(height),scale:6*Double(size)*(1+Double(pulse)*0.5),size:Double(size))
    }
    if !config.paused {spacePhase += Double(dt)*spin}
    for i in 0..<count{
-    let p=stars.position(i,width:Double(width),height:Double(height))
+    let p=stars.position(i,width:Double(width),height:Double(height),catSize:style==2 ? Double(size):0)
     let r=StarMotion.stars[i].radius*(1+Float(pulse)*0.5)*size
     let angle=spin==0 ? 0 : spacePhase*(StarMotion.seed(UInt32(i),0x4312)*2-1)
     let c=Float(cos(angle)),s=Float(sin(angle))

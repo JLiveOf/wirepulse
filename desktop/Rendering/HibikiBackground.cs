@@ -28,12 +28,12 @@ internal sealed class HibikiBackground
         int n=Math.Clamp(o.Stars,10,light?80:400);
         motion.Advance(n,dt,speed,o.Direction,paused);
         if(!paused)phase+=dt*o.Spin;
-        if(o.Collisions && !paused && dt>0)motion.Separate(n,w,h,6*o.Size*(1+pulse*.5));
+        if(o.Collisions && !paused && dt>0)motion.Separate(n,w,h,6*o.Size*(1+pulse*.5),o.Size);
         var sampling=new SKSamplingOptions(SKFilterMode.Linear,SKMipmapMode.Linear);
         using var gain=SKColorFilter.CreateColorMatrix([1,0,0,0,0, 0,1,0,0,0, 0,0,1,0,0, 0,0,0,(float)(o.Line/.325),0]);
         paint.ColorFilter=gain;
         for(int i=0;i<n;i++){
-            var p=motion.Position(i,w,h);
+            var p=motion.CatPosition(i,w,h,o.Size);
             float r=(float)(StarMotion.Radius(i)*(1+pulse*.5)*o.Size*6.825);
             canvas.Save();
             canvas.Translate((float)p.X,(float)p.Y);

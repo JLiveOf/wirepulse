@@ -1,5 +1,20 @@
 # WirePulse 6 Hibiki (響)
 
+## Plan de optimización aplazado
+
+[Hibiki Optimization Pass completo](HIBIKI-OPTIMIZATION.md) · 27 apartados. Iniciar únicamente después de completar las funcionalidades obligatorias, incluidos los avatares 3D. Priorizar Windows y medir antes de modificar. Mantener macOS M1, verificar Intel y conservar Linux en pausa.
+
+Inventario preliminar para evitar duplicidades, sin evaluar rendimiento todavía
+
+- Cadencia y presentación (§12–16). Revisar primero `desktop/Rendering/FramePacer.cs` y los tres búferes de vértices en `macos/Sources/Renderer.swift`. No equivalen a VRR ni garantizan presentación efectiva.
+- Gráficos y memoria (§4–9). Existen dispositivos Direct3D y superficies de vídeo en `desktop/Rendering/Native`, Metal en macOS, máscaras reutilizables de Neko Rain en `HibikiBackground.cs` y un atlas con mipmaps en Metal. Medir escenas de alta densidad con y sin colisiones.
+- Visibilidad y audio (§10–11, §17). Revisar suspensión de superficies en `App.swift`, preferencias de pausa en `Settings.cs` y análisis existente en `Spectrum.cs` y `Audio.swift`. Preservar calibración.
+- Exportación (§22). Revisar Spout2 y Syphon antes de plantear cambios en las transferencias. No asumir copia cero en toda la ruta.
+- Faltan mediciones de referencia, comparativas por plataforma, validación térmica, pruebas multipantalla y cierre de los criterios de §26. Registrar descartes y sus motivos.
+
+Numeración pública en GitHub: Beta 1, Beta 2 y sucesivas. Usar la rama beta/hibiki sin Actions.
+
+
 [Plan maestro vigente](HIBIKI-MASTER.md) · [Evidencias por prototipo](HIBIKI-STATUS.md)
 
 El plan maestro sustituye las previsiones anteriores en caso de discrepancia. Avatares 3D y macOS Intel son requisitos para la estable. Gaia requiere privacidad durante la emisión y al compartir. Mantener BluePulse fuera de 6.0 y Linux en pausa.
