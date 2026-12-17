@@ -7,7 +7,9 @@ public sealed class SceneItem {
  public string Id{get;set;}=Guid.NewGuid().ToString("N");public string Kind{get;set;}="orb";public string Name{get;set;}="Orbe";
  public double X{get;set;}=.35;public double Y{get;set;}=.3;public double Width{get;set;}=.3;public double Height{get;set;}=.4;
  public string BackgroundMode { get; set; } = "stars";
- // Keep the other material's controls when toggling Aurora in the editor.
+ internal static readonly string[] Materials=["stars","neko","mesh","aurora"];
+ internal static readonly string[] DialKeys=["bgreact","bgcollision","bgopacity","bgsize","bgspin","bgwave","bgcurtain","bgdensity","bgspacing","bgline","bgspeed","bgdirection","bgboost"];
+ internal static readonly HashSet<string> StoredKeys=Materials.Append("particles").SelectMany(m=>DialKeys.Append("saved").Select(k=>m+"."+k)).ToHashSet();
  internal static readonly HashSet<string> PaletteKeys =
      new[]{"stars","mesh","neko","aurora"}.SelectMany(mode=>new[]{mode+".bgbase",mode+".bgcolor"}).ToHashSet();
  public void SelectBackground(string mode)
@@ -30,15 +32,24 @@ public sealed class SceneItem {
          }
          if(Gradients.Remove(mode+".bgcolor",out var saved))Gradients["bgcolor"]=saved;
      }
-     bool leaving=BackgroundMode=="aurora";
+     // Legacy Aurora layouts kept the previous particle values under particles.*.
+     if(Materials.Contains(BackgroundMode)){
+         Style[BackgroundMode+".saved"]=true;
+         foreach(var k in DialKeys){
+             var slot=BackgroundMode+"."+k;
+             Style.Remove(slot);
+             if(Style.Remove(k,out var v))Style[slot]=v;
+         }
+     }
      BackgroundMode=mode;
-     if(leaving==(mode=="aurora"))return;
-     var current=leaving?"aurora.":"particles.";
-     var target=leaving?"particles.":"aurora.";
-     Style[current+"saved"]=JsonValue.Create(true);
-     foreach(string key in new[]{"bgopacity","bgwave","bgcurtain","bgspeed","bgboost","bgreact"}){
-         if(Style.Remove(key,out var old))Style[current+key]=old;
-         if(Style.Remove(target+key,out var restored))Style[key]=restored;
+     if(Materials.Contains(mode)){
+         foreach(var k in DialKeys){
+             Style.Remove(k);
+             Style.Remove(mode+"."+k,out var savedValue);
+             JsonNode? legacy=null;
+             if(mode!="aurora")Style.Remove("particles."+k,out legacy);
+             Style[k]=savedValue ?? legacy ?? Settings.ControlSpecs.First(s=>s.Key==k).Value?.DeepClone();
+         }
      }
      if(!first)return;
      AuroraDials();

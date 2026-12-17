@@ -26,11 +26,14 @@ struct SceneItem: Codable, Identifiable, Equatable {
   var textSize=0.0,textSpeed=1.0,textDistance=12.0
   var textBold=false,textItalic=false,textAlign="center",textAnimation="none"
   var style = [String: SceneValue]()
+  static let materials=["stars","neko","mesh","aurora"]
+  static let dialKeys=["bgreact","bgcollision","bgopacity","bgsize","bgspin","bgwave","bgcurtain","bgdensity","bgspacing","bgline","bgspeed","bgdirection","bgboost"]
+  static let storedKeys=Set((materials+["particles"]).flatMap{ mode in (dialKeys+["saved"]).map{mode+"."+$0} })
   static let paletteKeys=Set(["stars","mesh","neko","aurora"].flatMap{[$0+".bgbase",$0+".bgcolor"]})
   mutating func selectBackground(_ mode:String){
     guard mode != backgroundMode else{return}
     let first = mode=="aurora" && style["aurora.saved"]==nil && style["aurora.bgcolor"]==nil && gradients["aurora.bgcolor"]==nil
-    let materials=["stars","mesh","neko","aurora"]
+    let materials=Self.materials
     if materials.contains(backgroundMode){
       for key in ["bgbase","bgcolor"]{style[backgroundMode+"."+key]=style.removeValue(forKey:key)}
       gradients[backgroundMode+".bgcolor"]=gradients.removeValue(forKey:"bgcolor")
@@ -42,14 +45,17 @@ struct SceneItem: Codable, Identifiable, Equatable {
       }
       if let saved=gradients.removeValue(forKey:mode+".bgcolor"){gradients["bgcolor"]=saved}
     }
-    let leaving=backgroundMode=="aurora"
+    if materials.contains(backgroundMode){
+      style[backgroundMode+".saved"] = .bool(true)
+      for key in Self.dialKeys {style[backgroundMode+"."+key]=style.removeValue(forKey:key)}
+    }
     backgroundMode=mode
-    guard leaving != (mode=="aurora") else{return}
-    let current=leaving ? "aurora." : "particles.",target=leaving ? "particles." : "aurora."
-    style[current+"saved"] = .bool(true)
-    for key in ["bgopacity","bgwave","bgcurtain","bgspeed","bgboost","bgreact"]{
-      style[current+key]=style[key]
-      style[key]=style.removeValue(forKey:target+key)
+    if materials.contains(mode){
+      for key in Self.dialKeys {
+        let saved=style.removeValue(forKey:mode+"."+key)
+        let legacy=mode=="aurora" ? nil : style.removeValue(forKey:"particles."+key)
+        style[key]=saved ?? legacy ?? Configuration.defaults[key].map{.number($0)}
+      }
     }
     guard first else{return}
     auroraDials()

@@ -7,7 +7,7 @@ public sealed class Settings
 {
     public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WirePulse");
     static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, PropertyNamingPolicy=JsonNamingPolicy.CamelCase, WriteIndented = true };
-    static readonly IReadOnlyList<ControlSpec> ControlSpecs = JsonSerializer.Deserialize<List<ControlSpec>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", "controls.json")), Json)!;
+    internal static readonly IReadOnlyList<ControlSpec> ControlSpecs = JsonSerializer.Deserialize<List<ControlSpec>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", "controls.json")), Json)!;
     public IReadOnlyList<ControlSpec> Specs => ControlSpecs;
     public Dictionary<string, JsonNode?> Values { get; set; } = [];
     public string MediaSource { get; set; } = "Automático";
