@@ -82,10 +82,12 @@ async function start(){
   resize();
   addEventListener("resize",resize);
   function frame(ms){
+    if(window.wirePaused){requestAnimationFrame(frame);return;}
     const t=ms*.001,k=Math.min(1,canvas.width/canvas.height),a=t*.09;
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     earth(0,0,0,.58*k,t*.044);
     moon(.83*k*Math.cos(a),.24*k*Math.sin(a),.79*k*Math.sin(a),.158*k,a);
+    window.wirePresent?.(gl);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

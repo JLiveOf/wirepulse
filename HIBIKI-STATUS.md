@@ -1,3 +1,9 @@
+# Hibiki · Gaia y avatar de cuerpo completo
+
+Windows usa WindowsSceneBuffer para pasar fotogramas WebGL por memoria compartida, con lectura GPU y copia a la superficie. macOS conserva WebKit. Scene usa un visor privado de GLB de Mii Creator (https://mii.nxw.pw/app), Three.js r180 MIT. Sin modelos de usuario en Git. No hay clips de baile o sueño. El visor externo local requiere body.html y body.js en ~/.wirepulse-avatar, body.path en Windows o body.glb en Mac. Los demás widgets conservan la ruta anterior.
+
+Entrega paralela para Windows x64 y macOS arm64. Verificar manualmente en Añadir → Avatar 3D que se vean los pies, que el fondo sea transparente y que el torso reaccione. Elegir Gaia y comprobar giro y fluidez simultáneos. Comprobar pausa y reanudación. Escritorio y OBS sin verificar. Para recuperar, cerrar y abrir la instalación anterior conservada.
+
 # Hibiki · Desarrollo tras Beta 2
 
 Beta 2 publicada. Siguiente entrega en preparación. Avatar 3D debe ser un objeto independiente del escritorio. Mantenerlo deshabilitado en Añadir hasta importar y validar datos Mii. No incluir avatares de sustitución ni arte generado. Prueba privada con visor externo y datos locales. Pendientes el selector de archivos, formatos adicionales y revisión de derechos. Gaia incorpora los modelos de NASA VTAD y NASA SVS/LRO sin geolocalización. Quedan pendientes los efectos ambientales. Neko Rain usa #005DFF por defecto. Se corrige el salto de Neko Rain usando un margen constante por tamaño que cubre el giro y el pulso máximo.

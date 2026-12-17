@@ -688,7 +688,7 @@ final class NativeWidget: WKWebView, WKNavigationDelegate {
   private var avatarMode=false
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     guard avatarMode,webView.url?.path==LocalAvatar.page.path else{return}
-    DispatchQueue.global(qos:.userInitiated).async {
+    DispatchQueue.global(qos:.userInitiated).async { [weak self] in
       guard let script=LocalAvatar.script() else{return}
       DispatchQueue.main.async { [weak self] in
         guard let self,self.url?.path==LocalAvatar.page.path else{return}
@@ -987,24 +987,19 @@ struct LiquidInk: Equatable {
 
 enum LocalAvatar {
   static let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".wirepulse-avatar")
-  static let page=root.appendingPathComponent("index.html")
+  static let page=root.appendingPathComponent("body.html")
+  static let model=root.appendingPathComponent("body.glb")
   static var ready:Bool {
-    ["index.html","viewer.js","module.js"].allSatisfy{FileManager.default.fileExists(atPath:root.appendingPathComponent($0).path)}
-      && size("resource.dat")>64 && size("resource.dat")<=33554432 && size("character.ffsd")==96
-  }
-  static func size(_ name:String)->Int {
-    (try? root.appendingPathComponent(name).resourceValues(forKeys:[.fileSizeKey]).fileSize) ?? 0
+    guard FileManager.default.fileExists(atPath:page.path),
+      FileManager.default.fileExists(atPath:root.appendingPathComponent("body.js").path),
+      let size=try? model.resourceValues(forKeys:[.fileSizeKey]).fileSize,(21...33554432).contains(size),
+      let file=try? FileHandle(forReadingFrom:model) else{return false}
+    defer{try? file.close()}
+    guard let header=try? file.read(upToCount:12),header.count==12 else{return false}
+    return header.starts(with:[103,108,84,70,2,0,0,0]) && header.suffix(4).reversed().reduce(0){($0<<8)+Int($1)}==size
   }
   static func script()->String? {
-    guard ready,let resource=try? Data(contentsOf:root.appendingPathComponent("resource.dat")),
-      resource.starts(with:"FFRA".utf8),let character=try? Data(contentsOf:root.appendingPathComponent("character.ffsd")),
-      character.count==96 else{return nil}
-    var crc:UInt16=0
-    for byte in character {
-      crc ^= UInt16(byte)<<8
-      for _ in 0..<8 {crc = (crc<<1) ^ ((crc & 32768) != 0 ? 0x1021 : 0)}
-    }
-    guard crc==0 else{return nil}
-    return "void window.showMii('"+resource.base64EncodedString()+"','"+character.base64EncodedString()+"')"
+    guard ready,let modelData=try? Data(contentsOf:model) else{return nil}
+    return "void window.showBody('"+modelData.base64EncodedString()+"')"
   }
 }

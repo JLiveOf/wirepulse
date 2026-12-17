@@ -199,31 +199,22 @@ public static class SceneGeometry {
 
 internal static class LocalAvatar {
  static readonly string Root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".wirepulse-avatar");
- public static readonly string Page=System.IO.Path.Combine(Root,"index.html");
- static string Input(string key){
-  var value=System.IO.File.ReadAllText(System.IO.Path.Combine(Root,key+".path")).Trim();
-  return System.IO.Path.GetFullPath(value);
- }
+ public static readonly string Page=System.IO.Path.Combine(Root,"body.html");
+ static string Model=>System.IO.File.ReadAllText(System.IO.Path.Combine(Root,"body.path")).Trim();
  public static bool Ready {
   get{
    try{
-    return System.IO.File.Exists(Page)&&System.IO.File.Exists(System.IO.Path.Combine(Root,"viewer.js"))&&
-      System.IO.File.Exists(System.IO.Path.Combine(Root,"module.js"))&&
-      new System.IO.FileInfo(Input("resource")).Length is >64 and <=33554432&&new System.IO.FileInfo(Input("character")).Length==96;
+    if(!System.IO.File.Exists(Page)||!System.IO.File.Exists(System.IO.Path.Combine(Root,"body.js")))return false;
+    using var file=System.IO.File.OpenRead(Model);
+    using var reader=new System.IO.BinaryReader(file);
+    return file.Length is >20 and <=33554432 && reader.ReadUInt32()==0x46546C67 &&
+      reader.ReadUInt32()==2 && reader.ReadUInt32()==file.Length;
    }catch{return false;}
   }
  }
  public static string? Script(){
   if(!Ready)return null;
-  var resource=System.IO.File.ReadAllBytes(Input("resource"));
-  var character=System.IO.File.ReadAllBytes(Input("character"));
-  if(!resource.AsSpan().StartsWith("FFRA"u8)||character.Length!=96)return null;
-  int crc=0;
-  foreach(byte b in character){
-   crc^=b<<8;
-   for(int i=0;i<8;i++)crc=((crc<<1)^((crc&32768)!=0?0x1021:0))&65535;
-  }
-  if(crc!=0)return null;
-  return $"void window.showMii('{Convert.ToBase64String(resource)}','{Convert.ToBase64String(character)}')";
+  var bytes=System.IO.File.ReadAllBytes(Model);
+  return $"void window.showBody('{Convert.ToBase64String(bytes)}')";
  }
 }
