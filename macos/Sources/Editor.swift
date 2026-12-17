@@ -19,7 +19,7 @@ final class SceneEditorModel: ObservableObject {
   @Published var inspector = true
   @Published var tutorial = false
   var tutorialSession=false
-  func canAdd(_ kind:String)->Bool{kind != "avatar" && (!tutorialSession || kind=="orb")}
+  func canAdd(_ kind:String)->Bool{(kind != "avatar" || LocalAvatar.ready) && (!tutorialSession || kind=="orb")}
   private var tutorialOrbs = Set<String>()
   var tutorialOrb:SceneItem?{document.items.last{tutorialOrbs.contains($0.id)}}
   var tutorialHasOrb:Bool{tutorialOrb != nil}
@@ -1051,7 +1051,7 @@ struct EditorChrome: View {
         Spacer()
         HStack {
           Menu(L10n.text("＋ Añadir")) {
-            ForEach(SceneDocument.addableKinds + [("avatar","Avatar 3D")], id: \.0) { kind in Button(L10n.text(kind.1)) { model.add(kind.0) }.disabled(!model.canAdd(kind.0)) }
+            ForEach(SceneDocument.addableKinds, id: \.0) { kind in Button(L10n.text(kind.1)) { model.add(kind.0) }.disabled(!model.canAdd(kind.0)) }
           }.fixedSize(horizontal:true,vertical:false)
           Button(L10n.text("↶")) { model.history(true) }
           Button(L10n.text("↷")) { model.history(false) }

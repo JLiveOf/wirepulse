@@ -127,7 +127,7 @@ RefreshList();Inspector();
  void Checkpoint(){undo.Push(Snapshot());if(undo.Count>80){var keep=undo.Take(80).Reverse().ToArray();undo.Clear();foreach(var s in keep)undo.Push(s);}redo.Clear();}
  Dictionary<string,string> AvailableKinds(){
   var menu=SceneDocument.Names.Where(pair=>pair.Key!="background").ToDictionary(pair=>pair.Key,pair=>pair.Value);
-  menu["avatar"]="Avatar 3D";
+
   return menu;
  }
  readonly Dictionary<string,(Settings Profile,Settings Draft,SceneDocument Baseline)> transferTargets=[];

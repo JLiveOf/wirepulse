@@ -236,7 +236,7 @@ struct SceneDocument: Codable, Equatable {
   static let kinds = [
     ("orb", "Orbe"), ("spectrum", "Espectro"), ("card", "Tarjeta musical"), ("clock", "Reloj"),
     ("background", "Fondo"), ("stars", "Estrellas"), ("mesh", "Malla animada"), ("image", "Imagen / GIF"), ("text", "Texto"),
-    ("widget", "Widget HTML"), ("lyrics", "Letras"),
+    ("avatar", "Avatar 3D"), ("widget", "Widget HTML"), ("lyrics", "Letras"),
   ]
   static let addableKinds = kinds.filter { $0.0 != "background" && $0.0 != "stars" && $0.0 != "mesh" }
   static let layoutKeys: Set<String> = [
@@ -518,6 +518,12 @@ final class SceneNode: NSView {
       } else if next.kind == "card" {
         proxy.values["card"] = 1
         child = NSHostingView(rootView: SceneMusicCard(audio: audio, config: proxy, media: media))
+      } else if next.kind=="avatar" {
+        if LocalAvatar.ready {
+          let view=NativeWidget(path:LocalAvatar.page.path,audio:audio,media:media,avatar:true)
+          widget=view
+          child=view
+        }else{child=NSView()}
       } else if renderKind=="gaia",let path=Bundle.main.path(forResource:"gaia",ofType:"html",inDirectory:"Hibiki3D") {
         let view=NativeWidget(path:path,audio:audio,media:media)
         widget=view
@@ -679,7 +685,19 @@ final class NativeWidget: WKWebView, WKNavigationDelegate {
   private var timer: Timer?, root: URL
   private var suspended=false
   func suspend(_ value:Bool){guard suspended != value else{return};suspended=value;if value{let zero="{\"bands\":["+Array(repeating:"0",count:64).joined(separator:",")+"],\"beat\":0,\"bpm\":0,\"playing\":false}";evaluateJavaScript("window.wirepulseAudio="+zero+";window.dispatchEvent(new CustomEvent('wirepulse:audio',{detail:window.wirepulseAudio}));",completionHandler:nil)}}
-  init(path: String, audio: SystemAudio, media: NowPlaying) {
+  private var avatarMode=false
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    guard avatarMode,webView.url?.path==LocalAvatar.page.path else{return}
+    DispatchQueue.global(qos:.userInitiated).async {
+      guard let script=LocalAvatar.script() else{return}
+      DispatchQueue.main.async { [weak self] in
+        guard let self,self.url?.path==LocalAvatar.page.path else{return}
+        self.evaluateJavaScript(script,completionHandler:nil)
+      }
+    }
+  }
+  init(path: String, audio: SystemAudio, media: NowPlaying, avatar:Bool=false) {
+    avatarMode=avatar
     root = SceneAssets.widgetRoot(for:URL(fileURLWithPath:path))
     let config = WKWebViewConfiguration()
     config.mediaTypesRequiringUserActionForPlayback = .all
@@ -964,5 +982,29 @@ struct LiquidInk: Equatable {
     return CGImage(width:width,height:height,bitsPerComponent:8,bitsPerPixel:32,
                    bytesPerRow:width*4,space:space,bitmapInfo:bitmapInfo,provider:provider,
                    decode:nil,shouldInterpolate:true,intent:.defaultIntent)
+  }
+}
+
+enum LocalAvatar {
+  static let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".wirepulse-avatar")
+  static let page=root.appendingPathComponent("index.html")
+  static var ready:Bool {
+    ["index.html","viewer.js","module.js"].allSatisfy{FileManager.default.fileExists(atPath:root.appendingPathComponent($0).path)}
+      && size("resource.dat")>64 && size("resource.dat")<=33554432 && size("character.ffsd")==96
+  }
+  static func size(_ name:String)->Int {
+    (try? root.appendingPathComponent(name).resourceValues(forKeys:[.fileSizeKey]).fileSize) ?? 0
+  }
+  static func script()->String? {
+    guard ready,let resource=try? Data(contentsOf:root.appendingPathComponent("resource.dat")),
+      resource.starts(with:"FFRA".utf8),let character=try? Data(contentsOf:root.appendingPathComponent("character.ffsd")),
+      character.count==96 else{return nil}
+    var crc:UInt16=0
+    for byte in character {
+      crc ^= UInt16(byte)<<8
+      for _ in 0..<8 {crc = (crc<<1) ^ ((crc & 32768) != 0 ? 0x1021 : 0)}
+    }
+    guard crc==0 else{return nil}
+    return "void window.showMii('"+resource.base64EncodedString()+"','"+character.base64EncodedString()+"')"
   }
 }

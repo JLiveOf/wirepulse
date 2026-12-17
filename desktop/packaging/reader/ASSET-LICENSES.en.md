@@ -42,3 +42,10 @@ https://svs.gsfc.nasa.gov/14959/
 GLB mesh and color texture repackaged for local use. No NASA endorsement.
 
 https://www.nasa.gov/nasa-brand-center/images-and-media/
+
+## Avatar 3D · External viewer / Visor externo
+
+- FFL.js · ariankordi · AGPL-3.0 · https://github.com/ariankordi/FFL.js
+- FFL · aboood40091 and contributors · https://github.com/aboood40091/ffl
+- Three.js · three.js authors · MIT · https://github.com/mrdoob/three.js
+- Mii · Nintendo. Local user files only / Solo archivos locales del usuario.

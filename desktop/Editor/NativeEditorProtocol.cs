@@ -10,7 +10,7 @@ namespace WirePulse;
 public sealed partial class EditorWindow {
  internal const string TutorialAdd="Abre «Añadir» en la barra inferior y elige «Orbe».";
  readonly bool tutorialActive;
- bool CanAddInSession(string kind)=>kind!="avatar"&&kind!="background"&&(!tutorialActive||kind=="orb");
+ bool CanAddInSession(string kind)=>(kind!="avatar"||LocalAvatar.Ready)&&kind!="background"&&(!tutorialActive||kind=="orb");
  readonly HashSet<string> tutorialOrbIds=[];
  Action? tutorialChanged;
  SceneItem? TutorialOrb=>Document.Items.LastOrDefault(item=>tutorialOrbIds.Contains(item.Id));
@@ -27,7 +27,7 @@ public sealed partial class EditorWindow {
  void WindowsCheckpoint(JsonObject request){string? gesture=request["gesture"]?.GetValue<string>();if(gesture==null||gesture!=windowsGesture)Checkpoint();windowsGesture=gesture;}
  JsonNode WindowsSnapshot()=>JsonSerializer.SerializeToNode(new{
   version=UpdateService.InstalledVersion,language=L10n.Language,tutorial=tutorialActive?TutorialHasOrb?2:1:0,mediaSource=original.MediaSource,open=!finished&&IsVisible,savedUnchanged=JsonSerializer.Serialize(original.Scene)==windowsOriginalSnapshot,selectedId=canvas.SelectedId,selected=Selected,dirty=Snapshot()!=initial,revision=windowsInspectorRevision,
-  transferDisplays=TransferDisplays,items=Document.Items.AsEnumerable().Reverse(),defaults=draft.Values,kinds=AvailableKinds(),snap=canvas.Snapping,canUndo=undo.Count>0,canRedo=redo.Count>0,
+  transferDisplays=TransferDisplays,items=Document.Items.AsEnumerable().Reverse(),defaults=draft.Values,kinds=AvailableKinds(),avatarReady=LocalAvatar.Ready,snap=canvas.Snapping,canUndo=undo.Count>0,canRedo=redo.Count>0,
   closeRequested=windowsCloseRequested,owner=TryGetPlatformHandle()?.Handle.ToInt64()??0,hostProcess=Environment.ProcessId,
   screen=new{x=windowsScreen.X,y=windowsScreen.Y,width=windowsScreen.Width,height=windowsScreen.Height,scaling=windowsScaling},
   specs=draft.Specs.Where(s=>(Selected?.ShowsStyle(s.Key)??true)&&!LayoutKeys.Contains(s.Key)&&s.Kind is not("image" or "file")&&s.Key is not("sphere" or "spectrum" or "card" or "clockshow" or "bgshow")).Select(s=>new{key=s.Key,title=s.Title,kind=s.Kind,group=s.Group,min=s.Min,max=s.Max,step=s.Step,value=s.Value}),

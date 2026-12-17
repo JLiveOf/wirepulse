@@ -10,9 +10,9 @@ public sealed class HtmlWidget:IDisposable {
  static long reusedSnapshots;
  internal static long ReusedSnapshots => Interlocked.Read(ref reusedSnapshots);
  public Bitmap? Image{get;private set;}public string Status{get;private set;}="Cargando widget…";public event Action? Changed;
- public HtmlWidget(string path,Spectrum spectrum,MediaService? media=null){this.spectrum=spectrum;this.media=media;try{if(!File.Exists(path))throw new FileNotFoundException("No se encuentra el widget.");
+ public HtmlWidget(string path,Spectrum spectrum,MediaService? media=null,bool avatar=false){this.spectrum=spectrum;this.media=media;try{if(!File.Exists(path))throw new FileNotFoundException("No se encuentra el widget.");
 #if WINDOWS
- browser=new WindowsWidgetBrowser(path);
+ browser=new WindowsWidgetBrowser(path,avatar);
 #else
  if(OperatingSystem.IsLinux())browser=new GtkWidgetBrowser(path);
 #endif

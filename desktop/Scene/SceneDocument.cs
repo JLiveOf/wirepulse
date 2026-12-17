@@ -155,8 +155,8 @@ public sealed class SceneDocument {
  Items.RemoveAll(x=>x.IsBackground&&x!=background);
  Items=Items.OrderBy(x=>!x.IsBackground).ToList();}
  static double Finite(double n,double lo,double hi,double fallback)=>double.IsFinite(n)?Math.Clamp(n,lo,hi):fallback;
- public static readonly string[] SceneKinds=["orb","spectrum","card","clock","background","lyrics","stars","mesh","image","text","widget"];
- public static readonly Dictionary<string,string> Names=new(){["orb"]="Orbe",["spectrum"]="Espectro",["card"]="Tarjeta musical",["clock"]="Reloj",["background"]="Fondo",["lyrics"]="Letras",["image"]="Imagen / GIF",["text"]="Texto",["widget"]="Widget HTML"};
+ public static readonly string[] SceneKinds=["orb","spectrum","card","clock","background","lyrics","stars","mesh","image","text","avatar","widget"];
+ public static readonly Dictionary<string,string> Names=new(){["orb"]="Orbe",["spectrum"]="Espectro",["card"]="Tarjeta musical",["clock"]="Reloj",["background"]="Fondo",["lyrics"]="Letras",["image"]="Imagen / GIF",["text"]="Texto",["avatar"]="Avatar 3D",["widget"]="Widget HTML"};
  public static SceneItem New(string kind,Size size,Settings settings){double height=kind switch{"orb"=>size.Height*.32,"spectrum"=>size.Height*.6,"card"=>size.Height*.18,"clock" or "text"=>size.Height*.08,_=>size.Height*.35};double width=kind switch{"orb"=>height,"spectrum"=>size.Width*.15,"card"=>size.Width*.4,"clock" or "text"=>size.Width*.3,_=>size.Width*.35};var item=new SceneItem{Kind=kind,Name=L10n.Text(Names.GetValueOrDefault(kind,kind=="mesh"?"Malla animada":"Estrellas")),Text=L10n.Text("Tu texto"),Gradients=settings.Gradients.ToDictionary(p=>p.Key,p=>p.Value with{}),Font=settings.ClockFont,Color=settings.Text(kind=="clock"?"clockcolor":"wirecolor"),Style=settings.Values.ToDictionary(x=>x.Key,x=>x.Value?.DeepClone())};item.SetBounds(new Rect((size.Width-width)/2,(size.Height-height)/2,width,height),size);return item;}
  internal void MigrateLegacyBackdrop(Settings settings,bool clearLegacy=true){
   string path=settings.Text("backgroundimage");
@@ -195,4 +195,35 @@ public static class SceneGeometry {
  public static bool Contains(Rect r,double angle,Point p)=>r.Contains(Rotate(p,r.Center,-angle));
  public static Rect ResizeRotated(Rect r,Vector delta,int handle,bool aspect,double angle){var origin=Rotate(new Point(delta.X,delta.Y),default,-angle);var resized=Resize(r,new Vector(origin.X,origin.Y),handle,aspect);var anchor=Rotate(Handles(r)[(handle+4)%8],r.Center,angle);var other=Rotate(Handles(resized)[(handle+4)%8],resized.Center,angle);return resized.Translate(anchor-other);}
  public static Point[] Handles(Rect r)=>[r.TopLeft,new(r.Center.X,r.Top),r.TopRight,new(r.Right,r.Center.Y),r.BottomRight,new(r.Center.X,r.Bottom),r.BottomLeft,new(r.Left,r.Center.Y)];
+}
+
+internal static class LocalAvatar {
+ static readonly string Root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".wirepulse-avatar");
+ public static readonly string Page=System.IO.Path.Combine(Root,"index.html");
+ static string Input(string key){
+  var value=System.IO.File.ReadAllText(System.IO.Path.Combine(Root,key+".path")).Trim();
+  return System.IO.Path.GetFullPath(value);
+ }
+ public static bool Ready {
+  get{
+   try{
+    return System.IO.File.Exists(Page)&&System.IO.File.Exists(System.IO.Path.Combine(Root,"viewer.js"))&&
+      System.IO.File.Exists(System.IO.Path.Combine(Root,"module.js"))&&
+      new System.IO.FileInfo(Input("resource")).Length is >64 and <=33554432&&new System.IO.FileInfo(Input("character")).Length==96;
+   }catch{return false;}
+  }
+ }
+ public static string? Script(){
+  if(!Ready)return null;
+  var resource=System.IO.File.ReadAllBytes(Input("resource"));
+  var character=System.IO.File.ReadAllBytes(Input("character"));
+  if(!resource.AsSpan().StartsWith("FFRA"u8)||character.Length!=96)return null;
+  int crc=0;
+  foreach(byte b in character){
+   crc^=b<<8;
+   for(int i=0;i<8;i++)crc=((crc<<1)^((crc&32768)!=0?0x1021:0))&65535;
+  }
+  if(crc!=0)return null;
+  return $"void window.showMii('{Convert.ToBase64String(resource)}','{Convert.ToBase64String(character)}')";
+ }
 }

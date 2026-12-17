@@ -1,6 +1,6 @@
 # Hibiki · Desarrollo tras Beta 2
 
-Beta 2 publicada. Siguiente entrega en preparación. Avatar 3D debe ser un objeto independiente del escritorio. Mantenerlo deshabilitado en Añadir hasta importar y validar datos Mii. No incluir avatares de sustitución ni arte generado. La importación y la revisión de formatos y derechos siguen pendientes. Gaia incorpora los modelos de NASA VTAD y NASA SVS/LRO sin geolocalización. Quedan pendientes los efectos ambientales. Neko Rain usa #005DFF por defecto. Se corrige el salto de Neko Rain usando un margen constante por tamaño que cubre el giro y el pulso máximo.
+Beta 2 publicada. Siguiente entrega en preparación. Avatar 3D debe ser un objeto independiente del escritorio. Mantenerlo deshabilitado en Añadir hasta importar y validar datos Mii. No incluir avatares de sustitución ni arte generado. Prueba privada con visor externo y datos locales. Pendientes el selector de archivos, formatos adicionales y revisión de derechos. Gaia incorpora los modelos de NASA VTAD y NASA SVS/LRO sin geolocalización. Quedan pendientes los efectos ambientales. Neko Rain usa #005DFF por defecto. Se corrige el salto de Neko Rain usando un margen constante por tamaño que cubre el giro y el pulso máximo.
 
 La optimización queda aplazada. Consultar [el inventario](HIBIKI-ROADMAP.md) y [las tareas completas](HIBIKI-OPTIMIZATION.md).
 

@@ -90,16 +90,17 @@ public sealed class SceneNode:Decorator,IDisposable {
   }
   bool rebuild=kind!=nextKind||((next.Kind is "image" or "widget")&&assetPath!=next.Asset);
   if(rebuild){kind=nextKind;assetPath=next.Asset;mediaBackground?.Dispose();mediaBackground=null;coverGradient?.Dispose();coverGradient=null;lyricsVisual=null;View?.Dispose();image?.Dispose();asset?.Dispose();View=null;image=null;asset=null;text=null;previousSize=default;applied=null;
-   if(kind is "image" or "widget" or "gaia"){try{if(kind=="image"){image=new ImageFrames(next.Asset,asynchronous:true);asset=new AssetVisual(image){ImageOpacity=next.Opacity};}else {
-    var path=kind is "gaia" ? System.IO.Path.Combine(AppContext.BaseDirectory,"Assets","Hibiki3D",kind+".html") : next.Asset;
-    asset=new AssetVisual(path,spectrum,media){ImageOpacity=next.Opacity};
+   if(kind is "image" or "widget" or "gaia" or "avatar"){try{if(kind=="image"){image=new ImageFrames(next.Asset,asynchronous:true);asset=new AssetVisual(image){ImageOpacity=next.Opacity};}else {
+    if(kind=="avatar"&&!LocalAvatar.Ready){Child=null;return;}
+    var path=kind=="avatar"?LocalAvatar.Page:kind is "gaia" ? System.IO.Path.Combine(AppContext.BaseDirectory,"Assets","Hibiki3D",kind+".html") : next.Asset;
+    asset=new AssetVisual(path,spectrum,media,kind=="avatar"){ImageOpacity=next.Opacity};
    }Child=asset;}catch(Exception e){Child=new TextBlock{Text="No se puede mostrar "+next.Name+"\n"+e.Message,Foreground=Brushes.Orange};}return;}
    if(kind is "media" or "desktop"){mediaBackground=new MediaBackground(kind=="desktop");Child=mediaBackground;}
    if(kind is "cover" or "custom"){coverGradient=new CoverGradient(media,kind=="custom");Child=coverGradient;}
    if(kind=="lyrics"){lyricsVisual=new LyricsVisual();Child=lyricsVisual;}
    if(kind=="text"){text=new TextBlock{TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,VerticalAlignment=Avalonia.Layout.VerticalAlignment.Center,RenderTransformOrigin=RelativePoint.Center,RenderTransform=new TransformGroup{Children=new(){textScale,textMove}}};Child=text;}
   }
-  if(kind is "image" or "widget" or "gaia"){if(asset!=null)asset.ImageOpacity=next.Opacity;return;}
+  if(kind is "image" or "widget" or "gaia" or "avatar"){if(asset!=null)asset.ImageOpacity=next.Opacity;return;}
   if(mediaBackground!=null){mediaBackground.Configure(next);return;}
   if(coverGradient!=null){coverGradient.Brightness=next.CoverBrightness;coverGradient.Speed=next.GradientSpeed;if(kind=="custom")coverGradient.ConfigurePalette(next.Gradients.GetValueOrDefault("color")??new(true));return;}
   if(lyricsVisual!=null){lyricsVisual.Configure(next);return;}
@@ -142,7 +143,7 @@ public sealed class AssetVisual:Control,IDisposable {
    InvalidateVisual();
   },Avalonia.Threading.DispatcherPriority.Render);
  }
- public AssetVisual(string path,Spectrum spectrum,MediaService? media=null){widget=new HtmlWidget(path,spectrum,media);widget.Changed+=()=>Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual);}
+ public AssetVisual(string path,Spectrum spectrum,MediaService? media=null,bool avatar=false){widget=new HtmlWidget(path,spectrum,media,avatar);widget.Changed+=()=>Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual);}
  public void Pause(bool value){widget?.Tick(value);}
  public void Advance(double dt,bool paused){image?.Update(dt,paused);widget?.Resize(Bounds.Size);widget?.Tick(paused);}
  public override void Render(DrawingContext c){if(image!=null)c.Custom(new ImageOperation(image,new Rect(Bounds.Size),ImageOpacity));else if(widget?.Image is{} frame){using var opacity=c.PushOpacity(ImageOpacity);c.DrawImage(frame,new Rect(frame.Size),new Rect(Bounds.Size));}else{c.DrawRectangle(new SolidColorBrush(Color.Parse("#88262b35")),null,new Rect(Bounds.Size));var label=new FormattedText(widget?.Status??"Cargando…",System.Globalization.CultureInfo.CurrentCulture,FlowDirection.LeftToRight,Typeface.Default,14,Brushes.White);c.DrawText(label,new Point(8,8));}}
