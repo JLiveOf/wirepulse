@@ -2,7 +2,7 @@ import AppKit
 import MetalKit
 import simd
 
-struct WireVertex { var position:SIMD2<Float>; var color:SIMD4<Float> }
+struct WireVertex { var position:SIMD2<Float>; var uv=SIMD2<Float>(-1,-1); var color:SIMD4<Float> }
 struct MeshPoint {var x:Float;var y:Float;var z:Float;var bin:Int;var phase:Float}
 final class WallpaperRenderer:NSObject,MTKViewDelegate {
  private static var pipelines=[UInt64:MTLRenderPipelineState]()
@@ -35,10 +35,17 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   let source="""
   #include <metal_stdlib>
   using namespace metal;
-  struct V {float2 position;float4 color;};
-  struct Out {float4 position [[position]];float4 color;};
-  vertex Out wire_vertex(const device V* v [[buffer(0)]],uint i [[vertex_id]]) {Out o;o.position=float4(v[i].position,0,1);o.color=v[i].color;return o;}
-  fragment float4 wire_fragment(Out in [[stage_in]]) {return in.color;}
+  struct V {float2 position;float2 uv;float4 color;};
+  struct Out {float4 position [[position]];float2 uv;float4 color;};
+  vertex Out wire_vertex(const device V* v [[buffer(0)]],uint i [[vertex_id]]) {Out o;o.position=float4(v[i].position,0,1);o.uv=v[i].uv;o.color=v[i].color;return o;}
+  fragment float4 wire_fragment(Out in [[stage_in]],texture2d<float> atlas [[texture(0)]]) {
+   float4 tint=in.color;
+   if(in.uv.x>=0){
+    constexpr sampler filtering(filter::linear,mip_filter::linear);
+    tint.a=min(1.0f,tint.a*atlas.sample(filtering,in.uv).r);
+   }
+   return tint;
+  }
   """
   let lib=try device.makeLibrary(source:source,options:nil),descriptor=MTLRenderPipelineDescriptor()
   descriptor.vertexFunction=lib.makeFunction(name:"wire_vertex");descriptor.fragmentFunction=lib.makeFunction(name:"wire_fragment");descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
@@ -76,6 +83,7 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
    if (buffers[slot]?.length ?? 0)<byteCount{buffers[slot]=device.makeBuffer(length:max(byteCount,1024*1024),options:.storageModeShared)}
    guard let buffer=buffers[slot] else{encoder.endEncoding();inFlight.signal();return nil}
    vertices.withUnsafeBytes{raw in buffer.contents().copyMemory(from:raw.baseAddress!,byteCount:byteCount)}
+   encoder.setFragmentTexture(catAtlas ?? blankAtlas,index:0)
    encoder.setRenderPipelineState(pipeline);encoder.setVertexBuffer(buffer,offset:0,index:0);encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:vertices.count)
   }
   encoder.endEncoding();command.addCompletedHandler{[inFlight] _ in inFlight.signal()};return command
@@ -93,6 +101,39 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
  private func useGradient(_ key:String){guard !key.isEmpty else{activeGradient=nil;return};let spec=config.gradient(key);activeGradient=spec.enabled ? GradientSampler(spec,config.color(key).rgba,width,height):nil}
  var width:Float=1,height:Float=1
  private func point(_ x:Float,_ y:Float)->SIMD2<Float>{SIMD2(x/width*2-1,1-y/height*2)}
+ private lazy var blankAtlas=device.makeTexture(descriptor:MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r8Unorm,width:1,height:1,mipmapped:false))
+ private var catAtlas:MTLTexture?
+ private func loadCats()->MTLTexture? {
+  let boxes=[(1156,790,1110),(1230,732,940),(1074,707,1250),(1110,724,1180),(1267,730,1110),(1030,811,1290),(1231,864,1600)]
+  let desc=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r8Unorm,width:1024,height:512,mipmapped:true)
+  desc.storageMode = .shared
+  guard let atlas=device.makeTexture(descriptor:desc) else{return nil}
+  for (i,box) in boxes.enumerated(){
+   guard let url=Bundle.main.url(forResource:"neko-"+String(i+1),withExtension:"png"),
+         let src=CGImageSourceCreateWithURL(url as CFURL,nil),
+         let image=CGImageSourceCreateImageAtIndex(src,0,nil),
+         let ctx=CGContext(data:nil,width:256,height:256,bitsPerComponent:8,bytesPerRow:256,space:nil,bitmapInfo:CGImageAlphaInfo.alphaOnly.rawValue) else{return nil}
+   ctx.interpolationQuality = .high
+   let scale=256.0/CGFloat(box.2)
+   ctx.draw(image,in:CGRect(x:128-CGFloat(box.0)*scale,y:128-CGFloat(image.height-box.1)*scale,width:CGFloat(image.width)*scale,height:CGFloat(image.height)*scale))
+   atlas.replace(region:MTLRegionMake2D(i%4*256,i/4*256,256,256),mipmapLevel:0,withBytes:ctx.data!,bytesPerRow:256)
+  }
+  guard let command=commandQueue.makeCommandBuffer(),let blit=command.makeBlitCommandEncoder() else{return nil}
+  blit.generateMipmaps(for:atlas);blit.endEncoding();command.commit()
+  return atlas
+ }
+ func cat(_ index:Int,_ a:SIMD2<Float>,_ b:SIMD2<Float>,_ c:SIMD2<Float>,_ d:SIMD2<Float>,_ color:SIMD4<Float>,_ thickness:Float){
+  if catAtlas==nil {catAtlas=loadCats()}
+  let u=Float(index%4)/4,v=Float(index/4)/2
+  func vertex(_ p:SIMD2<Float>,_ x:Float,_ y:Float)->WireVertex {
+   var tint=activeGradient?.color(p,color.w) ?? color
+   tint.w *= thickness/0.325
+   return WireVertex(position:point(p.x,p.y),uv:SIMD2(x,y),color:tint)
+  }
+  let tl=vertex(a,u,v),br=vertex(c,u+0.25,v+0.5)
+  vertices.append(tl);vertices.append(vertex(b,u+0.25,v));vertices.append(br)
+  vertices.append(tl);vertices.append(br);vertices.append(vertex(d,u,v+0.5))
+ }
  private func triangle(_ a:SIMD2<Float>,_ b:SIMD2<Float>,_ c:SIMD2<Float>,_ color:SIMD4<Float>){guard let gradient=activeGradient else{vertices.append(WireVertex(position:point(a.x,a.y),color:color));vertices.append(WireVertex(position:point(b.x,b.y),color:color));vertices.append(WireVertex(position:point(c.x,c.y),color:color));return};vertices.append(WireVertex(position:point(a.x,a.y),color:gradient.color(a,color.w)));vertices.append(WireVertex(position:point(b.x,b.y),color:gradient.color(b,color.w)));vertices.append(WireVertex(position:point(c.x,c.y),color:gradient.color(c,color.w)))}
  private func spectrumSegment(_ x:Float,_ y:Float,_ width:Float,_ height:Float,_ color:SIMD4<Float>) {
   let radius=min(1.25,min(width,height)/2)

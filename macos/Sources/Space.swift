@@ -1,15 +1,7 @@
 import AppKit
 import simd
 
-private enum NekoArt {
- static let faces:[[Int]] = {
-  guard let file=Bundle.main.url(forResource:"neko-rain",withExtension:"json"),
-        let data=try? Data(contentsOf:file),
-        let paths=try? JSONDecoder().decode([[Int]].self,from:data),
-        paths.count==7,paths.allSatisfy({$0.count%4==0}) else {return []}
-  return paths
- }()
-}
+import MetalKit
 
 extension WallpaperRenderer {
  private func aurora(dt:Float,pulse:Double,color:SIMD4<Float>){
@@ -59,12 +51,7 @@ extension WallpaperRenderer {
      SIMD2(Float(p.x)+(x*c-y*s)*r,Float(p.y)+(x*s+y*c)*r)
     }
     if style==2 {
-     guard !NekoArt.faces.isEmpty else {return}
-     let face=NekoArt.faces[i%NekoArt.faces.count]
-     for j in stride(from:0,to:face.count,by:4){
-      line(point(Float(face[j])*0.105,Float(face[j+1])*0.105),
-           point(Float(face[j+2])*0.105,Float(face[j+3])*0.105),thickness,color)
-     }
+     cat(i%7,point(-6.825,-6.825),point(6.825,-6.825),point(6.825,6.825),point(-6.825,6.825),color,thickness)
     } else {
      for j in 0..<8{
       let a=StarMotion.ring[j],b=StarMotion.ring[j+1]

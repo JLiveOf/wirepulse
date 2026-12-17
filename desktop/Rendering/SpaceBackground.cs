@@ -21,6 +21,10 @@ public sealed class SpaceBackground:IDisposable {
  readonly HibikiBackground hibiki=new();
  void Capacity(int count){if(points.Length<count)points=new SKPoint[count];}
  public void Draw(SKCanvas c,double w,double h,double time,double dt,SpaceOptions o,double beat,double bpm,bool paused,bool gpu,bool light){if(!o.Visible)return;double target=o.Reactive?beat:0;pulse+=(target-pulse)*(1-Math.Exp(-Math.Clamp(dt,0,.1)*18));motion.Advance(dt,o.Speed,o.Direction,o.Reactive?o.Boost:0,pulse,bpm,paused);paint.Shader=shader.Get(o.Gradient,o.Color,w,h);paint.Color=(paint.Shader!=null?SKColors.White:o.Color).WithAlpha((byte)(255*Math.Clamp(o.Opacity*(1+pulse*.8),0,1)));paint.StrokeWidth=(float)o.Line;
+  if(o.Style=="Neko Rain"){
+   hibiki.Cats(c,paint,o,stars,w,h,Math.Clamp(dt,0,.1),motion.Speed,pulse,paused,light);
+   return;
+  }
   if(o.Procedural){
    var segments=hibiki.Build(o,stars,w,h,Math.Clamp(dt,0,.1),motion.Speed,pulse,paused,light);
    var color=paint.Color;

@@ -1,20 +1,47 @@
 using System.Numerics;
-using System.Text.Json;
+using SkiaSharp;
 
 namespace WirePulse;
 
-// Original pen strokes, coordinates centered on each face in source pixels.
 internal sealed class HibikiBackground
 {
     static class Artwork
     {
-        internal static readonly int[][] Faces = Read();
-        internal static readonly int MaxSegments = Faces.Max(f=>f.Length)/4;
-        static int[][] Read()
-        {
-            using var stream = typeof(HibikiBackground).Assembly.GetManifestResourceStream("WirePulse.Neko")!;
-            return JsonSerializer.Deserialize<int[][]>(stream)!;
+        // Centers and visible extents on the seven original canvases.
+        static readonly (int X,int Y,int Side)[] Bounds = [(1156,790,1110),(1230,732,940),(1074,707,1250),(1110,724,1180),(1267,730,1110),(1030,811,1290),(1231,864,1600)];
+        internal static readonly SKImage[] Faces=Bounds.Select((box,i)=>{
+            using var stream=typeof(HibikiBackground).Assembly.GetManifestResourceStream($"WirePulse.neko-{i+1}.png")!;
+            using var source=SKImage.FromEncodedData(stream);
+            using var mask=new SKBitmap(new SKImageInfo(256,256,SKColorType.Alpha8,SKAlphaType.Premul));
+            using var canvas=new SKCanvas(mask);
+            canvas.Clear(SKColors.Transparent);
+            float scale=256f/box.Side;
+            canvas.DrawImage(source,SKRect.Create(128-box.X*scale,128-box.Y*scale,source.Width*scale,source.Height*scale),
+                new SKSamplingOptions(SKFilterMode.Linear,SKMipmapMode.Linear));
+            mask.SetImmutable();
+            return SKImage.FromBitmap(mask);
+        }).ToArray();
+    }
+    internal void Cats(SKCanvas canvas,SKPaint paint,SpaceOptions o,StarMotion motion,double w,double h,
+        double dt,double speed,double pulse,bool paused,bool light)
+    {
+        int n=Math.Clamp(o.Stars,10,light?80:400);
+        motion.Advance(n,dt,speed,o.Direction,paused);
+        if(!paused)phase+=dt*o.Spin;
+        if(o.Collisions && !paused && dt>0)motion.Separate(n,w,h,6*o.Size*(1+pulse*.5));
+        var sampling=new SKSamplingOptions(SKFilterMode.Linear,SKMipmapMode.Linear);
+        using var gain=SKColorFilter.CreateColorMatrix([1,0,0,0,0, 0,1,0,0,0, 0,0,1,0,0, 0,0,0,(float)(o.Line/.325),0]);
+        paint.ColorFilter=gain;
+        for(int i=0;i<n;i++){
+            var p=motion.Position(i,w,h);
+            float r=(float)(StarMotion.Radius(i)*(1+pulse*.5)*o.Size*6.825);
+            canvas.Save();
+            canvas.Translate((float)p.X,(float)p.Y);
+            canvas.RotateRadians((float)(phase*(StarMotion.Seed((uint)i,0x4312)*2-1)));
+            canvas.DrawImage(Artwork.Faces[i%7],new SKRect(-r,-r,r,r),sampling,paint);
+            canvas.Restore();
         }
+        paint.ColorFilter=null;
     }
 
     internal readonly record struct Segment(Vector2 A, Vector2 B, float Width, float Alpha);
@@ -53,10 +80,7 @@ internal sealed class HibikiBackground
             int n = Math.Clamp(o.Stars,10,light ? 80 : 400);
             motion.Advance(n, dt, speed, o.Direction, paused);
             if (!paused) phase += dt * o.Spin;
-            bool neko = o.Style == "Neko Rain";
-            if (neko && o.Collisions && !paused && dt>0)
-                motion.Separate(n,w,h,6*o.Size*(1+pulse*.5));
-            int capacity = n * (neko ? Artwork.MaxSegments : 8);
+            int capacity = n * 8;
             if (buffer.Length < capacity) buffer = new Segment[capacity];
             for (int i = 0; i < n; i++)
             {
@@ -64,15 +88,9 @@ internal sealed class HibikiBackground
                 double radius = StarMotion.Radius(i) * (1 + pulse * .5) * o.Size;
                 double angle = phase * (StarMotion.Seed((uint)i,0x4312)*2-1);
                 var (sin,cos) = Math.SinCos(angle);
-                double scale = radius * (neko ? .105 : 1);
+                double scale = radius;
                 Vector2 Transform(double x, double y) => new((float)(point.X+scale*(x*cos-y*sin)),(float)(point.Y+scale*(x*sin+y*cos)));
-                if (neko)
-                {
-                    var face = Artwork.Faces[i % Artwork.Faces.Length];
-                    for (int j=0;j<face.Length;j+=4)
-                        buffer[count++] = new(Transform(face[j],face[j+1]),Transform(face[j+2],face[j+3]),(float)o.Line,1);
-                }
-                else for (int j=0;j<8;j++)
+                for (int j=0;j<8;j++)
                 {
                     var a=StarMotion.Ring[j]; var b=StarMotion.Ring[j+1];
                     buffer[count++] = new(Transform(a.X,a.Y),Transform(b.X,b.Y),(float)o.Line,1);

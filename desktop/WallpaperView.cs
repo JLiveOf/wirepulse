@@ -76,7 +76,7 @@ public sealed class WallpaperView : Panel, IDisposable
         Children.Add(card);Children.Add(clock);Children.Add(presentation);UpdateScene(); settings.Changed += ConfigurationChanged;
     }
     IBrush Brush(string color) { if (!brushes.TryGetValue(color, out var brush)) { brush = new SolidColorBrush(Color.Parse(color)); brushes[color] = brush; } return brush; }
-    bool RequiresSkia => splash!=null || options.WireGradient is {Enabled:true,Stops.Length:>=2} || options.Space?.Gradient is {Enabled:true,Stops.Length:>=2} || options.MinimalSpectrum.HasValue || options.SmoothSpectrumEdges || options.OrbTexture.Length > 0;
+    bool RequiresSkia => options.Space?.Style=="Neko Rain" || splash!=null || options.WireGradient is {Enabled:true,Stops.Length:>=2} || options.Space?.Gradient is {Enabled:true,Stops.Length:>=2} || options.MinimalSpectrum.HasValue || options.SmoothSpectrumEdges || options.OrbTexture.Length > 0;
     internal void ConfigureSceneVisual(SceneItem item) { sceneVisual=item; ConfigurationChanged(); }
     VisualizerOptions ReadVisualOptions()
     {

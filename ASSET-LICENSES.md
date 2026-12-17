@@ -26,4 +26,4 @@ La demo histórica editor-demo.mp4 no tiene pista sonora. El muestreo visual mue
 
 ## Neko Rain
 
-`desktop/Assets/neko-rain.json` contains the seven original face drawings (four rounded and three triangular) supplied by the WirePulse owner on 2026-12-17. The strokes were traced from the supplied image, centered and simplified to line segments. No generated substitute artwork. Source SHA-256 `c5c1af9ac869d9c182c291a39fe9a7b8d43d9aa923f3ce145550928bb26fc3f6`. Authorized for this local prototype. Confirm distribution terms before shipping.
+The seven transparent PNG drawings in `desktop/Assets/neko-1.png` through `neko-7.png` were supplied by the WirePulse owner on 2026-12-17 for Neko Rain. Original files are preserved. The renderer uses their alpha channels for tinting. Artwork rights remain with the author.
