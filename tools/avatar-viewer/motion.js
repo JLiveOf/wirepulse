@@ -38,23 +38,24 @@ export function choreography(T,model,pivot,camera,size){
   const lean=rest*.018*breath-dance*.11*sway;
   pose("Spine_1",-.19*seat+.14*sleep+.05*dance*down,twist,lean);
   pose("Spine_2",.025*breath,-twist*.4,lean*.4);
-  pose("Head",.11*seat+.10*sleep+.08*dance*down,.12*dance*Math.sin(phase-.4),-.07*dance*sway+.035*breath);
+  pose("Head",.11*seat+.10*sleep+.08*dance*down,.12*dance*Math.sin(phase-.4),-.07*dance*sway+.035*breath+.45*sleep);
   for(const side of [1,-1]){
    const suffix=side===1?"_L":"_R";
    const lift=dance*(.5+.5*side*sway),bend=dance*(.19+.23*down+.08*accent);
-   pose("Arm_1"+suffix,-.58*dance-.26*lift+.37*seat-.7*sleep,0,side*(.35*dance+.32*lift+.13*seat));
-   pose("Arm_2"+suffix,-.87*dance-.36*lift-.85*sleep,0,-side*.18*dance);
-   pose("Leg_1"+suffix,-bend-.21*lift-1.42*seat+1.08*sleep,0,side*(.11*dance+.14*seat));
-   pose("Leg_2"+suffix,2*bend+.29*lift+.13*seat+.41*sleep,0,0);
+   pose("Arm_1"+suffix,-.58*dance-.26*lift+.37*seat-(side===1?1.9:-.73)*sleep,0,side*(.35*dance+.32*lift+.13*seat+(side===1?.24:-.7)*sleep));
+   pose("Arm_2"+suffix,-.87*dance-.36*lift-(side===1?1.68:-.55)*sleep,0,-side*.18*dance);
+   pose("Leg_1"+suffix,-bend-.21*lift-1.42*seat+(.89+.16*side)*sleep,0,side*(.11*dance+.14*seat-.15*sleep));
+   pose("Leg_2"+suffix,2*bend+.29*lift+.13*seat-.2*sleep+(.72-.22*side)*sleep,0,0);
    pose("Ankle"+suffix,-bend-.18*lift,0,0);
   }
-  pivot.rotation.set(0,-.47*seat+.25*sleep,-1.56*sleep,"ZXY");
+  pivot.rotation.set(0,-.47*seat+.83*sleep,-1.52*sleep,"ZXY");
   // Fit the horizontal sleeping pose inside narrow portrait layers.
   const fit=Math.min(1,camera.aspect*size.y/size.x);
   const lie=Math.min(1,camera.aspect);
   const factor=fit*(1-seat)+seat*(upright*Math.min(fit,camera.aspect*1.35)+sleep*lie);
   pivot.scale.setScalar(scale*factor);
   pivot.position.set(.056*dance*sway*factor,
-    -1+factor*(1-.46*seat-.07*sleep-.045*down*dance+.008*rest*breath),0);
+    -1+factor*(1-.46*seat-.035*sleep-.045*down*dance+.008*rest*breath),0);
+  return sleep>.56;
  };
 }

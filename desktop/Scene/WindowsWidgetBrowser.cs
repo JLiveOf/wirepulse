@@ -16,7 +16,7 @@ internal sealed partial class WindowsWidgetBrowser:IWidgetBrowser {
    if(!avatar||!loaded||path!=LocalAvatar.Page)return;
    try{
     var script=await Task.Run(LocalAvatar.Script);
-    if(!disposed&&web.Source==origin+"body10.html"&&script!=null)await web.ExecuteScriptAsync(script);
+    if(!disposed&&web.Source==origin+"body12.html"&&script!=null)await web.ExecuteScriptAsync(script);
    }catch(Exception){loaded=false;}
   };web.Navigate(origin+Uri.EscapeDataString(Path.GetFileName(path)));}catch(WebView2RuntimeNotFoundException){throw new InvalidOperationException("Instala Microsoft Edge WebView2 Runtime para usar widgets HTML.");}}
  public async Task<byte[]?> Snapshot(int width,int height){await ready;if(disposed||controller==null||!loaded)return null;controller.Bounds=new System.Drawing.Rectangle(0,0,width,height);if(audio!=null){string json=audio;audio=null;await controller.CoreWebView2.ExecuteScriptAsync("window.wirepulseAudio="+json+";window.dispatchEvent(new CustomEvent('wirepulse:audio',{detail:window.wirepulseAudio}));");}using var stream=new MemoryStream();await controller.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);return stream.ToArray();}

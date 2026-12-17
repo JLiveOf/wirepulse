@@ -987,7 +987,7 @@ struct LiquidInk: Equatable {
 
 enum LocalAvatar {
   static let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".wirepulse-avatar")
-  static let page=root.appendingPathComponent("body10.html")
+  static let page=root.appendingPathComponent("body12.html")
   static var revision=0
   static var enabled:Bool {
     get{!UserDefaults.standard.bool(forKey:"avatarsDisabled")}
@@ -1016,19 +1016,34 @@ enum LocalAvatar {
     }
     guard valid else{throw CocoaError(.fileReadCorruptFile)}
     UserDefaults.standard.set(url,forKey:"avatarSource."+ext)
+    UserDefaults.standard.set(ext=="glb",forKey:"avatarPreferGLB12")
     revision+=1
+  }
+  static var useMii:Bool {
+    guard !UserDefaults.standard.bool(forKey:"avatarPreferGLB12"),
+     let count=try? source("dat").resourceValues(forKeys:[.fileSizeKey]).fileSize,
+     (65...33554432).contains(count),
+     (try? source("ffsd").resourceValues(forKeys:[.fileSizeKey]).fileSize)==96 else{return false}
+    return ["module.js","rig.js"].allSatisfy{FileManager.default.fileExists(atPath:root.appendingPathComponent($0).path)}
   }
   static var ready:Bool {
     guard enabled,FileManager.default.fileExists(atPath:page.path),
-      FileManager.default.fileExists(atPath:root.appendingPathComponent("body10.js").path),
-      let size=try? model.resourceValues(forKeys:[.fileSizeKey]).fileSize,(21...33554432).contains(size),
+      FileManager.default.fileExists(atPath:root.appendingPathComponent("body12.js").path) else{return false}
+    if useMii{return true}
+    guard let size=try? model.resourceValues(forKeys:[.fileSizeKey]).fileSize,(21...33554432).contains(size),
       let file=try? FileHandle(forReadingFrom:model) else{return false}
     defer{try? file.close()}
     guard let header=try? file.read(upToCount:12),header.count==12 else{return false}
     return header.starts(with:[103,108,84,70,2,0,0,0]) && header.suffix(4).reversed().reduce(0){($0<<8)+Int($1)}==size
   }
   static func script()->String? {
-    guard ready,let modelData=try? Data(contentsOf:model) else{return nil}
+    guard ready else{return nil}
+    if useMii{
+      guard let data=try? Data(contentsOf:source("dat")),data.starts(with:"FFRA".utf8),
+       let character=try? Data(contentsOf:source("ffsd")),character.count==96 else{return nil}
+      return "void window.showBody('"+data.base64EncodedString()+"','"+character.base64EncodedString()+"')"
+    }
+    guard let modelData=try? Data(contentsOf:model) else{return nil}
     return "void window.showBody('"+modelData.base64EncodedString()+"')"
   }
 }

@@ -61,7 +61,7 @@ struct SettingsView:View {
  }
  var body:some View{
   NavigationSplitView{
-   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Estadísticas técnicas":"chart.bar.xaxis","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Hibiki Prototype 011")).navigationSplitViewColumnWidth(225)
+   List(groups,id:\.self,selection:$selected){group in Label(L10n.text(group),systemImage:["Audio":"waveform","Fondo":"photo","Fondo animado":"sparkles","Reloj":"clock","Orbe":"globe","Espectro":"chart.bar","Tarjeta":"music.note","Rendimiento":"speedometer","Estadísticas técnicas":"chart.bar.xaxis","Inicio":"power","Conexiones de terceros":"link","Zona de peligro":"exclamationmark.triangle"][group] ?? "gear").tag(group)}.onChange(of:groups){_,items in if !items.contains(selected){selected="Audio"}}.navigationTitle(L10n.text("WirePulse · Hibiki Prototype 012")).navigationSplitViewColumnWidth(225)
     .safeAreaInset(edge:.bottom,spacing:0){
      VStack(alignment:.leading,spacing:8){
       if let credits=SupportCredits.current{
@@ -277,7 +277,7 @@ private struct AvatarSettings:View {
    picker("Añadir modelo 3D (.glb)","glb")
    picker("Añadir datos Mii (.dat)","dat")
    picker("Añadir personaje Mii (.ffsd)","ffsd")
-   Text(L10n.text("El cuerpo completo usa el GLB. Los datos Mii se vinculan solo en este equipo.")).font(.caption).foregroundStyle(.secondary)
+   Text(L10n.text("Elige DAT y FFSD para usar tu Mii de cuerpo completo, o selecciona un GLB. Los archivos son locales.")).font(.caption).foregroundStyle(.secondary)
   }.id(revision)
  }
  private func picker(_ title:String,_ ext:String)->some View {

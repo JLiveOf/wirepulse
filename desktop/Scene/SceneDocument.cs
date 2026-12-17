@@ -199,7 +199,7 @@ public static class SceneGeometry {
 
 internal static class LocalAvatar {
  static readonly string Root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".wirepulse-avatar");
- public static readonly string Page=System.IO.Path.Combine(Root,"body10.html");
+ public static readonly string Page=System.IO.Path.Combine(Root,"body12.html");
  static string Model=>System.IO.File.ReadAllText(System.IO.Path.Combine(Root,"body.path")).Trim();
  static readonly string Disabled=System.IO.Path.Combine(Root,"disabled");
  public static int Revision{get;private set;}
@@ -224,6 +224,7 @@ internal static class LocalAvatar {
   };
   System.IO.Directory.CreateDirectory(Root);
   System.IO.File.WriteAllText(System.IO.Path.Combine(Root,key+".path"),path);
+  System.IO.File.WriteAllText(System.IO.Path.Combine(Root,"source12"),key=="body"?"glb":"mii");
   Revision++;
  }
  static bool ValidCharacter(byte[] bytes){
@@ -234,10 +235,22 @@ internal static class LocalAvatar {
   }
   return crc==0&&bytes.Any(b=>b!=0);
  }
+ static string InputPath(string key)=>System.IO.File.ReadAllText(System.IO.Path.Combine(Root,key+".path")).Trim();
+ static bool UseMii{
+  get{
+   var preference=System.IO.Path.Combine(Root,"source12");
+   if(System.IO.File.Exists(preference)&&System.IO.File.ReadAllText(preference)=="glb")return false;
+   try{return new System.IO.FileInfo(InputPath("character")).Length==96 &&
+     new System.IO.FileInfo(InputPath("resource")).Length is >64 and <=33554432 &&
+     System.IO.File.Exists(System.IO.Path.Combine(Root,"rig.js"))&&System.IO.File.Exists(System.IO.Path.Combine(Root,"module.js"));}
+   catch{return false;}
+  }
+ }
  public static bool Ready {
   get{
    try{
-    if(!Enabled||!System.IO.File.Exists(Page)||!System.IO.File.Exists(System.IO.Path.Combine(Root,"body10.js")))return false;
+    if(!Enabled||!System.IO.File.Exists(Page)||!System.IO.File.Exists(System.IO.Path.Combine(Root,"body12.js")))return false;
+    if(UseMii)return true;
     using var file=System.IO.File.OpenRead(Model);
     using var reader=new System.IO.BinaryReader(file);
     return file.Length is >20 and <=33554432 && reader.ReadUInt32()==0x46546C67 &&
@@ -247,6 +260,12 @@ internal static class LocalAvatar {
  }
  public static string? Script(){
   if(!Ready)return null;
+  if(UseMii){
+   var character=System.IO.File.ReadAllBytes(InputPath("character"));
+   var data=System.IO.File.ReadAllBytes(InputPath("resource"));
+   if(!ValidCharacter(character)||!data.AsSpan().StartsWith("FFRA"u8))return null;
+   return $"void window.showBody('{Convert.ToBase64String(data)}','{Convert.ToBase64String(character)}')";
+  }
   var bytes=System.IO.File.ReadAllBytes(Model);
   return $"void window.showBody('{Convert.ToBase64String(bytes)}')";
  }

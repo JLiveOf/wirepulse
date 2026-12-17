@@ -1,3 +1,7 @@
+# Avatar Mii y sueño
+
+Windows y Mac. Conexiones de terceros → Avatares 3D. Seleccionar DAT y FFSD, comprobar el color de la camiseta y la cara en el editor. Tras 22 segundos de silencio comprobar ojos cerrados, rodillas dobladas y mano junto a la mejilla. Al volver la música debe despertar. Seleccionar GLB para volver al modo de modelo fijo sin expresiones. Requiere el visor privado body12, FFL.js y una plantilla corporal del propietario. Ningún modelo, dato Mii o plantilla se distribuye. Sin prueba humana. Para recuperar, abrir la instalación anterior.
+
 # Conexiones de terceros · Avatares 3D
 
 Probar en Windows y Mac la activación y la selección independiente de GLB, DAT y FFSD. Comprobar que al desactivar se conserva el diseño. Solo se representan modelos GLB con visor instalado. DAT y FFSD quedan vinculados para uso futuro, sin conversión. Sin pruebas humanas. Para recuperar, volver a la instalación previa.
