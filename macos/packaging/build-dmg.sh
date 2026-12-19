@@ -19,9 +19,16 @@ mkdir -p "$output_dir"
 output="$output_dir/WirePulse-$version-macOS-$architecture.dmg"
 [[ ! -e "$output" ]] || { print -u2 "The disk image already exists: $output"; exit 1; }
 
-layout_assets=$(mktemp -d)
-trap 'rm -f -- "$layout_assets/FinderBackground.png" "$layout_assets/FinderBackground@2x.png"; rmdir "$layout_assets"' EXIT
-"$python_bin" -m dmgbuild -s "$project_dir/packaging/FinderLayout.py" \
-  -D "app=${app:A}" -D "project=$project_dir" -D "layout_assets=$layout_assets" WirePulse "$output"
+codesign --verify --deep --strict "$app"
+"$python_bin" -m dmgbuild -s "$project_dir/packaging/FinderLayout.py" -D "app=${app:A}" -D "project=$project_dir" "WirePulse Hibiki" "$output"
+codesign --force --sign - "$output"
+codesign --verify --strict "$output"
 hdiutil verify "$output"
+mount_dir=$(mktemp -d)
+trap 'hdiutil detach "$mount_dir" >/dev/null || true; rmdir "$mount_dir"' EXIT
+hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount_dir" "$output" >/dev/null
+codesign --verify --deep --strict "$mount_dir/WirePulse.app"
+cmp "$mount_dir/.background.tiff" "$project_dir/packaging/HibikiBackground.tiff"
+cmp "$mount_dir/.VolumeIcon.icns" "$project_dir/Resources/WirePulse.icns"
+"$python_bin" "$project_dir/packaging/check-layout.py" "$mount_dir"
 shasum -a 256 "$output"
