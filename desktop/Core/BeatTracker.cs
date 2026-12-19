@@ -30,11 +30,17 @@ internal sealed class TempoGrid
     double period, phase, pulse, sinceHit;
     public void Reset(long beats) { count=beats; period=phase=pulse=sinceHit=0; }
 
-    public double Step(BeatFrame beat,double dt,double bpm,bool audible)
+    public double Step(BeatFrame beat,double dt,double bpm,bool audible,double? anchor=null)
     {
         bool hit=beat.Count>count;
         count=beat.Count;
-        if(!audible){Reset(count);return 0;}
+        if(!audible){
+            // Carry phase over a short rest without emitting visual or audible ticks.
+            if(period>0 && bpm>0 && (sinceHit+=dt)<=period*5){
+                phase=(phase+dt/period)%1;pulse=0;
+            }else Reset(count);
+            return 0;
+        }
         if(!(bpm>=20 && bpm<=400)){Reset(count);return beat.Pulse;}
         double next=60/bpm;
         if(Math.Abs(period-next)>next*.10) Reset(count);
@@ -45,6 +51,10 @@ internal sealed class TempoGrid
         }
         period+=(next-period)*.1;
         phase+=dt/period;
+        if(anchor is double target){
+            double offset=target-phase;
+            phase+=.35*(offset-Math.Round(offset));
+        }
         sinceHit+=dt;
         pulse*=Math.Exp(-dt*9);
         if(hit){

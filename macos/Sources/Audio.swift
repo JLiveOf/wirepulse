@@ -170,7 +170,7 @@ final class SpectrumAnalyzer {
   beatTrackerCount=beat.count
   let ciderActive=tempo>0 && ProcessInfo.processInfo.systemUptime<expiry
   let bpm=ciderActive ? tempo : (beat.confidence>=0.45 ? beat.bpm : 0)
-  let tick=grid.step(beat,dt:dt,bpm:bpm,audible:active && energy>=0.0001)
+  let tick=grid.step(beat,dt:dt,bpm:bpm,audible:active && energy>=0.0001,anchor:active && !ciderActive ? centurion.phase : nil)
   if tempoPulses || ciderActive{beat.pulse=max(beat.pulse,tick)}
   lock.lock();publishedBeat=beat;published=bins;publishedLeft=leftBins;publishedRight=rightBins;lastSample=ProcessInfo.processInfo.systemUptime;frames+=1;peak=bins.max() ?? 0;peakHz=Double(index)*rate/Double(count);lock.unlock()
  }

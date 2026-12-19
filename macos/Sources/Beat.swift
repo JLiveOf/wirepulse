@@ -94,10 +94,16 @@ struct TempoGrid {
  mutating func reset(_ beats:Int64){
   count=beats;period=0;phase=0;pulse=0;sinceHit=0
  }
- mutating func step(_ beat:BeatFrame,dt:Double,bpm:Double,audible:Bool)->Double {
+ mutating func step(_ beat:BeatFrame,dt:Double,bpm:Double,audible:Bool,anchor:Double?=nil)->Double {
   let hit=beat.count>count
   count=beat.count
-  guard audible else{reset(count);return 0}
+  guard audible else{
+   sinceHit+=dt
+   if period>0 && bpm>0 && sinceHit<=period*5{
+    phase=(phase+dt/period).truncatingRemainder(dividingBy:1);pulse=0
+   }else{reset(count)}
+   return 0
+  }
   guard (20...400).contains(bpm) else{reset(count);return beat.pulse}
   let next=60/bpm
   if abs(period-next)>next*0.1{reset(count)}
@@ -106,7 +112,8 @@ struct TempoGrid {
    period=next;pulse=1;return pulse
   }
   period+=(next-period)*0.1
-  phase+=dt/period;sinceHit+=dt;pulse*=exp(-dt*9)
+  phase+=dt/period
+  if let target=anchor{let offset=target-phase;phase+=0.35*(offset-offset.rounded())};sinceHit+=dt;pulse*=exp(-dt*9)
   if hit{
    sinceHit=0
    let error=phase-phase.rounded()

@@ -1,4 +1,21 @@
+## Prototype 014 · Identidad visual
+
+- Usar en Windows la silueta de cuadrado redondeado del icono de macOS, en la aplicación y el instalador. Conservar los originales de autor.
+
+## Prototype 013 · Centurion y fondos
+
+- Ventanas de flujo espectral de tres bandas y consenso por pista. Reloj local silencioso con corrección de fase y golpes reales independientes. Cider sigue siendo opcional. Sin identidad de pista, el análisis sigue adaptándose. El tempo fijo puede no representar canciones con cambios de velocidad.
+- Degradado base independiente en Neko Rain, Estrellas, Malla y Aurora. Comprobar la animación en el escritorio y el editor de ambas plataformas.
+- La revisión de poses y el recorte de sentado siguen pendientes. Se mantienen los requisitos de migración nativa.
+
 # Hibiki · Revisión de arquitectura y empaquetado antes del siguiente prototipo
+
+## Prioridad para Prototype 013 · Avatar 3D
+
+- Revisar a fondo la naturalidad de las poses y la fluidez de las animaciones y sus transiciones.
+- Corregir el corte visible en la animación de sentado. En la captura de Momotaro, ambos pies quedan recortados por una línea horizontal. Comprobar el encuadre al sentarse, permanecer sentado y levantarse a distintos tamaños en Windows y macOS.
+
+## Estado general
 
 - Obligatorio y pendiente. Gaia y Avatar 3D deben migrar a renderizadores nativos con propiedades, recursos, actualización, dibujo y liberación propios. Actualmente Gaia es un modo de fondo y Avatar tiene tipo propio, pero ambos pasan por HtmlWidget en Windows y NativeWidget en Mac. Preservar diseños antiguos, orden, transformaciones, privacidad y apariencia. Eliminar la dependencia del navegador de widgets en ambos. Validar con widgets desactivados.
 - Parcial. Cider ya lee BPM y traduce tonalidad Camelot. Mantener el BPM de Cider opcional y apagado por defecto. Revisar la sustitución de Pulse por la rejilla en Spectrum y su equivalente en Mac para conservar golpes reales. Investigar NowPlaying. Sin tratamiento especial de portadas transparentes.

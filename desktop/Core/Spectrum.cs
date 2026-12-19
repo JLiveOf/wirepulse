@@ -125,7 +125,7 @@ public sealed class Spectrum
         // Keep the silent clock in phase even when the visual switch is off.
         double bpm=ciderBpm>0 ? ciderBpm : tempo.Confidence>=.45 ? tempo.Bpm : 0;
         bool active=!identified || song!.Playing;
-        double tick=grid.Step(tempo,dt,bpm,active && energy>=1e-8);
+        double tick=grid.Step(tempo,dt,bpm,active && energy>=1e-8,active && ciderBpm==0 ? centurion.Phase : null);
         if(local || ciderBpm>0)tempo=tempo with {Pulse=Math.Max(tempo.Pulse,tick)};
         lock (sync) { last = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency; published = new(bands, low, high, rate, n, peak * (double)rate / n, ++frames, 0,tempo.Pulse,tempo.Bpm,tempo.Confidence) { LeftBands = leftBands, RightBands = rightBands }; }
         FramePublished?.Invoke(bands);
