@@ -36,7 +36,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
     let materials=Self.materials
     if materials.contains(backgroundMode){
       for key in ["bgbase","bgcolor"]{style[backgroundMode+"."+key]=style.removeValue(forKey:key)}
-      gradients[backgroundMode+".bgcolor"]=gradients.removeValue(forKey:"bgcolor")
+      for key in ["bgbase","bgcolor"]{gradients[backgroundMode+"."+key]=gradients.removeValue(forKey:key)}
     }
     if materials.contains(mode){
       for key in ["bgbase","bgcolor"]{
@@ -44,7 +44,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
            hex.first=="#",hex.dropFirst().allSatisfy({$0.isHexDigit}){style[key] = .string(hex)}
       }
       if mode=="neko",style["bgbase"]==nil{style["bgbase"] = .string("#005DFF")}
-      if let saved=gradients.removeValue(forKey:mode+".bgcolor"){gradients["bgcolor"]=saved}
+      for key in ["bgbase","bgcolor"]{if let saved=gradients.removeValue(forKey:mode+"."+key){gradients[key]=saved}}
     }
     if materials.contains(backgroundMode){
       style[backgroundMode+".saved"] = .bool(true)
@@ -450,9 +450,20 @@ final class SceneNode: NSView {
     updateMirroring(next)
     if alphaValue != next.opacity{alphaValue = next.opacity}
     let renderKind = next.renderingKind
-    if ["stars","mesh","neko","aurora"].contains(renderKind),case .string(let hex)=next.style["bgbase"]{
-      layer?.backgroundColor=NSColor(hex:hex).cgColor
-    }else{layer?.backgroundColor = renderKind=="neko" ? NSColor(hex:"#005DFF").cgColor : nil}
+    let material=["stars","mesh","neko","aurora"].contains(renderKind)
+    var base:String?=renderKind=="neko" ? "#005DFF" : nil
+    if material,case .string(let hex)=next.style["bgbase"]{base=hex}
+    let ramp=material ? next.gradients["bgbase"] : nil
+    layer?.backgroundColor=ramp?.enabled==true ? nil : base.map{NSColor(hex:$0).cgColor}
+    rampStart=base ?? "#000000"
+    baseRamp=ramp
+    updateRamp()
+    if ramp?.isMoving==true && rampTimer==nil{
+      rampTimer=Timer.scheduledTimer(withTimeInterval:1.0/30,repeats:true){[weak self] timer in
+        guard let self=self else{timer.invalidate();return}
+        if !self.suspended && !self.root.paused && !self.isHidden && self.window != nil{self.updateRamp()}
+      }
+    }else if ramp?.isMoving != true{rampTimer?.invalidate();rampTimer=nil}
     let signature = (renderKind=="avatar" ? String(LocalAvatar.revision) : "") + renderKind + "|" + next.orbMode + "|" + (next.carriesAsset ? next.asset : "")
     let rebuild = self.signature != signature
     proxy.visualAudioChannel = next.audioChannel
@@ -559,8 +570,23 @@ final class SceneNode: NSView {
     }
     configureGeometry()
   }
+  private let rampLayer=CAGradientLayer()
+  private var baseRamp:GradientSpec?,rampStart="#000000",rampTimer:Timer?
+  private func updateRamp(){
+    guard let ramp=baseRamp,ramp.enabled else{rampLayer.removeFromSuperlayer();return}
+    let w=max(1,bounds.width),h=max(1,bounds.height)
+    let (a,b,colors)=ramp.drawingGradient(rampStart,w,h)
+    CATransaction.begin();CATransaction.setDisableActions(true)
+    if rampLayer.superlayer==nil{layer?.insertSublayer(rampLayer,at:0)}
+    rampLayer.frame=bounds
+    rampLayer.startPoint=CGPoint(x:a.x/w,y:a.y/h)
+    rampLayer.endPoint=CGPoint(x:b.x/w,y:b.y/h)
+    rampLayer.colors=colors.map{NSColor(hex:$0.color).cgColor}
+    rampLayer.locations=colors.map{NSNumber(value:$0.offset)}
+    CATransaction.commit()
+  }
   override func layout() {
-    super.layout()
+    super.layout();updateRamp()
     configureGeometry()
   }
   private var previousRotation=Double.nan

@@ -61,9 +61,12 @@ struct MusicAnalysis {
 final class SpectrumAnalyzer {
  private var metrics=MusicAnalysis(),analysisCountdown=0
  var analysis:MusicAnalysis{lock.lock();defer{lock.unlock()};return metrics}
+ private let centurion=Centurion()
+ private var trackedSong="",missingSong=0.0
  private var grid=TempoGrid(),song="",tempo=0.0,expiry=0.0,active=true
  var tempoPulses=false
  func playback(_ id:String,_ bpm:Double,_ until:Double,_ playing:Bool){
+  if !id.isEmpty && id != trackedSong{centurion.reset();trackedSong=id}
   if id != song{grid.reset(beatTrackerCount);song=id}
   tempo=bpm;expiry=until;active=playing
  }
@@ -84,7 +87,7 @@ final class SpectrumAnalyzer {
  func configure(rate:Double){
   guard rate.isFinite,rate>=8000,rate<=768000,rate != self.rate else{return}
   if let fft=fft{vDSP_DFT_DestroySetup(fft)}
-  analysisCountdown=0;grid.reset(0);beatTracker=BeatTracker();self.rate=rate;count=8192;while Double(count)<rate/6 && count<65536{count *= 2}
+  analysisCountdown=0;grid.reset(0);centurion.reset();beatTracker=BeatTracker();self.rate=rate;count=8192;while Double(count)<rate/6 && count<65536{count *= 2}
   fft=vDSP_DFT_zop_CreateSetup(nil,vDSP_Length(count),.FORWARD)!;cursor=0;hop=0;hopSize=max(1,Int(rate/60))
   left=[Float](repeating:0,count:count);right=left;window=left;real=left;imag=left;outReal=left;outImag=left;power=[Float](repeating:0,count:count/2+1)
   channelPower = [power,power]
@@ -124,6 +127,7 @@ final class SpectrumAnalyzer {
  func setBeatOptions(estimate:Bool,bass:Bool) {
   guard estimate != estimateBpm || bass != bassPulses else { return }
   if bass != bassPulses { beatTracker = BeatTracker() }
+  if estimate != estimateBpm{centurion.reset()}
   estimateBpm = estimate; bassPulses = bass
   lock.lock(); publishedBeat = BeatFrame(); lock.unlock()
  }
@@ -155,18 +159,19 @@ final class SpectrumAnalyzer {
   var maximum:Float=0;var index=0;for k in 0...half{if power[k]>maximum{maximum=power[k];index=k}}
   let energyBins = bassPulses ? starts[0]..<min(power.count,Int(160 * Double(count) / rate)+1) : power.indices
   let energy=sqrt(power[energyBins].reduce(0.0){$0+Double($1)})
-  var lowEnergy=0.0
+  let dt=Double(hopSize)/rate
+  var beat=beatTracker.feed(bands:bins,ranges:ranges,energy:energy,dt:dt,estimateBpm:false,bassOnly:bassPulses)
+  missingSong=song.isEmpty ? missingSong+dt : 0
+  if missingSong>6 && !trackedSong.isEmpty{centurion.reset();trackedSong=""}
   if estimateBpm{
-   let start=max(1,Int(ceil(30*Double(count)/rate))),end=min(power.count,Int(160*Double(count)/rate)+1)
-   if start<end{for k in start..<end{lowEnergy+=Double(power[k])}}
+   if active && (!song.isEmpty || trackedSong.isEmpty){centurion.feed(bins,ranges,dt,!song.isEmpty)}
+   beat.bpm=centurion.bpm;beat.confidence=centurion.confidence
   }
-  var beat=beatTracker.feed(bands:bins,ranges:ranges,energy:energy,dt:Double(hopSize)/rate,estimateBpm:estimateBpm,bassOnly:bassPulses,bassLevel:sqrt(lowEnergy))
   beatTrackerCount=beat.count
   let ciderActive=tempo>0 && ProcessInfo.processInfo.systemUptime<expiry
-  if tempoPulses || ciderActive{
-   let bpm=ciderActive ? tempo : (beat.confidence>=0.45 ? beat.bpm : 0)
-   beat.pulse=grid.step(beat,dt:Double(hopSize)/rate,bpm:bpm,audible:active && energy>=0.0001)
-  }else{grid.reset(beat.count)}
+  let bpm=ciderActive ? tempo : (beat.confidence>=0.45 ? beat.bpm : 0)
+  let tick=grid.step(beat,dt:dt,bpm:bpm,audible:active && energy>=0.0001)
+  if tempoPulses || ciderActive{beat.pulse=max(beat.pulse,tick)}
   lock.lock();publishedBeat=beat;published=bins;publishedLeft=leftBins;publishedRight=rightBins;lastSample=ProcessInfo.processInfo.systemUptime;frames+=1;peak=bins.max() ?? 0;peakHz=Double(index)*rate/Double(count);lock.unlock()
  }
  func snapshot()->SpectrumSnapshot{lock.lock();defer{lock.unlock()};return SpectrumSnapshot(bands:published,age:ProcessInfo.processInfo.systemUptime-lastSample,frames:frames,peak:peak,sampleRate:publishedRate,fftSize:publishedSize,binWidthHz:publishedRate/Double(max(1,publishedSize)),peakFrequencyHz:peakHz,beat:publishedBeat.pulse,bpm:publishedBeat.bpm,beatConfidence:publishedBeat.confidence,leftBands:publishedLeft,rightBands:publishedRight,ranges:publishedRanges)}

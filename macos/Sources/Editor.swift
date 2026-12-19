@@ -1290,14 +1290,7 @@ struct EditorChrome: View {
   @ViewBuilder func style(_ spec: ControlSpec) -> some View {
     switch spec.kind {
     case .color:
-      if spec.id=="bgbase"{
-        ColorPicker(L10n.text(spec.title),selection:Binding(
-          get:{if case .string(let hex)=model.item?.style[spec.id]{return Color(nsColor:NSColor(hex:hex))};return Color.black},
-          set:{color in model.change{$0.style[spec.id] = .string(NSColor(color).hex)}}
-        ))
-      }else{
-      ColorPropertyView(title:spec.title,color:Binding(get:{if case .string(let value)=model.item?.style[spec.id]{return value};return model.draft.colors[spec.id] ?? "#ffffff"},set:{value in model.change{$0.style[spec.id] = .string(value)}}),gradient:Binding(get:{model.item?.gradients[spec.id] ?? GradientSpec()},set:{value in model.change{$0.gradients[spec.id]=value}}),gesture:gesture,inlineGradient:true)
-      }
+      ColorPropertyView(title:spec.title,color:Binding(get:{if case .string(let value)=model.item?.style[spec.id]{return value};return model.draft.colors[spec.id] ?? (spec.id=="bgbase" ? "#000000" : "#ffffff")},set:{value in model.change{$0.style[spec.id] = .string(value)}}),gradient:Binding(get:{model.item?.gradients[spec.id] ?? GradientSpec()},set:{value in model.change{$0.gradients[spec.id]=value}}),gesture:gesture,inlineGradient:true)
     case .toggle:
       Toggle(L10n.text(spec.title),
         isOn: Binding(

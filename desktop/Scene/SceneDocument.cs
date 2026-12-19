@@ -23,7 +23,10 @@ public sealed class SceneItem {
              Style.Remove(slot);
              if(Style.Remove(key,out var value))Style[slot]=value;
          }
-         if(Gradients.Remove("bgcolor",out var gradient))Gradients[BackgroundMode+".bgcolor"]=gradient;
+         foreach(var key in new[]{"bgbase","bgcolor"}){
+             Gradients.Remove(BackgroundMode+"."+key);
+             if(Gradients.Remove(key,out var gradient))Gradients[BackgroundMode+"."+key]=gradient;
+         }
      }
      if(mode is "stars" or "mesh" or "neko" or "aurora"){
          foreach(var key in new[]{"bgbase","bgcolor"}){
@@ -31,7 +34,8 @@ public sealed class SceneItem {
                 scalar.TryGetValue<string>(out var hex) && Avalonia.Media.Color.TryParse(hex,out _))Style[key]=hex;
          }
          if(mode=="neko")Style.TryAdd("bgbase","#005DFF");
-         if(Gradients.Remove(mode+".bgcolor",out var saved))Gradients["bgcolor"]=saved;
+         foreach(var key in new[]{"bgbase","bgcolor"})
+             if(Gradients.Remove(mode+"."+key,out var saved))Gradients[key]=saved;
      }
      // Legacy Aurora layouts kept the previous particle values under particles.*.
      if(Materials.Contains(BackgroundMode)){

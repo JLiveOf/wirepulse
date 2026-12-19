@@ -74,7 +74,11 @@ public sealed class SceneNode:Decorator,IDisposable {
  internal bool IsWidget=>kind=="widget";
  public SceneNode(SceneItem item,Settings root,Spectrum spectrum,MediaService media){this.item=item;this.root=root;this.spectrum=spectrum;this.media=media;proxy=root.Preview();proxy.Scene=null;ClipToBounds=true;Update(item);}
  IBrush? backdrop;
+ Color? baseFill;
+ GradientSpec? baseRamp;
+ double rampTime;
  public override void Render(DrawingContext context){
+  if(baseRamp!=null)backdrop=baseRamp.Brush(baseFill?.ToString()??"#000000",Bounds.Size);
   if(backdrop!=null)context.FillRectangle(backdrop,new Rect(Bounds.Size));
   base.Render(context);
  }
@@ -84,7 +88,11 @@ public sealed class SceneNode:Decorator,IDisposable {
   Color? fill=nextKind is "stars" or "mesh" or "neko" or "aurora" &&
       next.Style.GetValueOrDefault("bgbase") is System.Text.Json.Nodes.JsonValue raw &&
       raw.TryGetValue<string>(out var hex) && Color.TryParse(hex,out var parsed) ? parsed : nextKind=="neko" ? Color.Parse("#005DFF") : null;
-  if((backdrop as SolidColorBrush)?.Color!=fill){
+  var gradient=nextKind is "stars" or "mesh" or "neko" or "aurora"
+      ? next.Gradients.GetValueOrDefault("bgbase") : null;
+  if(gradient is not {Enabled:true})gradient=null;
+  if(baseFill!=fill || baseRamp!=gradient){
+      baseFill=fill;baseRamp=gradient;
       backdrop=fill is Color color ? new SolidColorBrush(color) : null;
       InvalidateVisual();
   }
@@ -122,6 +130,9 @@ public sealed class SceneNode:Decorator,IDisposable {
  public void Resize(Size size){if(size.Width<=0||size.Height<=0||size==previousSize)return;previousSize=size;if(text!=null){text.FontSize=item.TextSize>0?item.TextSize:Math.Clamp(size.Height*.65/Math.Max(1,item.Text.Count(c=>c=='\n')+1),8,512);text.Foreground=(item.Gradients.GetValueOrDefault("color")??new()).Brush(item.Color,size);}if(View==null)return;proxy.Values["sphereX"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["sphereY"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["radius"]=System.Text.Json.Nodes.JsonValue.Create(Math.Min(size.Width,size.Height)/size.Height*50);foreach(string key in new[]{"spectrumX","spectrumY"})proxy.Values[key]=System.Text.Json.Nodes.JsonValue.Create(0d);foreach(string key in new[]{"spectrumWidth","spectrumHeight"})proxy.Values[key]=System.Text.Json.Nodes.JsonValue.Create(100d);proxy.Values["clockX"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["clockY"]=System.Text.Json.Nodes.JsonValue.Create(50d);proxy.Values["clocksize"]=System.Text.Json.Nodes.JsonValue.Create(size.Height*.72);proxy.Save();}
  public void Suspend(bool value){suspended=value;mediaBackground?.Suspend(value);asset?.Pause(value);View?.Suspend(value);}
  public void Advance(double time,double dt,bool paused){
+  if(!paused && !suspended && baseRamp?.IsMoving==true && time-rampTime>=1d/30){
+      rampTime=time;InvalidateVisual();
+  }
   if(!suspended&&(coverGradient!=null||mediaBackground!=null)){var frame=media.VisualAudio(spectrum.Snapshot());frame=frame with {Beat=frame.OnsetPulse(.5)};coverGradient?.Advance(dt,paused,frame);mediaBackground?.Advance(time,dt,paused,frame);}
   if(lyricsVisual!=null&&!suspended){
    var track=media.Current;

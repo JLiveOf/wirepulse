@@ -26,7 +26,10 @@ public sealed class Spectrum
     public volatile bool BassPulses, TempoPulses, UseCiderBpm;
     internal Func<Track>? TempoTrack;
     readonly TempoGrid grid=new();
+    readonly Centurion centurion=new();
     Track? previousTrack;
+    double missingSong;
+    bool tracking;
     public bool EstimateBpm { get=>estimateBpm; set=>estimateBpm=value; }
     readonly object input = new();
     public void Reset()
@@ -42,7 +45,7 @@ public sealed class Spectrum
     SpectrumFrame published = new(new double[64], new double[64], new double[64], 0, 0, 0, 0, 999);
     public void Configure(int sampleRate)
     {
-        if (rate == sampleRate) return; if (sampleRate < 8000 || sampleRate > 768000) throw new ArgumentOutOfRangeException(nameof(sampleRate)); rate = sampleRate;beat=new BeatTracker();grid.Reset(0); analysisCountdown=0; n = 8192; while (n < rate / 6d && n < 65536) n *= 2;
+        if (rate == sampleRate) return; if (sampleRate < 8000 || sampleRate > 768000) throw new ArgumentOutOfRangeException(nameof(sampleRate)); rate = sampleRate;centurion.Reset();beat=new BeatTracker();grid.Reset(0); analysisCountdown=0; n = 8192; while (n < rate / 6d && n < 65536) n *= 2;
         left = new double[n]; right = new double[n]; window = new double[n]; re = new double[n]; im = new double[n]; power = new double[n / 2 + 1]; leftPower = new double[power.Length]; rightPower = new double[power.Length]; reverse = new int[n]; cos = new double[n / 2]; sin = new double[n / 2]; sum = 0; int bits = System.Numerics.BitOperations.Log2((uint)n);
         for (int i = 0; i < n; i++) { window[i] = .5 - .5 * Math.Cos(2 * Math.PI * i / n); sum += window[i]; int x = i, r = 0; for (int j = 0; j < bits; j++) { r = (r << 1) | (x & 1); x >>= 1; } reverse[i] = r; }
         for (int i = 0; i < n / 2; i++) { double angle = -2 * Math.PI * i / n; cos[i] = Math.Cos(angle); sin[i] = Math.Sin(angle); }
@@ -96,23 +99,34 @@ public sealed class Spectrum
         double energy=0;
         int first=bassOnly?starts[0]:0, end=bassOnly?Math.Min(power.Length,(int)(160d*n/rate)+1):power.Length;
         for(int k=first;k<end;k++)energy+=power[k];
-        double lowEnergy=0;
-        if(OperatingSystem.IsWindows() && EstimateBpm)
-            for(int k=Math.Max(1,(int)Math.Ceiling(30d*n/rate));k<power.Length && k*(double)rate/n<=160;k++)
-                lowEnergy+=power[k];
-        var tempo=beat.Feed(bands,high,Math.Sqrt(energy),Math.Max(1,rate/60)/(double)rate,EstimateBpm,bassOnly,Math.Sqrt(lowEnergy));
-        bool local=TempoPulses, useCider=UseCiderBpm;
-        var song=(local || useCider)?TempoTrack?.Invoke():null;
+        bool local=TempoPulses, useCider=UseCiderBpm, estimate=EstimateBpm;
+        var song=(local || useCider || estimate)?TempoTrack?.Invoke():null;
+        double dt=Math.Max(1,rate/60)/(double)rate;
+        bool identified=song is {Title.Length:>0};
+        missingSong=identified?0:missingSong+dt;
+        if(identified && (previousTrack==null || previousTrack.Provider!=song!.Provider ||
+            previousTrack.Title!=song.Title || previousTrack.Artist!=song.Artist ||
+            (song.Provider=="Cider" && !PlaybackTempo.Same(previousTrack,song) &&
+             (previousTrack.CiderId!=song.CiderId || previousTrack.Isrc!=song.Isrc))) ||
+            !identified && previousTrack!=null && missingSong>6 || tracking!=estimate){
+            grid.Reset(0);
+            centurion.Reset();
+            previousTrack=null;
+        }
+        tracking=estimate;
+        if(identified)previousTrack=song;
+        bool windows=OperatingSystem.IsWindows();
+        var tempo=beat.Feed(bands,high,Math.Sqrt(energy),dt,estimate && !windows,bassOnly);
+        if(windows && estimate){
+            if(identified ? song!.Playing : previousTrack==null)centurion.Feed(bands,high,dt,identified);
+            tempo=tempo with {Bpm=centurion.Bpm,Confidence=centurion.Confidence};
+        }
         double ciderBpm=useCider && song!=null ? PlaybackTempo.FromCider(song):0;
-        if(song is Track track && (local || ciderBpm>0)){
-            if(previousTrack?.Title!=track.Title || previousTrack.Artist!=track.Artist || previousTrack.Provider!=track.Provider || (track.Provider=="Cider" && !PlaybackTempo.Same(previousTrack,track)))
-                grid.Reset(tempo.Count);
-            previousTrack=track;
-            double bpm=ciderBpm;
-            if(bpm==0 && local && tempo.Confidence>=.45)bpm=tempo.Bpm;
-            bool active=track.Playing || track.Title.Length==0;
-            tempo=tempo with {Pulse=grid.Step(tempo,Math.Max(1,rate/60)/(double)rate,bpm,active && energy>=1e-8)};
-        }else grid.Reset(tempo.Count);
+        // Keep the silent clock in phase even when the visual switch is off.
+        double bpm=ciderBpm>0 ? ciderBpm : tempo.Confidence>=.45 ? tempo.Bpm : 0;
+        bool active=!identified || song!.Playing;
+        double tick=grid.Step(tempo,dt,bpm,active && energy>=1e-8);
+        if(local || ciderBpm>0)tempo=tempo with {Pulse=Math.Max(tempo.Pulse,tick)};
         lock (sync) { last = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency; published = new(bands, low, high, rate, n, peak * (double)rate / n, ++frames, 0,tempo.Pulse,tempo.Bpm,tempo.Confidence) { LeftBands = leftBands, RightBands = rightBands }; }
         FramePublished?.Invoke(bands);
     }
