@@ -8,7 +8,7 @@ internal sealed class Centurion
     readonly double[] smooth=new double[Capacity];
     readonly double[] previous=new double[64], scores=new double[211], votes=new double[211], corr=new double[MaxLag+1];
     int count, cursor, countdown, agreement, candidate;
-    double quiet;
+    double quiet,octaveEvidence;
     internal double Bpm {get; private set;}
     internal double Confidence {get; private set;}
     internal bool Locked {get; private set;}
@@ -16,7 +16,7 @@ internal sealed class Centurion
     internal void Reset()
     {
         count=cursor=countdown=agreement=candidate=0;
-        Bpm=Confidence=quiet=0;
+        Bpm=Confidence=quiet=octaveEvidence=0;
         Locked=false;frames=pathLength=0;Phase=null;
         Array.Clear(previous);
         Array.Clear(votes);
@@ -64,7 +64,17 @@ internal sealed class Centurion
         double strength=scores[best];
         // Strong bass accents can occur every other beat. Require repeated
         // subdivisions in the treble before choosing the double-time reading.
-        if(best<=105 && scores[2*best]>.08 && subdivisions[best]>.38)best*=2;
+        if(best<=105){
+            double evidence=subdivisions[best];
+            octaveEvidence=octaveEvidence==0?evidence:.7*octaveEvidence+.3*evidence;
+            if(scores[2*best]>.075 && octaveEvidence>.36){
+                best*=2;
+                // The double-time peak need not be an even integer.
+                int center=best;
+                for(int b=center-1;b<=Math.Min(210,center+1);b++)
+                    if(votes[b]>votes[best])best=b;
+            }
+        }else octaveEvidence=0;
         if(strength<.12){agreement=0;return;}
         agreement=Math.Abs(best-candidate)<=1?agreement+1:1;
         candidate=best;
@@ -152,15 +162,22 @@ internal sealed class Centurion
         double At(double lag){
             int k=(int)lag;
             if(k<8 || k>=limit)return 0;
-            return corr[k]+(lag-k)*(corr[k+1]-corr[k]);
+            double x=lag-k;
+            // Cubic interpolation of the correlation peak between analysis hops.
+            if(k<9 || k+2>limit)return corr[k]+x*(corr[k+1]-corr[k]);
+            double a=corr[k-1],b=corr[k],c=corr[k+1],d=corr[k+2];
+            return b+.5*x*(c-a+x*(2*a-5*b+4*c-d+x*(3*(b-c)+d-a)));
         }
         for(int bpm=60;bpm<=210;bpm++){
             double p=60/(bpm*dt);
-            if(band==2 && bpm<=105)
-                subdivisions[bpm]=Math.Min(At(.5*p),(At(.25*p)+At(.75*p))*.5);
+            if(band>0 && bpm<=105){
+                double sync=Math.Min(At(.5*p),(At(.25*p)+At(.75*p))*.5);
+                subdivisions[bpm]=Math.Max(subdivisions[bpm],band==1?.9*sync:sync);
+            }
             double score=.5*At(p)+.25*At(2*p)+.15*At(3*p)+.1*At(4*p);
             // Reject half-time aliases when the intervening beats are equally strong.
             score-=.22*At(.5*p);
+            if(8*p+2<limit)score=.8*score+.12*At(8*p)+.08*At(6*p);
             double prior=Math.Log2(bpm/120d)/.8;
             scores[bpm]+=(.88+.12*Math.Exp(-.5*prior*prior))*(band==0?.58:band==1?.29:.13)*Math.Max(0,score-.12);
         }

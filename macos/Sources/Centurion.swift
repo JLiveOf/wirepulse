@@ -9,11 +9,11 @@ final class Centurion {
  private var scores=[Double](repeating:0,count:211), votes=[Double](repeating:0,count:211)
  private var subdivisions=[Double](repeating:0,count:106)
  private var corr=[Double](repeating:0,count:294)
- private var count=0,cursor=0,countdown=0,agreement=0,candidate=0,quiet=0.0
+ private var count=0,cursor=0,countdown=0,agreement=0,candidate=0,quiet=0.0,octaveEvidence=0.0
  private(set) var bpm=0.0,confidence=0.0,locked=false
 
  func reset(){
-  count=0;cursor=0;countdown=0;agreement=0;candidate=0;quiet=0
+  count=0;cursor=0;countdown=0;agreement=0;candidate=0;quiet=0;octaveEvidence=0
   bpm=0;confidence=0;locked=false;frames=0;beatTimes.removeAll(keepingCapacity:true);phase=nil
   for i in previous.indices{previous[i]=0}
   for i in votes.indices{votes[i]=0}
@@ -47,7 +47,15 @@ final class Centurion {
    if votes[b]>votes[best]{best=b}
   }
   let strength=scores[best]
-  if best<=105 && scores[2*best]>0.08 && subdivisions[best]>0.38{best*=2}
+  if best<=105{
+   let evidence=subdivisions[best]
+   octaveEvidence=octaveEvidence==0 ? evidence : 0.7*octaveEvidence+0.3*evidence
+   if scores[2*best]>0.075 && octaveEvidence>0.36{
+    best*=2
+    let center=best
+    for b in (center-1)...min(210,center+1) where votes[b]>votes[best]{best=b}
+   }
+  }else{octaveEvidence=0}
   if strength<0.12{agreement=0;return}
   agreement=abs(best-candidate)<=1 ? agreement+1 : 1
   candidate=best
@@ -130,13 +138,22 @@ final class Centurion {
   func at(_ lag:Double)->Double{
    let k=Int(lag)
    if k<8 || k>=limit{return 0}
-   return corr[k]+(lag-Double(k))*(corr[k+1]-corr[k])
+   let x=lag-Double(k)
+   if k<9 || k+2>limit{return corr[k]+x*(corr[k+1]-corr[k])}
+   let a=corr[k-1],b=corr[k],c=corr[k+1],d=corr[k+2]
+   let quadratic=2*a-5*b+4*c-d
+   let cubic=3*(b-c)+d-a
+   return b+0.5*x*(c-a+x*(quadratic+x*cubic))
   }
   for b in 60...210{
    let p=60/(Double(b)*dt)
-   if band==2 && b<=105{subdivisions[b]=min(at(0.5*p),(at(0.25*p)+at(0.75*p))*0.5)}
+   if band>0 && b<=105{
+    let sync=min(at(0.5*p),(at(0.25*p)+at(0.75*p))*0.5)
+    subdivisions[b]=max(subdivisions[b],band==1 ? 0.9*sync : sync)
+   }
    var score=0.5*at(p)+0.25*at(2*p)+0.15*at(3*p)+0.1*at(4*p)
    score-=0.22*at(0.5*p)
+   if 8*p+2<Double(limit){score=0.8*score+0.12*at(8*p)+0.08*at(6*p)}
    let prior=log2(Double(b)/120)/0.8
    scores[b]+=(0.88+0.12*exp(-0.5*prior*prior))*(band==0 ? 0.58 : band==1 ? 0.29 : 0.13)*max(0,score-0.12)
   }
