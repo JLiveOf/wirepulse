@@ -1,3 +1,7 @@
+## Instalación única de Hibiki
+
+Cada nueva versión de Hibiki debe sustituir a la anterior. Cerrar la instancia anterior y conservar los ajustes, diseños y recursos privados. En Windows mantener el AppId de la 014 y reutilizar la carpeta instalada (por defecto %LOCALAPPDATA%\Programs\WirePulse-Hibiki), sin sufijos de versión. En macOS sustituir /Applications/WirePulse.app mediante SSH. Comprobar la versión en ejecución, los accesos directos y el inicio de sesión para evitar que se abra una copia antigua.
+
 ## Prototype 014 · Identidad visual
 
 - Windows usa los PNG originales de 32, 64, 128 y 256 px del ICNS de Hibiki en el contenedor ICO de la aplicación, Ajustes e instalador. Bandeja de Windows con el PNG de 32 px.

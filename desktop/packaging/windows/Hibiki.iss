@@ -10,7 +10,8 @@
 #endif
 
 [Setup]
-AppId={{B9D2A681-7E43-4F12-9C85-6A0B1200E{#Prototype}}
+; Permanent upgrade identity shared with the first single-install build.
+AppId={{B9D2A681-7E43-4F12-9C85-6A0B1200E014}
 AppName=WirePulse Hibiki
 AppVersion={#AppVersion}
 AppVerName=WirePulse Hibiki - Prototype {#Prototype}
@@ -19,7 +20,9 @@ AppPublisherURL=https://github.com/JLiveOf/wirepulse
 AppSupportURL=https://github.com/JLiveOf/wirepulse/issues
 AppUpdatesURL=https://github.com/JLiveOf/wirepulse/releases
 
-DefaultDirName={localappdata}\Programs\WirePulse-Hibiki-{#Prototype}
+DefaultDirName={localappdata}\Programs\WirePulse-Hibiki
+UsePreviousAppDir=yes
+UsePreviousTasks=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 
@@ -47,7 +50,7 @@ WizardSmallImageFile=
 CloseApplications=yes
 RestartApplications=no
 ChangesAssociations=no
-SetupMutex=WirePulseInstaller-Hibiki-{#Prototype}
+SetupMutex=WirePulseInstaller-Hibiki
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
@@ -61,10 +64,15 @@ Source: "Hibiki-Installer-Background.png"; Flags: dontcopy
 Source: "Hibiki-Installer-Background-Side.png"; Flags: dontcopy
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "unins*,*.path,*.ffsd,*.glb,FFLResHigh.dat,settings.json,settings.json.bak,*.log,*.pfx,*.pem,*.key"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+Type: files; Name: "{autoprograms}\WirePulse Hibiki 014.lnk"
+Type: files; Name: "{autoprograms}\WirePulse Hibiki 014 (modo compatible).lnk"
+Type: files; Name: "{autodesktop}\WirePulse Hibiki 014.lnk"
+
 [Icons]
-Name: "{autoprograms}\WirePulse Hibiki {#Prototype}"; Filename: "{app}\WirePulse.exe"; WorkingDir: "{app}"
-Name: "{autoprograms}\WirePulse Hibiki {#Prototype} (modo compatible)"; Filename: "{app}\WirePulse.exe"; Parameters: "--renderer ""CPU (compatibilidad)"""; WorkingDir: "{app}"
-Name: "{autodesktop}\WirePulse Hibiki {#Prototype}"; Filename: "{app}\WirePulse.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\WirePulse Hibiki"; Filename: "{app}\WirePulse.exe"; WorkingDir: "{app}"
+Name: "{autoprograms}\WirePulse Hibiki (modo compatible)"; Filename: "{app}\WirePulse.exe"; Parameters: "--renderer ""CPU (compatibilidad)"""; WorkingDir: "{app}"
+Name: "{autodesktop}\WirePulse Hibiki"; Filename: "{app}\WirePulse.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\WirePulse.exe"; Description: "{cm:LaunchProgram,WirePulse Hibiki}"; Flags: nowait postinstall skipifsilent unchecked
