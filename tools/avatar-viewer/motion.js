@@ -16,33 +16,6 @@ export function choreography(T,model,pivot,camera,size){
   delta.setFromEuler(euler.set(x*strength,y*strength,z*strength));
   joint.bone.quaternion.copy(joint.rest).multiply(joint.inverse).multiply(delta).multiply(joint.world);
  }
- // Two-bone reach in the rig's world space. Keep the elbow below the palm.
- const shoulder=new T.Vector3(),elbowPos=new T.Vector3(),wrist=new T.Vector3();
- function support(side,amount){
-  if(amount<=.001)return;
-  const suffix=side===1?"_L":"_R";
-  const upper=joints.get("Arm_1"+suffix)?.bone,lower=joints.get("Arm_2"+suffix)?.bone,hand=joints.get("Wrist"+suffix)?.bone;
-  if(!upper||!lower||!hand)return;
-  upper.getWorldPosition(shoulder);lower.getWorldPosition(elbowPos);hand.getWorldPosition(wrist);
-  const a=shoulder.distanceTo(elbowPos),b=elbowPos.distanceTo(wrist);
-  const goal=shoulder.clone().add(new T.Vector3(side===1?-.075:.12,side===1?.26:.23,side===1?.365:-.29));
-  const axis=goal.clone().sub(shoulder),length=Math.min(a+b-.002,axis.length());
-  if(length<=0)return;
-  axis.normalize();
-  const along=(a*a-b*b+length*length)/(2*length);
-  const pole=new T.Vector3(side*.4,-1,side===1?.45:-.45);
-  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
-  const bend=axis.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
-  function point(bone,from,to){
-   const q=bone.parent.getWorldQuaternion(new T.Quaternion()).invert();
-   from.applyQuaternion(q).normalize();to.applyQuaternion(q).normalize();
-   const target=new T.Quaternion().setFromUnitVectors(from,to).multiply(bone.quaternion);
-   bone.quaternion.slerp(target,amount);
-  }
-  point(upper,elbowPos.sub(shoulder),bend.clone());
-  lower.getWorldPosition(elbowPos);hand.getWorldPosition(wrist);
-  point(lower,wrist.sub(elbowPos),axis.multiplyScalar(length).sub(bend));
- }
  const morphs=[],springs=[];
  model.traverse(node=>{
   if(node.isBone&&/^(hair|skirt|ribbon|spring)/i.test(node.name))springs.push([node,node.quaternion.clone()]);
@@ -152,15 +125,15 @@ export function choreography(T,model,pivot,camera,size){
    const lift=dance*(.5+.5*side*sway),bend=dance*(.19+.23*down+.08*accent);
    const reach=stretch*(side===1?1:.79)+dance*.048*(1+side*rhythm);
    pose("Wrist"+suffix,.14*high+.1*Math.sin(time+side),.25*lag,side*.16*accent);
-   pose("Arm_1"+suffix,-.32*dance-.15*lift+.37*seat+.44*brace-.76*balance-(side===1?2.08*pillow:-.73*sleep)-.24*elbow,0,side*(2.33*reach+.41*(1-seat)+.02*dance+.14*lift+.13*seat+.19*brace+(side===1?.24:-.7)*sleep));
-   pose("Arm_2"+suffix,-.43*dance-.10*mid-.11*side*dance*rhythm-.16*lift-(side===1?1.82*pillow:-.55*sleep),0,-side*.08*dance);
-   pose("Leg_1"+suffix,-bend-.21*lift-1.42*seat-.47*crouch+(.84+.19*side)*tuck,0,side*(.11*dance+.14*seat-.15*sleep));
-   pose("Leg_2"+suffix,2*bend+.29*lift+.13*seat+1.23*crouch+.52*(seat-extend)+(.64+.30*side)*tuck,0,0);
-   pose("Ankle"+suffix,-.28*bend-.04*lift-.52*crouch+.16*extend,0,0);
+   // Keep the near palm under the cheek. The far arm rests by the
+   // thigh instead of reaching backwards through the hair.
+   pose("Arm_1"+suffix,-.32*dance-.15*lift+.18*seat+.2*brace-.42*balance-(side===1?1.14*pillow:.29*sleep)-.12*elbow,0,side*(2.33*reach+.41+.02*dance+.14*lift+.07*seat+.10*brace));
+   pose("Arm_2"+suffix,-.43*dance-.10*mid-.11*side*dance*rhythm-.16*lift-(side===1?1.47*pillow:.35*sleep),0,-side*.08*dance+(side===1?-.51*pillow:.7*sleep));
+   pose("Leg_1"+suffix,-bend-.21*lift-1.24*seat-.22*crouch+(.84+.19*side)*tuck,0,side*(.11*dance+.14*seat-.15*sleep));
+   pose("Leg_2"+suffix,2*bend+.29*lift+.13*seat+.68*crouch+.29*(seat-extend)+(.43+.20*side)*tuck,0,0);
+   pose("Ankle"+suffix,-.28*bend-.04*lift-.11*crouch+.04*extend,0,0);
   }
-  pivot.rotation.set(0,0,0);
-  pivot.position.set(0,0,0);pivot.scale.setScalar(scale);
-  support(1,pillow);support(-1,ramp(bedTime,.98,2.1));
+
   pivot.rotation.set(0,(o.aYaw||0)*Math.PI/180-.47*seat+.83*sleep,-1.52*sleep-.04*settle,"ZXY");
   // Fit the horizontal sleeping pose inside narrow portrait layers.
   const fit=Math.min(1,camera.aspect*size.y/size.x);

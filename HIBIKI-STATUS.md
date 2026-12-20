@@ -2,11 +2,15 @@
 
 Cada nueva versión de Hibiki debe sustituir a la anterior. Cerrar la instancia anterior y conservar los ajustes, diseños y recursos privados. En Windows mantener el AppId de la 014 y reutilizar la carpeta instalada (por defecto %LOCALAPPDATA%\Programs\WirePulse-Hibiki), sin sufijos de versión. En macOS sustituir /Applications/WirePulse.app mediante SSH. Comprobar la versión en ejecución, los accesos directos y el inicio de sesión para evitar que se abra una copia antigua.
 
-## Prototype 015 · Baile de Avatar 3D en desarrollo
+## Prototype 015 · Avatar 3D en desarrollo
+
+- Revisión de reposo y piel. Se ajustaron hombros, codos, caderas, rodillas y tobillos. En Momotaro se muestrearon 1.225 poses desde de pie hasta dormido con el conversor privado de Windows y el motor nativo. Sin cruces detectados de las extremidades con superficies sólidas en esas muestras. Se omiten las capas de expresión y contorno nasal. La cabeza y el cuello mantienen su unión. El regreso recorre las mismas poses en sentido inverso.
+- El color base de la frente y la nariz procede del mismo dato FFL que la cara. La unión de la frente comparte normales. Comprobar de frente y de perfil al sentarse y dormir, con y sin iluminación. No se han probado todos los modelos ni todas las combinaciones de rasgos.
 
 - Mantener todo el cuerpo como geometría 3D nativa. El conversor privado import15 calcula hasta ocho intensidades mediante rotaciones de las articulaciones y suaviza la flexión en codos y rodillas. Mantener el conversor compilado y todos los datos del usuario fuera del repositorio y de los paquetes. El lector conserva compatibilidad con los clips antiguos de 122 fotogramas, sin la mejora de las poses intermedias en esos clips.
 - Comprobación local de Momotaro con DAT y FFSD. En 2.433 muestras del ciclo y 2.250 de entrada, cambios y salida a 174 BPM no se detectaron cruces de las extremidades con las superficies sólidas del cuerpo. Se excluyó la capa de expresión facial y se mantuvo el solape del cuello con la cabeza. No se han comprobado todos los cuerpos, poses ni GLB.
-- Pruebas independientes de C++17 en native/tests/DanceGeometry.cpp y DanceTempo.cpp. Pendiente de revisión humana en Windows y Mac al cerrar el prototipo. Comparar manos y mangas de frente y de perfil en las cuatro intensidades, al parar y al volver a bailar. La 014 sigue instalada.
+- Pruebas independientes de C++17 en native/tests/DanceGeometry.cpp y DanceTempo.cpp. La 015 (aaa7bb4) sustituye a la 014 en Windows x64 y macOS arm64. Verificados procesos y versiones. Windows sin firma y Mac con firma ad hoc verificada. El conversor privado import15 está en ambos equipos.
+- Pendiente de revisión visual humana. Comparar manos y mangas de frente y de perfil en las cuatro intensidades, al parar y al volver a bailar. Deben conservar el volumen sin atravesar el torso ni la cabeza. Recuperación con la copia de la 014 en WirePulseInstallBackups de cada equipo, cerrando antes la 015.
 
 ## Prototype 014 · Identidad visual
 

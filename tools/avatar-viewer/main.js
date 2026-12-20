@@ -46,6 +46,10 @@ window.showBody=async (encoded,character)=>{
  const header=(...v)=>put(new Uint32Array(v));
  const metadata=new Uint32Array([0x33425057,meshes.length,0]);
  put(metadata);
+ // FFL uses the face color directly in the linear render target. Avoid
+ // applying an extra sRGB conversion to the nose and forehead.
+ const skinRGB=face?.facelineColor.getHex(T.LinearSRGBColorSpace);
+ const skinMeshes=[];
  for(const m of meshes){
   const g=m.geometry,mat=m.material,n=g.attributes.position.count;
   count+=n;
@@ -76,7 +80,9 @@ window.showBody=async (encoded,character)=>{
    const ctx=canvas.getContext("2d");ctx.drawImage(image,0,0,w,h);
    pixels.push(ctx.getImageData(0,0,w,h).data);
   }
-  const rgb=mat.modulateType===4?0x191819:mat.color?.getHex()??0xffffff;
+  const skin=!!face && [0,2,3].includes(mat.modulateType);
+  skinMeshes.push(Number(skin));
+  const rgb=skin?skinRGB:mat.modulateType===4?0x191819:mat.color?.getHex()??0xffffff;
   header(n,ix.length,rgb,w,h,pixels.length);
   put(ix);
   const uv=new Float32Array(2*n);
@@ -84,11 +90,16 @@ window.showBody=async (encoded,character)=>{
   put(uv);pixels.forEach(put);
  }
  // Keep the transfer within the importer's existing memory budget.
- const available=48000000-parts.reduce((sum,p)=>sum+p.length,0);
+ const available=48000000-4-meshes.length-parts.reduce((sum,p)=>sum+p.length,0);
  const levels=Math.min(8,Math.floor((Math.floor(available/(count*12))-103)/19));
  if(levels<1)throw Error("Avatar too large");
  metadata[2]=103+19*levels;
  bakePoses(T,pivot,meshes,animate,count,levels,put);
+ // Optional SKIN trailer keeps the vertex clip readable by older builds.
+ if(face){
+  header(0x4e494b53);
+  put(Uint8Array.from(skinMeshes));
+ }
  const blob=new Blob(parts);
  renderer.dispose();
  if(blob.size>48000000)throw Error("Avatar too large");

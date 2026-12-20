@@ -43,6 +43,7 @@ struct Reader{
  }
 };
 struct Mesh{
+ bool facialSkin=false;
  U base=0,color=0xffffff,w=0,h=0,variants=0;
  vector<UV> uv;
  vector<U> indices,pixels;
@@ -94,10 +95,18 @@ struct Scene{
   if(vertices*frames>r.left/sizeof(V))throw invalid_argument("truncated clip");
   xyz.resize(vertices*frames);r.read(xyz.data(),xyz.size());
   for(auto p:xyz)if(!(p.dot(p)<10000))throw invalid_argument("nonfinite vertex");
-  // Share lighting across UV seams without joining separate meshes.
+  // Imported face and forehead share boundary vertices but separate materials.
+  // Never weld the hair, eyebrows or expression masks into the skin.
+  if(r.left==sizeof(U)+count && r.number(~0u)==0x4e494b53){
+   for(auto& m:meshes){
+    uint8_t flag;r.read(&flag,1);m.facialSkin=flag==1;
+   }
+  }
+  map<array<int,3>,U> skinGroups;
   weld.resize(vertices);
   for(const auto& m:meshes){
-   map<array<int,3>,U> groups;
+   map<array<int,3>,U> localGroups;
+   auto& groups=m.facialSkin?skinGroups:localGroups;
    for(U j=0;j<m.uv.size();j++){
     U i=m.base+j;auto p=xyz[i]*10000.f;
     array<int,3> key={int(roundf(p.x)),int(roundf(p.y)),int(roundf(p.z))};
@@ -236,8 +245,8 @@ struct Scene{
   V halfVector=(light.key+V{0,0,1}).norm();
   for(const auto& m:meshes){
    bool mask=m.variants>1 || (m.color==0 && m.variants);
-   bool hair=!m.variants && max({m.color>>16,(m.color>>8)&255,m.color&255})<48;
-   bool skin=m.variants==1 || (!m.variants && (m.color>>16)>170 && (m.color&255)<(m.color>>16));
+   bool hair=!m.facialSkin && !m.variants && max({m.color>>16,(m.color>>8)&255,m.color&255})<48;
+   bool skin=m.facialSkin || m.variants==1 || (!m.variants && (m.color>>16)>170 && (m.color&255)<(m.color>>16));
    for(U i=m.base;i<m.base+m.uv.size();i++){
     V p=posed[i],n=normals[weld[i]].norm();
     float z=1.197f*zoom-p.z;
