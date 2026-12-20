@@ -413,7 +413,7 @@ final class SceneNode: NSView {
     if item?.kind == "clock" || item?.kind == "card" {
       if proxy.paused != paused { proxy.paused = paused }
     }
-    widget?.suspend(paused);(child as? BackgroundMedia)?.suspend(paused);(child as? PulsingOrbView)?.setPaused(paused);(child as? AnimatedTextView)?.pause(paused);if metal?.isPaused != paused{metal?.isPaused=paused};(child as? TimedImageView)?.suspend(paused)}
+    (child as? SpatialView)?.paused=paused;widget?.suspend(paused);(child as? BackgroundMedia)?.suspend(paused);(child as? PulsingOrbView)?.setPaused(paused);(child as? AnimatedTextView)?.pause(paused);if metal?.isPaused != paused{metal?.isPaused=paused};(child as? TimedImageView)?.suspend(paused)}
   var sceneRect=CGRect.null,sceneAngle=Double.nan
   let root: Configuration, proxy: Configuration, audio: SystemAudio, media: NowPlaying
   var metal: MTKView?, renderer: WallpaperRenderer?, widget: NativeWidget?
@@ -529,16 +529,8 @@ final class SceneNode: NSView {
       } else if next.kind == "card" {
         proxy.values["card"] = 1
         child = NSHostingView(rootView: SceneMusicCard(audio: audio, config: proxy, media: media))
-      } else if next.kind=="avatar" {
-        if LocalAvatar.ready {
-          let view=NativeWidget(path:LocalAvatar.page.path,audio:audio,media:media,avatar:true)
-          widget=view
-          child=view
-        }else{child=NSView()}
-      } else if renderKind=="gaia",let path=Bundle.main.path(forResource:"gaia",ofType:"html",inDirectory:"Hibiki3D") {
-        let view=NativeWidget(path:path,audio:audio,media:media)
-        widget=view
-        child=view
+      } else if renderKind=="gaia" || next.kind=="avatar" {
+        child=SpatialView(item:next,audio:audio,media:media)
       } else if next.kind == "widget" {
         let view = NativeWidget(path: next.asset, audio: audio, media: media)
         widget = view
@@ -550,6 +542,7 @@ final class SceneNode: NSView {
         addSubview(child)
       }
     }
+    (child as? SpatialView)?.item=next
     if item?.font != next.font{previousSize = .zero}
     item = next
     if proxy.gradients != next.gradients{proxy.gradients=next.gradients}
@@ -711,19 +704,7 @@ final class NativeWidget: WKWebView, WKNavigationDelegate {
   private var timer: Timer?, root: URL
   private var suspended=false
   func suspend(_ value:Bool){guard suspended != value else{return};suspended=value;if value{let zero="{\"bands\":["+Array(repeating:"0",count:64).joined(separator:",")+"],\"beat\":0,\"bpm\":0,\"playing\":false}";evaluateJavaScript("window.wirepulseAudio="+zero+";window.dispatchEvent(new CustomEvent('wirepulse:audio',{detail:window.wirepulseAudio}));",completionHandler:nil)}}
-  private var avatarMode=false
-  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-    guard avatarMode,webView.url?.path==LocalAvatar.page.path else{return}
-    DispatchQueue.global(qos:.userInitiated).async { [weak self] in
-      guard let script=LocalAvatar.script() else{return}
-      DispatchQueue.main.async { [weak self] in
-        guard let self,self.url?.path==LocalAvatar.page.path else{return}
-        self.evaluateJavaScript(script,completionHandler:nil)
-      }
-    }
-  }
-  init(path: String, audio: SystemAudio, media: NowPlaying, avatar:Bool=false) {
-    avatarMode=avatar
+  init(path: String, audio: SystemAudio, media: NowPlaying) {
     root = SceneAssets.widgetRoot(for:URL(fileURLWithPath:path))
     let config = WKWebViewConfiguration()
     config.mediaTypesRequiringUserActionForPlayback = .all
@@ -1013,7 +994,7 @@ struct LiquidInk: Equatable {
 
 enum LocalAvatar {
   static let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".wirepulse-avatar")
-  static let page=root.appendingPathComponent("body12.html")
+  static let page=root.appendingPathComponent("import13.html")
   static var revision=0
   static var enabled:Bool {
     get{!UserDefaults.standard.bool(forKey:"avatarsDisabled")}
@@ -1054,7 +1035,7 @@ enum LocalAvatar {
   }
   static var ready:Bool {
     guard enabled,FileManager.default.fileExists(atPath:page.path),
-      FileManager.default.fileExists(atPath:root.appendingPathComponent("body12.js").path) else{return false}
+      FileManager.default.fileExists(atPath:root.appendingPathComponent("import13.js").path) else{return false}
     if useMii{return true}
     guard let size=try? model.resourceValues(forKeys:[.fileSizeKey]).fileSize,(21...33554432).contains(size),
       let file=try? FileHandle(forReadingFrom:model) else{return false}
@@ -1067,9 +1048,9 @@ enum LocalAvatar {
     if useMii{
       guard let data=try? Data(contentsOf:source("dat")),data.starts(with:"FFRA".utf8),
        let character=try? Data(contentsOf:source("ffsd")),character.count==96 else{return nil}
-      return "void window.showBody('"+data.base64EncodedString()+"','"+character.base64EncodedString()+"')"
+      return "window.showBody('"+data.base64EncodedString()+"','"+character.base64EncodedString()+"')"
     }
     guard let modelData=try? Data(contentsOf:model) else{return nil}
-    return "void window.showBody('"+modelData.base64EncodedString()+"')"
+    return "window.showBody('"+modelData.base64EncodedString()+"')"
   }
 }

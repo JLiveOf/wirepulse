@@ -1248,14 +1248,14 @@ struct EditorChrome: View {
             ))
           }
         }
-        let group =
+        let group = item.renderingKind=="gaia" ? "Gaia" : item.kind=="avatar" ? "Avatar 3D" :
           item.kind == "orb"
           ? "Orbe"
           : item.kind == "spectrum"
             ? "Espectro"
             : item.kind == "card" ? "Tarjeta" : item.kind == "clock" ? "Reloj" : "Fondo animado"
         if !["text", "image", "widget", "lyrics"].contains(item.kind)
-          && !(item.kind == "background" && !["stars","mesh","neko","aurora"].contains(item.backgroundMode)) {
+          && !(item.kind == "background" && !["stars","mesh","neko","aurora","gaia"].contains(item.backgroundMode)) {
           ForEach(
             controls.filter {
               $0.group == group && !SceneDocument.layoutKeys.contains($0.id)
@@ -1297,7 +1297,7 @@ struct EditorChrome: View {
           get: {
             if case .number(let n) = model.item?.style[spec.id] { return n > 0.5 }
             if case .bool(let b) = model.item?.style[spec.id] { return b }
-            return model.draft.on(spec.id)
+            if let n=spatialDefaults[spec.id]{return n>0.5};return model.draft.on(spec.id)
           }, set: { value in model.change { $0.style[spec.id] = .number(value ? 1 : 0) } }))
     case .slider(let lo, let hi, let step):
       Text(L10n.text(spec.title))
@@ -1305,7 +1305,7 @@ struct EditorChrome: View {
         value: Binding(
           get: {
             if case .number(let n) = model.item?.style[spec.id] { return min(hi, max(lo, n)) }
-            return min(hi,max(lo,model.draft.n(spec.id)))
+            return min(hi,max(lo,spatialDefaults[spec.id] ?? model.draft.n(spec.id)))
           }, set: { value in model.change { $0.style[spec.id] = .number(value) } }), in: lo...hi,
         step: step,onEditingChanged:gesture)
     case .image: EmptyView()
