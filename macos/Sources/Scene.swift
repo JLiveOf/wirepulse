@@ -1016,7 +1016,7 @@ enum LocalAvatar {
     return root.appendingPathComponent(ext=="glb" ? "body.glb" : ext=="dat" ? "resource.dat" : "character.ffsd")
   }
   static var model:URL{source("glb")}
-  static func select(_ url:URL,_ ext:String)throws{
+  static func validate(_ url:URL,_ ext:String)throws{
     guard let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize,(21...33554432).contains(size) else{throw CocoaError(.fileReadCorruptFile)}
     let file=try FileHandle(forReadingFrom:url)
     defer{try? file.close()}
@@ -1033,6 +1033,24 @@ enum LocalAvatar {
     default:valid=data.starts(with:[103,108,84,70,2,0,0,0]) && data.dropFirst(8).prefix(4).reversed().reduce(0){($0<<8)+Int($1)}==size
     }
     guard valid else{throw CocoaError(.fileReadCorruptFile)}
+  }
+  static func status(_ ext:String)->String? {
+    guard !UserDefaults.standard.bool(forKey:"avatarCleared."+ext) else{return nil}
+    let url=source(ext)
+    guard FileManager.default.fileExists(atPath:url.path) else{
+      return UserDefaults.standard.url(forKey:"avatarSource."+ext) == nil ? nil : "Archivo no disponible"
+    }
+    do{try validate(url,ext)}
+    catch CocoaError.fileReadCorruptFile{return "Archivo no válido"}
+    catch{return "Archivo no disponible"}
+    switch ext{
+    case "dat":return "Datos añadidos y verificados"
+    case "ffsd":return "Personaje añadido y verificado"
+    default:return "Modelo añadido y verificado"
+    }
+  }
+  static func select(_ url:URL,_ ext:String)throws{
+    try validate(url,ext)
     UserDefaults.standard.removeObject(forKey:"avatarCleared."+ext)
     UserDefaults.standard.set(url,forKey:"avatarSource."+ext)
     UserDefaults.standard.set(ext=="glb",forKey:"avatarPreferGLB12")

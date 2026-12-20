@@ -214,8 +214,21 @@ internal static class LocalAvatar {
   if(value)System.IO.File.Delete(Disabled);else System.IO.File.WriteAllText(Disabled,"");
   Revision++;
  }
- public static string Label(string key){
-  try{return System.IO.Path.GetFileName(System.IO.File.ReadAllText(System.IO.Path.Combine(Root,key+".path")).Trim());}catch{return "";}
+ public static string Status(string key){
+  var reference=System.IO.Path.Combine(Root,key+".path");
+  if(!System.IO.File.Exists(reference))return "";
+  try{
+   var path=InputPath(key);
+   if(!System.IO.File.Exists(path))return "Archivo no disponible";
+   if(Validate(path)!=key)return "Archivo no válido";
+   return key switch{
+    "resource"=>"Datos añadidos y verificados",
+    "character"=>"Personaje añadido y verificado",
+    _=>"Modelo añadido y verificado"
+   };
+  }catch(InvalidDataException){return "Archivo no válido";}
+   catch(IOException){return "Archivo no disponible";}
+   catch(UnauthorizedAccessException){return "Archivo no disponible";}
  }
  public static void Clear(string ext){
   var key=ext switch{".glb"=>"body",".dat"=>"resource",".ffsd"=>"character",_=>throw new ArgumentException(nameof(ext))};
@@ -224,16 +237,19 @@ internal static class LocalAvatar {
   if(key=="body")System.IO.File.Delete(System.IO.Path.Combine(Root,"source12"));
   Revision++;
  }
- public static void Select(string path){
+ static string Validate(string path){
   var ext=System.IO.Path.GetExtension(path).ToLowerInvariant();
   using var f=System.IO.File.OpenRead(path);
   using var r=new System.IO.BinaryReader(f);
-  var key=ext switch{
+  return ext switch{
    ".glb" when f.Length is >20 and <=33554432 && r.ReadUInt32()==0x46546C67 && r.ReadUInt32()==2 && r.ReadUInt32()==f.Length=>"body",
    ".dat" when f.Length is >64 and <=33554432 && r.ReadUInt32()==0x41524646=>"resource",
    ".ffsd" when f.Length==96 && ValidCharacter(r.ReadBytes(96))=>"character",
    _=>throw new InvalidDataException(L10n.Text("Datos de avatar no válidos"))
   };
+ }
+ public static void Select(string path){
+  var key=Validate(path);
   System.IO.Directory.CreateDirectory(Root);
   System.IO.File.WriteAllText(System.IO.Path.Combine(Root,key+".path"),path);
   System.IO.File.WriteAllText(System.IO.Path.Combine(Root,"source12"),key=="body"?"glb":"mii");

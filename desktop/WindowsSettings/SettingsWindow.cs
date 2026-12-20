@@ -121,7 +121,7 @@ sealed partial class SettingsWindow:Window {
    });
    clear.IsEnabled=!string.IsNullOrEmpty(state[key]?.GetValue<string>());
    buttons.Children.Add(clear);line.Children.Add(buttons);
-   line.Children.Add(new TextBlock{Text=state[key]?.GetValue<string>()??"",Opacity=.7,TextTrimming=TextTrimming.CharacterEllipsis});
+   if(clear.IsEnabled)line.Children.Add(new TextBlock{Text=L10n.Text(state[key]!.GetValue<string>()),Opacity=.8,TextWrapping=TextWrapping.Wrap});
    Row(panel,line);
   }
   Row(panel,new TextBlock{Text=L10n.Text("Elige DAT y FFSD para usar tu Mii de cuerpo completo, o selecciona un GLB. Los archivos son locales."),TextWrapping=TextWrapping.Wrap});

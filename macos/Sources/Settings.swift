@@ -292,11 +292,11 @@ private struct AvatarSettings:View {
     do{try LocalAvatar.select(url,ext);revision+=1;config.objectWillChange.send()}
     catch{let alert=NSAlert();alert.messageText=L10n.text("Datos de avatar no válidos");alert.runModal()}
    }
-   let selected=LocalAvatar.source(ext)
+   let status=LocalAvatar.status(ext)
    Button(L10n.text("Deseleccionar")){
     LocalAvatar.clear(ext);revision+=1;config.objectWillChange.send()
-   }.disabled(!LocalAvatar.selected(ext))
-   if LocalAvatar.selected(ext){Text(selected.lastPathComponent).font(.caption).lineLimit(1).truncationMode(.middle)}
+   }.disabled(status == nil)
+   if let status{Text(L10n.text(status)).font(.caption).foregroundStyle(.secondary)}
   }
  }
 }
