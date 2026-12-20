@@ -172,9 +172,9 @@ export function choreography(T,model,pivot,camera,size){
   const upright=1-sleep,rest=1-dance,twist=dance*.23*sway;
   const lean=rest*.018*breath-dance*.11*sway;
   pose("Waist",0,-twist*.42,-.038*weight);
-  pose("Spine_1",-.17*supported-.19*seat+.14*sleep+.38*crouch+.1*nod+.11*brace+.05*dance*down,twist,lean-.29*elbow);
+  pose("Spine_1",.42*supported-.19*seat+.14*sleep+.38*crouch+.1*nod+.11*brace+.05*dance*down,twist,lean-.29*elbow);
   pose("Spine_2",.025*breath,-twist*.4,lean*.4);
-  pose("Head",.29*supported+.11*seat+.10*sleep+.23*nod-.2*crouch+.08*dance*down+.11*accent+.04*low,gaze*(1-supported)+.08*supported+.12*dance*Math.sin(phase-.4),.14*supported-.07*dance*sway+.035*breath+.33*sleep+.08*settle);
+  pose("Head",.29*supported+.11*seat+.10*sleep+.23*nod-.2*crouch+.08*dance*down+.11*accent+.04*low,gaze*(1-supported)+.12*supported+.12*dance*Math.sin(phase-.4),.14*supported-.07*dance*sway+.035*breath+.33*sleep+.08*settle);
   for(const side of [1,-1]){
    const suffix=side===1?"_L":"_R";
    const lift=dance*(.5+.5*side*sway),bend=dance*(.19+.23*down+.08*accent);
@@ -183,13 +183,14 @@ export function choreography(T,model,pivot,camera,size){
    // Keep the near palm under the cheek. The far arm rests by the
    // thigh instead of reaching backwards through the hair.
    pose("Arm_1"+suffix,-.32*dance-.15*lift+.24*supported+.18*seat+.2*brace-.42*balance-(side===1?1.14*pillow:.29*sleep)-.12*elbow,0,side*(2.33*reach+.41+.02*dance+.14*lift+.07*seat+.10*brace));
-   pose("Arm_2"+suffix,-.43*dance-.10*mid-.11*side*dance*rhythm-.16*lift-(side===1?1.47*pillow:.35*sleep),0,-side*.08*dance+(side===1?-.51*pillow:.7*sleep));
-   pose("Leg_1"+suffix,-bend-.21*lift-.045*supported-1.24*seat-.22*crouch+(.84+.19*side)*tuck,0,side*(.11*dance+.14*seat-.15*sleep));
+   pose("Arm_2"+suffix,.32*supported-.43*dance-.10*mid-.11*side*dance*rhythm-.16*lift-(side===1?1.47*pillow:.35*sleep),0,-side*.08*dance+(side===1?-.51*pillow:.7*sleep));
+   pose("Leg_1"+suffix,-bend-.21*lift+.10*supported-1.24*seat-.22*crouch+(.84+.19*side)*tuck,0,side*(.11*dance+.14*seat-.15*sleep));
    pose("Leg_2"+suffix,2*bend+.29*lift+.13*seat+.68*crouch+.29*(seat-extend)+(.43+.20*side)*tuck,0,0);
    pose("Ankle"+suffix,-.28*bend-.04*lift-.11*crouch+.04*extend,0,0);
   }
 
-  pivot.rotation.set(0,(o.aYaw||0)*Math.PI/180-.47*seat+.83*sleep,-1.52*sleep-.04*settle,"ZXY");
+  pivot.rotation.set(0,(o.aYaw||0)*Math.PI/180-.47*seat-.16*supported+.83*sleep,-1.52*sleep-.04*settle,"ZXY");
+  pivot.rotateX(-.64*supported);
   // Fit the horizontal sleeping pose inside narrow portrait layers.
   const fit=Math.min(1,camera.aspect*size.y/size.x);
   const lie=Math.min(1,camera.aspect);
@@ -197,7 +198,7 @@ export function choreography(T,model,pivot,camera,size){
   const factor=fit*(1-seat)+seat*(seated+(lie-seated)*ramp(bedTime,1.02,2.15));
   pivot.scale.setScalar(scale*factor);
   pivot.position.set(.043*weight*factor,
-    -1+factor*(1-.22*seat-.25*sleep+.065*elbow-.02*settle-.045*down*dance+.008*rest*breath),0);
+    -1+factor*(1-.22*seat-.225*supported-.25*sleep+.065*elbow-.02*settle-.045*down*dance+.008*rest*breath),0);
   return face;
  }
  // The seated reference starts at rest. The head scans slowly, then
@@ -205,7 +206,7 @@ export function choreography(T,model,pivot,camera,size){
  advance.seated=frame=>{
   const scan=smooth(frame/285)-smooth((frame-285)/79);
   const nod=smooth((frame-87)/72)-smooth((frame-175)/89);
-  pose("Head",.4-.045*nod,.08+.52*scan,.14-.18*nod);
+  pose("Head",.4-.045*nod,.12+.52*scan,.14-.18*nod);
  };
  advance.groove=groove;
  advance.flare=flare;

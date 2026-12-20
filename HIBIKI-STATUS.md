@@ -9,6 +9,12 @@ Cada nueva versión de Hibiki debe sustituir a la anterior. Cerrar la instancia 
 - Una elección por tema identificado. Breakdance en bucle al 15 %, los dos bailes al 42,5 % cada uno. El lector conserva los clips anteriores. No distribuir los vídeos ni el conversor compilado ni los datos privados.
 - DanceGeometry comprueba cadencia y cierre. En la prueba local con Momotaro se muestrearon 3.964 poses de ciclos e intensidades y 2.400 en secuencia con transiciones. Solo se detectó la unión esperada de cuello y cabeza. Se excluyeron las capas faciales superpuestas. No garantiza ausencia de deformación en otras proporciones.
 
+### Comprobación de la beta de coreografías
+
+- Windows y macOS ejecutan la compilación dd13617. El ajuste posterior de sentado se aplica mediante el conversor privado externo. Instalación sobre la beta anterior con copia de ajustes y aplicación o instalador en WirePulseInstallBackups. Para volver atrás, cerrar WirePulse y restaurar el paquete anterior y, si hace falta, los ajustes de esa copia. Windows sin firma Authenticode y macOS con firma ad hoc verificada.
+- Comparación en Windows de 3.072 fotogramas con seis vistas por movimiento. Intersección sobre unión media de siluetas centradas y escaladas a tamaño común a 128 px, con fondo separado por color. Baile 1 0,776, baile 2 0,770, breakdance 0,619 y sentado 0,646. Métrica orientativa sensible al ángulo de cámara y al recorte. Pendiente igualar especialmente los apoyos y las piernas. No se ha comprobado visualmente en macOS.
+- Prueba manual pendiente en ambos sistemas. Abrir Avatar 3D en el editor, desplegar Animación y probar los tres bailes y Sentado sin música. Comprobar manos, rodillas y apoyos desde el frente y los lados. Guardar y volver a abrir para confirmar la elección. En Automático, cambiar de canción y pausar para confirmar que se mantiene la elección durante el tema.
+
 ## Prototype 015 · Avatar 3D en desarrollo
 
 - Breakdance opcional en automático y baile con respuesta musical. Sorteo del 15 % compartido por reproductor, artista y título al cambiar de tema. Una pausa no repite el sorteo. Sin título identificado no se dispara. Alrededor del sexto segundo de reproducción observada, bajar a las manos, tres giros de 50/60 s y volver de pie a velocidad normal. Requiere el conversor actualizado y un cuerpo articulado compatible. Comparar apoyo y barrido de piernas con el vídeo privado del propietario. No distribuir el vídeo ni los recursos de avatar.
