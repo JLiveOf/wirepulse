@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.Core;
 #endif
 namespace WirePulse;
 
-internal sealed class SpatialView(SceneItem item,bool avatar):Control,IDisposable {
+internal sealed class SpatialView(SceneItem item,bool avatar,MediaService media):Control,IDisposable {
  [DllImport("Spatial")] static extern IntPtr wp_new(byte[]? data,int size);
  [DllImport("Spatial")] static extern void wp_free(IntPtr scene);
  [DllImport("Spatial")] static extern int wp_planet(IntPtr scene,byte[] mesh,int size,IntPtr rgba,int width,int height);
@@ -32,6 +32,7 @@ internal sealed class SpatialView(SceneItem item,bool avatar):Control,IDisposabl
   o[0]=audio.Age<.5?(float)audio.Bands.DefaultIfEmpty().Max()*(avatar?Value("aGain",1):1):0;
   o[1]=(float)audio.Bpm;o[2]=(float)audio.OnsetPulse(.5);
   if(avatar){
+   o[13]=media.BreakdanceCue()?1:0;
    o[4]=Value("aState");o[5]=Value("aAmount",1);o[6]=Value("aMusic",1);o[7]=Value("aYaw");
    o[8]=Value("aFov",28);o[9]=Value("aLight",1);o[10]=Value("aFace",1);o[11]=Value("aBlink",1);o[12]=Value("aShader",8);
   }else{

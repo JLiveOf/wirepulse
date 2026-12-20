@@ -2,6 +2,23 @@ import AppKit
 import SwiftUI
 
 final class NowPlaying:ObservableObject {
+ // One draw per track, shared by every avatar and editor preview.
+ private var flareSong: (String,String,String)?
+ private var flareAge=0.0,flareLast=0.0,flareChosen=false
+ func breakdanceCue()->Bool {
+  let now=ProcessInfo.processInfo.systemUptime,delta=now-flareLast
+  flareLast=now
+  guard playing,!title.isEmpty else{return false}
+  let key=(provider,artist,title)
+  if let song=flareSong,song==key {
+   if delta>=0 && delta<1 {flareAge+=delta}
+  }else{
+   flareSong=key
+   flareChosen=Int.random(in:0..<100)<15
+   flareAge=0
+  }
+  return flareChosen && flareAge>=6 && flareAge<7
+ }
  @Published var provider="Audio del sistema"
  @Published var title=""
  @Published var artist=""

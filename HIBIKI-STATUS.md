@@ -4,6 +4,8 @@ Cada nueva versión de Hibiki debe sustituir a la anterior. Cerrar la instancia 
 
 ## Prototype 015 · Avatar 3D en desarrollo
 
+- Breakdance opcional en automático y baile con respuesta musical. Sorteo del 15 % compartido por reproductor, artista y título al cambiar de tema. Una pausa no repite el sorteo. Sin título identificado no se dispara. Alrededor del sexto segundo de reproducción observada, bajar a las manos, tres giros de 50/60 s y volver de pie a velocidad normal. Requiere el conversor actualizado y un cuerpo articulado compatible. Comparar apoyo y barrido de piernas con el vídeo privado del propietario. No distribuir el vídeo ni los recursos de avatar.
+
 - Revisión de reposo y piel. Se ajustaron hombros, codos, caderas, rodillas y tobillos. En Momotaro se muestrearon 1.225 poses desde de pie hasta dormido con el conversor privado de Windows y el motor nativo. Sin cruces detectados de las extremidades con superficies sólidas en esas muestras. Se omiten las capas de expresión y contorno nasal. La cabeza y el cuello mantienen su unión. El regreso recorre las mismas poses en sentido inverso.
 - El color base de la frente y la nariz procede del mismo dato FFL que la cara. La unión de la frente comparte normales. Comprobar de frente y de perfil al sentarse y dormir, con y sin iluminación. No se han probado todos los modelos ni todas las combinaciones de rasgos.
 

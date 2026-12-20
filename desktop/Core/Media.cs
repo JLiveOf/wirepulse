@@ -31,6 +31,26 @@ public sealed partial class MediaService(Settings settings, Func<Track?>? blueto
 {
     static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(3) };
     bool ciderAuthorizationRejected;
+    // Shared across desktop layers and editor previews. Seeking, pausing and
+    // opening another view must not give a song another lottery ticket.
+    private (string Provider,string Artist,string Title) flareSong;
+    private double flareAge,flareLast;
+    private bool flareChosen;
+    internal bool BreakdanceCue()
+    {
+        var song=Current;
+        var now=Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;
+        var delta=now-flareLast;
+        flareLast=now;
+        if(!song.Playing || string.IsNullOrWhiteSpace(song.Title))return false;
+        var key=(song.Provider,song.Artist,song.Title);
+        if(flareSong!=key){
+            flareSong=key;
+            flareChosen=Random.Shared.Next(100)<15;
+            flareAge=0;
+        }else if(delta>=0 && delta<1)flareAge+=delta;
+        return flareChosen && flareAge>=6 && flareAge<7;
+    }
     public Track Current { get; private set; } = new(); public string Status { get; private set; } = "Esperando reproductor";
     public async Task Poll()
     {

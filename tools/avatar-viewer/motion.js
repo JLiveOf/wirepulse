@@ -32,7 +32,30 @@ export function choreography(T,model,pivot,camera,size){
  let last=0,time=0,silence=0,phase=0,tempo=110,dance=0,seat=0,sleep=0,accent=0;
  let sitTime=0,bedTime=0;
  let lastAudio=null,age=1;
- return (t,audio)=>{
+ // One flare. Rotate the hips around the supporting arm while keeping
+ // the head facing the viewer and alternating which hand bears the weight.
+ function flare(phase,amount){
+  strength=1;
+  const a=phase*2*Math.PI,x=Math.sin(a),z=Math.cos(a);
+  const roll=1.25*x*amount,tilt=(1.25-.36*Math.min(0,z))*z*amount;
+  pivot.rotation.set(tilt,0,roll,"ZXY");
+  pivot.position.set(-.34*x*amount,-.54*amount,0);
+  pose("Waist",0,0,0);
+  pose("Spine_1",-.17*tilt,0,-.17*roll);
+  pose("Spine_2",0,0,0);
+  pose("Head",-.62*tilt,0,-.40*roll);
+  for(const side of [1,-1]){
+   const suffix=side===1?"_L":"_R";
+   const raised=Math.max(0,side*x)*amount;
+   pose("Arm_1"+suffix,-.50*tilt-.18*amount,0,side*(.45+.42*raised));
+   pose("Arm_2"+suffix,-.13*amount,0,-side*.19*amount);
+   pose("Wrist"+suffix,0,0,0);
+   pose("Leg_1"+suffix,amount*(.91*z+.35*side*x-.16),0,amount*(.46*x+side*(.18+.31*Math.max(0,-z))));
+   pose("Leg_2"+suffix,amount*(.16+.11*side*x),0,0);
+   pose("Ankle"+suffix,-.055*amount,0,0);
+  }
+ }
+ function advance(t,audio){
   const dt=Math.max(0,Math.min(.08,(t-last)/1000));
   last=t;
   const o=audio?.style||{},enabled=o.aOn??true;
@@ -144,5 +167,7 @@ export function choreography(T,model,pivot,camera,size){
   pivot.position.set(.043*weight*factor,
     -1+factor*(1-.22*seat-.25*sleep+.065*elbow-.02*settle-.045*down*dance+.008*rest*breath),0);
   return face;
- };
+ }
+ advance.flare=flare;
+ return advance;
 }

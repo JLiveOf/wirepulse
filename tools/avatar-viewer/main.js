@@ -91,15 +91,18 @@ window.showBody=async (encoded,character)=>{
  }
  // Keep the transfer within the importer's existing memory budget.
  const available=48000000-4-meshes.length-parts.reduce((sum,p)=>sum+p.length,0);
- const levels=Math.min(8,Math.floor((Math.floor(available/(count*12))-103)/19));
+ const capacity=Math.floor((available-4)/(count*12));
+ const flare=capacity>=103+19*4+56 && model.getObjectByName("Arm_1_L") && model.getObjectByName("Leg_1_R");
+ const levels=Math.min(8,Math.floor((capacity-103-(flare?56:0))/19));
  if(levels<1)throw Error("Avatar too large");
  metadata[2]=103+19*levels;
- bakePoses(T,pivot,meshes,animate,count,levels,put);
+ const bakeFlare=bakePoses(T,pivot,meshes,animate,count,levels,put);
  // Optional SKIN trailer keeps the vertex clip readable by older builds.
- if(face){
+ if(face||flare){
   header(0x4e494b53);
   put(Uint8Array.from(skinMeshes));
  }
+ if(flare){header(0x314b5242);bakeFlare()}
  const blob=new Blob(parts);
  renderer.dispose();
  if(blob.size>48000000)throw Error("Avatar too large");

@@ -99,7 +99,7 @@ public sealed class SceneNode:Decorator,IDisposable {
   var revision=nextKind=="avatar"?LocalAvatar.Revision.ToString():next.Asset;
   bool rebuild=(nextKind=="avatar"&&assetPath!=revision)||kind!=nextKind||((next.Kind is "image" or "widget")&&assetPath!=next.Asset);
   if(rebuild){kind=nextKind;assetPath=revision;mediaBackground?.Dispose();mediaBackground=null;coverGradient?.Dispose();coverGradient=null;lyricsVisual=null;spatial?.Dispose();spatial=null;View?.Dispose();image?.Dispose();asset?.Dispose();View=null;image=null;asset=null;text=null;previousSize=default;applied=null;
-   if(kind is "gaia" or "avatar"){Child=spatial=new SpatialView(next,kind=="avatar");return;}
+   if(kind is "gaia" or "avatar"){Child=spatial=new SpatialView(next,kind=="avatar",media);return;}
    if(kind is "image" or "widget"){try{if(kind=="image"){image=new ImageFrames(next.Asset,asynchronous:true);asset=new AssetVisual(image){ImageOpacity=next.Opacity};}else {
     asset=new AssetVisual(next.Asset,spectrum,media){ImageOpacity=next.Opacity};
    }Child=asset;}catch(Exception e){Child=new TextBlock{Text="No se puede mostrar "+next.Name+"\n"+e.Message,Foreground=Brushes.Orange};}return;}

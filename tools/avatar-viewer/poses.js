@@ -9,7 +9,7 @@ export function bakePoses(T,pivot,meshes,animate,count,levels,put){
   animate(t,{style:{aState:mode,aRandom:false},playing:mode===5,bpm:120,bands:mode===5?[.85,.7,.5]:[]});
   t+=mode===5?1000/19:50;
  }
- function record(){
+ function record(floor=0){
   pivot.updateMatrixWorld(true);
   const positions=new Float32Array(count*3);
   let index=0;
@@ -26,6 +26,11 @@ export function bakePoses(T,pivot,meshes,animate,count,levels,put){
     }else m.getVertexPosition(j,v).applyMatrix4(m.matrixWorld);
     positions[index++]=v.x;positions[index++]=v.y;positions[index++]=v.z;
    }
+  }
+  if(floor){
+   let bottom=Infinity;
+   for(let i=1;i<positions.length;i+=3)bottom=Math.min(bottom,positions[i]);
+   for(let i=1;i<positions.length;i+=3)positions[i]-=(1+bottom)*floor;
   }
   put(positions);
  }
@@ -50,6 +55,14 @@ export function bakePoses(T,pivot,meshes,animate,count,levels,put){
    record();
   }
  }
+ return ()=>{
+  // 16 samples into the floor pose, 40 unique samples per revolution.
+  for(let i=1;i<=16;i++){
+   const t=i/16,amount=t*t*(3-2*t);
+   animate.flare(0,amount);record(amount);
+  }
+  for(let i=0;i<40;i++){animate.flare(i/40,1);record(1)}
+ };
 }
 // Spread the bend across several rings at the elbows and knees. Hard weight
 // changes across tiny edges fold the inside of a joint even at modest angles.

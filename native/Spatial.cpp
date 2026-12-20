@@ -56,6 +56,9 @@ struct Scene{
  vector<Point> screen;
  vector<float> depth;
  vector<U> samples;
+ int flareBase=0;
+ float flareTime=-1;
+ bool flareLatched=false;
  int danceLevels=1;
  int vertices=0,width=0,height=0;
  U* output=nullptr;
@@ -97,10 +100,19 @@ struct Scene{
   for(auto p:xyz)if(!(p.dot(p)<10000))throw invalid_argument("nonfinite vertex");
   // Imported face and forehead share boundary vertices but separate materials.
   // Never weld the hair, eyebrows or expression masks into the skin.
-  if(r.left==sizeof(U)+count && r.number(~0u)==0x4e494b53){
+  if(r.left>=sizeof(U)+count && r.number(~0u)==0x4e494b53){
    for(auto& m:meshes){
     uint8_t flag;r.read(&flag,1);m.facialSkin=flag==1;
    }
+  }
+  // BRK1 holds 16 lowering poses and 40 phases of a seamless flare.
+  if(r.left>=sizeof(U) && r.number(~0u)==0x314b5242){
+   size_t n=size_t(vertices)*56;
+   if(r.left!=n*sizeof(V))throw invalid_argument("flare length");
+   flareBase=int(frames);
+   auto start=xyz.size();
+   xyz.resize(start+n);r.read(xyz.data()+start,n);
+   for(size_t i=start;i<xyz.size();i++)if(!(xyz[i].dot(xyz[i])<10000))throw invalid_argument("flare vertex");
   }
   map<array<int,3>,U> skinGroups;
   weld.resize(vertices);
@@ -186,13 +198,26 @@ struct Scene{
   bool active=o[0]>.014f&&o[6]>0;
   quiet=active?0:quiet+dt;
   int mode=int(o[4]);
+  if(o[13]==0)flareLatched=false;
+  bool musical=mode==0||(mode>=3&&mode<=6);
+  if(flareBase && !flareLatched && o[13]>0 && musical && o[5]>0 && o[6]>0 && rest==0 && flareTime<0){
+   flareTime=0;flareLatched=true;
+  }
+  // Fade the normal dance, lower onto the hands, perform three 50/60 s
+  // revolutions, then replay the entry backwards before dancing again.
+  constexpr float lead=.4f,lower=.65f,turns=2.5f,total=lead+2*lower+turns;
+  if(flareTime>=0){
+   flareTime+=dt;
+   if(flareTime>=total)flareTime=-1;
+  }
+  bool performing=flareTime>=0;
   bool bed=mode==8||(!mode&&quiet>=22);
   bool sit=bed||mode==2||mode==7||(!mode&&quiet>=7);
   float target=bed?102.f:sit?38.f:0.f;
   // Finish lowering the arms before starting the separate sitting clip.
-  if(!sit||dance==0)rest+=clamp(target-rest,-dt*33,dt*20);
-  float drive=(sit||rest>0)?0.f:(mode>=3&&mode<=6)?(mode==3?.28f:mode==4?.55f:mode==5?1.f:.8f):!mode&&active?min(1.f,o[0]*1.3f):0.f;
-  dance+=(drive-dance)*(1-expf(-(sit?12.f:5.f)*dt));
+  if(!performing&&(!sit||dance==0))rest+=clamp(target-rest,-dt*33,dt*20);
+  float drive=(performing||sit||rest>0)?0.f:(mode>=3&&mode<=6)?(mode==3?.28f:mode==4?.55f:mode==5?1.f:.8f):!mode&&active?min(1.f,o[0]*1.3f):0.f;
+  dance+=(drive-dance)*(1-expf(-(performing?18.f:sit?12.f:5.f)*dt));
   if(drive==0 && dance<.001f)dance=0;
   advanceDance(dt,o[1],o[2]);
   float phase=19*cycle;
@@ -204,13 +229,33 @@ struct Scene{
   int next=103+19*band;
   int s=int(rest),s2=min(102,s+1);
   auto sample=[&](int i,int j,int id,float f){return xyz[i*vertices+id]*(1-f)+xyz[j*vertices+id]*f;};
+  float blend=rest-s;
+  if(flareTime>=lead){
+   float elapsed=flareTime-lead;
+   if(elapsed<lower || elapsed>=lower+turns){
+    float frame=16*clamp(min(elapsed,total-flareTime)/lower,0.f,1.f);
+    int index=int(frame);
+    s=index?flareBase+index-1:0;
+    s2=flareBase+index;
+    blend=frame-index;
+   }else{
+    float frame=fmodf((elapsed-lower)*48,40.f);
+    int index=int(frame);
+    s=flareBase+16+index;s2=flareBase+16+(index+1)%40;
+    blend=frame-index;
+   }
+  }
   float fit=min(1.f,float(width)/height*1.72f);
   float lying=clamp((rest-59)/21.f,0.f,1.f);
   float scale=fit+(min(1.f,float(width)/height)-fit)*lying;
+  if(performing){
+   float floorPose=clamp(min(flareTime-lead,total-flareTime)/lower,0.f,1.f);
+   scale+=(min(scale,float(width)/height*1.05f)-scale)*floorPose;
+  }
   float zoom=1/tanf(o[8]*.008726646f);
   float wave=sinf(t*1.55f);
   for(int i=0;i<vertices;i++){
-   V p=band?sample(next-19+left,next-19+right,i,phase-left):sample(s,s2,i,rest-s);
+   V p=band?sample(next-19+left,next-19+right,i,phase-left):sample(s,s2,i,blend);
    if(amount>0){
     V q=sample(next+left,next+right,i,phase-left);
     p=p+(q-p)*(amount-band);

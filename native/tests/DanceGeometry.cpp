@@ -27,6 +27,24 @@ int main(){
    assert(fabsf(angle-s.dance*2.4f)<.001f);
   }
  }
+ // Older clips ignore the cue. A sustained cue must start only one flare.
+ o[6]=1;o[13]=1;
+ s.pose(.01f,o);assert(s.flareTime<0);
+ s.flareBase=255;
+ s.xyz.resize((255+56)*2);
+ for(int i=0;i<56;i++)s.xyz[(255+i)*2+1]={0,0,1};
+ int starts=0;
+ for(int k=0;k<600;k++){
+  bool idle=s.flareTime<0;
+  s.pose(.01f,o);
+  if(idle&&s.flareTime>=0)starts++;
+  if(k==145)assert(s.posed[1].z>.99f);
+ }
+ assert(starts==1&&s.flareTime<0);
+ o[13]=0;s.pose(.01f,o);
+ o[13]=1;o[4]=2;s.pose(.01f,o);
+ assert(s.flareTime<0);
+ o[13]=0;
  // Stop dancing before sitting, then stand before resuming.
  for(int mode:{2,5}){
   o[4]=float(mode);
