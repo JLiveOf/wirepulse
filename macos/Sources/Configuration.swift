@@ -44,7 +44,7 @@ let controls: [ControlSpec] = [
  .init(id:"gSpace",title:"Color del espacio",group:"Gaia",kind:.color),
  .init(id:"gHour",title:"Hora solar UTC",group:"Gaia",kind:.slider(0,24,0.25)),
  .init(id:"aOn",title:"Activar animaciones",group:"Avatar 3D",kind:.toggle),
- .init(id:"aState",title:"0 auto · 1 reposo · 2 relajado · 3 escucha · 4 ritmo · 5 entusiasmo · 6 baile · 7 cansancio · 8 sueño · 9 despertar",group:"Avatar 3D",kind:.slider(0,9,1)),
+ .init(id:"aState",title:"Animación",group:"Avatar 3D",kind:.slider(0,12,1)),
  .init(id:"aMusic",title:"Reacción musical",group:"Avatar 3D",kind:.toggle),
  .init(id:"aGain",title:"Sensibilidad musical",group:"Avatar 3D",kind:.slider(0,2,0.05)),
  .init(id:"aAmount",title:"Amplitud del movimiento",group:"Avatar 3D",kind:.slider(0,1.35,0.05)),

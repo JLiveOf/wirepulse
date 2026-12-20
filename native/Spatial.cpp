@@ -214,7 +214,9 @@ struct Scene{
   quiet=active?0:quiet+dt;
   int mode=int(o[4]);
   bool musical=mode==0||(mode>=3&&mode<=6);
-  bool requested=flareBase && o[13]==3 && musical && o[5]>0 && o[6]>0;
+  // Explicit previews override the automatic draw without changing it.
+  bool preview=mode>=10 && mode<=12;
+  bool requested=flareBase && o[5]>0 && (mode==12 || (o[13]==3 && musical && o[6]>0));
   constexpr float lead=.4f,lower=.65f,turns=50.f/60,total=lead+2*lower+turns;
   if(requested && rest==0 && flareTime<0)flareTime=0;
   if(flareTime>=0){
@@ -224,7 +226,7 @@ struct Scene{
     flareTime-=turns;
    if(flareTime>=total)flareTime=-1;
   }
-  int desired=secondBase && o[13]==2?2:1;
+  int desired=secondBase && (preview?mode==11:o[13]==2)?2:1;
   if(dance==0 && style!=desired){style=desired;cycle=0;}
   bool performing=flareTime>=0;
   bool bed=mode==8||(!mode&&quiet>=22);
@@ -241,7 +243,8 @@ struct Scene{
   if(!performing&&seatedWeight==0&&(!sit||dance==0))rest+=clamp(target-rest,-dt*33,dt*20);
   float drive=0;
   if(!performing && !sit && rest==0 && style==desired){
-   if(mode>=3 && mode<=6)drive=mode==3?.28f:mode==4?.55f:mode==5?1.f:.8f;
+   if(preview)drive=1;
+   else if(mode>=3 && mode<=6)drive=mode==3?.28f:mode==4?.55f:mode==5?1.f:.8f;
    else if(!mode && active)drive=secondBase && o[13]>0?1.f:min(1.f,o[0]*1.3f);
   }
   dance+=(drive-dance)*(1-expf(-(performing?18.f:sit?12.f:5.f)*dt));

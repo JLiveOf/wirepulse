@@ -965,10 +965,10 @@
   },
   {
     "key": "aState",
-    "title": "0 auto · 1 reposo · 2 relajado · 3 escucha · 4 ritmo · 5 entusiasmo · 6 baile · 7 cansancio · 8 sueño · 9 despertar",
+    "title": "Animación",
     "value": 0,
     "min": 0,
-    "max": 9,
+    "max": 12,
     "step": 1,
     "group": "Avatar 3D",
     "kind": "slider"

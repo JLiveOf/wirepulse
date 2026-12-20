@@ -299,10 +299,10 @@ sealed partial class NativeEditorShell {
   string group=kind switch{"avatar"=>"Avatar 3D","background" when item["backgroundMode"]?.GetValue<string>()=="gaia"=>"Gaia","orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
   foreach(var spec in state["specs"]!.AsArray().OfType<JsonObject>().Where(s=>s["group"]!.GetValue<string>()==group)){
    string key=spec["key"]!.GetValue<string>(),title=spec["title"]!.GetValue<string>(),type=spec["kind"]!.GetValue<string>();var value=item["style"]?[key]??state["defaults"]?[key]??spec["value"];
-   if(key=="aShader"){
+   if(key is "aShader" or "aState"){
     properties.Children.Add(Label(title));
-    string[] names=["Sin iluminación","Canal Mii","Wii Play","Resort","Wii Room","Simple","3DS","Wii U","Switch"];
-    var choice=new ComboBox{ItemsSource=names,ItemTemplate=LocalizedChoices.Template,SelectedIndex=Math.Clamp((int)(value?.GetValue<double>()??8),0,8),HorizontalAlignment=HorizontalAlignment.Stretch};
+    string[] names=key=="aState"?["Automático","Reposo","Sentado","Escucha","Ritmo","Entusiasmo","Baile por canción","Cansancio","Sueño","Despertar","Baile 1","Baile 2","Breakdance"]:["Sin iluminación","Canal Mii","Wii Play","Resort","Wii Room","Simple","3DS","Wii U","Switch"];
+    var choice=new ComboBox{ItemsSource=names,ItemTemplate=LocalizedChoices.Template,SelectedIndex=Math.Clamp((int)(value?.GetValue<double>()??(key=="aState"?0:8)),0,names.Length-1),HorizontalAlignment=HorizontalAlignment.Stretch};
     choice.SelectionChanged+=async(_,_)=>{if(!updating&&choice.SelectedIndex>=0)await Send(Command("editor-style",key,JsonValue.Create((double)choice.SelectedIndex)));};
     properties.Children.Add(choice);
    }

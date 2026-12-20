@@ -1288,11 +1288,11 @@ struct EditorChrome: View {
     Binding(get: { fallback }, set: { value in model.change { change(&$0, value) } })
   }
   @ViewBuilder func style(_ spec: ControlSpec) -> some View {
-    if spec.id=="aShader" {
-      let names=["Sin iluminación","Canal Mii","Wii Play","Resort","Wii Room","Simple","3DS","Wii U","Switch"]
+    if spec.id=="aShader" || spec.id=="aState" {
+      let names=spec.id=="aState" ? ["Automático","Reposo","Sentado","Escucha","Ritmo","Entusiasmo","Baile por canción","Cansancio","Sueño","Despertar","Baile 1","Baile 2","Breakdance"] : ["Sin iluminación","Canal Mii","Wii Play","Resort","Wii Room","Simple","3DS","Wii U","Switch"]
       Picker(L10n.text(spec.title),selection:Binding<Int>(get:{
-        if case .number(let n)=model.item?.style[spec.id]{return Int(min(8,max(0,n)))}
-        return 8
+        if case .number(let n)=model.item?.style[spec.id]{return Int(min(Double(names.count-1),max(0,n)))}
+        return spec.id=="aState" ? 0 : 8
       },set:{index in model.change{$0.style[spec.id] = .number(Double(index))}})){
         ForEach(names.indices,id:\.self){i in Text(L10n.text(names[i])).tag(i)}
       }
