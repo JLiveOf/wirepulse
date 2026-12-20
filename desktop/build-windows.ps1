@@ -6,6 +6,12 @@ try {
  if($LASTEXITCODE -ne 0){throw 'Build identity failed'}
  & $Dotnet publish WirePulse.csproj -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true -o publish -p:DebugType=None -p:DebugSymbols=false
  if($LASTEXITCODE -ne 0){throw 'Windows renderer build failed'}
+ $vc=(Get-ChildItem 'C:/Program Files/Microsoft Visual Studio/*/*/VC/Auxiliary/Build/vcvars64.bat'|Select-Object -Last 1).FullName
+ if(!$vc){throw 'Visual Studio C++ x64 tools required'}
+ cmd.exe /d /c "`"$vc`" >nul && cl /nologo /std:c++17 /O2 /EHsc /MT /LD ../native/Spatial.cpp /Foobj/spatial.obj /Fepublish/Spatial.dll /link /IMPLIB:obj/Spatial.lib"
+ if($LASTEXITCODE){throw 'Native spatial renderer build failed'}
+ python ../scripts/pack-spatial.py publish/Spatial
+ if($LASTEXITCODE){throw 'Gaia assets missing'}
  & $Dotnet publish WindowsSettings/WirePulse.Settings.csproj -c Release -o publish/WindowsSettings -p:DebugType=None -p:DebugSymbols=false
  if($LASTEXITCODE -ne 0){throw 'WinUI settings build failed'}
  if(!(Test-Path publish/WindowsSettings/WirePulse.Settings.pri)){throw 'WinUI resource index was not published'}

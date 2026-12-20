@@ -47,7 +47,7 @@ public sealed partial class EditorWindow {
    case "editor-gradient":{if(item==null)throw new InvalidOperationException("Selecciona un objeto");string key=request["key"]!.GetValue<string>();if(key!="color"&&!draft.Specs.Any(s=>s.Key==key&&s.Kind=="color"))throw new ArgumentException("Propiedad desconocida");var gradient=request["value"]!.Deserialize<GradientSpec>(WindowsJson)?.Clean()??new();WindowsCheckpoint(request);item.Gradients[key]=gradient;Changed();break;}
    case "editor-style":{
     if(item==null)throw new InvalidOperationException("Selecciona un objeto");string key=request["key"]!.GetValue<string>();
-    string group=item.Kind switch{"orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
+    string group=item.Kind switch{"avatar"=>"Avatar 3D","background" when item.BackgroundMode=="gaia"=>"Gaia","orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
     var spec=draft.Specs.FirstOrDefault(s=>s.Key==key&&s.Group==group&&item.ShowsStyle(key)&&!LayoutKeys.Contains(key))??throw new ArgumentException("Propiedad no disponible");JsonNode? value;
     if(spec.Kind=="slider"){double number=request["value"]!.GetValue<double>();if(!double.IsFinite(number))throw new ArgumentException("Valor inválido");value=JsonValue.Create(Math.Clamp(number,spec.Min,spec.Max));}
     else if(spec.Kind is "bool" or "toggle")value=JsonValue.Create(request["value"]!.GetValue<bool>());

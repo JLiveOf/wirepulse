@@ -296,7 +296,7 @@ sealed partial class NativeEditorShell {
    Range("Tamaño de texto (0 = automático)","textSize",item["textSize"]?.GetValue<double>()??0,0,512,1,false);
    ColorInput("Color del texto","color",item["color"]!.GetValue<string>(),false);
   }
-  string group=kind switch{"orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
+  string group=kind switch{"avatar"=>"Avatar 3D","background" when item["backgroundMode"]?.GetValue<string>()=="gaia"=>"Gaia","orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
   foreach(var spec in state["specs"]!.AsArray().OfType<JsonObject>().Where(s=>s["group"]!.GetValue<string>()==group)){
    string key=spec["key"]!.GetValue<string>(),title=spec["title"]!.GetValue<string>(),type=spec["kind"]!.GetValue<string>();var value=item["style"]?[key]??state["defaults"]?[key]??spec["value"];
    if(type=="slider")Range(title,key,value?.GetValue<double>()??0,spec["min"]!.GetValue<double>(),spec["max"]!.GetValue<double>(),spec["step"]!.GetValue<double>(),true);

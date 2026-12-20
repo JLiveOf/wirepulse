@@ -99,7 +99,8 @@ public sealed class SceneItem {
  }
  public bool ShowsStyle(string key) => Kind switch
  {
-     "background" when BackgroundMode is "gaia" or "cover" or "custom" or "media" or "desktop" => false,
+     "background" when BackgroundMode=="gaia"=>key.StartsWith("g"),
+     "background" when BackgroundMode is "cover" or "custom" or "media" or "desktop" => false,
      "background" when key=="bgcollision" => BackgroundMode=="neko",
      "background" when key is "bgwave" or "bgcurtain" => BackgroundMode=="aurora",
      "background" when BackgroundMode=="aurora" => key is not ("bgdensity" or "bgspacing" or "bgsize" or "bgspin" or "bgdirection" or "bgline"),
@@ -203,7 +204,7 @@ public static class SceneGeometry {
 
 internal static class LocalAvatar {
  static readonly string Root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".wirepulse-avatar");
- public static readonly string Page=System.IO.Path.Combine(Root,"body12.html");
+ public static readonly string Page=System.IO.Path.Combine(Root,"import13.html");
  static string Model=>System.IO.File.ReadAllText(System.IO.Path.Combine(Root,"body.path")).Trim();
  static readonly string Disabled=System.IO.Path.Combine(Root,"disabled");
  public static int Revision{get;private set;}
@@ -253,7 +254,7 @@ internal static class LocalAvatar {
  public static bool Ready {
   get{
    try{
-    if(!Enabled||!System.IO.File.Exists(Page)||!System.IO.File.Exists(System.IO.Path.Combine(Root,"body12.js")))return false;
+    if(!Enabled||!System.IO.File.Exists(Page)||!System.IO.File.Exists(System.IO.Path.Combine(Root,"import13.js")))return false;
     if(UseMii)return true;
     using var file=System.IO.File.OpenRead(Model);
     using var reader=new System.IO.BinaryReader(file);
@@ -268,9 +269,9 @@ internal static class LocalAvatar {
    var character=System.IO.File.ReadAllBytes(InputPath("character"));
    var data=System.IO.File.ReadAllBytes(InputPath("resource"));
    if(!ValidCharacter(character)||!data.AsSpan().StartsWith("FFRA"u8))return null;
-   return $"void window.showBody('{Convert.ToBase64String(data)}','{Convert.ToBase64String(character)}')";
+   return $"window.showBody('{Convert.ToBase64String(data)}','{Convert.ToBase64String(character)}')";
   }
   var bytes=System.IO.File.ReadAllBytes(Model);
-  return $"void window.showBody('{Convert.ToBase64String(bytes)}')";
+  return $"window.showBody('{Convert.ToBase64String(bytes)}')";
  }
 }

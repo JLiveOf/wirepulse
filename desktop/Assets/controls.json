@@ -582,5 +582,465 @@
     "min": 0,
     "max": 100,
     "step": 1
+  },
+  {
+    "key": "gSize",
+    "title": "Planeta · Tamaño",
+    "value": 1,
+    "min": 0.5,
+    "max": 1.5,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gX",
+    "title": "Posición X",
+    "value": 0,
+    "min": -1,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gY",
+    "title": "Posición Y",
+    "value": 0,
+    "min": -1,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gTilt",
+    "title": "Inclinación",
+    "value": 12,
+    "min": -90,
+    "max": 90,
+    "step": 1,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gSpin",
+    "title": "Velocidad de rotación",
+    "value": 0.024,
+    "min": 0,
+    "max": 0.2,
+    "step": 0.002,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gReverse",
+    "title": "Invertir rotación",
+    "value": false,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gLight",
+    "title": "Iluminación solar",
+    "value": 1,
+    "min": 0,
+    "max": 2,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gAir",
+    "title": "Atmósfera",
+    "value": 1,
+    "min": 0,
+    "max": 2,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gAuto",
+    "title": "Cámara · Director automático",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gShot",
+    "title": "Vista manual (0–9)",
+    "value": 0,
+    "min": 0,
+    "max": 9,
+    "step": 1,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gMin",
+    "title": "Distancia mínima",
+    "value": 1.25,
+    "min": 1.25,
+    "max": 6,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gMax",
+    "title": "Distancia máxima",
+    "value": 9,
+    "min": 2,
+    "max": 12,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gSpeed",
+    "title": "Velocidad de cámara",
+    "value": 1,
+    "min": 0,
+    "max": 3,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gMotion",
+    "title": "Movimiento orbital",
+    "value": 1,
+    "min": 0,
+    "max": 2,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gDuration",
+    "title": "Duración por vista (s)",
+    "value": 26,
+    "min": 8,
+    "max": 90,
+    "step": 1,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gBlend",
+    "title": "Transición (s)",
+    "value": 10,
+    "min": 1,
+    "max": 25,
+    "step": 1,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gMusic",
+    "title": "Cámara reactiva a la música",
+    "value": false,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gView0",
+    "title": "0 · Orbital",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gView1",
+    "title": "1 · Cercana",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gView2",
+    "title": "2 · Horizonte",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gView3",
+    "title": "3 · Polar",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gView4",
+    "title": "4 · Nocturna",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gView5",
+    "title": "5 · Amanecer",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gView6",
+    "title": "6 · Atardecer",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gView7",
+    "title": "7 · Distante",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gView8",
+    "title": "8 · Inclinada",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gView9",
+    "title": "9 · Lateral",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gStars",
+    "title": "Espacio · Estrellas",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gCount",
+    "title": "Cantidad de estrellas",
+    "value": 40000,
+    "min": 0,
+    "max": 80000,
+    "step": 1000,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gGlow",
+    "title": "Brillo estelar",
+    "value": 0.8,
+    "min": 0,
+    "max": 2,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gTwinkle",
+    "title": "Centelleo",
+    "value": false,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gDepth",
+    "title": "Profundidad",
+    "value": 0.3,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "gTint",
+    "title": "Tono de estrellas",
+    "value": "#dfeaff",
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "color"
+  },
+  {
+    "key": "gSpace",
+    "title": "Color del espacio",
+    "value": "#02040b",
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "color"
+  },
+  {
+    "key": "gHour",
+    "title": "Hora solar UTC",
+    "value": 12,
+    "min": 0,
+    "max": 24,
+    "step": 0.25,
+    "group": "Gaia",
+    "kind": "slider"
+  },
+  {
+    "key": "aOn",
+    "title": "Activar animaciones",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Avatar 3D",
+    "kind": "bool"
+  },
+  {
+    "key": "aState",
+    "title": "0 auto · 1 reposo · 2 relajado · 3 escucha · 4 ritmo · 5 entusiasmo · 6 baile · 7 cansancio · 8 sueño · 9 despertar",
+    "value": 0,
+    "min": 0,
+    "max": 9,
+    "step": 1,
+    "group": "Avatar 3D",
+    "kind": "slider"
+  },
+  {
+    "key": "aMusic",
+    "title": "Reacción musical",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Avatar 3D",
+    "kind": "bool"
+  },
+  {
+    "key": "aGain",
+    "title": "Sensibilidad musical",
+    "value": 1,
+    "min": 0,
+    "max": 2,
+    "step": 0.05,
+    "group": "Avatar 3D",
+    "kind": "slider"
+  },
+  {
+    "key": "aAmount",
+    "title": "Amplitud del movimiento",
+    "value": 1,
+    "min": 0,
+    "max": 1.35,
+    "step": 0.05,
+    "group": "Avatar 3D",
+    "kind": "slider"
+  },
+  {
+    "key": "aSpeed",
+    "title": "Velocidad de animación",
+    "value": 1,
+    "min": 0.4,
+    "max": 1.6,
+    "step": 0.05,
+    "group": "Avatar 3D",
+    "kind": "slider"
+  },
+  {
+    "key": "aFace",
+    "title": "Expresiones (Mii o morfos compatibles)",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Avatar 3D",
+    "kind": "bool"
+  },
+  {
+    "key": "aBlink",
+    "title": "Parpadeo (Mii o morfos compatibles)",
+    "value": true,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Avatar 3D",
+    "kind": "bool"
+  },
+  {
+    "key": "aYaw",
+    "title": "Orientación",
+    "value": 0,
+    "min": -180,
+    "max": 180,
+    "step": 1,
+    "group": "Avatar 3D",
+    "kind": "slider"
+  },
+  {
+    "key": "aFov",
+    "title": "Perspectiva",
+    "value": 28,
+    "min": 16,
+    "max": 55,
+    "step": 1,
+    "group": "Avatar 3D",
+    "kind": "slider"
+  },
+  {
+    "key": "aLight",
+    "title": "Luz del avatar",
+    "value": 1,
+    "min": 0.2,
+    "max": 2,
+    "step": 0.05,
+    "group": "Avatar 3D",
+    "kind": "slider"
   }
 ]
