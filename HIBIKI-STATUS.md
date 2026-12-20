@@ -2,6 +2,14 @@
 
 Cada nueva versión de Hibiki debe sustituir a la anterior. Cerrar la instancia anterior y conservar los ajustes, diseños y recursos privados. En Windows mantener el AppId de la 014 y reutilizar la carpeta instalada (por defecto %LOCALAPPDATA%\Programs\WirePulse-Hibiki), sin sufijos de versión. En macOS sustituir /Applications/WirePulse.app mediante SSH. Comprobar la versión en ejecución, los accesos directos y el inicio de sesión para evitar que se abra una copia antigua.
 
+## Hibiki · Controles de objetos y Gaia
+
+- El ojo de la lista alterna la visibilidad guardada. Un objeto oculto queda fuera de la reproducción y pierde el marco del editor. La fila y sus ajustes siguen disponibles. Validar en ambos equipos ocultando un objeto, comprobando que los demás siguen animados, guardando el diseño y recuperando el objeto. Probar también deshacer y rehacer.
+- El modo automático de Avatar 3D cambia de rutina cada 8 a 20 segundos de reproducción. Sortea entre las otras dos rutinas con la misma probabilidad. Sustituye el reparto por tema descrito más abajo. Las selecciones explícitas conservan su baile. El motor alinea el modelo proyectado con la base y deja dos píxeles de margen. Prueba local sobre 8.400 fotogramas de Momotaro a tres tamaños, sin contacto con los bordes.
+- Gaia alterna destinos interiores con la Luna. El Sol se representa mediante un disco y una corona en el motor nativo. El director automático ignora los desplazamientos manuales sin alterar el diseño. Se comprobaron diez llegadas terrestres y cuatro lunares con la textura local y los desplazamientos extremos.
+- Ubicación desactivada al abrir. Solo afecta a la vista orbital y escoge un destino interior cercano. La elección se conserva en memoria durante la sesión, fuera de los diseños. Antes de activar la ubicación y al abrir una aplicación de captura reconocida se ofrece desactivar, aproximar o continuar. Probar manualmente los permisos, la opción de ciudad, la denegación y la aparición de OBS antes y después. No se accedió a la ubicación del propietario durante el desarrollo. La detección por nombre no cubre todos los capturadores.
+- Para recuperar la revisión anterior, cerrar WirePulse y usar la copia de WirePulseInstallBackups de la plataforma, con el instalador en BeforeFloor o el paquete en pre016-final. Los datos del avatar siguen fuera de la aplicación.
+
 ## Hibiki · Coreografías nativas
 
 - Regla de aceptación para todas las animaciones de Momotaro. Comparar cada fotograma en las vistas disponibles, incluida la unión entre ciclos. Registrar las diferencias y mantener pendiente la validación visual hasta conseguir la coincidencia.
