@@ -29,9 +29,17 @@ struct LayerTable: View {
                                 return provider
                             }
                         }
-                        Text((item.visible ? "● " : "◌ ")+item.name)
+                        Text(item.name).opacity(item.visible ? 1 : 0.55)
                             .lineLimit(1)
                             .frame(maxWidth:.infinity,alignment:.leading)
+                        Button {
+                            model.toggleVisibility(item.id)
+                        } label: {
+                            Image(systemName:item.visible ? "eye" : "eye.slash")
+                                .frame(width:24)
+                        }.buttonStyle(.borderless)
+                            .help(item.visible ? "Ocultar y pausar" : "Mostrar y reanudar")
+                            .accessibilityLabel((item.visible ? "Ocultar y pausar " : "Mostrar y reanudar ")+item.name)
                         Button {
                             model.selected=item.id
                             model.change{$0.locked.toggle()}

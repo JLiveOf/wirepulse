@@ -91,7 +91,7 @@ public sealed partial class EditorWindow {
      case "name":item.Name=value!.GetValue<string>();break;case "text":item.Text=value!.GetValue<string>();break;case "font":item.Font=value!.GetValue<string>();break;
      case "color":{string color=value!.GetValue<string>();if(!Avalonia.Media.Color.TryParse(color,out _))throw new ArgumentException("Color inválido");item.Color=color;break;}
      default:throw new ArgumentException("Propiedad desconocida");
-    }Changed(true);if(key is "orbMode" or "spectrumMode" or "backgroundMode")Inspector();break;
+    }Changed(true);if(key is "orbMode" or "spectrumMode" or "backgroundMode" or "visible")Inspector();break;
     double ReadPercent(){double v=value!.GetValue<double>();return double.IsFinite(v)?Math.Clamp(v,0,100):throw new ArgumentException("Valor inválido");}
     string ReadChoice(params string[] choices){var v=value!.GetValue<string>();return choices.Contains(v)?v:throw new ArgumentException("Opción desconocida");}
    }

@@ -6,8 +6,6 @@ namespace WirePulse;
 
 public sealed class EditorCanvas:Control {
  static readonly Pen outlinePen = new Pen(new SolidColorBrush(Color.FromArgb(153, 211, 211, 211)), 1, dashStyle: DashStyle.Dash);
- static readonly Pen hiddenPen = new Pen(new SolidColorBrush(Color.FromArgb(89, 211, 211, 211)), 1, dashStyle: DashStyle.Dash);
- static readonly Pen selectedHiddenPen = new Pen(Brushes.Orange, 1, dashStyle: DashStyle.Dash);
  readonly Func<SceneDocument> document;
  string? selectedId,exclusiveId;
  public string? SelectedId{get=>selectedId;set{if(selectedId!=value)exclusiveId=null;selectedId=value;}}
@@ -101,11 +99,11 @@ public sealed class EditorCanvas:Control {
  protected override void OnPointerReleased(PointerReleasedEventArgs e){if(!dragging)return;dragging=false;e.Pointer.Capture(null);vertical=horizontal=null;DragEnded?.Invoke();InvalidateVisual();}
  protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e){if(dragging){dragging=false;vertical=horizontal=null;DragEnded?.Invoke();InvalidateVisual();}}
  public override void Render(DrawingContext c){c.FillRectangle(Brushes.Transparent,new Rect(Bounds.Size));using var transform=c.PushTransform(viewTransform);
-  foreach (var sceneItem in document().Items.Where(x => !x.IsBackground && (!x.Visible || x.Id != SelectedId))) {
+  foreach (var sceneItem in document().Items.Where(x => !x.IsBackground && x.Visible && x.Id != SelectedId)) {
    var objectRect = sceneItem.Bounds(Bounds.Size);
    var footprint = SceneGeometry.WorldBounds(objectRect, sceneItem.Rotation);
    if (!footprint.Inflate(1).Intersects(VisibleDesktop)) continue;
-   var objectPen = sceneItem.Visible ? outlinePen : sceneItem.Id == SelectedId ? selectedHiddenPen : hiddenPen;
+   var objectPen = outlinePen;
    var vertices = new[] { objectRect.TopLeft, objectRect.TopRight, objectRect.BottomRight, objectRect.BottomLeft }
     .Select(p => SceneGeometry.Rotate(p, objectRect.Center, sceneItem.Rotation)).ToArray();
    for (int i = 0; i < vertices.Length; i++) c.DrawLine(objectPen, vertices[i], vertices[(i + 1) % vertices.Length]);

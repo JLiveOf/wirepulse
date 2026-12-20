@@ -116,6 +116,14 @@ final class SceneEditorModel: ObservableObject {
     change(&doc.items[i])
     if refreshInspector {document = doc} else {draft.scene = doc}
   }
+  func toggleVisibility(_ id:String) {
+    guard let index=document.items.firstIndex(where:{$0.id==id}) else{return}
+    endGesture()
+    checkpoint()
+    var next=document
+    next.items[index].visible.toggle()
+    document=next
+  }
   func change(_ action: (inout SceneItem) -> Void) {
     if gestureBefore==nil && globalSession?.gestureBefore==nil{checkpoint()}
     update(action)
@@ -468,16 +476,10 @@ final class EditorCanvasView: NSView {
       }
       guides.stroke()
     }
-    for object in model.document.items where object.id != model.selected && !object.isBackground {
+    for object in model.document.items where object.visible && object.id != model.selected && !object.isBackground {
       let outline = outlinePath(object.rect(desktopSize), object.rotation)
       guard outline.bounds.insetBy(dx: -1, dy: -1).intersects(dirtyRect) else { continue }
-      NSColor.lightGray.withAlphaComponent(object.visible ? 0.6 : 0.35).setStroke()
-      outline.setLineDash([4,3],count:2,phase:0)
-      outline.stroke()
-    }
-    if let hidden = model.item, !hidden.visible, !hidden.isBackground {
-      let outline = outlinePath(hidden.rect(desktopSize), hidden.rotation)
-      NSColor.systemOrange.withAlphaComponent(0.75).setStroke()
+      NSColor.lightGray.withAlphaComponent(0.6).setStroke()
       outline.setLineDash([4,3],count:2,phase:0)
       outline.stroke()
     }
