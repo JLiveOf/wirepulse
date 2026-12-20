@@ -6,21 +6,12 @@
 
 - Ventanas de flujo espectral de tres bandas y consenso por pista. Reloj local silencioso con corrección de fase y golpes reales independientes. Cider sigue siendo opcional. Sin identidad de pista, el análisis sigue adaptándose. El tempo fijo puede no representar canciones con cambios de velocidad.
 - Degradado base independiente en Neko Rain, Estrellas, Malla y Aurora. Comprobar la animación en el escritorio y el editor de ambas plataformas.
-- La revisión de poses y el recorte de sentado siguen pendientes. Se mantienen los requisitos de migración nativa.
-
-# Hibiki · Revisión de arquitectura y empaquetado antes del siguiente prototipo
-
-## Prioridad para Prototype 013 · Avatar 3D
-
-- Revisar a fondo la naturalidad de las poses y la fluidez de las animaciones y sus transiciones.
-- Corregir el corte visible en la animación de sentado. En la captura de Momotaro, ambos pies quedan recortados por una línea horizontal. Comprobar el encuadre al sentarse, permanecer sentado y levantarse a distintos tamaños en Windows y macOS.
-
-## Estado general
-
-- Obligatorio y pendiente. Gaia y Avatar 3D deben migrar a renderizadores nativos con propiedades, recursos, actualización, dibujo y liberación propios. Actualmente Gaia es un modo de fondo y Avatar tiene tipo propio, pero ambos pasan por HtmlWidget en Windows y NativeWidget en Mac. Preservar diseños antiguos, orden, transformaciones, privacidad y apariencia. Eliminar la dependencia del navegador de widgets en ambos. Validar con widgets desactivados.
-- Parcial. Cider ya lee BPM y traduce tonalidad Camelot. Mantener el BPM de Cider opcional y apagado por defecto. Revisar la sustitución de Pulse por la rejilla en Spectrum y su equivalente en Mac para conservar golpes reales. Investigar NowPlaying. Sin tratamiento especial de portadas transparentes.
-- Parcial. DAT y FFSD con cuerpo privado local, GLB alternativo y transición de sueño a partir de 22 segundos. Pendiente comprobar mano, rodillas, ojos y despertar con modelos reales. Las mejoras locales de animación, perspectiva y consentimiento de ubicación quedan fuera del instalador. Revisar consentimientos, detección local de capturadores y exportaciones sin coordenadas.
-- Pendiente. Degradados de Neko Rain, chroma de imágenes, gotero Windows, personalización completa del inicio, revisión de diálogos y textos, historial TimePulse de cinco cambios reales y distinción entre exportación pública y personal. Mantener validación y migración del formato versionado.
+- Cada fondo animado guarda su propia selección de ritmo. El selector apagado usa ataques reales. Encendido usa la rejilla silenciosa cuando hay BPM fiables y ataques reales mientras se espera. Cider tiene prioridad solo cuando se habilita. La selección de destellos y otros efectos es independiente.
+- Gaia y Avatar 3D tienen vistas de escena nativas en Windows y macOS. El motor C++ calcula la geometría, iluminación y profundidad en CPU con una sola tarea por vista. Se mantienen los identificadores de diseños experimentales. Gaia conserva su posición de fondo.
+- Avatar usa una conversión local al cargar el modelo. WebView2 o WebKit se cierran tras entregar los vértices y texturas. Los recursos de usuario, el rig y las dependencias privadas de conversión se mantienen fuera del instalador y del repositorio. La reproducción no usa el contenedor de widgets.
+- Momotaro se sienta, cabecea y se recuesta de lado con la mano junto a la mejilla y los ojos cerrados. Verificados 106 fotogramas por formato a 256×448, 384×512 y 512×512 sin tocar los bordes. Pendiente evaluar en el escritorio otros avatares, encuadres extremos, rendimiento y fluidez al despertar. Los cuatro modos musicales comparten una secuencia y varían en intensidad.
+- Comprobadas la conversión privada local en ambos sistemas y la reproducción de las poses en el motor nativo. Falta comparar la escena completa en hardware Intel. Quedan pendientes los permisos de ubicación, la detección local de capturadores y las pruebas de exportación sin coordenadas.
+- Pendiente. Chroma de imágenes, gotero Windows, personalización completa del inicio, revisión de diálogos y textos, historial TimePulse de cinco cambios reales y distinción entre exportación pública y personal. Mantener validación y migración del formato versionado.
 - Investigación posterior. Medir tiempos de audio, renderizado, animación y carga, bloqueos del hilo principal, cadencia, VRR y aceleración en Windows antes de optimizar. Conservar Kaito.
 - Empaquetado local. Los recursos de autor se copian intactos antes de firmar. La referencia de Finder conserva solo posiciones y propiedades portables. Se reconstruyen los enlaces al TIFF en cada volumen WirePulse Hibiki. En Windows usar build-installer.ps1 con la versión de VERSION y la publicación limpia con avisos. En Mac usar build-dmg.sh con dmgbuild y la aplicación firmada. Verificación manual pendiente en ambos sistemas. Firma ad hoc en Mac y sin certificado Authenticode en Windows. Sin instalación, release ni Actions.
 - Decisiones. macOS 14.2 para ambas arquitecturas, Intel pendiente de confirmar. Linux en Kaito 5.3.7, BluePulse para 6.1.0, minijuego descartado, editor heredado. Solo el propietario aprueba versiones estables.
