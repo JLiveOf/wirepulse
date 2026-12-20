@@ -58,6 +58,18 @@ struct Scene{
  int vertices=0,width=0,height=0;
  U* output=nullptr;
  float rest=0,quiet=0,dance=0,t=0,cycle=0,travel=0,spin=0;
+ float danceTempo=0,missingTempo=0,accent=0;
+ void advanceDance(float dt,float bpm,float pulse){
+  // The baked clip contains a left AND a right step, with two downbeats.
+  // Preserve phase when the source changes or briefly loses the track tempo.
+  bool valid=bpm>=40 && bpm<=400;
+  missingTempo=valid?0.f:missingTempo+dt;
+  float target=valid?bpm:(missingTempo<1.5f && danceTempo>0?danceTempo:110.f);
+  if(target>200)target*=.5f;
+  danceTempo=danceTempo>0?danceTempo+(target-danceTempo)*(1-expf(-3.f*dt)):target;
+  cycle=fmodf(cycle+dt*danceTempo/120.f,1.f);
+  accent+=(clamp(pulse,0.f,1.f)-accent)*(1-expf(-12.f*dt));
+ }
  void prepare(int n){
   vertices=n;posed.resize(n);normals.resize(n);screen.resize(n);
  }
@@ -168,7 +180,7 @@ struct Scene{
   rest+=clamp(target-rest,-dt*33,dt*20);
   float drive=rest>1?0.f:(mode>=3&&mode<=6)?(mode==3?.28f:mode==4?.55f:mode==5?1.f:.8f):!mode&&active?min(1.f,o[0]*1.3f):0.f;
   dance+=(drive-dance)*(1-expf(-5*dt));
-  cycle=fmodf(cycle+dt*(o[1]>40?o[1]:110)/60,1.f);
+  advanceDance(dt,o[1],o[2]);
   float phase=103+19*cycle;
   int left=min(121,int(phase)),right=left==121?103:left+1;
   int s=int(rest),s2=min(102,s+1);
@@ -182,7 +194,7 @@ struct Scene{
    V p=sample(s,s2,i,rest-s),q=sample(left,right,i,phase-left);
    p=p+(q-p)*min(1.f,dance*o[5]);
    p=p.turn(o[7]*.017453293f);
-   p.y+=.007f*wave*(p.y+1)+.022f*dance*o[2];
+   p.y+=.007f*wave*(p.y+1)+.016f*dance*accent;
    p=p*scale;p.y+=scale-1;
    posed[i]=p;normals[i]={};
   }
