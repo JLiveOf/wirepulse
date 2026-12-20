@@ -5,6 +5,7 @@ import ImageIO
 @_silgen_name("wp_new") private func makeScene(_ bytes:UnsafeRawPointer?,_ count:Int32)->OpaquePointer?
 @_silgen_name("wp_free") private func freeScene(_ scene:OpaquePointer)
 @_silgen_name("wp_planet") private func loadPlanet(_ scene:OpaquePointer,_ data:UnsafeRawPointer?,_ count:Int32,_ rgba:UnsafeRawPointer?,_ width:Int32,_ height:Int32)->Int32
+@_silgen_name("wp_observer") private func observer(_ scene:OpaquePointer,_ lat:Float,_ lon:Float)
 @_silgen_name("wp_draw") private func drawScene(_ scene:OpaquePointer,_ pixels:UnsafeMutableRawPointer?,_ width:Int32,_ height:Int32,_ dt:Float,_ options:UnsafePointer<Float>)
 
 private final class SpatialEngine {
@@ -114,7 +115,9 @@ final class SpatialView:NSView {
     let delta=Float(last==0 ? 1/60:now-last)*speed
     last=now;busy=true
     let opts=options()
+    let region=GaiaLocation.shared.position
     DispatchQueue.global(qos:.userInitiated).async{[weak self] in
+      if !avatar {observer(engine.scene,region.0,region.1)}
       let image=engine.render(w,h,delta,opts)
       DispatchQueue.main.async{[weak self] in
         CATransaction.begin();CATransaction.setDisableActions(true)

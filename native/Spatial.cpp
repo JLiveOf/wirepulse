@@ -65,6 +65,8 @@ struct Scene{
  int vertices=0,width=0,height=0;
  float floorMargin=2;
  U* output=nullptr;
+ bool regional=false;
+ float latitude=0,longitude=0;
  float rest=0,quiet=0,dance=0,t=0,cycle=0,travel=0,spin=0;
  float danceTempo=0,missingTempo=0,accent=0;
  void advanceDance(float dt,float bpm,float pulse){
@@ -380,24 +382,58 @@ struct Scene{
   for(auto& m:meshes)draw(m,face,false);
  }
  void gaia(float dt,const float* o){
-  static const float shots[][5]={{3.7f,.1f,0,0,0},{1.84f,.23f,.7f,.56f,-.52f},{1.52f,-.18f,1.15f,0,-1.59f},
-    {2.78f,1.32f,1.9f,-.35f,.2f},{3,.08f,3.55f,.14f,0},{1.76f,.34f,4.52f,0,-1.03f},
-    {1.95f,-.31f,1.91f,-.76f,.55f},{7.8f,.11f,1,0,.1f},{3.3f,-.88f,2.4f,.51f,-.22f},{2.65f,.42f,.3f,-.85f,.1f}};
+  // Latitude, longitude and orbital distance. The Earth atlas has its
+  // prime meridian on -Z. Work in geographic coordinates before rotation.
+  static constexpr float shots[][3]={
+   {23,13,3.7f},{-24,134,1.84f},{42,-103,1.52f},{64,101,2.78f},
+   {-11,-56,3},{29,79,1.76f},{-19,23,1.95f},{53,-110,7.8f},
+   {47,98,3.3f},{-30,-64,2.65f}};
+  constexpr float pi=3.14159265f,rad=pi/180;
   spin+=o[4]*dt;travel+=dt*o[5];
   float step=travel/max(2.f,o[6]);
   int current=clamp(int(o[7]),0,9),next=current;
   float blend=0;
   if(o[8]){
-   int enabled[10],n=0;
-   for(int i=0;i<10;i++)if(o[18+i])enabled[n++]=i;
+   int enabled[20],n=0;
+   for(int i=0;i<10;i++)if(o[18+i]){
+    enabled[n++]=i;
+    if(n%4==3 && meshes.size()>1)enabled[n++]=10;
+   }
+   if(n && enabled[n-1]!=10 && meshes.size()>1)enabled[n++]=10;
    if(n){current=enabled[int(step)%n];next=enabled[(int(step)+1)%n];}
    blend=clamp(1-(1-(step-floorf(step)))*o[6]/max(.1f,o[9]),0.f,1.f);
    blend=blend*blend*(3-2*blend);
   }
-  auto shot=[&](int i){return shots[current][i]*(1-blend)+shots[next][i]*blend;};
-  float dist=clamp(shot(0),max(1.15f,o[28]),max({1.15f,o[28],o[29]}));
-  float yaw=shot(2)+travel*.035f*o[30],tilt=shot(1)+.09f*sinf(.05f*travel)*o[30];
-  float cx=width*(.5f+.5f*(shot(3)+o[10])),cy=height*(.5f-.5f*(shot(4)+o[11]));
+  const float lunar=(current==10?1-blend:0)+(next==10?blend:0);
+  // Zoom out in transit so the entire path between the bodies is visible.
+  float bridge=4*lunar*(1-lunar);
+  auto distance=[&](int i){return i==10?.89f:clamp(shots[i][2],max(1.15f,o[28]),max({1.15f,o[28],o[29]}));};
+  float dist=distance(current)*(1-blend)+distance(next)*blend+3.75f*bridge;
+  auto direction=[&](int i){
+   // The regional view uses the closest inland landmark, never a GPS pin.
+   if(i==0 && regional){
+    static constexpr float inland[][2]={
+     {40,-4},{42,1},{19,-99},{-35,-60},{5,-74},{36,139},{-33,149},{52,-1},{41,-75},
+     {48,3},{52,13},{56,38},{64,101},{42,-103},{53,-110},{-24,134},{-11,-56},
+     {23,13},{29,79},{-19,23},{47,98},{-30,-64},{32,105},{10,8},{-6,35}};
+    float best=-2;V target{};
+    for(auto& site:inland){
+     float lat=site[0]*rad,lon=site[1]*rad;
+     float score=sinf(lat)*sinf(latitude)+cosf(lat)*cosf(latitude)*cosf(lon-longitude);
+     if(score>best){best=score;target=V{0,0,1}.tilt(-lat).turn(pi+lon);}
+    }
+    return target;
+   }
+   return V{0,0,1}.tilt(-shots[i][0]*rad).turn(pi+shots[i][1]*rad);
+  };
+  V from=direction(current==10?0:current),to=direction(next==10?0:next);
+  V anchor=(from*(1-blend)+to*blend).norm().turn(spin).tilt(o[17]);
+  float yaw=atan2f(anchor.x,anchor.z),tilt=asinf(clamp(anchor.y,-1.f,1.f));
+  // Orbit gently between arrivals. At each endpoint the target is centred.
+  if(!o[8] && !(regional && current==0))yaw-=spin;
+  float arc=sinf(pi*blend)*o[30];
+  yaw+=.16f*arc;tilt+=.06f*arc;
+  float cx=width*(.5f+(o[8]?0:.5f*o[10])),cy=height*(.5f-(o[8]?0:.5f*o[11]));
   float focal=height*1.065f*o[12]*(1+o[13]*.025f*o[0]);
   U random=91873;
   auto rnd=[&](){random=1664525u*random+1013904223u;return (random>>8)/16777216.f;};
@@ -408,14 +444,28 @@ struct Scene{
    U rgb=U(o[33]);
    output[int((y-floorf(y))*height)*width+int((x-floorf(x))*width)]=0xff000000u|(channel((rgb>>16)*value)<<16)|(channel(((rgb>>8)&255)*value)<<8)|channel((rgb&255)*value);
   }
+  float moon=t*.021f;
+  V satellite={4.2f*cosf(.28f*sinf(moon)),1.16f*sinf(moon),0};
+  // Project a distant solar disc and its corona before depth-tested bodies.
+  float azimuth=o[16]+.21f*sinf(travel*.04f);
+  float sx=cx+.54f*height*cosf(azimuth),sy=cy-.36f*height*sinf(azimuth)-.14f*height;
+  float radius=max(1.f,.026f*height),extent=radius*7;
+  for(int y=max(0,int(sy-extent));y<min(height,int(sy+extent)+1);y++)
+   for(int x=max(0,int(sx-extent));x<min(width,int(sx+extent)+1);x++){
+    float dx=x-sx,dy=y-sy,r=sqrtf(dx*dx+dy*dy)/radius;
+    float disk=clamp((1-r)*radius+.5f,0.f,1.f);
+    float glow=expf(-1.25f*max(0.f,r-1))+.1f*expf(-.12f*r*r);
+    U& px=output[y*width+x];
+    px=0xff000000u|(channel(((px>>16)&255)+255*disk+170*glow)<<16)|
+     (channel(((px>>8)&255)+239*disk+88*glow)<<8)|channel((px&255)+196*disk+31*glow);
+   }
+  V sun=V{(sx-cx)/height,(cy-sy)/height,.42f*cosf(azimuth)}.norm().tilt(-tilt).turn(yaw);
   for(size_t j=0;j<meshes.size();j++){
    auto& m=meshes[j];
-   float moon=t*.021f;
-   V center=j?V{4.2f*cosf(moon),.74f*sinf(moon),4.2f*sinf(moon)}:V{};
-   V sun={sinf(o[16]),.29f,cosf(o[16])};
+   V center=satellite*((j?1.f:0.f)-lunar);
    for(size_t i=m.base;i<m.base+m.uv.size();i++){
     V n=xyz[i].turn(j?moon:spin).tilt(j?0:o[17]);
-    V p=(center+n).turn(-yaw).tilt(tilt);
+    V p=center+n.turn(-yaw).tilt(tilt);
     V normal=n.norm();
     float mu=normal.turn(-yaw).tilt(tilt).dot(V{-p.x,-p.y,dist-p.z}.norm());
     float day=clamp(normal.dot(sun),0.f,1.f);
@@ -449,6 +499,12 @@ API int wp_planet(Scene* s,const uint8_t* data,int len,const U* pixels,int w,int
   m.pixels.assign(pixels,pixels+w*h);
   s->prepare(m.base+n);s->meshes.push_back(move(m));return 1;
  }catch(...){return 0;}
+}
+API void wp_observer(Scene* s,float lat,float lon){
+ if(!s)return;
+ s->regional=fabsf(lat)<=90 && fabsf(lon)<=180;
+ s->latitude=s->regional?lat*.017453293f:0;
+ s->longitude=s->regional?lon*.017453293f:0;
 }
 API void wp_draw(Scene* s,U* dest,int w,int h,float dt,const float* o){
  if(!s||!dest||!o||w<=0||h<=0||w>4096||h>4096)return;

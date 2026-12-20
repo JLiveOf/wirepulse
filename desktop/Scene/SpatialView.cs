@@ -12,6 +12,7 @@ namespace WirePulse;
 
 internal sealed class SpatialView(SceneItem item,bool avatar,MediaService media):Control,IDisposable {
  [DllImport("Spatial")] static extern IntPtr wp_new(byte[]? data,int size);
+ [DllImport("Spatial")] static extern void wp_observer(IntPtr scene,float latitude,float longitude);
  [DllImport("Spatial")] static extern void wp_free(IntPtr scene);
  [DllImport("Spatial")] static extern int wp_planet(IntPtr scene,byte[] mesh,int size,IntPtr rgba,int width,int height);
  [DllImport("Spatial")] static extern void wp_draw(IntPtr scene,[Out] byte[] pixels,int w,int h,float dt,float[] options);
@@ -71,11 +72,13 @@ internal sealed class SpatialView(SceneItem item,bool avatar,MediaService media)
    var k=Math.Min(avatar?(TopLevel.GetTopLevel(this)?.RenderScaling??1):1,(avatar?1440:1280)/Math.Max(Bounds.Width,Bounds.Height));
    int w=Math.Max(1,(int)(Bounds.Width*k)),h=Math.Max(1,(int)(Bounds.Height*k));
    var o=Options(audio);
+   var location=GaiaLocation.Position;
    var model=scene==IntPtr.Zero&&avatar?await AvatarImport.Read():null;
    if(disposed)return;
    await Task.Run(()=>{
     if(scene==IntPtr.Zero)Load(model);
     if(pixels.Length!=w*h*4)pixels=new byte[w*h*4];
+    if(!avatar)wp_observer(scene,location.lat,location.lon);
     wp_draw(scene,pixels,w,h,delta,o);
    });
    if(disposed)return;

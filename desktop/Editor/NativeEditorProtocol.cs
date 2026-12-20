@@ -27,7 +27,7 @@ public sealed partial class EditorWindow {
  void WindowsCheckpoint(JsonObject request){string? gesture=request["gesture"]?.GetValue<string>();if(gesture==null||gesture!=windowsGesture)Checkpoint();windowsGesture=gesture;}
  JsonNode WindowsSnapshot()=>JsonSerializer.SerializeToNode(new{
   version=UpdateService.InstalledVersion,language=L10n.Language,tutorial=tutorialActive?TutorialHasOrb?2:1:0,mediaSource=original.MediaSource,open=!finished&&IsVisible,savedUnchanged=JsonSerializer.Serialize(original.Scene)==windowsOriginalSnapshot,selectedId=canvas.SelectedId,selected=Selected,dirty=Snapshot()!=initial,revision=windowsInspectorRevision,
-  transferDisplays=TransferDisplays,items=Document.Items.AsEnumerable().Reverse(),defaults=draft.Values,kinds=AvailableKinds(),avatarReady=LocalAvatar.Ready,snap=canvas.Snapping,canUndo=undo.Count>0,canRedo=redo.Count>0,
+  gaiaLocation=GaiaLocation.Status,transferDisplays=TransferDisplays,items=Document.Items.AsEnumerable().Reverse(),defaults=draft.Values,kinds=AvailableKinds(),avatarReady=LocalAvatar.Ready,snap=canvas.Snapping,canUndo=undo.Count>0,canRedo=redo.Count>0,
   closeRequested=windowsCloseRequested,owner=TryGetPlatformHandle()?.Handle.ToInt64()??0,hostProcess=Environment.ProcessId,
   screen=new{x=windowsScreen.X,y=windowsScreen.Y,width=windowsScreen.Width,height=windowsScreen.Height,scaling=windowsScaling},
   specs=draft.Specs.Where(s=>(Selected?.ShowsStyle(s.Key)??true)&&!LayoutKeys.Contains(s.Key)&&s.Kind is not("image" or "file")&&s.Key is not("sphere" or "spectrum" or "card" or "clockshow" or "bgshow")).Select(s=>new{key=s.Key,title=s.Title,kind=s.Kind,group=s.Group,min=s.Min,max=s.Max,step=s.Step,value=s.Value}),
@@ -39,6 +39,10 @@ public sealed partial class EditorWindow {
   string? id=request["id"]?.GetValue<string>();var item=id==null?Selected:Document.Items.FirstOrDefault(x=>x.Id==id);
   switch(op){
    case "editor-get":break;
+   case "editor-gaia-location":
+    if(item is not {IsBackground:true,BackgroundMode:"gaia"})throw new ArgumentException("Selecciona Gaia");
+    GaiaLocation.Toggle();
+    break;
    case "editor-media-source":{if(item?.Kind!="card")throw new ArgumentException("Selecciona la tarjeta musical");string source=request["value"]!.GetValue<string>();if(source is not ("Automático" or "Ninguno" or "Apple Music" or "Spotify" or "Cider"))throw new ArgumentException("Proveedor desconocido");original.MediaSource=source;original.Save();draft.MediaSource=source;break;}
    case "editor-test-focus":if(Program.Option("--winui-editor-test-output")==null)throw new InvalidOperationException("Solo para pruebas");Activate();break;
    case "editor-tutorial-orb":if(TutorialOrb is {} orb){canvas.SelectedId=orb.Id;RefreshList();Inspector();canvas.InvalidateVisual();}break;

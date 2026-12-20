@@ -138,6 +138,7 @@ sealed partial class NativeEditorShell {
  async Task Drain(){await writes;await Flush();}
  void Queue(string op,string key,JsonNode value,string gesture,string? id=null){var request=Command(op,key,value,id);request["gesture"]=gesture;pending[(id??selected)+"/"+key]=request;}
  void Apply(JsonObject snapshot){
+  bool locationChanged=state?["gaiaLocation"]?.ToString()!=snapshot["gaiaLocation"]?.ToString();
   state=snapshot;if(snapshot["open"]?.GetValue<bool>()!=true){CloseAll();return;}
   UpdateTutorial(snapshot["tutorial"]?.GetValue<int>()??0);
   updating=true;
@@ -152,7 +153,7 @@ sealed partial class NativeEditorShell {
    layers.SelectedItem=layers.Items.Cast<ListViewItem>().FirstOrDefault(x=>(string)x.Tag==next);
    foreach(var cmd in commands.PrimaryCommands.OfType<AppBarButton>().Where(b=>b.Label==L10n.Text("Eliminar objeto")||b.Label==L10n.Text("Duplicar")))cmd.IsEnabled=snapshot["selected"]?["kind"]?.GetValue<string>() is string k&&k!="background";
   foreach(var button in orderActions.Children.OfType<Button>())button.IsEnabled=snapshot["selected"]?["kind"]?.GetValue<string>() is string selectedKind&&selectedKind!="background";
-   int nextRevision=snapshot["revision"]!.GetValue<int>();if(next!=selected||nextRevision!=revision){selected=next;revision=nextRevision;BuildProperties();}
+   int nextRevision=snapshot["revision"]!.GetValue<int>();if(locationChanged||next!=selected||nextRevision!=revision){selected=next;revision=nextRevision;BuildProperties();}
    if(undoButton!=null)undoButton.IsEnabled=snapshot["canUndo"]!.GetValue<bool>();if(redoButton!=null)redoButton.IsEnabled=snapshot["canRedo"]!.GetValue<bool>();if(snapButton!=null)snapButton.IsChecked=snapshot["snap"]!.GetValue<bool>();
   }finally{updating=false;}
   if(snapshot["closeRequested"]?.GetValue<bool>()==true&&!confirming)_=Cancel();
@@ -297,6 +298,12 @@ sealed partial class NativeEditorShell {
    ColorInput("Color del texto","color",item["color"]!.GetValue<string>(),false);
   }
   string group=kind switch{"avatar"=>"Avatar 3D","background" when item["backgroundMode"]?.GetValue<string>()=="gaia"=>"Gaia","orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
+  if(group=="Gaia"){
+   var location=new ToggleSwitch{Header="Ubicación · solo esta sesión",IsOn=state["gaiaLocation"]?.GetValue<string>()=="on",OnContent="Activada",OffContent="Desactivada"};
+   location.Toggled+=async(_,_)=>{if(!updating)await Send(Command("editor-gaia-location"));};
+   properties.Children.Add(location);
+   properties.Children.Add(Label("El director automático centra el planeta. La posición X/Y solo se aplica en modo manual.",true));
+  }
   foreach(var spec in state["specs"]!.AsArray().OfType<JsonObject>().Where(s=>s["group"]!.GetValue<string>()==group)){
    string key=spec["key"]!.GetValue<string>(),title=spec["title"]!.GetValue<string>(),type=spec["kind"]!.GetValue<string>();var value=item["style"]?[key]??state["defaults"]?[key]??spec["value"];
    if(key is "aShader" or "aState"){
