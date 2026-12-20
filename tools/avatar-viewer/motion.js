@@ -32,6 +32,37 @@ export function choreography(T,model,pivot,camera,size){
  let last=0,time=0,silence=0,phase=0,tempo=110,dance=0,seat=0,sleep=0,accent=0;
  let sitTime=0,bedTime=0;
  let lastAudio=null,age=1;
+ // One cycle, expressed in the bind axes. Keep the feet under the
+ // same two points while the waist counterbalances the head.
+ function groove(style,phase,amount){
+  strength=1;
+  const a=phase*2*Math.PI,c=Math.cos(a),s=Math.sin(a),b=2*c*c-1;
+  const together=style===2,k=amount;
+  // Periodic fit to the frontal eye line and centre of the face at 60 Hz.
+  const sway=together?.353*c+.088*s:-.223*c-.059*s;
+  const shift=k*(together?.037*c:-.077*c+.03*s);
+  pivot.rotation.set(0,0,0);
+  pivot.scale.setScalar(scale);
+  pivot.position.set(shift,0,0);
+  pose("Waist",0,0,0);
+  pose("Spine_1",.04*k,0,(together?.40*sway:.46*sway-.045)*k);
+  pose("Spine_2",.02*b*k,0,(.20*sway)*k);
+  pose("Head",(together?.044*b-.04:-.08*b+.06*c*s-.04)*k,(together?-.04*s:.21*c)*k,(together?.40*sway:.34*sway-.065)*k);
+  for(const side of [1,-1]){
+   const suffix=side===1?"_L":"_R";
+   const up=(1-c)*.5;
+   const lift=side===1?up:.45*(1-up);
+   pose("Arm_1"+suffix,(-.56-(together?.115-.03*b:.52*lift))*k,-side*k*(together?.26:.32*lift),
+    side*(.42+(together?.12:.16*lift)*k*k));
+   pose("Arm_2"+suffix,(-1.16-(together?.17:.19*lift))*k,0,
+    -side*(together?1.25:1.02-.70*up+.15*side*s)*k);
+   pose("Wrist"+suffix,0,0,0);
+   const bend=k*(together?.205+.088*b:.235-.085*b+.07*s*c);
+   pose("Leg_1"+suffix,-bend,0,-shift+side*.017*k);
+   pose("Leg_2"+suffix,2*bend,0,0);
+   pose("Ankle"+suffix,-bend,0,shift);
+  }
+ }
  // One flare. Rotate the hips around the supporting arm while keeping
  // the head facing the viewer and alternating which hand bears the weight.
  function flare(phase,amount){
@@ -39,19 +70,19 @@ export function choreography(T,model,pivot,camera,size){
   const a=phase*2*Math.PI,x=Math.sin(a),z=Math.cos(a);
   const roll=1.25*x*amount,tilt=(1.25-.36*Math.min(0,z))*z*amount;
   pivot.rotation.set(tilt,0,roll,"ZXY");
-  pivot.position.set(-.34*x*amount,-.54*amount,0);
+  pivot.position.set((.045-.37*x+.06*Math.sin(3*a))*amount,-.54*amount,0);
   pose("Waist",0,0,0);
   pose("Spine_1",-.17*tilt,0,-.17*roll);
   pose("Spine_2",0,0,0);
-  pose("Head",-.62*tilt,0,-.40*roll);
+  pose("Head",-.62*tilt,0,-.38*roll+.034*Math.sin(3*a)*amount);
   for(const side of [1,-1]){
    const suffix=side===1?"_L":"_R";
    const raised=Math.max(0,side*x)*amount;
-   pose("Arm_1"+suffix,-.50*tilt-.18*amount,0,side*(.45+.42*raised));
-   pose("Arm_2"+suffix,-.13*amount,0,-side*.19*amount);
+   pose("Arm_1"+suffix,-.50*tilt-.16*amount,0,side*(.45+.35*raised));
+   pose("Arm_2"+suffix,-.30*amount-.10*raised,0,-side*.19*amount);
    pose("Wrist"+suffix,0,0,0);
-   pose("Leg_1"+suffix,amount*(.91*z+.35*side*x-.16),0,amount*(.46*x+side*(.18+.31*Math.max(0,-z))));
-   pose("Leg_2"+suffix,amount*(.16+.11*side*x),0,0);
+   pose("Leg_1"+suffix,amount*(.67*z+.35*side*x+.05*side*Math.min(0,z)-.16),0,amount*(.46*x+side*(.18+.31*Math.max(0,-z))));
+   pose("Leg_2"+suffix,amount*(.16+.11*side*x+.05*Math.max(0,z)),0,0);
    pose("Ankle"+suffix,-.055*amount,0,0);
   }
  }
@@ -137,12 +168,13 @@ export function choreography(T,model,pivot,camera,size){
   const face=!(o.aFace??true)?0:bedTime>1.15||nod>.67?31:(o.aBlink??true)&&time<blinkEnd?5:expression;
   for(const [values,id,key] of morphs)values[id]=damp(values[id],face===key||face===31&&key===5?1:0,key===5?38:7,dt);
   const rhythm=style===3?Math.tanh(2.4*Math.cos(phase*2)):Math.sin(phase-.42);
+  const supported=seat*(1-sleep)*extend*(1-ramp(bedTime,0,.7));
   const upright=1-sleep,rest=1-dance,twist=dance*.23*sway;
   const lean=rest*.018*breath-dance*.11*sway;
   pose("Waist",0,-twist*.42,-.038*weight);
-  pose("Spine_1",-.19*seat+.14*sleep+.38*crouch+.1*nod+.11*brace+.05*dance*down,twist,lean-.29*elbow);
+  pose("Spine_1",-.17*supported-.19*seat+.14*sleep+.38*crouch+.1*nod+.11*brace+.05*dance*down,twist,lean-.29*elbow);
   pose("Spine_2",.025*breath,-twist*.4,lean*.4);
-  pose("Head",.11*seat+.10*sleep+.23*nod-.2*crouch+.08*dance*down+.11*accent+.04*low,gaze+.12*dance*Math.sin(phase-.4),-.07*dance*sway+.035*breath+.33*sleep+.08*settle);
+  pose("Head",.29*supported+.11*seat+.10*sleep+.23*nod-.2*crouch+.08*dance*down+.11*accent+.04*low,gaze*(1-supported)+.08*supported+.12*dance*Math.sin(phase-.4),.14*supported-.07*dance*sway+.035*breath+.33*sleep+.08*settle);
   for(const side of [1,-1]){
    const suffix=side===1?"_L":"_R";
    const lift=dance*(.5+.5*side*sway),bend=dance*(.19+.23*down+.08*accent);
@@ -150,9 +182,9 @@ export function choreography(T,model,pivot,camera,size){
    pose("Wrist"+suffix,.14*high+.1*Math.sin(time+side),.25*lag,side*.16*accent);
    // Keep the near palm under the cheek. The far arm rests by the
    // thigh instead of reaching backwards through the hair.
-   pose("Arm_1"+suffix,-.32*dance-.15*lift+.18*seat+.2*brace-.42*balance-(side===1?1.14*pillow:.29*sleep)-.12*elbow,0,side*(2.33*reach+.41+.02*dance+.14*lift+.07*seat+.10*brace));
+   pose("Arm_1"+suffix,-.32*dance-.15*lift+.24*supported+.18*seat+.2*brace-.42*balance-(side===1?1.14*pillow:.29*sleep)-.12*elbow,0,side*(2.33*reach+.41+.02*dance+.14*lift+.07*seat+.10*brace));
    pose("Arm_2"+suffix,-.43*dance-.10*mid-.11*side*dance*rhythm-.16*lift-(side===1?1.47*pillow:.35*sleep),0,-side*.08*dance+(side===1?-.51*pillow:.7*sleep));
-   pose("Leg_1"+suffix,-bend-.21*lift-1.24*seat-.22*crouch+(.84+.19*side)*tuck,0,side*(.11*dance+.14*seat-.15*sleep));
+   pose("Leg_1"+suffix,-bend-.21*lift-.045*supported-1.24*seat-.22*crouch+(.84+.19*side)*tuck,0,side*(.11*dance+.14*seat-.15*sleep));
    pose("Leg_2"+suffix,2*bend+.29*lift+.13*seat+.68*crouch+.29*(seat-extend)+(.43+.20*side)*tuck,0,0);
    pose("Ankle"+suffix,-.28*bend-.04*lift-.11*crouch+.04*extend,0,0);
   }
@@ -168,6 +200,14 @@ export function choreography(T,model,pivot,camera,size){
     -1+factor*(1-.22*seat-.25*sleep+.065*elbow-.02*settle-.045*down*dance+.008*rest*breath),0);
   return face;
  }
+ // The seated reference starts at rest. The head scans slowly, then
+ // returns over the last 79 samples while both palms remain planted.
+ advance.seated=frame=>{
+  const scan=smooth(frame/285)-smooth((frame-285)/79);
+  const nod=smooth((frame-87)/72)-smooth((frame-175)/89);
+  pose("Head",.4-.045*nod,.08+.52*scan,.14-.18*nod);
+ };
+ advance.groove=groove;
  advance.flare=flare;
  return advance;
 }

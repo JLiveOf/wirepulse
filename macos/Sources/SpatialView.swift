@@ -88,7 +88,7 @@ final class SpatialView:NSView {
     o[1]=Float(media.tempoBpm>0 ? media.tempoBpm:s.bpm)
     o[2]=Float(s.onsetPulse(maximumAge:0.5))
     if item.kind=="avatar"{
-      o[13]=media.breakdanceCue() ? 1:0
+      o[13]=media.danceCue()
       for (i,key) in ["aState","aAmount","aMusic","aYaw","aFov","aLight","aFace","aBlink","aShader"].enumerated(){o[4+i]=v(key)}
     }else{
       o[0]=Float(s.motionPulse(useTempo:v("gBpm")>0))

@@ -34,22 +34,18 @@ public sealed partial class MediaService(Settings settings, Func<Track?>? blueto
     // Shared across desktop layers and editor previews. Seeking, pausing and
     // opening another view must not give a song another lottery ticket.
     private (string Provider,string Artist,string Title) flareSong;
-    private double flareAge,flareLast;
-    private bool flareChosen;
-    internal bool BreakdanceCue()
+    private int routine;
+    internal int DanceCue()
     {
         var song=Current;
-        var now=Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;
-        var delta=now-flareLast;
-        flareLast=now;
-        if(!song.Playing || string.IsNullOrWhiteSpace(song.Title))return false;
+        if(!song.Playing || string.IsNullOrWhiteSpace(song.Title))return 0;
         var key=(song.Provider,song.Artist,song.Title);
         if(flareSong!=key){
             flareSong=key;
-            flareChosen=Random.Shared.Next(100)<15;
-            flareAge=0;
-        }else if(delta>=0 && delta<1)flareAge+=delta;
-        return flareChosen && flareAge>=6 && flareAge<7;
+            int draw=Random.Shared.Next(200);
+            routine=draw<30?3:draw<115?1:2;
+        }
+        return routine;
     }
     public Track Current { get; private set; } = new(); public string Status { get; private set; } = "Esperando reproductor";
     public async Task Poll()

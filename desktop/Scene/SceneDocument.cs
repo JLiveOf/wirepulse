@@ -205,6 +205,8 @@ public static class SceneGeometry {
 internal static class LocalAvatar {
  static readonly string Root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".wirepulse-avatar");
  public static readonly string Page=System.IO.Path.Combine(Root,
+   System.IO.File.Exists(System.IO.Path.Combine(Root,"import16.html")) &&
+   System.IO.File.Exists(System.IO.Path.Combine(Root,"import16.js")) ? "import16.html" :
    System.IO.File.Exists(System.IO.Path.Combine(Root,"import15.html")) &&
    System.IO.File.Exists(System.IO.Path.Combine(Root,"import15.js")) ? "import15.html" : "import14.html");
  static string Model=>System.IO.File.ReadAllText(System.IO.Path.Combine(Root,"body.path")).Trim();

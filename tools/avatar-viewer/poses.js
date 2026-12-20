@@ -1,6 +1,6 @@
-// 103 rest frames, then 19 phases for each increasing dance intensity.
+// 103 rest frames, then a complete cycle for each increasing dance intensity.
 // Interpolate local joint rotations BEFORE skinning so the wrists move in arcs.
-export function bakePoses(T,pivot,meshes,animate,count,levels,put){
+export function bakePoses(T,pivot,meshes,animate,count,levels,put,firstFrames=19,seated=false){
  const v=new T.Vector3();
  const hinges=prepareHinges(T,pivot,meshes);
  const rotation=new T.Quaternion();
@@ -32,36 +32,35 @@ export function bakePoses(T,pivot,meshes,animate,count,levels,put){
    for(let i=1;i<positions.length;i+=3)bottom=Math.min(bottom,positions[i]);
    for(let i=1;i<positions.length;i+=3)positions[i]-=(1+bottom)*floor;
   }
-  put(positions);
+  emit(positions);
  }
+ let emit=put;
  step(1);record();
- const joints=[];
- pivot.traverse(node=>{if(node.isBone||node===pivot)joints.push(node)});
- const snapshot=()=>joints.map(j=>({q:j.quaternion.clone(),p:j.position.clone(),s:j.scale.clone()}));
- const standing=snapshot();
  for(let i=0;i<38;i++){step(2);record()}
+ const idle=[];
+ if(seated){
+  emit=p=>idle.push(p);
+  for(let i=0;i<364;i++){animate.seated(i);record()}
+  emit=put;
+ }
  for(let i=0;i<64;i++){step(8);record()}
- for(let i=0;i<100;i++)step(5);
- const cycle=Array.from({length:19},()=>{step(5);return snapshot()});
- for(let level=1;level<=levels;level++){
-  const amount=level/levels;
-  for(const frame of cycle){
-   for(let i=0;i<joints.length;i++){
-    const bone=joints[i],a=standing[i],b=frame[i];
-    bone.quaternion.slerpQuaternions(a.q,b.q,amount);
-    bone.position.lerpVectors(a.p,b.p,amount);
-    bone.scale.lerpVectors(a.s,b.s,amount);
+ function loop(style,frames){
+  for(let level=1;level<=levels;level++){
+   for(let i=0;i<frames;i++){
+    animate.groove(style,i/frames,level/levels);record(1);
    }
-   record();
   }
  }
+ loop(1,firstFrames);
  return ()=>{
-  // 16 samples into the floor pose, 40 unique samples per revolution.
+  loop(2,38);
+  // 16 samples into the floor pose, 50 unique samples per revolution.
   for(let i=1;i<=16;i++){
    const t=i/16,amount=t*t*(3-2*t);
    animate.flare(0,amount);record(amount);
   }
-  for(let i=0;i<40;i++){animate.flare(i/40,1);record(1)}
+  for(let i=0;i<50;i++){animate.flare(i/50,1);record(1)}
+  idle.forEach(put);
  };
 }
 // Spread the bend across several rings at the elbows and knees. Hard weight

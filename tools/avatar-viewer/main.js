@@ -92,17 +92,19 @@ window.showBody=async (encoded,character)=>{
  // Keep the transfer within the importer's existing memory budget.
  const available=48000000-4-meshes.length-parts.reduce((sum,p)=>sum+p.length,0);
  const capacity=Math.floor((available-4)/(count*12));
- const flare=capacity>=103+19*4+56 && model.getObjectByName("Arm_1_L") && model.getObjectByName("Leg_1_R");
- const levels=Math.min(8,Math.floor((capacity-103-(flare?56:0))/19));
+ const flare=capacity>=103+98*3+66 && model.getObjectByName("Arm_1_L") && model.getObjectByName("Leg_1_R");
+ const levels=Math.min(8,Math.floor((capacity-103-(flare?66:0))/(flare?98:19)));
  if(levels<1)throw Error("Avatar too large");
- metadata[2]=103+19*levels;
- const bakeFlare=bakePoses(T,pivot,meshes,animate,count,levels,put);
+ if(flare)metadata[0]=0x34425057; // WPB4 uses 60 poses for the first loop.
+ metadata[2]=103+(flare?60:19)*levels;
+ const seated=flare && capacity>=103+levels*98+66+364;
+ const bakeFlare=bakePoses(T,pivot,meshes,animate,count,levels,put,flare?60:19,seated);
  // Optional SKIN trailer keeps the vertex clip readable by older builds.
  if(face||flare){
   header(0x4e494b53);
   put(Uint8Array.from(skinMeshes));
  }
- if(flare){header(0x314b5242);bakeFlare()}
+ if(flare){header(0x31434e44);bakeFlare()}
  const blob=new Blob(parts);
  renderer.dispose();
  if(blob.size>48000000)throw Error("Avatar too large");

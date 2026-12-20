@@ -58,7 +58,9 @@ struct Scene{
  vector<U> samples;
  int flareBase=0;
  float flareTime=-1;
- bool flareLatched=false;
+ int seatedBase=0;
+ float seatedFrame=0,seatedWeight=0;
+ int firstFrames=19,secondBase=0,turnFrames=40,style=1;
  int danceLevels=1;
  int vertices=0,width=0,height=0;
  U* output=nullptr;
@@ -79,10 +81,12 @@ struct Scene{
   vertices=n;posed.resize(n);normals.resize(n);screen.resize(n);
  }
  void load(Reader r){
-  if(r.number(~0u)!=0x33425057)throw invalid_argument("version");
-  auto count=r.number(256),frames=r.number(103+19*8);
-  if(frames<122||(frames-103)%19||!count)throw invalid_argument("frames");
-  danceLevels=(frames-103)/19; // Legacy 122-frame clips have one level.
+  const U version=r.number(~0u);
+  if(version==0x34425057)firstFrames=60;
+  else if(version!=0x33425057)throw invalid_argument("version");
+  auto count=r.number(256),frames=r.number(103+firstFrames*8);
+  if(frames<U(103+firstFrames)||(frames-103)%firstFrames||!count)throw invalid_argument("frames");
+  danceLevels=(frames-103)/firstFrames; // Legacy 122-frame clips have one level.
   meshes.resize(count);
   for(auto& m:meshes){
    U n=r.number(24000),indices=r.number(300000);
@@ -106,10 +110,21 @@ struct Scene{
    }
   }
   // BRK1 holds 16 lowering poses and 40 phases of a seamless flare.
-  if(r.left>=sizeof(U) && r.number(~0u)==0x314b5242){
-   size_t n=size_t(vertices)*56;
+  // DNC1 prepends the second routine and samples every flare frame.
+  const U trailer=r.left>=sizeof(U)?r.number(~0u):0;
+  if(firstFrames==60 && trailer!=0x31434e44)throw invalid_argument("missing dances");
+  if(trailer==0x314b5242 || trailer==0x31434e44){
+   int extra=0;
+   if(trailer==0x31434e44){
+    secondBase=int(frames);extra=38*danceLevels;turnFrames=50;
+   }
+   size_t n=size_t(vertices)*(extra+16+turnFrames);
+   if(secondBase && r.left==(n+364u*vertices)*sizeof(V)){
+    seatedBase=int(frames)+extra+16+turnFrames;
+    n+=364u*vertices;
+   }
    if(r.left!=n*sizeof(V))throw invalid_argument("flare length");
-   flareBase=int(frames);
+   flareBase=int(frames)+extra;
    auto start=xyz.size();
    xyz.resize(start+n);r.read(xyz.data()+start,n);
    for(size_t i=start;i<xyz.size();i++)if(!(xyz[i].dot(xyz[i])<10000))throw invalid_argument("flare vertex");
@@ -195,41 +210,60 @@ struct Scene{
   }
  }
  void pose(float dt,const float* o){
-  bool active=o[0]>.014f&&o[6]>0;
+  bool active=(o[0]>.014f || (secondBase && o[13]>0)) && o[6]>0;
   quiet=active?0:quiet+dt;
   int mode=int(o[4]);
-  if(o[13]==0)flareLatched=false;
   bool musical=mode==0||(mode>=3&&mode<=6);
-  if(flareBase && !flareLatched && o[13]>0 && musical && o[5]>0 && o[6]>0 && rest==0 && flareTime<0){
-   flareTime=0;flareLatched=true;
-  }
-  // Fade the normal dance, lower onto the hands, perform three 50/60 s
-  // revolutions, then replay the entry backwards before dancing again.
-  constexpr float lead=.4f,lower=.65f,turns=2.5f,total=lead+2*lower+turns;
+  bool requested=flareBase && o[13]==3 && musical && o[5]>0 && o[6]>0;
+  constexpr float lead=.4f,lower=.65f,turns=50.f/60,total=lead+2*lower+turns;
+  if(requested && rest==0 && flareTime<0)flareTime=0;
   if(flareTime>=0){
+   if(!requested && flareTime<lead+lower)flareTime=total-flareTime;
    flareTime+=dt;
+   if(requested && flareTime>=lead+lower+turns && flareTime-dt<lead+lower+turns)
+    flareTime-=turns;
    if(flareTime>=total)flareTime=-1;
   }
+  int desired=secondBase && o[13]==2?2:1;
+  if(dance==0 && style!=desired){style=desired;cycle=0;}
   bool performing=flareTime>=0;
   bool bed=mode==8||(!mode&&quiet>=22);
   bool sit=bed||mode==2||mode==7||(!mode&&quiet>=7);
   float target=bed?102.f:sit?38.f:0.f;
   // Finish lowering the arms before starting the separate sitting clip.
-  if(!performing&&(!sit||dance==0))rest+=clamp(target-rest,-dt*33,dt*20);
-  float drive=(performing||sit||rest>0)?0.f:(mode>=3&&mode<=6)?(mode==3?.28f:mode==4?.55f:mode==5?1.f:.8f):!mode&&active?min(1.f,o[0]*1.3f):0.f;
+  if(seatedBase && rest==38 && target==38){
+   seatedFrame=fmodf(seatedFrame+60*dt,364.f);
+   seatedWeight=min(1.f,seatedWeight+dt*6);
+  }else{
+   seatedWeight=max(0.f,seatedWeight-dt*4);
+   if(!seatedWeight)seatedFrame=0;
+  }
+  if(!performing&&seatedWeight==0&&(!sit||dance==0))rest+=clamp(target-rest,-dt*33,dt*20);
+  float drive=0;
+  if(!performing && !sit && rest==0 && style==desired){
+   if(mode>=3 && mode<=6)drive=mode==3?.28f:mode==4?.55f:mode==5?1.f:.8f;
+   else if(!mode && active)drive=secondBase && o[13]>0?1.f:min(1.f,o[0]*1.3f);
+  }
   dance+=(drive-dance)*(1-expf(-(performing?18.f:sit?12.f:5.f)*dt));
   if(drive==0 && dance<.001f)dance=0;
-  advanceDance(dt,o[1],o[2]);
-  float phase=19*cycle;
-  int left=min(18,int(phase)),right=(left+1)%19;
+  const int stride=style==2?38:firstFrames;
+  if(secondBase)cycle=fmodf(cycle+dt*(style==2?60.f/38:1.f),1.f);
+  else advanceDance(dt,o[1],o[2]);
+  float phase=stride*cycle;
+  int left=min(stride-1,int(phase)),right=(left+1)%stride;
   // Only blend adjacent amplitudes. Direct rest-to-peak XYZ blending
   // compresses limbs when the rotations differ by nearly half a turn.
   float amount=clamp(dance*o[5],0.f,1.f)*danceLevels;
   int band=min(danceLevels-1,int(amount));
-  int next=103+19*band;
+  int next=(style==2?secondBase:103)+stride*band;
   int s=int(rest),s2=min(102,s+1);
   auto sample=[&](int i,int j,int id,float f){return xyz[i*vertices+id]*(1-f)+xyz[j*vertices+id]*f;};
   float blend=rest-s;
+  if(seatedWeight>0){
+   s=seatedBase+int(seatedFrame);
+   s2=seatedBase+(int(seatedFrame)+1)%364;
+   blend=seatedFrame-int(seatedFrame);
+  }
   if(flareTime>=lead){
    float elapsed=flareTime-lead;
    if(elapsed<lower || elapsed>=lower+turns){
@@ -239,9 +273,9 @@ struct Scene{
     s2=flareBase+index;
     blend=frame-index;
    }else{
-    float frame=fmodf((elapsed-lower)*48,40.f);
+    float frame=fmodf((elapsed-lower)*turnFrames/turns,float(turnFrames));
     int index=int(frame);
-    s=flareBase+16+index;s2=flareBase+16+(index+1)%40;
+    s=flareBase+16+index;s2=flareBase+16+(index+1)%turnFrames;
     blend=frame-index;
    }
   }
@@ -255,13 +289,17 @@ struct Scene{
   float zoom=1/tanf(o[8]*.008726646f);
   float wave=sinf(t*1.55f);
   for(int i=0;i<vertices;i++){
-   V p=band?sample(next-19+left,next-19+right,i,phase-left):sample(s,s2,i,blend);
+   V p=band?sample(next-stride+left,next-stride+right,i,phase-left):sample(s,s2,i,blend);
+   if(seatedWeight>0 && seatedWeight<1){
+    V centre=xyz[38*vertices+i];
+    p=centre+(p-centre)*seatedWeight;
+   }
    if(amount>0){
     V q=sample(next+left,next+right,i,phase-left);
     p=p+(q-p)*(amount-band);
    }
    p=p.turn(o[7]*.017453293f);
-   p.y+=.007f*wave*(p.y+1)*(1-min(1.f,amount))+.016f*dance*accent;
+   p.y+=(performing?0.f:.007f)*wave*(p.y+1)*(1-min(1.f,amount))+.016f*dance*accent;
    p=p*scale;p.y+=scale-1;
    posed[i]=p;normals[i]={};
   }

@@ -995,6 +995,10 @@ struct LiquidInk: Equatable {
 enum LocalAvatar {
   static let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".wirepulse-avatar")
   static let page:URL = {
+    if FileManager.default.fileExists(atPath:root.appendingPathComponent("import16.html").path),
+       FileManager.default.fileExists(atPath:root.appendingPathComponent("import16.js").path){
+      return root.appendingPathComponent("import16.html")
+    }
     let candidate=root.appendingPathComponent("import15.html")
     let script=root.appendingPathComponent("import15.js")
     return FileManager.default.fileExists(atPath:candidate.path) && FileManager.default.fileExists(atPath:script.path)

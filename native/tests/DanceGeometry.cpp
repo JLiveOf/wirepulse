@@ -27,8 +27,8 @@ int main(){
    assert(fabsf(angle-s.dance*2.4f)<.001f);
   }
  }
- // Older clips ignore the cue. A sustained cue must start only one flare.
- o[6]=1;o[13]=1;
+ // Older clips ignore the cue. A sustained cue keeps looping until the track changes.
+ o[6]=1;o[13]=3;
  s.pose(.01f,o);assert(s.flareTime<0);
  s.flareBase=255;
  s.xyz.resize((255+56)*2);
@@ -40,9 +40,9 @@ int main(){
   if(idle&&s.flareTime>=0)starts++;
   if(k==145)assert(s.posed[1].z>.99f);
  }
- assert(starts==1&&s.flareTime<0);
- o[13]=0;s.pose(.01f,o);
- o[13]=1;o[4]=2;s.pose(.01f,o);
+ assert(starts==1&&s.flareTime>0);
+ o[13]=0;for(int i=0;i<220;i++)s.pose(.01f,o);
+ o[13]=3;o[4]=2;s.pose(.01f,o);
  assert(s.flareTime<0);
  o[13]=0;
  // Stop dancing before sitting, then stand before resuming.
@@ -54,5 +54,24 @@ int main(){
   }
   if(mode==2)assert(s.rest==38);
   else assert(s.dance>.99f);
+ }
+ // Verify the source cadence and exact return to frame zero at 60 Hz.
+ Scene clip;
+ clip.prepare(2);clip.weld={0,1};clip.width=clip.height=128;
+ clip.firstFrames=60;clip.secondBase=163;clip.flareBase=201;
+ clip.turnFrames=50;clip.seatedBase=267;
+ clip.xyz.resize((267+364)*2);
+ for(int i=0;i<631;i++)clip.xyz[2*i+1]={0,0,float(i)};
+ for(int style:{1,2,3,4}){
+  int frames=style==1?60:style==2?38:style==3?50:364;
+  int base=style==1?103:style==2?163:style==3?217:267;
+  o[13]=style==4?0:float(style);o[4]=style==4?2:5;
+  clip.style=style==2?2:1;clip.cycle=0;clip.dance=style<3?1:0;
+  clip.flareTime=style==3?1.05f:-1;
+  clip.rest=style==4?38:0;clip.seatedWeight=style==4?1:0;
+  for(int k=0;k<=frames;k++){
+   clip.pose(k?1.f/60:0,o);
+   assert(fabsf(clip.posed[1].z-(base+k%frames))<.03f);
+  }
  }
 }

@@ -2,6 +2,13 @@
 
 Cada nueva versión de Hibiki debe sustituir a la anterior. Cerrar la instancia anterior y conservar los ajustes, diseños y recursos privados. En Windows mantener el AppId de la 014 y reutilizar la carpeta instalada (por defecto %LOCALAPPDATA%\Programs\WirePulse-Hibiki), sin sufijos de versión. En macOS sustituir /Applications/WirePulse.app mediante SSH. Comprobar la versión en ejecución, los accesos directos y el inicio de sesión para evitar que se abra una copia antigua.
 
+## Hibiki · Coreografías nativas
+
+- Regla de aceptación para todas las animaciones de Momotaro. Comparar cada fotograma en las vistas disponibles, incluida la unión entre ciclos. Registrar las diferencias y mantener pendiente la validación visual hasta conseguir la coincidencia.
+- El conversor privado import16 prepara dos bailes de 60 y 38 fotogramas, un giro de 50 y, cuando hay capacidad, el reposo sentado de 364 a 60 Hz. Las vistas de sentado empiezan ya en reposo. Se mantiene la entrada anterior. Las poses son reconstrucciones a partir de las referencias y quedan diferencias de silueta y profundidad.
+- Una elección por tema identificado. Breakdance en bucle al 15 %, los dos bailes al 42,5 % cada uno. El lector conserva los clips anteriores. No distribuir los vídeos ni el conversor compilado ni los datos privados.
+- DanceGeometry comprueba cadencia y cierre. En la prueba local con Momotaro se muestrearon 3.964 poses de ciclos e intensidades y 2.400 en secuencia con transiciones. Solo se detectó la unión esperada de cuello y cabeza. Se excluyeron las capas faciales superpuestas. No garantiza ausencia de deformación en otras proporciones.
+
 ## Prototype 015 · Avatar 3D en desarrollo
 
 - Breakdance opcional en automático y baile con respuesta musical. Sorteo del 15 % compartido por reproductor, artista y título al cambiar de tema. Una pausa no repite el sorteo. Sin título identificado no se dispara. Alrededor del sexto segundo de reproducción observada, bajar a las manos, tres giros de 50/60 s y volver de pie a velocidad normal. Requiere el conversor actualizado y un cuerpo articulado compatible. Comparar apoyo y barrido de piernas con el vídeo privado del propietario. No distribuir el vídeo ni los recursos de avatar.

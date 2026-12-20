@@ -1,10 +1,10 @@
 {
-  "version": "6.0.0-exp.15",
+  "version": "6.0.0-exp.16",
   "features": [
     {
       "icon": "display",
-      "title": "WirePulse 6.0.0 — Hibiki Prototype 015",
-      "description": "Avatar 3D conserva mejor el volumen de las manos y los brazos al bailar."
+      "title": "WirePulse 6.0.0 — Hibiki Prototype 016",
+      "description": "Avatar 3D elige entre dos bailes y una rutina de breakdance que se repite durante la canción."
     }
   ]
 }
