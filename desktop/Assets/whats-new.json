@@ -1,10 +1,10 @@
 {
-  "version": "6.0.0-exp.14",
+  "version": "6.0.0-exp.15",
   "features": [
     {
       "icon": "display",
-      "title": "WirePulse 6.0.0 — Hibiki Prototype 014",
-      "description": "Nueve estilos de sombreado y mejoras de calidad para Avatar 3D"
+      "title": "WirePulse 6.0.0 — Hibiki Prototype 015",
+      "description": "Avatar 3D conserva mejor el volumen de las manos y los brazos al bailar."
     }
   ]
 }

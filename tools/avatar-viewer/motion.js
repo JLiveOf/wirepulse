@@ -150,13 +150,13 @@ export function choreography(T,model,pivot,camera,size){
   for(const side of [1,-1]){
    const suffix=side===1?"_L":"_R";
    const lift=dance*(.5+.5*side*sway),bend=dance*(.19+.23*down+.08*accent);
-   const reach=stretch*(side===1?1:.79)+dance*.15*(1+side*rhythm);
+   const reach=stretch*(side===1?1:.79)+dance*.048*(1+side*rhythm);
    pose("Wrist"+suffix,.14*high+.1*Math.sin(time+side),.25*lag,side*.16*accent);
-   pose("Arm_1"+suffix,-.58*dance-.26*lift+.37*seat+.44*brace-.76*balance-(side===1?2.08*pillow:-.73*sleep)-.24*elbow,0,side*(2.33*reach+.35*dance+.32*lift+.13*seat+.19*brace+(side===1?.24:-.7)*sleep));
-   pose("Arm_2"+suffix,-.87*dance-.24*mid-.16*side*dance*rhythm-.36*lift-(side===1?1.82*pillow:-.55*sleep),0,-side*.18*dance);
+   pose("Arm_1"+suffix,-.32*dance-.15*lift+.37*seat+.44*brace-.76*balance-(side===1?2.08*pillow:-.73*sleep)-.24*elbow,0,side*(2.33*reach+.41*(1-seat)+.02*dance+.14*lift+.13*seat+.19*brace+(side===1?.24:-.7)*sleep));
+   pose("Arm_2"+suffix,-.43*dance-.10*mid-.11*side*dance*rhythm-.16*lift-(side===1?1.82*pillow:-.55*sleep),0,-side*.08*dance);
    pose("Leg_1"+suffix,-bend-.21*lift-1.42*seat-.47*crouch+(.84+.19*side)*tuck,0,side*(.11*dance+.14*seat-.15*sleep));
    pose("Leg_2"+suffix,2*bend+.29*lift+.13*seat+1.23*crouch+.52*(seat-extend)+(.64+.30*side)*tuck,0,0);
-   pose("Ankle"+suffix,-bend-.18*lift-.52*crouch+.16*extend,0,0);
+   pose("Ankle"+suffix,-.28*bend-.04*lift-.52*crouch+.16*extend,0,0);
   }
   pivot.rotation.set(0,0,0);
   pivot.position.set(0,0,0);pivot.scale.setScalar(scale);

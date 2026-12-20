@@ -1,3 +1,4 @@
+import {bakePoses} from "./poses.js";
 import {choreography} from "./motion.js";
 import * as T from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
@@ -43,8 +44,8 @@ window.showBody=async (encoded,character)=>{
  const parts=[];
  const put=a=>parts.push(new Uint8Array(a.buffer,a.byteOffset,a.byteLength));
  const header=(...v)=>put(new Uint32Array(v));
- const frames=122;
- header(0x33425057,meshes.length,frames);
+ const metadata=new Uint32Array([0x33425057,meshes.length,0]);
+ put(metadata);
  for(const m of meshes){
   const g=m.geometry,mat=m.material,n=g.attributes.position.count;
   count+=n;
@@ -82,29 +83,12 @@ window.showBody=async (encoded,character)=>{
   if(g.attributes.uv)for(let i=0;i<n;i++){uv[i*2]=g.attributes.uv.getX(i);uv[i*2+1]=g.attributes.uv.getY(i)}
   put(uv);pixels.forEach(put);
  }
- const v=new T.Vector3();
- let t=0;
- function sample(mode,record=true){
-  animate(t,{style:{aState:mode,aRandom:false},playing:mode===5,bpm:120,bands:mode===5?[.85,.7,.5]:[]});
-  t+=50;
-  if(!record)return;
-  pivot.updateMatrixWorld(true);
-  const positions=new Float32Array(count*3);
-  let index=0;
-  for(const m of meshes){
-   for(let j=0;j<m.geometry.attributes.position.count;j++){
-    m.getVertexPosition(j,v).applyMatrix4(m.matrixWorld);
-    positions[index++]=v.x;positions[index++]=v.y;positions[index++]=v.z;
-   }
-  }
-  put(positions);
- }
- // 0 standing, 1..38 descent, 39..102 lying down, 103..121 rhythmic motion.
- sample(1);
- for(let i=0;i<38;i++)sample(2);
- for(let i=0;i<64;i++)sample(8);
- for(let i=0;i<80;i++)sample(5,false);
- for(let i=0;i<19;i++)sample(5);
+ // Keep the transfer within the importer's existing memory budget.
+ const available=48000000-parts.reduce((sum,p)=>sum+p.length,0);
+ const levels=Math.min(8,Math.floor((Math.floor(available/(count*12))-103)/19));
+ if(levels<1)throw Error("Avatar too large");
+ metadata[2]=103+19*levels;
+ bakePoses(T,pivot,meshes,animate,count,levels,put);
  const blob=new Blob(parts);
  renderer.dispose();
  if(blob.size>48000000)throw Error("Avatar too large");

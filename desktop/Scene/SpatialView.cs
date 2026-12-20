@@ -114,7 +114,7 @@ internal static class AvatarImport {
    controller=await env.CreateCoreWebView2ControllerAsync(host);controller.IsVisible=false;
    var web=controller.CoreWebView2;
    var result=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-   const string url="https://import.invalid/import14.html";
+   var url="https://import.invalid/"+Path.GetFileName(LocalAvatar.Page);
    web.SetVirtualHostNameToFolderMapping("import.invalid",Path.GetDirectoryName(LocalAvatar.Page)!,CoreWebView2HostResourceAccessKind.DenyCors);
    web.Settings.AreHostObjectsAllowed=false;web.Settings.AreDevToolsEnabled=false;
    web.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=url;

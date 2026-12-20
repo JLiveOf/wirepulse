@@ -2,6 +2,12 @@
 
 Cada nueva versión de Hibiki debe sustituir a la anterior. Cerrar la instancia anterior y conservar los ajustes, diseños y recursos privados. En Windows mantener el AppId de la 014 y reutilizar la carpeta instalada (por defecto %LOCALAPPDATA%\Programs\WirePulse-Hibiki), sin sufijos de versión. En macOS sustituir /Applications/WirePulse.app mediante SSH. Comprobar la versión en ejecución, los accesos directos y el inicio de sesión para evitar que se abra una copia antigua.
 
+## Prototype 015 · Baile de Avatar 3D en desarrollo
+
+- Mantener todo el cuerpo como geometría 3D nativa. El conversor privado import15 calcula hasta ocho intensidades mediante rotaciones de las articulaciones y suaviza la flexión en codos y rodillas. Mantener el conversor compilado y todos los datos del usuario fuera del repositorio y de los paquetes. El lector conserva compatibilidad con los clips antiguos de 122 fotogramas, sin la mejora de las poses intermedias en esos clips.
+- Comprobación local de Momotaro con DAT y FFSD. En 2.433 muestras del ciclo y 2.250 de entrada, cambios y salida a 174 BPM no se detectaron cruces de las extremidades con las superficies sólidas del cuerpo. Se excluyó la capa de expresión facial y se mantuvo el solape del cuello con la cabeza. No se han comprobado todos los cuerpos, poses ni GLB.
+- Pruebas independientes de C++17 en native/tests/DanceGeometry.cpp y DanceTempo.cpp. Pendiente de revisión humana en Windows y Mac al cerrar el prototipo. Comparar manos y mangas de frente y de perfil en las cuatro intensidades, al parar y al volver a bailar. La 014 sigue instalada.
+
 ## Prototype 014 · Identidad visual
 
 - Windows usa los PNG originales de 32, 64, 128 y 256 px del ICNS de Hibiki en el contenedor ICO de la aplicación, Ajustes e instalador. Bandeja de Windows con el PNG de 32 px.

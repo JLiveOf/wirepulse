@@ -994,7 +994,12 @@ struct LiquidInk: Equatable {
 
 enum LocalAvatar {
   static let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".wirepulse-avatar")
-  static let page=root.appendingPathComponent("import14.html")
+  static let page:URL = {
+    let candidate=root.appendingPathComponent("import15.html")
+    let script=root.appendingPathComponent("import15.js")
+    return FileManager.default.fileExists(atPath:candidate.path) && FileManager.default.fileExists(atPath:script.path)
+      ? candidate : root.appendingPathComponent("import14.html")
+  }()
   static var revision=0
   static var enabled:Bool {
     get{!UserDefaults.standard.bool(forKey:"avatarsDisabled")}
@@ -1065,7 +1070,7 @@ enum LocalAvatar {
   }
   static var ready:Bool {
     guard enabled,FileManager.default.fileExists(atPath:page.path),
-      FileManager.default.fileExists(atPath:root.appendingPathComponent("import14.js").path) else{return false}
+      FileManager.default.fileExists(atPath:page.deletingPathExtension().appendingPathExtension("js").path) else{return false}
     if useMii{return true}
     guard selected("glb"),let size=try? model.resourceValues(forKeys:[.fileSizeKey]).fileSize,(21...33554432).contains(size),
       let file=try? FileHandle(forReadingFrom:model) else{return false}

@@ -204,7 +204,9 @@ public static class SceneGeometry {
 
 internal static class LocalAvatar {
  static readonly string Root=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".wirepulse-avatar");
- public static readonly string Page=System.IO.Path.Combine(Root,"import14.html");
+ public static readonly string Page=System.IO.Path.Combine(Root,
+   System.IO.File.Exists(System.IO.Path.Combine(Root,"import15.html")) &&
+   System.IO.File.Exists(System.IO.Path.Combine(Root,"import15.js")) ? "import15.html" : "import14.html");
  static string Model=>System.IO.File.ReadAllText(System.IO.Path.Combine(Root,"body.path")).Trim();
  static readonly string Disabled=System.IO.Path.Combine(Root,"disabled");
  public static int Revision{get;private set;}
@@ -277,7 +279,7 @@ internal static class LocalAvatar {
  public static bool Ready {
   get{
    try{
-    if(!Enabled||!System.IO.File.Exists(Page)||!System.IO.File.Exists(System.IO.Path.Combine(Root,"import14.js")))return false;
+    if(!Enabled||!System.IO.File.Exists(Page)||!System.IO.File.Exists(System.IO.Path.ChangeExtension(Page,".js")))return false;
     if(UseMii)return true;
     using var file=System.IO.File.OpenRead(Model);
     using var reader=new System.IO.BinaryReader(file);
