@@ -2,17 +2,23 @@ import AppKit
 import SwiftUI
 
 final class NowPlaying:ObservableObject {
- // One draw per track, shared by every avatar and editor preview.
- private var flareSong: (String,String,String)?
- private var routine:Float=0
- func danceCue()->Float {
-  guard playing,!title.isEmpty else{return 0}
+ // One playback clock shared by the desktop and editor.
+ private var danceSong: (String,String,String)?
+ private var routine=0
+ private var lastDanceTick:Double?
+ private var remaining=0.0
+ func danceCue(audioActive:Bool)->Float {
+  guard playing || audioActive else{lastDanceTick=nil;return 0}
   let key=(provider,artist,title)
-  if let song=flareSong,song==key {return routine}
-  flareSong=key
-  let draw=Int.random(in:0..<200)
-  routine=draw<30 ? 3 : draw<115 ? 1 : 2
-  return routine
+  let now=ProcessInfo.processInfo.systemUptime
+  if let last=lastDanceTick { remaining-=now-last }
+  lastDanceTick=now
+  if let song=danceSong,song==key,remaining>0 {return Float(routine)}
+  let next=Int.random(in:1...(routine==0 ? 3 : 2))
+  routine=routine != 0 && next>=routine ? next+1 : next
+  danceSong=key
+  remaining=Double.random(in:8..<20)
+  return Float(routine)
  }
  @Published var provider="Audio del sistema"
  @Published var title=""

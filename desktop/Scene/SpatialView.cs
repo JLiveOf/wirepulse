@@ -32,7 +32,7 @@ internal sealed class SpatialView(SceneItem item,bool avatar,MediaService media)
   o[0]=audio.Age<.5?(float)audio.Bands.DefaultIfEmpty().Max()*(avatar?Value("aGain",1):1):0;
   o[1]=(float)audio.Bpm;o[2]=(float)audio.OnsetPulse(.5);
   if(avatar){
-   o[13]=media.DanceCue();
+   o[13]=media.DanceCue(o[0]>.014f);
    o[4]=Value("aState");o[5]=Value("aAmount",1);o[6]=Value("aMusic",1);o[7]=Value("aYaw");
    o[8]=Value("aFov",28);o[9]=Value("aLight",1);o[10]=Value("aFace",1);o[11]=Value("aBlink",1);o[12]=Value("aShader",8);
   }else{

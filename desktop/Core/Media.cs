@@ -31,19 +31,26 @@ public sealed partial class MediaService(Settings settings, Func<Track?>? blueto
 {
     static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(3) };
     bool ciderAuthorizationRejected;
-    // Shared across desktop layers and editor previews. Seeking, pausing and
-    // opening another view must not give a song another lottery ticket.
-    private (string Provider,string Artist,string Title) flareSong;
+    // One playback clock for all layers, independent of render frequency.
+    private (string Provider,string Artist,string Title) danceSong;
     private int routine;
-    internal int DanceCue()
+    private long lastDanceTick;
+    private double remaining;
+    internal int DanceCue(bool audioActive)
     {
         var song=Current;
-        if(!song.Playing || string.IsNullOrWhiteSpace(song.Title))return 0;
+        if(!song.Playing && !audioActive){lastDanceTick=0;return 0;}
         var key=(song.Provider,song.Artist,song.Title);
-        if(flareSong!=key){
-            flareSong=key;
-            int draw=Random.Shared.Next(200);
-            routine=draw<30?3:draw<115?1:2;
+        long now=Stopwatch.GetTimestamp();
+        if(lastDanceTick!=0)remaining-=Stopwatch.GetElapsedTime(lastDanceTick,now).TotalSeconds;
+        lastDanceTick=now;
+        if(danceSong!=key || remaining<=0){
+            // All three routines are eligible initially. Subsequently skip
+            // the current one so every draw produces a visible change.
+            int next=Random.Shared.Next(1,routine==0?4:3);
+            routine=routine!=0 && next>=routine?next+1:next;
+            danceSong=key;
+            remaining=8+12*Random.Shared.NextDouble();
         }
         return routine;
     }

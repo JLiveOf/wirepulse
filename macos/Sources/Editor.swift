@@ -1289,7 +1289,7 @@ struct EditorChrome: View {
   }
   @ViewBuilder func style(_ spec: ControlSpec) -> some View {
     if spec.id=="aShader" || spec.id=="aState" {
-      let names=spec.id=="aState" ? ["Automático","Reposo","Sentado","Escucha","Ritmo","Entusiasmo","Baile por canción","Cansancio","Sueño","Despertar","Baile 1","Baile 2","Breakdance"] : ["Sin iluminación","Canal Mii","Wii Play","Resort","Wii Room","Simple","3DS","Wii U","Switch"]
+      let names=spec.id=="aState" ? ["Automático","Reposo","Sentado","Escucha","Ritmo","Entusiasmo","Baile aleatorio","Cansancio","Sueño","Despertar","Baile 1","Baile 2","Breakdance"] : ["Sin iluminación","Canal Mii","Wii Play","Resort","Wii Room","Simple","3DS","Wii U","Switch"]
       Picker(L10n.text(spec.title),selection:Binding<Int>(get:{
         if case .number(let n)=model.item?.style[spec.id]{return Int(min(Double(names.count-1),max(0,n)))}
         return spec.id=="aState" ? 0 : 8

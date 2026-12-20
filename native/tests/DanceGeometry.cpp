@@ -74,4 +74,26 @@ int main(){
    assert(fabsf(clip.posed[1].z-(base+k%frames))<.03f);
   }
  }
+ // The floor follows the lowest projected point at every viewing angle.
+ Scene floor;
+ floor.prepare(3);floor.weld={0,1,2};
+ floor.xyz.resize(122*3);
+ floor.meshes.resize(1);floor.meshes[0].uv.resize(3);
+ for(int i=0;i<122;i++){
+  floor.xyz[3*i]={-.4f,-.8f,.3f};
+  floor.xyz[3*i+1]={.6f,-.9f,-.4f};
+  floor.xyz[3*i+2]={0,1,0};
+ }
+ for(int w:{52,160,480}){
+  floor.width=w;floor.height=270;
+  for(int yaw=0;yaw<360;yaw+=5){
+   o[7]=float(yaw);floor.pose(.016f,o);
+   float bottom=0;
+   for(auto p:floor.screen){
+    assert(p.x>=1.99f && p.x<=w-1.99f && p.y>=1.99f);
+    bottom=max(bottom,p.y);
+   }
+   assert(fabsf(bottom-268)<.001f);
+  }
+ }
 }

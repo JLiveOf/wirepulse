@@ -63,6 +63,7 @@ struct Scene{
  int firstFrames=19,secondBase=0,turnFrames=40,style=1;
  int danceLevels=1;
  int vertices=0,width=0,height=0;
+ float floorMargin=2;
  U* output=nullptr;
  float rest=0,quiet=0,dance=0,t=0,cycle=0,travel=0,spin=0;
  float danceTempo=0,missingTempo=0,accent=0;
@@ -247,7 +248,7 @@ struct Scene{
    else if(mode>=3 && mode<=6)drive=mode==3?.28f:mode==4?.55f:mode==5?1.f:.8f;
    else if(!mode && active)drive=secondBase && o[13]>0?1.f:min(1.f,o[0]*1.3f);
   }
-  dance+=(drive-dance)*(1-expf(-(performing?18.f:sit?12.f:5.f)*dt));
+  dance+=(drive-dance)*(1-expf(-(performing?18.f:sit||style!=desired?12.f:5.f)*dt));
   if(drive==0 && dance<.001f)dance=0;
   const int stride=style==2?38:firstFrames;
   if(secondBase)cycle=fmodf(cycle+dt*(style==2?60.f/38:1.f),1.f);
@@ -358,6 +359,23 @@ struct Scene{
     screen[i]={width*.5f+p.x*factor,height*.5f-p.y*factor,1/max(.1f,z),lum*o[9],shine*o[9]};
    }
   }
+  // Anchor the projected silhouette, including toes and hands in a flare.
+  // A single uniform scale preserves proportions at narrow aspect ratios.
+  if(!screen.empty() && width>4 && height>4){
+   float bottom=screen.front().y,top=bottom,halfSpan=0;
+   for(const auto& v:screen){
+    bottom=max(bottom,v.y);top=min(top,v.y);
+    halfSpan=max(halfSpan,fabsf(v.x-width*.5f));
+   }
+   const float pad=min(floorMargin,.2f*min(width,height));
+   const float fitX=(width*.5f-pad)/max(1.f,halfSpan);
+   const float fitY=(height-2*pad)/max(1.f,bottom-top);
+   const float factor=clamp(min(fitX,fitY),.0f,1.f);
+   for(auto& v:screen){
+    v.x=width*.5f+(v.x-width*.5f)*factor;
+    v.y=height-pad-(bottom-v.y)*factor;
+   }
+  }
   int face=o[10]?(rest>91||(rest>46&&rest<49)?1:o[11]&&fmodf(t,4.6f)>4.47f?2:0):0;
   for(auto& m:meshes)draw(m,face,false);
  }
@@ -439,6 +457,7 @@ API void wp_draw(Scene* s,U* dest,int w,int h,float dt,const float* o){
   for(int i=0;i<36;i++)if(!isfinite(o[i])||fabsf(o[i])>(i==3||i==33?16777215.f:100000.f))return;
   if(o[3]<0||o[33]<0||o[1]<0||(s->avatar&&(o[8]<1||o[8]>175)))return;
   bool aa=s->avatar&&max(w,h)<=800;
+  s->floorMargin=aa?4.f:2.f;
   if(aa)s->samples.resize(4*w*h);
   s->width=aa?w*2:w;s->height=aa?h*2:h;s->output=aa?s->samples.data():dest;
   s->depth.assign(s->width*s->height,0.f);

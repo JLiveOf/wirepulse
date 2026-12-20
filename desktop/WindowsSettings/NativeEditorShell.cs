@@ -301,7 +301,7 @@ sealed partial class NativeEditorShell {
    string key=spec["key"]!.GetValue<string>(),title=spec["title"]!.GetValue<string>(),type=spec["kind"]!.GetValue<string>();var value=item["style"]?[key]??state["defaults"]?[key]??spec["value"];
    if(key is "aShader" or "aState"){
     properties.Children.Add(Label(title));
-    string[] names=key=="aState"?["Automático","Reposo","Sentado","Escucha","Ritmo","Entusiasmo","Baile por canción","Cansancio","Sueño","Despertar","Baile 1","Baile 2","Breakdance"]:["Sin iluminación","Canal Mii","Wii Play","Resort","Wii Room","Simple","3DS","Wii U","Switch"];
+    string[] names=key=="aState"?["Automático","Reposo","Sentado","Escucha","Ritmo","Entusiasmo","Baile aleatorio","Cansancio","Sueño","Despertar","Baile 1","Baile 2","Breakdance"]:["Sin iluminación","Canal Mii","Wii Play","Resort","Wii Room","Simple","3DS","Wii U","Switch"];
     var choice=new ComboBox{ItemsSource=names,ItemTemplate=LocalizedChoices.Template,SelectedIndex=Math.Clamp((int)(value?.GetValue<double>()??(key=="aState"?0:8)),0,names.Length-1),HorizontalAlignment=HorizontalAlignment.Stretch};
     choice.SelectionChanged+=async(_,_)=>{if(!updating&&choice.SelectedIndex>=0)await Send(Command("editor-style",key,JsonValue.Create((double)choice.SelectedIndex)));};
     properties.Children.Add(choice);
