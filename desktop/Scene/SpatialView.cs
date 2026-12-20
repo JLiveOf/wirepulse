@@ -35,6 +35,7 @@ internal sealed class SpatialView(SceneItem item,bool avatar):Control,IDisposabl
    o[4]=Value("aState");o[5]=Value("aAmount",1);o[6]=Value("aMusic",1);o[7]=Value("aYaw");
    o[8]=Value("aFov",28);o[9]=Value("aLight",1);o[10]=Value("aFace",1);o[11]=Value("aBlink",1);
   }else{
+   o[0]=(float)audio.MotionPulse(Value("gBpm")>0);
    o[3]=Value("gSpace",0x02040b);o[4]=Value("gSpin",.024f)*(Value("gReverse")>0?-1:1);
    o[5]=Value("gSpeed",1);o[6]=Value("gDuration",26);o[7]=Value("gShot");o[8]=Value("gAuto",1);
    o[9]=Value("gBlend",10);o[10]=Value("gX");o[11]=Value("gY");o[12]=Value("gSize",1);o[13]=Value("gMusic");

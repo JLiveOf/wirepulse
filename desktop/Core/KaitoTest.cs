@@ -98,12 +98,22 @@ internal static class KaitoTest
                 return detector.Snapshot().Beat;
             }
             detector.UseCiderBpm=true;
+            detector.TempoPulses=true;
             double peak=0;
             for(int i=0;i<55;i++){double value=MeasurePulse(i);if(i>=43)peak=Math.Max(peak,value);}
             Require(peak>.95,"Cider pulse without local BPM estimation");
             detector.UseCiderBpm=false;
             Require(MeasurePulse(55)<.5,"Cider opt-out restores traditional pulse");
         }
+        var separate=default(SpectrumFrame) with {HitPulse=.24,GridPulse=.86,GridBpm=160};
+        Require(separate.MotionPulse(false)==.24 && separate.MotionPulse(true)==.86 &&
+            (separate with {GridBpm=0}).MotionPulse(true)==.24 && (separate with {Age=1}).MotionPulse(true)==0,"Independent background signals");
+        var mode=new SceneItem{Kind="background",BackgroundMode="neko"};
+        mode.Style["bgbpm"]=true;
+        mode.SelectBackground("stars");
+        Require(mode.Style["bgbpm"]!.GetValue<bool>()==false,"Stars keep audio hits");
+        mode.SelectBackground("neko");
+        Require(mode.Style["bgbpm"]!.GetValue<bool>(),"Neko keeps tempo");
         var grid=new TempoGrid();
         var hit=new BeatFrame(.7,120,.8,1);
         Require(grid.Step(hit with {Count=0},1d/60,120,true)==0 && grid.Step(hit,1d/60,120,true)==1,"Tempo waits for onset");

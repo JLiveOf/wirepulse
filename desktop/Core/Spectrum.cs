@@ -3,6 +3,10 @@ namespace WirePulse;
 
 public readonly record struct SpectrumFrame(double[] Bands, double[] Low, double[] High, int SampleRate, int FftSize, double PeakHz, long Frames, double Age,double Beat=0,double Bpm=0,double BeatConfidence=0)
 {
+    internal double HitPulse {get;init;}
+    internal double GridPulse {get;init;}
+    internal double GridBpm {get;init;}
+    internal double MotionPulse(bool useTempo) => Age<.8 ? (useTempo && GridBpm>0 ? GridPulse:HitPulse)*Math.Exp(-Age*7):0;
     internal bool FastAttack { get; init; }
     public double[]? LeftBands { get; init; }
     public double[]? RightBands { get; init; }
@@ -126,8 +130,9 @@ public sealed class Spectrum
         double bpm=ciderBpm>0 ? ciderBpm : tempo.Confidence>=.45 ? tempo.Bpm : 0;
         bool active=!identified || song!.Playing;
         double tick=grid.Step(tempo,dt,bpm,active && energy>=1e-8,active && ciderBpm==0 ? centurion.Phase : null);
-        if(local || ciderBpm>0)tempo=tempo with {Pulse=Math.Max(tempo.Pulse,tick)};
-        lock (sync) { last = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency; published = new(bands, low, high, rate, n, peak * (double)rate / n, ++frames, 0,tempo.Pulse,tempo.Bpm,tempo.Confidence) { LeftBands = leftBands, RightBands = rightBands }; }
+        double hit=tempo.Pulse;
+        if(local && bpm>0)tempo=tempo with {Pulse=tick};
+        lock (sync) { last = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency; published = new(bands, low, high, rate, n, peak * (double)rate / n, ++frames, 0,tempo.Pulse,tempo.Bpm,tempo.Confidence) { HitPulse=hit,GridPulse=tick,GridBpm=bpm,LeftBands = leftBands, RightBands = rightBands }; }
         FramePublished?.Invoke(bands);
     }
     public SpectrumFrame Snapshot() { lock (sync) return published with { Bpm=EstimateBpm?published.Bpm:0, BeatConfidence=EstimateBpm?published.BeatConfidence:0, Age = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency - last }; }

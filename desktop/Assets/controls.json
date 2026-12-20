@@ -379,9 +379,19 @@
   },
   {
     "key": "bgreact",
-    "title": "Acelerar con los beats",
+    "title": "Activar aceleración rítmica",
     "kind": "bool",
     "value": true,
+    "group": "Fondo animado",
+    "min": 0,
+    "max": 1,
+    "step": 1
+  },
+  {
+    "key": "bgbpm",
+    "title": "Seguir BPM · desactivado usa golpes de audio",
+    "kind": "bool",
+    "value": false,
     "group": "Fondo animado",
     "min": 0,
     "max": 1,
@@ -509,7 +519,7 @@
   },
   {
     "key": "bgboost",
-    "title": "Aceleracion por beat",
+    "title": "Intensidad de la aceleración",
     "kind": "slider",
     "value": 3,
     "group": "Fondo animado",
@@ -746,6 +756,16 @@
   {
     "key": "gMusic",
     "title": "Cámara reactiva a la música",
+    "value": false,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Gaia",
+    "kind": "bool"
+  },
+  {
+    "key": "gBpm",
+    "title": "Seguir BPM · desactivado usa golpes de audio",
     "value": false,
     "min": 0,
     "max": 1,

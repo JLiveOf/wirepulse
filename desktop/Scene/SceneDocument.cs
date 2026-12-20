@@ -8,7 +8,7 @@ public sealed class SceneItem {
  public double X{get;set;}=.35;public double Y{get;set;}=.3;public double Width{get;set;}=.3;public double Height{get;set;}=.4;
  public string BackgroundMode { get; set; } = "stars";
  internal static readonly string[] Materials=["stars","neko","mesh","aurora"];
- internal static readonly string[] DialKeys=["bgreact","bgcollision","bgopacity","bgsize","bgspin","bgwave","bgcurtain","bgdensity","bgspacing","bgline","bgspeed","bgdirection","bgboost"];
+ internal static readonly string[] DialKeys=["bgbpm","bgreact","bgcollision","bgopacity","bgsize","bgspin","bgwave","bgcurtain","bgdensity","bgspacing","bgline","bgspeed","bgdirection","bgboost"];
  internal static readonly HashSet<string> StoredKeys=Materials.Append("particles").SelectMany(m=>DialKeys.Append("saved").Select(k=>m+"."+k)).ToHashSet();
  internal static readonly HashSet<string> PaletteKeys =
      new[]{"stars","mesh","neko","aurora"}.SelectMany(mode=>new[]{mode+".bgbase",mode+".bgcolor"}).ToHashSet();

@@ -143,7 +143,7 @@ public sealed partial class App {
     if(key=="CiderUrl"&&(!(value is string url)||!Uri.TryCreate(url,UriKind.Absolute,out var uri)||!uri.IsLoopback||uri.Scheme!="http"))throw new ArgumentException("Cider requiere una dirección HTTP local.");
     if(key=="CiderUrl"&&settings.CiderUrl!=(string?)value)settings.CiderToken="";
     if(key=="WindowsEngine")value=RenderEngines.Normalize((string?)value);if(key=="WindowsRenderer")value=GraphicsBackend.Normalize((string?)value);
-    var owner=key is "UseCiderBpm" or "TempoPulses"?settings:target;property.SetValue(owner,value);owner.Save();break;
+    var owner=key is "UseCiderBpm" or "TempoPulses" or "EstimateBpm" or "BassPulses"?settings:target;property.SetValue(owner,value);owner.Save();break;
    }
    case "layout-snapshot":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de exportar.");return JsonSerializer.SerializeToNode(LayoutPackage.Create(target,wallSize()),LayoutPackage.Json)!;
    case "layout-apply":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de importar.");request["layout"]!.Deserialize<LayoutPackage>(LayoutPackage.Json)!.Apply(target);break;
