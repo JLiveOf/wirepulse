@@ -6,6 +6,12 @@ struct SpectrumSnapshot {
  let bands:[Float],age:Double,frames:UInt64,peak:Float
  let sampleRate:Double,fftSize:Int,binWidthHz:Double,peakFrequencyHz:Double
  let beat:Double,bpm:Double,beatConfidence:Double
+ let hitPulse:Double,gridPulse:Double,gridBpm:Double
+ func motionPulse(useTempo:Bool)->Double {
+  guard age<0.8 else{return 0}
+  let pulse=useTempo && gridBpm>0 ? gridPulse:hitPulse
+  return min(1,max(0,pulse))*exp(-age*7)
+ }
  let leftBands:[Float],rightBands:[Float]
  let ranges:[ClosedRange<Double>]
  func levels(channel:String)->[Float] {
@@ -71,7 +77,8 @@ final class SpectrumAnalyzer {
   tempo=bpm;expiry=until;active=playing
  }
  private var beatTrackerCount:Int64=0
- private var beatTracker=BeatTracker(),publishedBeat=BeatFrame()
+ private var publishedMotion=(0.0,0.0,0.0)
+ var beatTracker=BeatTracker(),publishedBeat=BeatFrame()
  private var fft:vDSP_DFT_Setup?
  private var count=0,rate=0.0,cursor=0,hop=0,hopSize=800
  private var left=[Float](),right=[Float](),window=[Float](),real=[Float](),imag=[Float](),outReal=[Float](),outImag=[Float](),power=[Float]()
@@ -103,7 +110,7 @@ final class SpectrumAnalyzer {
    let high=min(rate/2,(Double(ends[band]) - 0.5)*rate/Double(count))
    ranges.append(low...high)
   }
-  lock.lock();publishedBeat=BeatFrame();published=[Float](repeating:0,count:64);publishedLeft=published;publishedRight=published;publishedRate=rate;publishedSize=count;publishedRanges=ranges;peak=0;peakHz=0;lastSample=0;lock.unlock()
+  lock.lock();publishedMotion=(0,0,0);publishedBeat=BeatFrame();published=[Float](repeating:0,count:64);publishedLeft=published;publishedRight=published;publishedRate=rate;publishedSize=count;publishedRanges=ranges;peak=0;peakHz=0;lastSample=0;lock.unlock()
  }
  func reset() {let previousRate=rate;rate=0;configure(rate:previousRate)}
  func bandIndex(for frequency:Double)->Int {ranges.firstIndex{$0.contains(frequency)} ?? 63}
@@ -129,7 +136,7 @@ final class SpectrumAnalyzer {
   if bass != bassPulses { beatTracker = BeatTracker() }
   if estimate != estimateBpm{centurion.reset()}
   estimateBpm = estimate; bassPulses = bass
-  lock.lock(); publishedBeat = BeatFrame(); lock.unlock()
+  lock.lock();publishedMotion=(0,0,0); publishedBeat = BeatFrame(); lock.unlock()
  }
  private func analyze(){
   guard let fft=fft else{return};let half=count/2
@@ -171,10 +178,11 @@ final class SpectrumAnalyzer {
   let ciderActive=tempo>0 && ProcessInfo.processInfo.systemUptime<expiry
   let bpm=ciderActive ? tempo : (beat.confidence>=0.45 ? beat.bpm : 0)
   let tick=grid.step(beat,dt:dt,bpm:bpm,audible:active && energy>=0.0001,anchor:active && !ciderActive ? centurion.phase : nil)
-  if tempoPulses || ciderActive{beat.pulse=max(beat.pulse,tick)}
-  lock.lock();publishedBeat=beat;published=bins;publishedLeft=leftBins;publishedRight=rightBins;lastSample=ProcessInfo.processInfo.systemUptime;frames+=1;peak=bins.max() ?? 0;peakHz=Double(index)*rate/Double(count);lock.unlock()
+  let hit=beat.pulse
+  if tempoPulses && bpm>0{beat.pulse=tick}
+  lock.lock();publishedMotion=(hit,tick,bpm);publishedBeat=beat;published=bins;publishedLeft=leftBins;publishedRight=rightBins;lastSample=ProcessInfo.processInfo.systemUptime;frames+=1;peak=bins.max() ?? 0;peakHz=Double(index)*rate/Double(count);lock.unlock()
  }
- func snapshot()->SpectrumSnapshot{lock.lock();defer{lock.unlock()};return SpectrumSnapshot(bands:published,age:ProcessInfo.processInfo.systemUptime-lastSample,frames:frames,peak:peak,sampleRate:publishedRate,fftSize:publishedSize,binWidthHz:publishedRate/Double(max(1,publishedSize)),peakFrequencyHz:peakHz,beat:publishedBeat.pulse,bpm:publishedBeat.bpm,beatConfidence:publishedBeat.confidence,leftBands:publishedLeft,rightBands:publishedRight,ranges:publishedRanges)}
+ func snapshot()->SpectrumSnapshot{lock.lock();defer{lock.unlock()};return SpectrumSnapshot(bands:published,age:ProcessInfo.processInfo.systemUptime-lastSample,frames:frames,peak:peak,sampleRate:publishedRate,fftSize:publishedSize,binWidthHz:publishedRate/Double(max(1,publishedSize)),peakFrequencyHz:peakHz,beat:publishedBeat.pulse,bpm:publishedBeat.bpm,beatConfidence:publishedBeat.confidence,hitPulse:publishedMotion.0,gridPulse:publishedMotion.1,gridBpm:publishedMotion.2,leftBands:publishedLeft,rightBands:publishedRight,ranges:publishedRanges)}
 }
 final class SystemAudio: ObservableObject {
  @Published var status="Audio sin activar"

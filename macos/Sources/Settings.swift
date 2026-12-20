@@ -88,8 +88,11 @@ struct SettingsView:View {
     if selected=="Reloj" && config.scene==nil{Section(L10n.text("Fuente")){Picker(L10n.text("Fuente del reloj"),selection:$config.clockFont){Text(L10n.text("Sistema")).tag("System");ForEach(EditorChrome.fonts,id:\.self){font in Text(font).tag(font)}}}}
     if selected=="Audio"{
      Section(L10n.text("Audio del sistema")){
-      Toggle(L10n.text("Usar los BPM de Cider para los golpes visuales"),isOn:$media.useCiderBpm)
-      Toggle(L10n.text("Golpes visuales con BPM estimados"),isOn:$audio.tempoPulses)
+      Toggle(L10n.text("Priorizar los BPM de Cider cuando estén disponibles"),isOn:$media.useCiderBpm)
+      Toggle(L10n.text("Estimar BPM con Centurion"),isOn:$audio.estimateBpm)
+      Toggle(L10n.text("Detectar golpes solo en los graves"),isOn:$audio.bassPulses)
+      Toggle(L10n.text("Usar BPM en destellos y otros efectos"),isOn:$audio.tempoPulses)
+      Text(L10n.text("Elige el ritmo de cada fondo en el editor. Sin BPM fiables se usan los golpes del audio.")).font(.caption).foregroundStyle(.secondary)
       Toggle(L10n.text("Centrar la escucha en la app de música"),isOn:$audio.focusMusic)
       TimelineView(.periodic(from:.now,by:0.5)){_ in
        Text(musicReport(audio,media)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)

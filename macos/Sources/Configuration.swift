@@ -5,7 +5,7 @@ struct ControlSpec: Identifiable {
  enum Kind { case toggle, slider(Double,Double,Double), color, image }
  let id: String; let title: String; let group: String; let kind: Kind
 }
-let spatialDefaults:[String:Double]=["gSize":1,"gX":0,"gY":0,"gTilt":12,"gSpin":0.024,"gReverse":0,"gLight":1,"gAir":1,"gAuto":1,"gShot":0,"gMin":1.25,"gMax":9,"gSpeed":1,"gMotion":1,"gDuration":26,"gBlend":10,"gMusic":0,"gView0":1,"gView1":1,"gView2":1,"gView3":1,"gView4":1,"gView5":1,"gView6":1,"gView7":1,"gView8":1,"gView9":1,"gStars":1,"gCount":40000,"gGlow":0.8,"gPoint":0.85,"gVariation":1,"gTwinkle":0,"gDepth":0.3,"gTime":0,"gHour":12,"aOn":1,"aState":0,"aStyle":0,"aMusic":1,"aGain":1,"aAmount":1,"aSpeed":1,"aFace":1,"aBlink":1,"aPhysics":1,"aRandom":1,"aYaw":0,"aFov":28,"aLight":1]
+let spatialDefaults:[String:Double]=["gSize":1,"gX":0,"gY":0,"gTilt":12,"gSpin":0.024,"gReverse":0,"gLight":1,"gAir":1,"gAuto":1,"gShot":0,"gMin":1.25,"gMax":9,"gSpeed":1,"gMotion":1,"gDuration":26,"gBlend":10,"gMusic":0,"gBpm":0,"gView0":1,"gView1":1,"gView2":1,"gView3":1,"gView4":1,"gView5":1,"gView6":1,"gView7":1,"gView8":1,"gView9":1,"gStars":1,"gCount":40000,"gGlow":0.8,"gPoint":0.85,"gVariation":1,"gTwinkle":0,"gDepth":0.3,"gTime":0,"gHour":12,"aOn":1,"aState":0,"aStyle":0,"aMusic":1,"aGain":1,"aAmount":1,"aSpeed":1,"aFace":1,"aBlink":1,"aPhysics":1,"aRandom":1,"aYaw":0,"aFov":28,"aLight":1]
 let controls: [ControlSpec] = [
  .init(id:"gSize",title:"Planeta · Tamaño",group:"Gaia",kind:.slider(0.5,1.5,0.05)),
  .init(id:"gX",title:"Posición X",group:"Gaia",kind:.slider(-1,1,0.05)),
@@ -23,6 +23,7 @@ let controls: [ControlSpec] = [
  .init(id:"gMotion",title:"Movimiento orbital",group:"Gaia",kind:.slider(0,2,0.05)),
  .init(id:"gDuration",title:"Duración por vista (s)",group:"Gaia",kind:.slider(8,90,1)),
  .init(id:"gBlend",title:"Transición (s)",group:"Gaia",kind:.slider(1,25,1)),
+ .init(id:"gBpm",title:"Seguir BPM · desactivado usa golpes de audio",group:"Gaia",kind:.toggle),
  .init(id:"gMusic",title:"Cámara reactiva a la música",group:"Gaia",kind:.toggle),
  .init(id:"gView0",title:"0 · Orbital",group:"Gaia",kind:.toggle),
  .init(id:"gView1",title:"1 · Cercana",group:"Gaia",kind:.toggle),
@@ -93,7 +94,7 @@ let controls: [ControlSpec] = [
  .init(id:"quality",title:"Resolución de dibujo",group:"Rendimiento",kind:.slider(0.5,1.5,0.25)),
  .init(id:"bgshow",title:"Mostrar fondo animado",group:"Fondo animado",kind:.toggle),
  .init(id:"bgcollision",title:"Colisiones entre gatos",group:"Fondo animado",kind:.toggle),
- .init(id:"bgreact",title:"Acelerar con los beats",group:"Fondo animado",kind:.toggle),
+ .init(id:"bgreact",title:"Activar aceleración rítmica",group:"Fondo animado",kind:.toggle),
  .init(id:"bgbase",title:"Color de fondo",group:"Fondo animado",kind:.color),
  .init(id:"bgcolor",title:"Color del material",group:"Fondo animado",kind:.color),
  .init(id:"bgopacity",title:"Opacidad",group:"Fondo animado",kind:.slider(0.05,1,0.05)),
@@ -106,7 +107,8 @@ let controls: [ControlSpec] = [
  .init(id:"bgline",title:"Grosor del material",group:"Fondo animado",kind:.slider(0.25,3,0.05)),
  .init(id:"bgspeed",title:"Velocidad base",group:"Fondo animado",kind:.slider(0,150,1)),
  .init(id:"bgdirection",title:"Dirección: 0 derecha, 90 abajo",group:"Fondo animado",kind:.slider(0,359,1)),
- .init(id:"bgboost",title:"Aceleración por beat",group:"Fondo animado",kind:.slider(0,8,0.1)),
+ .init(id:"bgbpm",title:"Seguir BPM · desactivado usa golpes de audio",group:"Fondo animado",kind:.toggle),
+ .init(id:"bgboost",title:"Intensidad de la aceleración",group:"Fondo animado",kind:.slider(0,8,0.1)),
  .init(id:"clockshow",title:"Mostrar reloj",group:"Reloj",kind:.toggle),
  .init(id:"clockseconds",title:"Mostrar segundos",group:"Reloj",kind:.toggle),
  .init(id:"clockblink",title:"Parpadear los dos puntos",group:"Reloj",kind:.toggle),
@@ -123,7 +125,7 @@ final class Configuration: ObservableObject {
  let persistent:Bool
  let storagePrefix:String
  @Published var independentDisplays:Bool { didSet{if persistent{UserDefaults.standard.set(independentDisplays,forKey:"independentDisplays")} }}
- static let defaults: [String:Double] = ["dim":0,"sensitivity":0.7,"bass":1.2,"gate":0.015,"smoothing":0.5,"sphere":1,"orboptimized":1,"fullmesh":1,"radius":55,"sphereX":97,"sphereY":123,"deformation":1,"pulse":0.2,"rotation":0.5,"density":42,"linewidth":0.65,"glow":6,"opacity":1,"spectrum":1,"spectrumX":0,"spectrumY":0,"spectrumHeight":100,"spectrumWidth":15,"segmented":1,"card":1,"hideidle":0,"cardX":0.8,"cardY":1.3,"cardscale":0.75,"unlimitedfps":0,"fps":60,"pausefullscreen":1,"pausemaximized":1,"quality":1,"bgshow":1,"bgcollision":0,"bgreact":1,"bgstyle":0,"bgopacity":0.3,"bgsize":1,"bgspin":0,"bgwave":1,"bgcurtain":1,"bgdensity":120,"bgspacing":100,"bgline":0.65,"bgspeed":20,"bgdirection":135,"bgboost":3,"clockshow":1,"clock24":1,"clockseconds":0,"clockblink":0,"clocksize":48,"clockX":50,"clockY":82]
+ static let defaults: [String:Double] = ["dim":0,"sensitivity":0.7,"bass":1.2,"gate":0.015,"smoothing":0.5,"sphere":1,"orboptimized":1,"fullmesh":1,"radius":55,"sphereX":97,"sphereY":123,"deformation":1,"pulse":0.2,"rotation":0.5,"density":42,"linewidth":0.65,"glow":6,"opacity":1,"spectrum":1,"spectrumX":0,"spectrumY":0,"spectrumHeight":100,"spectrumWidth":15,"segmented":1,"card":1,"hideidle":0,"cardX":0.8,"cardY":1.3,"cardscale":0.75,"unlimitedfps":0,"fps":60,"pausefullscreen":1,"pausemaximized":1,"quality":1,"bgshow":1,"bgcollision":0,"bgreact":1,"bgbpm":0,"bgstyle":0,"bgopacity":0.3,"bgsize":1,"bgspin":0,"bgwave":1,"bgcurtain":1,"bgdensity":120,"bgspacing":100,"bgline":0.65,"bgspeed":20,"bgdirection":135,"bgboost":3,"clockshow":1,"clock24":1,"clockseconds":0,"clockblink":0,"clocksize":48,"clockX":50,"clockY":82]
  @Published var values: [String:Double] { didSet { if persistent{UserDefaults.standard.set(values,forKey:storagePrefix+"values") } }}
  @Published var gradients:[String:GradientSpec]{didSet{if persistent,let data=try? JSONEncoder().encode(gradients){UserDefaults.standard.set(data,forKey:storagePrefix+"gradients")}}}
  @Published var colors: [String:String] { didSet { if persistent{UserDefaults.standard.set(colors,forKey:storagePrefix+"colors") } }}

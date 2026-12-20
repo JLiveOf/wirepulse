@@ -8,7 +8,7 @@ import ImageIO
 @_silgen_name("wp_draw") private func drawScene(_ scene:OpaquePointer,_ pixels:UnsafeMutableRawPointer?,_ width:Int32,_ height:Int32,_ dt:Float,_ options:UnsafePointer<Float>)
 
 private final class SpatialEngine {
-  let scene:OpaquePointer
+  var scene:OpaquePointer!
   init?(model:Data?) {
     let ptr:OpaquePointer?
     if let model {ptr=model.withUnsafeBytes{makeScene($0.baseAddress,Int32($0.count))}}
@@ -29,7 +29,7 @@ private final class SpatialEngine {
       }
     }
   }
-  deinit{freeScene(scene)}
+  deinit{if let scene{freeScene(scene)}}
   func render(_ w:Int,_ h:Int,_ dt:Float,_ options:[Float])->CGImage? {
     var data=Data(count:w*h*4)
     data.withUnsafeMutableBytes{drawScene(scene,$0.baseAddress,Int32(w),Int32(h),dt,options)}
@@ -90,6 +90,7 @@ final class SpatialView:NSView {
     if item.kind=="avatar"{
       for (i,key) in ["aState","aAmount","aMusic","aYaw","aFov","aLight","aFace","aBlink"].enumerated(){o[4+i]=v(key)}
     }else{
+      o[0]=Float(s.motionPulse(useTempo:v("gBpm")>0))
       for (i,key) in ["gSpace","gSpin","gSpeed","gDuration","gShot","gAuto","gBlend","gX","gY","gSize","gMusic","gCount","gGlow","gHour","gTilt"].enumerated(){o[3+i]=v(key)}
       if v("gReverse")>0{o[4] = -o[4]}
       o[14] *= v("gStars");o[16]=(o[16]-12)*Float.pi/12+0.48;o[17] *= Float.pi/180

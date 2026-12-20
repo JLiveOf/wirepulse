@@ -27,7 +27,7 @@ struct SceneItem: Codable, Identifiable, Equatable {
   var textBold=false,textItalic=false,textAlign="center",textAnimation="none"
   var style = [String: SceneValue]()
   static let materials=["stars","neko","mesh","aurora"]
-  static let dialKeys=["bgreact","bgcollision","bgopacity","bgsize","bgspin","bgwave","bgcurtain","bgdensity","bgspacing","bgline","bgspeed","bgdirection","bgboost"]
+  static let dialKeys=["bgbpm","bgreact","bgcollision","bgopacity","bgsize","bgspin","bgwave","bgcurtain","bgdensity","bgspacing","bgline","bgspeed","bgdirection","bgboost"]
   static let storedKeys=Set((materials+["particles"]).flatMap{ mode in (dialKeys+["saved"]).map{mode+"."+$0} })
   static let paletteKeys=Set(["stars","mesh","neko","aurora"].flatMap{[$0+".bgbase",$0+".bgcolor"]})
   mutating func selectBackground(_ mode:String){
