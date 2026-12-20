@@ -1,10 +1,10 @@
 {
-  "version": "6.0.0-exp.13",
+  "version": "6.0.0-exp.14",
   "features": [
     {
       "icon": "display",
-      "title": "WirePulse 6.0.0 — Hibiki Prototype 013",
-      "description": "Centurion · BPM por canción y degradados de fondo"
+      "title": "WirePulse 6.0.0 — Hibiki Prototype 014",
+      "description": "Nueve estilos de sombreado y mejoras de calidad para Avatar 3D"
     }
   ]
 }

@@ -1054,6 +1054,16 @@
     "kind": "slider"
   },
   {
+    "key": "aShader",
+    "title": "Sombreado",
+    "value": 8,
+    "min": 0,
+    "max": 8,
+    "step": 1,
+    "group": "Avatar 3D",
+    "kind": "slider"
+  },
+  {
     "key": "aLight",
     "title": "Luz del avatar",
     "value": 1,

@@ -88,7 +88,7 @@ final class SpatialView:NSView {
     o[1]=Float(media.tempoBpm>0 ? media.tempoBpm:s.bpm)
     o[2]=Float(s.onsetPulse(maximumAge:0.5))
     if item.kind=="avatar"{
-      for (i,key) in ["aState","aAmount","aMusic","aYaw","aFov","aLight","aFace","aBlink"].enumerated(){o[4+i]=v(key)}
+      for (i,key) in ["aState","aAmount","aMusic","aYaw","aFov","aLight","aFace","aBlink","aShader"].enumerated(){o[4+i]=v(key)}
     }else{
       o[0]=Float(s.motionPulse(useTempo:v("gBpm")>0))
       for (i,key) in ["gSpace","gSpin","gSpeed","gDuration","gShot","gAuto","gBlend","gX","gY","gSize","gMusic","gCount","gGlow","gHour","gTilt"].enumerated(){o[3+i]=v(key)}
@@ -102,7 +102,7 @@ final class SpatialView:NSView {
   private func tick(){
     guard let engine,!paused,!busy,window != nil,bounds.width>=1,bounds.height>=1 else{return}
     let avatar=item.kind=="avatar"
-    let k=min(avatar ? 2.0:1.0,(avatar ? 720.0:1280.0)/max(bounds.width,bounds.height))
+    let k=min(avatar ? (window?.backingScaleFactor ?? 1):1.0,(avatar ? 1440.0:1280.0)/max(bounds.width,bounds.height))
     let w=max(1,Int(bounds.width*k)),h=max(1,Int(bounds.height*k))
     let now=CACurrentMediaTime()
     var speed:Float=1

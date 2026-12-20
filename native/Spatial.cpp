@@ -1,5 +1,7 @@
 // WirePulse scene rasterizer. All geometry is in memory, no files or scripting.
 #include <vector>
+#include <map>
+#include <array>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -49,8 +51,10 @@ struct Scene{
  bool avatar=false;
  vector<Mesh> meshes;
  vector<V> xyz,posed,normals;
+ vector<U> weld;
  vector<Point> screen;
  vector<float> depth;
+ vector<U> samples;
  int vertices=0,width=0,height=0;
  U* output=nullptr;
  float rest=0,quiet=0,dance=0,t=0,cycle=0,travel=0,spin=0;
@@ -75,6 +79,16 @@ struct Scene{
   }
   xyz.resize(vertices*frames);r.read(xyz.data(),xyz.size());
   for(auto p:xyz)if(!(p.dot(p)<10000))throw invalid_argument("nonfinite vertex");
+  // Share lighting across UV seams without joining separate meshes.
+  weld.resize(vertices);
+  for(const auto& m:meshes){
+   map<array<int,3>,U> groups;
+   for(U j=0;j<m.uv.size();j++){
+    U i=m.base+j;auto p=xyz[i]*10000.f;
+    array<int,3> key={int(roundf(p.x)),int(roundf(p.y)),int(roundf(p.z))};
+    weld[i]=groups.emplace(key,i).first->second;
+   }
+  }
   prepare(vertices);avatar=true;
  }
  static U channel(float x){return U(min(255.f,max(0.f,x)));}
@@ -87,7 +101,7 @@ struct Scene{
    float x1=B.x-A.x,y1=B.y-A.y,x2=C.x-A.x,y2=C.y-A.y;
    float det=x1*y2-x2*y1;
    if(!isfinite(det)||abs(det)<.001f)continue;
-   if(earth && det>0)continue;
+   if(det>0 && (earth || (avatar && m.variants)))continue;
    int x0=int(max(0.f,min({A.x,B.x,C.x}))),y0=int(max(0.f,min({A.y,B.y,C.y})));
    int xe=int(min(float(width-1),max({A.x,B.x,C.x}))),ye=int(min(float(height-1),max({A.y,B.y,C.y})));
    if(x0>xe||y0>ye)continue;
@@ -102,21 +116,43 @@ struct Scene{
      int idx=y*width+x;
      float z=A.z*k+B.z*f+C.z*g;
      if(z<depth[idx])continue;
-     U rgb=m.color;
+     U rgb=m.color;float coverage=1;
      if(m.variants){
       float tx=u.u*k+v.u*f+w.u*g,ty=u.v*k+v.v*f+w.v*g;
       U col=U(min(float(m.w-1),max(0.f,tx*m.w)));
       U row=U(min(float(m.h-1),max(0.f,ty*m.h)));
       U pixel=m.pixels[(min(U(face),m.variants-1)*m.h+row)*m.w+col];
-      if(pixel<0x60000000u)continue;
+      if(avatar && (m.variants>1 || (m.color==0 && m.variants))){
+       // Filter the facial mask in premultiplied space over the underlying skin.
+       float px=clamp(tx*m.w-.5f,0.f,float(m.w-1)),py=clamp(ty*m.h-.5f,0.f,float(m.h-1));
+       U x0=U(px),x1=min(x0+1,m.w-1),y0=U(py),y1=min(y0+1,m.h-1);
+       const U* layer=m.pixels.data()+min(U(face),m.variants-1)*m.h*m.w;
+       float dx=px-x0,dy=py-y0;
+       U colors[]={layer[y0*m.w+x0],layer[y0*m.w+x1],layer[y1*m.w+x0],layer[y1*m.w+x1]};
+       if(((colors[0]|colors[1]|colors[2]|colors[3])>>24)==0)continue;
+       float weights[]={(1-dx)*(1-dy),dx*(1-dy),(1-dx)*dy,dx*dy};
+       float r=0,g=0,b=0;coverage=0;
+       for(int j=0;j<4;j++){
+        U c=colors[j];float a=weights[j]*(c>>24)/255.f;
+        coverage+=a;r+=(c&255)*a;g+=((c>>8)&255)*a;b+=((c>>16)&255)*a;
+       }
+       if(coverage<.002f)continue;
+       pixel=channel(r/coverage)|(channel(g/coverage)<<8)|(channel(b/coverage)<<16);
+      }else if(pixel<0x60000000u)continue;
       rgb=((pixel&255)<<16)|(pixel&0xff00)|((pixel>>16)&255);
      }
      depth[idx]=z;
      float light=A.shade*k+B.shade*f+C.shade*g;
      float edge=A.rim*k+B.rim*f+C.rim*g;
-     U red=channel((rgb>>16)*light+edge*.35f);
-     U green=channel(((rgb>>8)&255)*light+edge*.72f);
+     U red=channel((rgb>>16)*light+edge*(avatar?1.f:.35f));
+     U green=channel(((rgb>>8)&255)*light+edge*(avatar?1.f:.72f));
      U blue=channel((rgb&255)*light+edge);
+     if(coverage<1){
+      U under=output[idx];
+      red=channel(red*coverage+((under>>16)&255)*(1-coverage));
+      green=channel(green*coverage+((under>>8)&255)*(1-coverage));
+      blue=channel(blue*coverage+(under&255)*(1-coverage));
+     }
      output[idx]=0xff000000u|(red<<16)|(green<<8)|blue;
     }
    }
@@ -154,15 +190,53 @@ struct Scene{
    for(size_t j=0;j<m.indices.size();j+=3){
     U a=m.base+m.indices[j],b=m.base+m.indices[j+1],c=m.base+m.indices[j+2];
     V n=(posed[b]-posed[a]).cross(posed[c]-posed[a]);
-    for(U ix:{a,b,c})normals[ix]=normals[ix]+n;
+    for(U ix:{a,b,c})normals[weld[ix]]=normals[weld[ix]]+n;
    }
   }
-  for(int i=0;i<vertices;i++){
-   V p=posed[i],n=normals[i].norm();
-   float z=1.197f*zoom-p.z;
-   float factor=height*.5f*zoom/max(.1f,z);
-   float lum=(.71f+.33f*max(0.f,n.dot({.4f,.55f,.73f})))*o[9];
-   screen[i]={width*.5f+p.x*factor,height*.5f-p.y*factor,1/max(.1f,z),lum,0};
+  // Key direction, ambient, diffuse, highlight, gloss and rim, in editor order.
+  struct Light {V key;float ambient,diffuse,specular,gloss,rim;};
+  static const Light lights[]={
+   {{0,0,1},1,0,0,1,0},                    // Unlit
+   {{.42f,.46f,.78f},.84f,.36f,92,24,24}, // Canal Mii
+   {{-.12f,.86f,.5f},.39f,.79f,36,32,0},  // Wii Play
+   {{-.48f,.65f,.59f},.66f,.55f,49,32,3}, // Resort
+   {{.24f,.45f,.86f},.82f,.29f,48,13,6},  // Wii Room
+   {{.65f,.62f,.44f},.64f,.52f,0,1,0},    // Simple
+   {{-.62f,.54f,.57f},.88f,.24f,102,17,7},// 3DS
+   {{-.72f,.42f,.55f},.6f,.63f,54,23,54}, // Wii U
+   {{-.18f,.55f,.81f},.78f,.29f,12,8,2}   // Switch
+  };
+  const int style=clamp(int(o[12]),0,8);
+  const Light light=lights[style];
+  V halfVector=(light.key+V{0,0,1}).norm();
+  for(const auto& m:meshes){
+   bool mask=m.variants>1 || (m.color==0 && m.variants);
+   bool hair=!m.variants && max({m.color>>16,(m.color>>8)&255,m.color&255})<48;
+   bool skin=m.variants==1 || (!m.variants && (m.color>>16)>170 && (m.color&255)<(m.color>>16));
+   for(U i=m.base;i<m.base+m.uv.size();i++){
+    V p=posed[i],n=normals[weld[i]].norm();
+    float z=1.197f*zoom-p.z;
+    float factor=height*.5f*zoom/max(.1f,z);
+    float diffuse=max(0.f,n.dot(light.key));
+    float lum=light.ambient+light.diffuse*diffuse;
+    float rim=1-clamp(n.z,0.f,1.f);
+    float shine=light.specular*powf(max(0.f,n.dot(halfVector)),light.gloss)+light.rim*rim*rim;
+    if(style==2 && skin)lum+=.17f;
+    if(style==5)lum=min(1.f,.68f+.7f*diffuse);
+    if(hair){
+     lum=style==8?.92f:style==4?.52f:.14f;
+     if(style==7){
+      float stripe=(n.y-.55f)*7;
+      shine=46*expf(-stripe*stripe)+68*rim*rim;
+     }
+    }else if(mask){
+     lum=1;shine*=style==1||style==6?.3f:0;
+    }else if(skin){
+     shine*=.35f;
+     if(style==8)lum=min(1.05f,.88f+.22f*diffuse);
+    }
+    screen[i]={width*.5f+p.x*factor,height*.5f-p.y*factor,1/max(.1f,z),lum*o[9],shine*o[9]};
+   }
   }
   int face=o[10]?(rest>91||(rest>46&&rest<49)?1:o[11]&&fmodf(t,4.6f)>4.47f?2:0):0;
   for(auto& m:meshes)draw(m,face,false);
@@ -244,10 +318,23 @@ API void wp_draw(Scene* s,U* dest,int w,int h,float dt,const float* o){
   if(!isfinite(dt))return;
   for(int i=0;i<36;i++)if(!isfinite(o[i])||fabsf(o[i])>(i==3||i==33?16777215.f:100000.f))return;
   if(o[3]<0||o[33]<0||o[1]<0||(s->avatar&&(o[8]<1||o[8]>175)))return;
-  s->width=w;s->height=h;s->output=dest;s->depth.assign(w*h,0.f);
-  fill_n(dest,w*h,s->avatar?0u:0xff000000u|U(o[3]));
+  bool aa=s->avatar&&max(w,h)<=800;
+  if(aa)s->samples.resize(4*w*h);
+  s->width=aa?w*2:w;s->height=aa?h*2:h;s->output=aa?s->samples.data():dest;
+  s->depth.assign(s->width*s->height,0.f);
+  fill_n(s->output,s->depth.size(),s->avatar?0u:0xff000000u|U(o[3]));
   dt=clamp(dt,0.f,.1f);s->t+=dt;
   if(s->avatar)s->pose(dt,o);else s->gaia(dt,o);
+  // Resolve four samples to premultiplied BGRA, including transparent edges.
+  if(aa)for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   const U* p=&s->samples[4*w*y+2*x];
+   U a=p[0],b=p[1],c=p[2*w],d=p[2*w+1];
+   auto average=[](U a,U b,U c,U d){
+    constexpr U mask=0x00ff00ff;
+    return ((((a&mask)+(b&mask)+(c&mask)+(d&mask)+0x20002)>>2)&mask);
+   };
+   dest[y*w+x]=average(a,b,c,d)|(average(a>>8,b>>8,c>>8,d>>8)<<8);
+  }
  }catch(...){}
 }
 API void wp_free(Scene* s){delete s;}

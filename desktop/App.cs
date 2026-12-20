@@ -79,7 +79,7 @@ public sealed partial class App : Application
             var menu = new NativeMenu(); var show = new NativeMenuItem(L10n.Text("Ajustes de WirePulse")); show.Click += (_, _) => ShowSettings(); menu.Add(show); var edit=new NativeMenuItem(L10n.Text("Editar escritorio…"));edit.Click+=(_,_)=>ShowEditor(settings,null);if (!Program.SafeMode) menu.Add(edit);
             var pause = new NativeMenuItem(L10n.Text("Pausar / reanudar animación")); pause.Click += (_, _) => { settings.Paused = !settings.Paused; foreach (var p in profiles.Values) p.Paused = settings.Paused; }; menu.Add(pause);
             var exit = new NativeMenuItem(L10n.Text("Salir")); exit.Click += (_, _) => life.Shutdown(); menu.Add(exit);
-            tray = new TrayIcon { Icon = new WindowIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "WirePulse.png")), ToolTipText = "WirePulse", Menu = menu, IsVisible = true }; tray.Clicked += (_, _) => ShowSettings(); TrayIcon.SetIcons(this, new TrayIcons { tray });
+            tray = new TrayIcon { Icon = new WindowIcon(Path.Combine(AppContext.BaseDirectory, "Assets", OperatingSystem.IsWindows()?"HibikiTray.png":"WirePulse.png")), ToolTipText = "WirePulse", Menu = menu, IsVisible = true }; tray.Clicked += (_, _) => ShowSettings(); TrayIcon.SetIcons(this, new TrayIcons { tray });
             if (Program.SafeMode)
             {
                 Program.Singleton?.Listen(_ => Dispatcher.UIThread.Post(ShowSettings));

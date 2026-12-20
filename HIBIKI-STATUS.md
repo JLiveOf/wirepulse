@@ -1,6 +1,8 @@
 ## Prototype 014 · Identidad visual
 
-- Usar en Windows la silueta de cuadrado redondeado del icono de macOS, en la aplicación y el instalador. Conservar los originales de autor.
+- Windows usa los PNG originales de 32, 64, 128 y 256 px del ICNS de Hibiki en el contenedor ICO de la aplicación, Ajustes e instalador. Bandeja de Windows con el PNG de 32 px.
+- Nueve perfiles de luz de Avatar 3D con Switch por defecto. Son aproximaciones propias a las referencias de Jordi. El conversor privado import14 conserva la máscara de nariz. Mantener el conversor compilado y los recursos de usuario fuera del repositorio y de los paquetes.
+- Conexiones de terceros permite deseleccionar por separado GLB, DAT y FFSD. El modelo alternativo sigue disponible cuando sus entradas siguen completas.
 
 ## Prototype 013 · Centurion y fondos
 

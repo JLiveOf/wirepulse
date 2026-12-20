@@ -33,7 +33,7 @@ internal sealed class SpatialView(SceneItem item,bool avatar):Control,IDisposabl
   o[1]=(float)audio.Bpm;o[2]=(float)audio.OnsetPulse(.5);
   if(avatar){
    o[4]=Value("aState");o[5]=Value("aAmount",1);o[6]=Value("aMusic",1);o[7]=Value("aYaw");
-   o[8]=Value("aFov",28);o[9]=Value("aLight",1);o[10]=Value("aFace",1);o[11]=Value("aBlink",1);
+   o[8]=Value("aFov",28);o[9]=Value("aLight",1);o[10]=Value("aFace",1);o[11]=Value("aBlink",1);o[12]=Value("aShader",8);
   }else{
    o[0]=(float)audio.MotionPulse(Value("gBpm")>0);
    o[3]=Value("gSpace",0x02040b);o[4]=Value("gSpin",.024f)*(Value("gReverse")>0?-1:1);
@@ -67,7 +67,7 @@ internal sealed class SpatialView(SceneItem item,bool avatar):Control,IDisposabl
   busy=true;
   try{
    var delta=(float)elapsed*(avatar?Value("aOn",1)*Value("aSpeed",1):1);elapsed=0;
-   var k=Math.Min(avatar?2:1,(avatar?720:1280)/Math.Max(Bounds.Width,Bounds.Height));
+   var k=Math.Min(avatar?(TopLevel.GetTopLevel(this)?.RenderScaling??1):1,(avatar?1440:1280)/Math.Max(Bounds.Width,Bounds.Height));
    int w=Math.Max(1,(int)(Bounds.Width*k)),h=Math.Max(1,(int)(Bounds.Height*k));
    var o=Options(audio);
    var model=scene==IntPtr.Zero&&avatar?await AvatarImport.Read():null;
@@ -114,7 +114,7 @@ internal static class AvatarImport {
    controller=await env.CreateCoreWebView2ControllerAsync(host);controller.IsVisible=false;
    var web=controller.CoreWebView2;
    var result=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-   const string url="https://import.invalid/import13.html";
+   const string url="https://import.invalid/import14.html";
    web.SetVirtualHostNameToFolderMapping("import.invalid",Path.GetDirectoryName(LocalAvatar.Page)!,CoreWebView2HostResourceAccessKind.DenyCors);
    web.Settings.AreHostObjectsAllowed=false;web.Settings.AreDevToolsEnabled=false;
    web.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=url;

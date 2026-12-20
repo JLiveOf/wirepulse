@@ -157,9 +157,11 @@ public sealed partial class App {
    case "audio":if(Program.SafeMode)throw new InvalidOperationException(L10n.Text("Modo seguro"));if(!audioPaused){audio.Dispose();audioPaused=true;}else{audio=CreateAudioCapture();audio.Start();audioPaused=false;}break;
    case "restart":Dispatcher.UIThread.Post(()=>{Program.RestartRequested=true;(ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();});break;
    case "test-finish":if(Program.Option("--winui-test-output")==null)throw new InvalidOperationException("Solo disponible en pruebas");Dispatcher.UIThread.Post(()=>(ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown());break;
+   case "avatar-clear":
    case "avatar-select":
    case "avatar-enable":
     if(request["op"]!.GetValue<string>()=="avatar-select")LocalAvatar.Select(request["value"]!.GetValue<string>());
+    else if(request["op"]!.GetValue<string>()=="avatar-clear")LocalAvatar.Clear(request["value"]!.GetValue<string>());
     else LocalAvatar.Enable(request["value"]!.GetValue<bool>());
     foreach(var wall in walls)wall.View.UpdateScene();
     break;

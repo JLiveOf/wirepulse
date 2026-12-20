@@ -37,7 +37,7 @@ window.showBody=async (encoded,character)=>{
  camera.aspect=1;
  const animate=choreography(T,model,pivot,camera,size);
  const meshes=[];
- model.traverse(n=>{if(n.isMesh&&n.visible&&n.material.modulateType!==7)meshes.push(n)});
+ model.traverse(n=>{if(n.isMesh&&n.visible)meshes.push(n)});
  meshes.sort((a,b)=>a.renderOrder-b.renderOrder);
  let count=0;
  const parts=[];
@@ -54,7 +54,15 @@ window.showBody=async (encoded,character)=>{
   const textures=target?(mat.modulateType===6?[target,face._maskTargets[31],face._maskTargets[5]]:[target]):[];
   const pixels=[];
   let w=0,h=0;
-  if(textures.length){
+  if(mat.modulateType===7 && mat.map?.image?.data){
+   // FFL nose outline is a single-channel coverage mask.
+   const image=mat.map.image;
+   w=image.width;h=image.height;
+   if(image.data.length!==w*h)throw Error("Unsupported nose mask");
+   const rgba=new Uint8Array(w*h*4);
+   for(let j=0;j<w*h;j++)rgba[4*j+3]=image.data[j];
+   pixels.push(rgba);
+  }else if(textures.length){
    w=target.width;h=target.height;
    for(const t of textures){
     const rgba=new Uint8Array(w*h*4);

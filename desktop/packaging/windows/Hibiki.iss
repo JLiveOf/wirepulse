@@ -29,7 +29,7 @@ MinVersion=10.0.19041
 
 OutputBaseFilename=WirePulse-{#AppVersion}-win-x64-Setup
 
-SetupIconFile=..\..\Assets\WirePulse.ico
+SetupIconFile=..\..\Assets\HibikiRounded.ico
 UninstallDisplayIcon={app}\WirePulse.exe
 
 Compression=lzma2/normal

@@ -5,7 +5,7 @@ struct ControlSpec: Identifiable {
  enum Kind { case toggle, slider(Double,Double,Double), color, image }
  let id: String; let title: String; let group: String; let kind: Kind
 }
-let spatialDefaults:[String:Double]=["gSize":1,"gX":0,"gY":0,"gTilt":12,"gSpin":0.024,"gReverse":0,"gLight":1,"gAir":1,"gAuto":1,"gShot":0,"gMin":1.25,"gMax":9,"gSpeed":1,"gMotion":1,"gDuration":26,"gBlend":10,"gMusic":0,"gBpm":0,"gView0":1,"gView1":1,"gView2":1,"gView3":1,"gView4":1,"gView5":1,"gView6":1,"gView7":1,"gView8":1,"gView9":1,"gStars":1,"gCount":40000,"gGlow":0.8,"gPoint":0.85,"gVariation":1,"gTwinkle":0,"gDepth":0.3,"gTime":0,"gHour":12,"aOn":1,"aState":0,"aStyle":0,"aMusic":1,"aGain":1,"aAmount":1,"aSpeed":1,"aFace":1,"aBlink":1,"aPhysics":1,"aRandom":1,"aYaw":0,"aFov":28,"aLight":1]
+let spatialDefaults:[String:Double]=["gSize":1,"gX":0,"gY":0,"gTilt":12,"gSpin":0.024,"gReverse":0,"gLight":1,"gAir":1,"gAuto":1,"gShot":0,"gMin":1.25,"gMax":9,"gSpeed":1,"gMotion":1,"gDuration":26,"gBlend":10,"gMusic":0,"gBpm":0,"gView0":1,"gView1":1,"gView2":1,"gView3":1,"gView4":1,"gView5":1,"gView6":1,"gView7":1,"gView8":1,"gView9":1,"gStars":1,"gCount":40000,"gGlow":0.8,"gPoint":0.85,"gVariation":1,"gTwinkle":0,"gDepth":0.3,"gTime":0,"gHour":12,"aOn":1,"aState":0,"aStyle":0,"aMusic":1,"aGain":1,"aAmount":1,"aSpeed":1,"aFace":1,"aBlink":1,"aPhysics":1,"aRandom":1,"aYaw":0,"aFov":28,"aShader":8,"aLight":1]
 let controls: [ControlSpec] = [
  .init(id:"gSize",title:"Planeta · Tamaño",group:"Gaia",kind:.slider(0.5,1.5,0.05)),
  .init(id:"gX",title:"Posición X",group:"Gaia",kind:.slider(-1,1,0.05)),
@@ -53,6 +53,7 @@ let controls: [ControlSpec] = [
  .init(id:"aBlink",title:"Parpadeo (Mii o morfos compatibles)",group:"Avatar 3D",kind:.toggle),
  .init(id:"aYaw",title:"Orientación",group:"Avatar 3D",kind:.slider(-180,180,1)),
  .init(id:"aFov",title:"Perspectiva",group:"Avatar 3D",kind:.slider(16,55,1)),
+ .init(id:"aShader",title:"Sombreado",group:"Avatar 3D",kind:.slider(0,8,1)),
  .init(id:"aLight",title:"Luz del avatar",group:"Avatar 3D",kind:.slider(0.2,2,0.05)),
  .init(id:"backgroundcolor",title:"Color de fondo",group:"Fondo",kind:.color),
  .init(id:"backgroundimage",title:"Imagen de fondo",group:"Fondo",kind:.image),

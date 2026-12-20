@@ -994,11 +994,22 @@ struct LiquidInk: Equatable {
 
 enum LocalAvatar {
   static let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".wirepulse-avatar")
-  static let page=root.appendingPathComponent("import13.html")
+  static let page=root.appendingPathComponent("import14.html")
   static var revision=0
   static var enabled:Bool {
     get{!UserDefaults.standard.bool(forKey:"avatarsDisabled")}
     set{UserDefaults.standard.set(!newValue,forKey:"avatarsDisabled");revision+=1}
+  }
+  static func selected(_ ext:String)->Bool {
+    !UserDefaults.standard.bool(forKey:"avatarCleared."+ext) && FileManager.default.fileExists(atPath:source(ext).path)
+  }
+  static func clear(_ ext:String){
+    guard ["glb","dat","ffsd"].contains(ext) else{return}
+    UserDefaults.standard.removeObject(forKey:"avatarSource."+ext)
+    // Remember deselection even for legacy files in the private folder.
+    UserDefaults.standard.set(true,forKey:"avatarCleared."+ext)
+    if ext=="glb"{UserDefaults.standard.set(false,forKey:"avatarPreferGLB12")}
+    revision+=1
   }
   static func source(_ ext:String)->URL{
     if let url=UserDefaults.standard.url(forKey:"avatarSource."+ext){return url}
@@ -1022,12 +1033,13 @@ enum LocalAvatar {
     default:valid=data.starts(with:[103,108,84,70,2,0,0,0]) && data.dropFirst(8).prefix(4).reversed().reduce(0){($0<<8)+Int($1)}==size
     }
     guard valid else{throw CocoaError(.fileReadCorruptFile)}
+    UserDefaults.standard.removeObject(forKey:"avatarCleared."+ext)
     UserDefaults.standard.set(url,forKey:"avatarSource."+ext)
     UserDefaults.standard.set(ext=="glb",forKey:"avatarPreferGLB12")
     revision+=1
   }
   static var useMii:Bool {
-    guard !UserDefaults.standard.bool(forKey:"avatarPreferGLB12"),
+    guard selected("dat"),selected("ffsd"),!UserDefaults.standard.bool(forKey:"avatarPreferGLB12"),
      let count=try? source("dat").resourceValues(forKeys:[.fileSizeKey]).fileSize,
      (65...33554432).contains(count),
      (try? source("ffsd").resourceValues(forKeys:[.fileSizeKey]).fileSize)==96 else{return false}
@@ -1035,9 +1047,9 @@ enum LocalAvatar {
   }
   static var ready:Bool {
     guard enabled,FileManager.default.fileExists(atPath:page.path),
-      FileManager.default.fileExists(atPath:root.appendingPathComponent("import13.js").path) else{return false}
+      FileManager.default.fileExists(atPath:root.appendingPathComponent("import14.js").path) else{return false}
     if useMii{return true}
-    guard let size=try? model.resourceValues(forKeys:[.fileSizeKey]).fileSize,(21...33554432).contains(size),
+    guard selected("glb"),let size=try? model.resourceValues(forKeys:[.fileSizeKey]).fileSize,(21...33554432).contains(size),
       let file=try? FileHandle(forReadingFrom:model) else{return false}
     defer{try? file.close()}
     guard let header=try? file.read(upToCount:12),header.count==12 else{return false}

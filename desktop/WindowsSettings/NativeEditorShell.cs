@@ -299,7 +299,14 @@ sealed partial class NativeEditorShell {
   string group=kind switch{"avatar"=>"Avatar 3D","background" when item["backgroundMode"]?.GetValue<string>()=="gaia"=>"Gaia","orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","stars" or "mesh" or "background"=>"Fondo animado",_=>""};
   foreach(var spec in state["specs"]!.AsArray().OfType<JsonObject>().Where(s=>s["group"]!.GetValue<string>()==group)){
    string key=spec["key"]!.GetValue<string>(),title=spec["title"]!.GetValue<string>(),type=spec["kind"]!.GetValue<string>();var value=item["style"]?[key]??state["defaults"]?[key]??spec["value"];
-   if(type=="slider")Range(title,key,value?.GetValue<double>()??0,spec["min"]!.GetValue<double>(),spec["max"]!.GetValue<double>(),spec["step"]!.GetValue<double>(),true);
+   if(key=="aShader"){
+    properties.Children.Add(Label(title));
+    string[] names=["Sin iluminación","Canal Mii","Wii Play","Resort","Wii Room","Simple","3DS","Wii U","Switch"];
+    var choice=new ComboBox{ItemsSource=names,ItemTemplate=LocalizedChoices.Template,SelectedIndex=Math.Clamp((int)(value?.GetValue<double>()??8),0,8),HorizontalAlignment=HorizontalAlignment.Stretch};
+    choice.SelectionChanged+=async(_,_)=>{if(!updating&&choice.SelectedIndex>=0)await Send(Command("editor-style",key,JsonValue.Create((double)choice.SelectedIndex)));};
+    properties.Children.Add(choice);
+   }
+   else if(type=="slider")Range(title,key,value?.GetValue<double>()??0,spec["min"]!.GetValue<double>(),spec["max"]!.GetValue<double>(),spec["step"]!.GetValue<double>(),true);
    else if(type=="color")ColorInput(title,key,value?.GetValue<string>()??"#FFFFFF",true);
    else if(type is "bool" or "toggle"){bool on=value is JsonValue v&&(v.TryGetValue<bool>(out bool b)?b:v.TryGetValue<double>(out var n)&&n>.5);Toggle(title,on,key,true);}
   }
