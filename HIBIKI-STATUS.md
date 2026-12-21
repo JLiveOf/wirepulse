@@ -2,6 +2,10 @@
 
 Cada nueva versión de Hibiki debe sustituir a la anterior. Cerrar la instancia anterior y conservar los ajustes, diseños y recursos privados. En Windows mantener el AppId de la 014 y reutilizar la carpeta instalada (por defecto %LOCALAPPDATA%\Programs\WirePulse-Hibiki), sin sufijos de versión. En macOS sustituir /Applications/WirePulse.app mediante SSH. Comprobar la versión en ejecución, los accesos directos y el inicio de sesión para evitar que se abra una copia antigua.
 
+## Hibiki · Continuidad del editor y apoyos
+
+El editor toma prestada la escena de cada pantalla y la devuelve al salir. Tutorial y lienzo limpio mantienen vistas independientes. Verificar manualmente guardar y cancelar con Gaia, Neko Rain, Avatar 3D y vídeo. Probar también el traslado entre pantallas, el Dock lateral y el ajuste con Alt/Opción. La guía usa el área de trabajo previa si el editor oculta el Dock. El Sol recorre una órbita independiente de la cámara. Los ángulos de descanso se aplican al modelo completo en el renderizador nativo, sin cambiar los datos privados ni el conversor.
+
 ## Hibiki · Controles de objetos y Gaia
 
 - El ojo de la lista alterna la visibilidad guardada. Un objeto oculto queda fuera de la reproducción y pierde el marco del editor. La fila y sus ajustes siguen disponibles. Validar en ambos equipos ocultando un objeto, comprobando que los demás siguen animados, guardando el diseño y recuperando el objeto. Probar también deshacer y rehacer.

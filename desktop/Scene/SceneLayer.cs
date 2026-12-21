@@ -7,7 +7,7 @@ using Avalonia.Skia;
 namespace WirePulse;
 
 public sealed class SceneLayer:Panel,IDisposable {
- readonly Settings settings;readonly Spectrum spectrum;readonly MediaService media;readonly Dictionary<string,SceneNode> nodes=[];readonly RenderStatistics stats=new();readonly Counter counter;SceneNode[] playbackNodes=[];double previous;bool suspended,splash;
+ Settings settings;readonly Spectrum spectrum;readonly MediaService media;readonly Dictionary<string,SceneNode> nodes=[];readonly RenderStatistics stats=new();readonly Counter counter;SceneNode[] playbackNodes=[];double previous;bool suspended,splash;
  internal bool MeasuresContinuousDrawing=>playbackNodes.Any(n=>n.IsAnimatedVisualizer && n.View!=null);
  public RenderStatistics Statistics=>playbackNodes.Where(n=>n.IsAnimatedVisualizer&&n.View!=null).Select(n=>n.View!.Statistics).Where(s=>s.Frames>0).OrderByDescending(s=>s.Frames).FirstOrDefault()??stats;
  internal object ObjectStatistics=>new {
@@ -20,7 +20,12 @@ public sealed class SceneLayer:Panel,IDisposable {
  };
  public long VideoFrames=>nodes.Values.Sum(n=>n.VideoFrames);
  public string EngineStatus=>string.Join(" | ",nodes.Values.Where(n=>n.View!=null).Select(n=>n.View!.EngineStatus).Distinct());
- readonly bool editorOverflow;
+ bool editorOverflow;
+ internal void Bind(Settings source,bool editing,bool paused){
+  settings=source;editorOverflow=editing;ClipToBounds=!editing;previous=0;suspended=paused;
+  foreach(var node in nodes.Values)node.root=source;
+  Refresh();
+ }
  public SceneLayer(Settings settings,Spectrum spectrum,MediaService media,bool editorOverflow=false){this.editorOverflow=editorOverflow;this.settings=settings;this.spectrum=spectrum;this.media=media;ClipToBounds=!editorOverflow;counter=new Counter(stats);Children.Add(counter);Refresh();}
  public void Refresh(){var items=settings.Scene?.Items??[];var ids=items.Select(x=>x.Id).ToHashSet();foreach(var id in nodes.Keys.Where(x=>!ids.Contains(x)).ToArray()){Children.Remove(nodes[id]);nodes[id].Dispose();nodes.Remove(id);}int index=0;foreach(var item in items.OrderBy(x=>!x.IsBackground)){if(!nodes.TryGetValue(item.Id,out var node)){node=new SceneNode(item,settings,spectrum,media);nodes[item.Id]=node;}else node.Update(item);node.IsVisible=Shown(item,Bounds.Size);node.Opacity=item.Kind=="image"&&item.Opacity>0 ? 1 : item is { Kind: "orb", OrbMode: "image", Asset.Length: > 0 } && item.Opacity>0 ? 1 : item.Opacity;node.RenderTransformOrigin=RelativePoint.Center;var transform=new MatrixTransform(Matrix.CreateScale(!item.IsBackground&&item.FlipX?-1:1,!item.IsBackground&&item.FlipY?-1:1)*Matrix.CreateRotation(item.IsBackground?0:item.Rotation*Math.PI/180));if(node.RenderTransform?.Value!=transform.Value)node.RenderTransform=transform;if(!Children.Contains(node))Children.Insert(index,node);else if(Children.IndexOf(node)!=index)Children.Move(Children.IndexOf(node),index);index++;}RefreshPlayback(Bounds.Size);InvalidateArrange();}
  bool Shown(SceneItem item,Size size)=>item.Visible&&(!splash||item.IsBackground||
@@ -67,7 +72,7 @@ public sealed class SceneLayer:Panel,IDisposable {
  sealed class CountOperation(Rect bounds,RenderStatistics stats):ICustomDrawOperation{public Rect Bounds=>bounds;public bool HitTest(Point p)=>false;public bool Equals(ICustomDrawOperation? o)=>false;public void Dispose(){}public void Render(ImmediateDrawingContext c){var feature=c.TryGetFeature<ISkiaSharpApiLeaseFeature>();if(feature==null)return;using var lease=feature.Lease();if(OperatingSystem.IsWindows()&&!GraphicsBackend.Observed){using var platform=lease.TryLeasePlatformGraphicsApi();GraphicsBackend.Observe(lease.GrContext,platform?.Context.GetType().FullName);}stats.Backend=GraphicsBackend.Description(lease.GrContext!=null);}}
 }
 public sealed class SceneNode:Decorator,IDisposable {
- SpatialView? spatial;SceneItem item;MediaBackground? mediaBackground;CoverGradient? coverGradient;LyricsVisual? lyricsVisual;readonly Settings root;readonly Settings proxy;readonly Spectrum spectrum;readonly MediaService media;ImageFrames? image;AssetVisual? asset;TextBlock? text;Size previousSize;Rect renderFrame;string kind="",assetPath="";Dictionary<string,System.Text.Json.Nodes.JsonNode?>? applied;string profile="",font="";double textTime;bool suspended;readonly TranslateTransform textMove=new();readonly ScaleTransform textScale=new();int[] textCharacters=[];string textSource="";public bool IsAnimatedVisualizer=>kind is "gaia" or "avatar" or "orb" or "spectrum" or "mesh" or "neko" or "aurora" or "stars" or "background";public WallpaperView? View{get;private set;} public long VideoFrames=>mediaBackground?.VideoFrames??0;
+ SpatialView? spatial;SceneItem item;MediaBackground? mediaBackground;CoverGradient? coverGradient;LyricsVisual? lyricsVisual;internal Settings root;readonly Settings proxy;readonly Spectrum spectrum;readonly MediaService media;ImageFrames? image;AssetVisual? asset;TextBlock? text;Size previousSize;Rect renderFrame;string kind="",assetPath="";Dictionary<string,System.Text.Json.Nodes.JsonNode?>? applied;string profile="",font="";double textTime;bool suspended;readonly TranslateTransform textMove=new();readonly ScaleTransform textScale=new();int[] textCharacters=[];string textSource="";public bool IsAnimatedVisualizer=>kind is "gaia" or "avatar" or "orb" or "spectrum" or "mesh" or "neko" or "aurora" or "stars" or "background";public WallpaperView? View{get;private set;} public long VideoFrames=>mediaBackground?.VideoFrames??0;
  internal bool IsStillImage=>image is {Animated:false};
  internal bool IsAnimatedImage=>image is {Animated:true};
  internal bool IsVideo=>kind=="media"&&mediaBackground?.IsVideo==true;

@@ -65,7 +65,7 @@ public sealed class WallpaperView : Panel, IDisposable
             return painter.Statistics;
         }
     }
-    public WallpaperView(Settings settings, Spectrum spectrum, MediaService media,bool transparent=false,bool cardFillsBounds=false,bool editorOverflow=false)
+    public WallpaperView(Settings settings, Spectrum spectrum, MediaService media,bool transparent=false,bool cardFillsBounds=false,bool editorOverflow=false,WallpaperView? live=null)
     {
         this.transparent=transparent;this.cardFillsBounds=cardFillsBounds;this.settings = settings; this.spectrum = spectrum; this.media = media; options = VisualizerOptions.Read(settings); ClipToBounds = !editorOverflow;
         mediaBackdrop=new BackdropMedia(settings,!transparent&&settings.Scene==null);dimmer=new(c=>{if(settings.Scene==null&&settings.Text("backgroundimage").Length>0)c.FillRectangle(new SolidColorBrush(Color.FromArgb((byte)(255*settings.N("dim")/100),0,0,0)),new Rect(Bounds.Size));});backdrop = new(c => DrawBackground(c, Bounds.Width, Bounds.Height)); animation = new(c => c.Custom(new VisualizationOperation(painter, VisibleOptions(), AnimationAudio(), settings.Paused, new Rect(Bounds.Size)))); card = new(c => { if (settings.On("card") && (!settings.On("hideidle") || media.Current.Title.Length > 0)) Card(c, Bounds.Width, Bounds.Height); });
@@ -73,7 +73,7 @@ public sealed class WallpaperView : Panel, IDisposable
 #if WINDOWS
         if(RenderEngines.Native && (options.Sphere||options.Spectrum||options.Space?.Visible==true)){native=new NativeVisualizationControl(()=>options,AnimationAudio);native.AvailabilityChanged+=UpdateNative;Children.Insert(Children.IndexOf(animation),native);}
 #endif
-        Children.Add(card);Children.Add(clock);Children.Add(presentation);UpdateScene(); settings.Changed += ConfigurationChanged;
+        Children.Add(card);Children.Add(clock);Children.Add(presentation);if(editorOverflow)Borrow(live);UpdateScene(); settings.Changed += ConfigurationChanged;
     }
     IBrush Brush(string color) { if (!brushes.TryGetValue(color, out var brush)) { brush = new SolidColorBrush(Color.Parse(color)); brushes[color] = brush; } return brush; }
     bool RequiresSkia => options.Space?.Style=="Neko Rain" || splash!=null || options.WireGradient is {Enabled:true,Stops.Length:>=2} || options.Space?.Gradient is {Enabled:true,Stops.Length:>=2} || options.MinimalSpectrum.HasValue || options.SmoothSpectrumEdges || options.OrbTexture.Length > 0;
@@ -106,6 +106,33 @@ public sealed class WallpaperView : Panel, IDisposable
 #endif
     }
     void ConfigurationChanged() { if (disposed) return; options = ReadVisualOptions();if(!transparent)mediaBackdrop.SetSource(settings.Scene==null?settings.Text("backgroundimage"):"");dimmer.InvalidateVisual();UpdateScene(); textCache.Clear();clockText=null;clock.InvalidateVisual(); backdrop.InvalidateVisual(); animation.InvalidateVisual(); card.InvalidateVisual(); }
+    // A scene has exactly one driver. Moving it keeps particle buffers, playback and native clocks.
+    [ThreadStatic] internal static bool MovingScene;
+    WallpaperView? owner;
+    bool lent;
+    void Borrow(WallpaperView? live)
+    {
+        if(live?.sceneLayer is not {} layer || live.lent || settings.Scene==null)return;
+        MovingScene=true;
+        try { live.Children.Remove(layer); } finally { MovingScene=false; }
+        owner=live;live.lent=true;live.sceneLayer=null;
+        sceneLayer=layer;
+        Children.Insert(Children.IndexOf(presentation),layer);
+        layer.Bind(settings,true,false);
+    }
+    internal void ReturnScene()
+    {
+        if(owner is not {} live)return;
+        owner=null;live.lent=false;
+        if(sceneLayer is {} layer && !live.disposed && live.settings.Scene!=null){
+            MovingScene=true;
+            try { Children.Remove(layer); } finally { MovingScene=false; }
+            sceneLayer=null;live.sceneLayer=layer;
+            live.Children.Insert(live.Children.IndexOf((Control?)live.splash??live.presentation),layer);
+            layer.Bind(live.settings,false,live.suspended);
+        }
+        if(!live.disposed)live.UpdateScene();
+    }
     Settings? scenePreview;
     internal void SetScenePreview(Settings? draft)
     {
@@ -118,6 +145,7 @@ public sealed class WallpaperView : Panel, IDisposable
     }
     internal void UpdateScene()
     {
+        if(lent)return;
         var sceneSettings=scenePreview??settings;
         bool active=sceneSettings.Scene!=null;
         animation.IsVisible=card.IsVisible=clock.IsVisible=!active;
@@ -141,8 +169,8 @@ public sealed class WallpaperView : Panel, IDisposable
         if(transparent)return; c.FillRectangle(settings.Gradient("backgroundcolor").Brush(settings.Text("backgroundcolor"),new Size(w,h)), new Rect(0, 0, w, h));
     }
     void Text(DrawingContext c, string text, double x, double y, double width, double size, IBrush? color = null, bool bold = false, bool right = false) { var ink = color ?? Brush("#ffffff"); var key = (text, size, bold, ink); if (!textCache.TryGetValue(key, out var formatted)) { if (textCache.Count > 40) textCache.Clear(); formatted = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Inter", FontStyle.Normal, bold ? FontWeight.Bold : FontWeight.Normal), size, ink); textCache[key] = formatted; } using (c.PushClip(new Rect(x, y, Math.Max(0, width), size * 1.6))) c.DrawText(formatted, new Point(right ? x + width - formatted.Width : x, y)); }
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); Dispose(); }
-    public void Dispose() { if (disposed) return; disposed = true; settings.Changed -= ConfigurationChanged;if(scenePreview!=null)scenePreview.Changed-=UpdateScene; painter.Dispose();mediaBackdrop.Dispose();sceneLayer?.Dispose();splash?.Dispose();Presenter?.Dispose(); artworkRequest?.Cancel();artworkRequest=null; cover?.Dispose();
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); if(!MovingScene)Dispose(); }
+    public void Dispose() { if (disposed) return; ReturnScene();disposed = true; settings.Changed -= ConfigurationChanged;if(scenePreview!=null)scenePreview.Changed-=UpdateScene; painter.Dispose();mediaBackdrop.Dispose();sceneLayer?.Dispose();splash?.Dispose();Presenter?.Dispose(); artworkRequest?.Cancel();artworkRequest=null; cover?.Dispose();
 #if WINDOWS
         native?.Dispose();
 #endif

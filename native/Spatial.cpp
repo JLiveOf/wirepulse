@@ -67,6 +67,7 @@ struct Scene{
  U* output=nullptr;
  bool regional=false;
  float latitude=0,longitude=0;
+ double solarPhase=0;
  float rest=0,quiet=0,dance=0,t=0,cycle=0,travel=0,spin=0;
  float danceTempo=0,missingTempo=0,accent=0;
  void advanceDance(float dt,float bpm,float pulse){
@@ -286,14 +287,19 @@ struct Scene{
    }
   }
   float fit=min(1.f,float(width)/height*1.72f);
-  float lying=clamp((rest-59)/21.f,0.f,1.f);
-  float scale=fit+(min(1.f,float(width)/height)-fit)*lying;
+  float lieFit=clamp((rest-59)/21.f,0.f,1.f);
+  float scale=fit+(min(1.f,float(width)/height)-fit)*lieFit;
   if(performing){
    float floorPose=clamp(min(flareTime-lead,total-flareTime)/lower,0.f,1.f);
    scale+=(min(scale,float(width)/height*1.05f)-scale)*floorPose;
   }
   float zoom=1/tanf(o[8]*.008726646f);
   float wave=sinf(t*1.55f);
+  // Change the viewing angle rigidly, preserving all joint distances.
+  auto ease=[](float x){x=clamp(x,0.f,1.f);return x*x*(3-2*x);};
+  float seated=ease((rest-15)/23.f),lying=ease((rest-49)/49.f);
+  float pitch=-.22f*seated-.33f*lying, yaw=-.22f*seated+.38f*lying;
+  float cs=cosf(.027f*lying),sn=sinf(.027f*lying);
   for(int i=0;i<vertices;i++){
    V p=band?sample(next-stride+left,next-stride+right,i,phase-left):sample(s,s2,i,blend);
    if(seatedWeight>0 && seatedWeight<1){
@@ -303,6 +309,10 @@ struct Scene{
    if(amount>0){
     V q=sample(next+left,next+right,i,phase-left);
     p=p+(q-p)*(amount-band);
+   }
+   if(seated>0){
+    p=p.tilt(pitch).turn(yaw);
+    p={cs*p.x+sn*p.y,cs*p.y-sn*p.x,p.z};
    }
    p=p.turn(o[7]*.017453293f);
    p.y+=(performing?0.f:.007f)*wave*(p.y+1)*(1-min(1.f,amount))+.016f*dance*accent;
@@ -447,8 +457,10 @@ struct Scene{
   float moon=t*.021f;
   V satellite={4.2f*cosf(.28f*sinf(moon)),1.16f*sinf(moon),0};
   // Project a distant solar disc and its corona before depth-tested bodies.
-  float azimuth=o[16]+.21f*sinf(travel*.04f);
-  float sx=cx+.54f*height*cosf(azimuth),sy=cy-.36f*height*sinf(azimuth)-.14f*height;
+  // Independent of camera speed and planet rotation, even on a static shot.
+  solarPhase=fmod(solarPhase+dt*.038,6.283185307179586);
+  float azimuth=o[16]+float(solarPhase);
+  float sx=cx+min(.54f*height,.43f*width)*cosf(azimuth),sy=cy-.39f*height*sinf(azimuth)-.055f*height;
   float radius=max(1.f,.026f*height),extent=radius*7;
   for(int y=max(0,int(sy-extent));y<min(height,int(sy+extent)+1);y++)
    for(int x=max(0,int(sx-extent));x<min(width,int(sx+extent)+1);x++){

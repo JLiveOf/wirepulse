@@ -15,7 +15,7 @@ public sealed partial class EditorWindow:Window {
  readonly Settings original,draft;readonly WallpaperView preview;readonly EditorCanvas canvas;readonly ListBox objects=new(){MinHeight=120,MaxHeight=230};readonly StackPanel properties=new(){Spacing=10};readonly Border inspector;readonly Stack<string> undo=[],redo=[];string initial;string? dragBefore;bool updating,finished;string? layerDrag;Border? dropIndicator;bool previewActive=true;readonly FramePacer previewPacer=new();double previewHz,lastHzRead;PixelRect previewScreen;
  internal Settings PreviewSettings=>draft;
  SceneDocument Document=>draft.Scene!;SceneItem? Selected=>Document.Items.FirstOrDefault(x=>x.Id==canvas.SelectedId);
- public EditorWindow(Settings settings,Spectrum spectrum,MediaService media,PixelRect screen,double scaling,string display,string? selected=null,bool tutorial=false,bool clean=false){tutorialActive=tutorial;original=settings;previewScreen=screen;draft=settings.Preview();var viewport=new Size(screen.Width/scaling,screen.Height/scaling);if(tutorial){
+ public EditorWindow(Settings settings,Spectrum spectrum,MediaService media,PixelRect screen,double scaling,string display,string? selected=null,bool tutorial=false,bool clean=false,WallpaperView? live=null){tutorialActive=tutorial;original=settings;previewScreen=screen;draft=settings.Preview();var viewport=new Size(screen.Width/scaling,screen.Height/scaling);if(tutorial){
     draft.Scene=SceneDocument.StartingLayout(clean);
     draft.Values["backgroundimage"]=JsonValue.Create("");
   }else draft.Scene??=SceneDocument.Migrate(settings,viewport);if(!Document.Items.Any(i=>i.IsBackground)&&Document.Items.Count<256){
@@ -25,7 +25,8 @@ public sealed partial class EditorWindow:Window {
   }
   initial=Snapshot();Title=L10n.Text("WirePulse · Editar escritorio · ")+display;WindowDecorations=WindowDecorations.None;ShowInTaskbar=false;Topmost=true;CanResize=false;Position=screen.Position;Width=viewport.Width;Height=viewport.Height;Background=Brushes.Black;
   windowsScreen=screen;windowsScaling=scaling;windowsOriginalSnapshot=JsonSerializer.Serialize(original.Scene);useWindowsEditor=OperatingSystem.IsWindows()?File.Exists(Path.Combine(AppContext.BaseDirectory,"WindowsSettings","WirePulse.Settings.exe")):OperatingSystem.IsLinux()&&LinuxSettingsHost.Available;Topmost=OperatingSystem.IsWindows();
-  preview=new WallpaperView(draft,spectrum,media,editorOverflow:true);canvas=new EditorCanvas(()=>Document){Snapping=settings.EditorSnap,SelectedId=selected??draft.Scene.Items.FirstOrDefault(i=>i.Kind=="card"&&i.Visible)?.Id};var root=new Grid();var editorViewport=new EditorViewport(preview,canvas,()=>UsesMesh(Document));root.Children.Add(editorViewport);
+  preview=new WallpaperView(draft,spectrum,media,editorOverflow:true,live:tutorial||clean?null:live);
+  Closing+=(_,e)=>{if(!e.Cancel)preview.ReturnScene();};canvas=new EditorCanvas(()=>Document){Snapping=settings.EditorSnap,SelectedId=selected??draft.Scene.Items.FirstOrDefault(i=>i.Kind=="card"&&i.Visible)?.Id};var root=new Grid();var editorViewport=new EditorViewport(preview,canvas,()=>UsesMesh(Document));root.Children.Add(editorViewport);
   if(OperatingSystem.IsWindows())root.Children.Add(CreateEditorInstructions(viewport.Width));
   var panel=new DockPanel{Margin=new Thickness(16)};var heading=new StackPanel{Spacing=8};heading.Children.Add(new TextBlock{Text=L10n.Text("Objetos"),FontSize=20,FontWeight=FontWeight.Bold});heading.Children.Add(new TextBlock{Text=L10n.Text("Arrastra ⠿ para ordenar capas · arriba queda delante"),TextWrapping=TextWrapping.Wrap,Foreground=Brushes.LightGray});heading.Children.Add(objects);DockPanel.SetDock(heading,Dock.Top);panel.Children.Add(heading);if(OperatingSystem.IsWindows()){var footer=EditorFooter();DockPanel.SetDock(footer,Dock.Bottom);panel.Children.Add(footer);}panel.Children.Add(new ScrollViewer{Content=properties});inspector=new Border{Width=300,MaxHeight=Math.Max(200,viewport.Height-120),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(16),Background=new SolidColorBrush(Color.Parse("#f21a202b")),BorderBrush=new SolidColorBrush(Color.Parse("#55667788")),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14),Child=panel};root.Children.Add(inspector);
 inspector.IsVisible=!useWindowsEditor;
@@ -58,7 +59,7 @@ ScheduleWindowsPreview();
 RefreshList();Inspector();
  }
  readonly Dictionary<PixelRect,Window> secondaryCanvases=[];
- internal void SetSecondaryCanvases(IEnumerable<(PixelRect Bounds,double Scaling,string Name)> screens,Spectrum spectrum,MediaService media)
+ internal void SetSecondaryCanvases(IEnumerable<(PixelRect Bounds,double Scaling,string Name)> screens,Spectrum spectrum,MediaService media,Func<PixelRect,WallpaperView?>? live=null)
  {
   var desired=screens.ToDictionary(screen=>screen.Bounds);
   foreach(var bounds in secondaryCanvases.Keys.Where(bounds=>!desired.ContainsKey(bounds)).ToArray()){
@@ -70,7 +71,7 @@ RefreshList();Inspector();
    var other=TransferPreview(display.Name);
    var previewConfig=other??draft;
    double scaling=display.Scaling;
-   var mirror=new WallpaperView(previewConfig,spectrum,media,editorOverflow:true);
+   var mirror=new WallpaperView(previewConfig,spectrum,media,editorOverflow:true,live:live?.Invoke(bounds));
    var input=new EditorCanvas(()=>previewConfig.Scene!){SelectedId=other==null?canvas.SelectedId:null,Snapping=previewConfig.EditorSnap};
    var commands=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(10)};
    Button(commands,"↶ Deshacer",()=>History(undo,redo));
@@ -110,6 +111,7 @@ RefreshList();Inspector();
    if(other==null)window.KeyDown+=Keys;
    window.Opened+=(_,_)=>{window.WindowState=WindowState.FullScreen;editorViewport.EnterEditor(reserveInspector:false);Frame();};
    window.Closing+=(_,args)=>{if(active&&!finished&&!args.IsProgrammatic&&args.CloseReason==WindowCloseReason.WindowClosing){args.Cancel=true;Finish(false);}};
+   window.Closing+=(_,e)=>{if(!e.Cancel)mirror.ReturnScene();};
    window.Closed+=(_,_)=>{active=false;previewConfig.Changed-=Synchronize;mirror.Dispose();};
    secondaryCanvases.Add(bounds,window);
    window.Show();

@@ -183,8 +183,10 @@ public sealed class SceneDocument {
 }
 public readonly record struct SnapResult(Rect Rect,double? Vertical,double? Horizontal);
 public static class SceneGeometry {
- public static SnapResult Move(Rect original,Vector delta,Size viewport,IEnumerable<Rect> others,bool snap,Rect? movementArea=null){var rect=original.Translate(delta);double? vx=null,hy=null;
-  if(snap){var xs=new List<double>{0,viewport.Width/2,viewport.Width};var ys=new List<double>{0,viewport.Height/2,viewport.Height};foreach(var box in others){xs.AddRange([box.Left,box.Center.X,box.Right]);ys.AddRange([box.Top,box.Center.Y,box.Bottom]);}var sx=Nearest([rect.Left,rect.Center.X,rect.Right],xs);var sy=Nearest([rect.Top,rect.Center.Y,rect.Bottom],ys);rect=rect.Translate(new Vector(sx.Offset,sy.Offset));vx=sx.Guide;hy=sy.Guide;}
+ public static SnapResult Move(Rect original,Vector delta,Size viewport,IEnumerable<Rect> others,bool snap,Rect? movementArea=null,Rect? workArea=null){var rect=original.Translate(delta);double? vx=null,hy=null;
+  if(snap){var xs=new List<double>{0,viewport.Width/2,viewport.Width};var ys=new List<double>{0,viewport.Height/2,viewport.Height};
+   if(workArea is {} work){xs.AddRange([work.Left,work.Right]);ys.AddRange([work.Top,work.Bottom]);}
+   foreach(var box in others){xs.AddRange([box.Left,box.Center.X,box.Right]);ys.AddRange([box.Top,box.Center.Y,box.Bottom]);}var sx=Nearest([rect.Left,rect.Center.X,rect.Right],xs);var sy=Nearest([rect.Top,rect.Center.Y,rect.Bottom],ys);rect=rect.Translate(new Vector(sx.Offset,sy.Offset));vx=sx.Guide;hy=sy.Guide;}
   if(movementArea is {} area){
    double keepX=Math.Min(12,Math.Min(rect.Width,area.Width)/2),keepY=Math.Min(12,Math.Min(rect.Height,area.Height)/2);
    var boundedX=Math.Clamp(rect.X,area.Left+keepX-rect.Width,area.Right-keepX);

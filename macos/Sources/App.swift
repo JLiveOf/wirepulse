@@ -32,12 +32,34 @@ final class WallpaperSurface {
   legacy=[view,overlay,clock]
   update(config:config);window.orderFrontRegardless()
  }
+ private var lent=false
+ func lend(_ draft:Configuration)->SceneRoot? {
+  guard !lent, let scene=sceneRoot, draft.scene != nil else{return nil}
+  lent=true
+  sceneRoot=nil
+  scene.removeFromSuperview()
+  scene.lender=self
+  scene.bind(draft,paused:false)
+  return scene
+ }
+ func restore(_ scene:SceneRoot) {
+  lent=false
+  scene.removeFromSuperview()
+  if let root=window.contentView,config.scene != nil {
+   sceneRoot=scene
+   scene.frame=root.bounds
+   root.addSubview(scene)
+   scene.bind(config,paused:suspended)
+  }
+  update(config:config)
+ }
  func setScenePreview(_ draft:Configuration?) {
   guard scenePreview !== draft else{return}
   scenePreview=draft
   update(config:config)
  }
  func update(config original:Configuration){
+  guard !lent else{return}
   let config=scenePreview ?? original
   if let sceneRoot,sceneRoot.config !== config {sceneRoot.removeFromSuperview();self.sceneRoot=nil}
 
@@ -262,7 +284,13 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
   },onFinish:{[weak self] in self?.welcome=nil})
  }
  @objc func editDesktop(){openEditor(config.independentDisplays ? profileFor(NSScreen.main ?? NSScreen.screens[0]):config)}
- func openEditor(_ target:Configuration,tutorial:Bool=false,clean:Bool=false,display:String?=nil){guard !safeMode else{return};if welcome != nil{showSettings();return};if let editor=editorWindow,editor.isVisible{editor.makeKeyAndOrderFront(nil);return};let screen=NSScreen.screens.first{displayKey($0)==display} ?? NSScreen.screens.first{config.independentDisplays && displayProfiles[displayKey($0)] === target} ?? NSScreen.main ?? NSScreen.screens[0];surfaces.first(where:{displayKey($0.screen)==displayKey(screen)})?.suspend(true);let editor=SceneEditorWindow(screen:screen,config:target,mediaConfiguration:config,audio:audio,media:media,tutorial:tutorial,clean:clean);editorWindow=editor;if config.independentDisplays && !tutorial{
+ func openEditor(_ target:Configuration,tutorial:Bool=false,clean:Bool=false,display:String?=nil){guard !safeMode else{return};if welcome != nil{showSettings();return};if let editor=editorWindow,editor.isVisible{editor.makeKeyAndOrderFront(nil);return};let screen=NSScreen.screens.first{displayKey($0)==display} ?? NSScreen.screens.first{config.independentDisplays && displayProfiles[displayKey($0)] === target} ?? NSScreen.main ?? NSScreen.screens[0];surfaces.first(where:{displayKey($0.screen)==displayKey(screen)})?.suspend(true);let editor=SceneEditorWindow(screen:screen,config:target,mediaConfiguration:config,audio:audio,media:media,tutorial:tutorial,clean:clean);editorWindow=editor
+  if !tutorial && !clean {
+   editor.liveScene = { [weak self] screen,draft in
+    self?.surfaces.first(where:{displayKey($0.screen)==displayKey(screen)})?.lend(draft)
+   }
+  }
+  if config.independentDisplays && !tutorial{
   for available in NSScreen.screens where available != screen {
    let key=displayKey(available)
    editor.model.setTransferTarget(key,screen:available,profile:profileFor(available))

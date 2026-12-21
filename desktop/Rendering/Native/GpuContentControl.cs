@@ -43,7 +43,7 @@ internal abstract class GpuContentControl:Control,IDisposable {
  protected abstract string ContentName{get;}protected abstract void InitializeContent();protected abstract void RenderContent(NativeTexture target,PixelSize size,Size logical,double scaling);protected virtual void PauseContent(bool value){}protected abstract void FreeContent();
  NativeTexture[] CreateTextures(PixelSize size,ICompositionGpuInterop? graphics,CompositionDrawingSurface? target){NativeTexture? first=null;try{first=device!.CreateTexture(size,graphics,target);return [first,device.CreateTexture(size,graphics,target)];}catch{first?.Dispose();throw;}}
  async Task Drain(){foreach(var t in textures)try{await t.LastPresent;}catch{}}
- protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e){base.OnDetachedFromVisualTree(e);Dispose();}
+ protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e){base.OnDetachedFromVisualTree(e);if(!WallpaperView.MovingScene)Dispose();}
  public async void Dispose(){if(disposed)return;disposed=true;idle.Stop();ElementComposition.SetElementChildVisual(this,null);if(activeFrame!=null)await activeFrame.Task;await Drain();FreeContent();foreach(var t in textures)t.Dispose();textures=[];surface?.Dispose();staging?.Dispose();bitmap?.Dispose();device?.Dispose();device=null;}
 }
 #endif

@@ -205,7 +205,7 @@ bool showingNews=welcomeState.NeedsNews(UpdateService.NewsIdentity);var registra
         pendingDesktopEditor=false;ShowEditor(settings,null);
     }
     void ShowEditor(Settings target,string? selected) => ShowEditor(target,selected,false);
-    internal void ShowEditor(Settings target,string? selected,bool tutorial,bool clean=false,string? display=null) { if(resettingEverything||welcomePending)return; if(welcome!=null){welcome.Activate();return;} if(settings.IndependentDisplays&&ReferenceEquals(target,settings))target=walls.FirstOrDefault()?.View.Configuration??target; if(editor!=null){editor.Activate();return;}var wall=walls.FirstOrDefault(w=>w.Name==display&&ReferenceEquals(w.View.Configuration,target))??walls.FirstOrDefault(w=>ReferenceEquals(w.View.Configuration,target))??walls.FirstOrDefault();if(wall==null||screenProbe==null)return;var screen=screenProbe.Screens.All.FirstOrDefault(s=>s.Bounds==wall.Bounds);if(screen==null)return;editor=new EditorWindow(target,spectrum,media,wall.Bounds,screen.Scaling,wall.Name,selected,tutorial,clean);var editing=editor;if(settings.IndependentDisplays&&!tutorial)editing.SetTransferTargets(walls.Where(w=>w!=wall).Select(w=>(w.Name,w.View.Configuration,w.View.Bounds.Size)));ApplyMirroredEditor();editor.Closed+=(_,_)=>{editor=null;ApplyMirroredEditor();Maintain(null,EventArgs.Empty);if(editing.TutorialCompleted)ShowTutorialCompletion(editing.EditingScreen);};editor.Show();editor.Activate();
+    internal void ShowEditor(Settings target,string? selected,bool tutorial,bool clean=false,string? display=null) { if(resettingEverything||welcomePending)return; if(welcome!=null){welcome.Activate();return;} if(settings.IndependentDisplays&&ReferenceEquals(target,settings))target=walls.FirstOrDefault()?.View.Configuration??target; if(editor!=null){editor.Activate();return;}var wall=walls.FirstOrDefault(w=>w.Name==display&&ReferenceEquals(w.View.Configuration,target))??walls.FirstOrDefault(w=>ReferenceEquals(w.View.Configuration,target))??walls.FirstOrDefault();if(wall==null||screenProbe==null)return;var screen=screenProbe.Screens.All.FirstOrDefault(s=>s.Bounds==wall.Bounds);if(screen==null)return;editor=new EditorWindow(target,spectrum,media,wall.Bounds,screen.Scaling,wall.Name,selected,tutorial,clean,wall.View);var editing=editor;if(settings.IndependentDisplays&&!tutorial)editing.SetTransferTargets(walls.Where(w=>w!=wall).Select(w=>(w.Name,w.View.Configuration,w.View.Bounds.Size)));ApplyMirroredEditor();editor.Closed+=(_,_)=>{editor=null;ApplyMirroredEditor();Maintain(null,EventArgs.Empty);if(editing.TutorialCompleted)ShowTutorialCompletion(editing.EditingScreen);};editor.Show();editor.Activate();
 Maintain(null,EventArgs.Empty);
 if(editor.WindowsEditorEnabled){
 #if WINDOWS
@@ -260,7 +260,7 @@ if(OperatingSystem.IsLinux())ShowLinuxEditor();
                join wall in walls on screen.Bounds equals wall.Bounds
                where screen.Bounds!=editing.EditingScreen && (!settings.IndependentDisplays || editing.TransferPreview(wall.Name)!=null)
                select (screen.Bounds,screen.Scaling,wall.Name)).ToArray();
-        editing.SetSecondaryCanvases(screens,spectrum,media);
+        editing.SetSecondaryCanvases(screens,spectrum,media,bounds=>walls.FirstOrDefault(w=>w.Bounds==bounds)?.View);
     }
     void CloseWalls()
     {

@@ -329,7 +329,23 @@ struct SceneDocument: Codable, Equatable {
 }
 final class SceneRoot: NSView {
   override var isFlipped: Bool { true }
-  let config: Configuration, audio: SystemAudio, media: NowPlaying
+  private(set) var config: Configuration
+  let audio: SystemAudio, media: NowPlaying
+  weak var lender: WallpaperSurface?
+  func bind(_ source:Configuration, paused:Bool) {
+    config=source
+    suspended=paused
+    for node in nodes.values { node.root=source }
+    subscription=source.objectWillChange.sink { [weak self] _ in
+      DispatchQueue.main.async { self?.refresh() }
+    }
+    refresh()
+  }
+  func leaveEditor() {
+    pause(true)
+    lender?.restore(self)
+    lender=nil
+  }
   private var nodes = [String: SceneNode](), subscription: AnyCancellable?
   private var orderedIDs=[String](),suspended=false
   init(frame: NSRect, config: Configuration, audio: SystemAudio, media: NowPlaying) {
@@ -415,7 +431,8 @@ final class SceneNode: NSView {
     }
     (child as? SpatialView)?.paused=paused;widget?.suspend(paused);(child as? BackgroundMedia)?.suspend(paused);(child as? PulsingOrbView)?.setPaused(paused);(child as? AnimatedTextView)?.pause(paused);if metal?.isPaused != paused{metal?.isPaused=paused};(child as? TimedImageView)?.suspend(paused)}
   var sceneRect=CGRect.null,sceneAngle=Double.nan
-  let root: Configuration, proxy: Configuration, audio: SystemAudio, media: NowPlaying
+  var root: Configuration
+  let proxy: Configuration, audio: SystemAudio, media: NowPlaying
   var metal: MTKView?, renderer: WallpaperRenderer?, widget: NativeWidget?
   private var item: SceneItem?, signature = "", child: NSView?, previousSize = CGSize.zero,
     previousFrame = CGRect.null

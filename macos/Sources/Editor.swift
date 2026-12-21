@@ -898,8 +898,18 @@ final class EditorCanvasView: NSView {
     var adjusted=rect
     if model.snap && !modifiers.contains(.option) {
       let others=model.document.items.filter{$0.id != item.id && $0.visible}.map{$0.rect(desktopSize)}
-      let xs=[CGFloat(0),desktopBounds.midX,desktopBounds.maxX]+others.flatMap{[$0.minX,$0.midX,$0.maxX]}
-      let ys=[CGFloat(0),desktopBounds.midY,desktopBounds.maxY]+others.flatMap{[$0.minY,$0.midY,$0.maxY]}
+      var xs=[CGFloat(0),desktopBounds.midX,desktopBounds.maxX]+others.flatMap{[$0.minX,$0.midX,$0.maxX]}
+      var ys=[CGFloat(0),desktopBounds.midY,desktopBounds.maxY]+others.flatMap{[$0.minY,$0.midY,$0.maxY]}
+      if let display=window?.screen {
+        let f=display.frame
+        let editor=(window as? SceneEditorWindow) ?? NSApp.windows.compactMap{$0 as? SceneEditorWindow}.first
+        let work=editor?.workArea(display) ?? display.visibleFrame
+        if !work.isEmpty && !f.isEmpty {
+          let sx=desktopSize.width/f.width,sy=desktopSize.height/f.height
+          xs += [(work.minX-f.minX)*sx,(work.maxX-f.minX)*sx]
+          ys += [(f.maxY-work.maxY)*sy,(f.maxY-work.minY)*sy]
+        }
+      }
       let x=nearestGuide([rect.minX,rect.midX,rect.maxX],xs)
       let y=nearestGuide([rect.minY,rect.midY,rect.maxY],ys)
       adjusted=rect.offsetBy(dx:x.offset,dy:y.offset)
@@ -1326,6 +1336,15 @@ struct EditorChrome: View {
   }
 }
 final class SceneEditorWindow: NSWindow,NSWindowDelegate {
+  var liveScene:((NSScreen,Configuration)->SceneRoot?)?
+  // Record the usable area before presentation mode hides the Dock.
+  private let desktopAreas=Dictionary(uniqueKeysWithValues:NSScreen.screens.map{(displayKey($0),$0.visibleFrame)})
+  func workArea(_ display:NSScreen)->CGRect {
+    let v=display.visibleFrame, f=display.frame
+    guard let saved=desktopAreas[displayKey(display)] else{return v}
+    if v.minX>f.minX+2 || v.maxX<f.maxX-2 || v.minY>f.minY+2 {return v}
+    return saved.intersection(f)
+  }
   private var previewScene:SceneRoot?,previewBackground:BackgroundMedia?
   let model: SceneEditorModel
   var subscription: AnyCancellable?
@@ -1400,7 +1419,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     // Let AppKit display the editor before building its potentially expensive scene.
     DispatchQueue.main.async { [weak self, weak preview] in
       guard let self, let preview, self.isVisible else { return }
-      let scene = SceneRoot(frame: preview.bounds, config: self.model.draft, audio: audio, media: media)
+      let scene = self.liveScene?(screen,self.model.draft) ?? SceneRoot(frame: preview.bounds, config: self.model.draft, audio: audio, media: media)
       scene.autoresizingMask = [.width, .height]
       scene.layer?.masksToBounds=false
       self.previewScene = scene
@@ -1423,7 +1442,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     let desired=Dictionary(uniqueKeysWithValues:screens.map{(displayKey($0),$0)})
     for key in Array(secondaryCanvases.keys) where desired[key] == nil {
       if let canvas=secondaryCanvases.removeValue(forKey:key) {
-        canvas.scene.pause(true)
+        canvas.scene.leaveEditor()
         canvas.background?.suspend(true)
         canvas.window.close()
       }
@@ -1464,7 +1483,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
         document.addSubview(view)
         background=view
       }
-      let scene=SceneRoot(frame:root.bounds,config:canvasModel.draft,audio:audio,media:media)
+      let scene=liveScene?(screen,canvasModel.draft) ?? SceneRoot(frame:root.bounds,config:canvasModel.draft,audio:audio,media:media)
       scene.autoresizingMask=[.width,.height]
       scene.layer?.masksToBounds=false
       document.addSubview(scene)
@@ -1493,7 +1512,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     }
   }
   func windowShouldClose(_ sender:NSWindow)->Bool{finish(false);return false}
-  func windowWillClose(_ notification:Notification){for entry in secondaryCanvases.values{entry.scene.pause(true);entry.background?.suspend(true);entry.window.close()};secondaryCanvases.removeAll();if let previousPresentation{NSApp.presentationOptions=previousPresentation;self.previousPresentation=nil};previewScene?.pause(true);previewBackground?.suspend(true);if NSColorPanel.sharedColorPanelExists{NSColorPanel.shared.orderOut(nil)};onFinish?();onFinish=nil}
+  func windowWillClose(_ notification:Notification){for entry in secondaryCanvases.values{entry.scene.leaveEditor();entry.background?.suspend(true);entry.window.close()};secondaryCanvases.removeAll();if let previousPresentation{NSApp.presentationOptions=previousPresentation;self.previousPresentation=nil};previewScene?.leaveEditor();previewBackground?.suspend(true);if NSColorPanel.sharedColorPanelExists{NSColorPanel.shared.orderOut(nil)};onFinish?();onFinish=nil}
   static func editingControlsFrame(screen: CGRect, safeTop: CGFloat) -> CGRect {
     CGRect(origin: .zero, size: CGSize(width: screen.width, height: screen.height - safeTop))
   }

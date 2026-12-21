@@ -35,6 +35,13 @@ public sealed class EditorCanvas:Control {
   base.OnKeyDown(e);
  }public bool Snapping{get;set;}=true;public event Action? Changed;public event Action? SelectionChanged;public event Action? DragStarted;public event Action? DragEnded;
  Matrix viewTransform=Matrix.Identity;
+ Rect? WorkArea(){
+  if(TopLevel.GetTopLevel(this) is not Window window || window.Screens.ScreenFromWindow(window) is not {} screen)return null;
+  var b=screen.Bounds;var w=screen.WorkingArea;
+  if(b.Width<=0||b.Height<=0||w.Width<=0||w.Height<=0)return null;
+  double x=Bounds.Width/b.Width,y=Bounds.Height/b.Height;
+  return new Rect((w.X-b.X)*x,(w.Y-b.Y)*y,w.Width*x,w.Height*y);
+ }
  Rect VisibleDesktop=>new(-viewTransform.M31/viewTransform.M11,-viewTransform.M32/viewTransform.M22,
    Bounds.Width/viewTransform.M11,Bounds.Height/viewTransform.M22);
  Point DesktopPoint(PointerEventArgs e)
@@ -93,7 +100,7 @@ public sealed class EditorCanvas:Control {
     item.Rotation=Snapping&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt)&&Math.Abs(nearest-angle)<=4?nearest:angle;
    }
    vertical=horizontal=null;
-  }else if(handle>=0){item.SetBounds(SceneGeometry.ResizeRotated(initial,delta,handle,item.KeepAspect&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt),item.Rotation),Bounds.Size);vertical=horizontal=null;}else{var others=document().Items.Where(x=>x.Id!=item.Id&&x.Visible).Select(x=>x.Bounds(Bounds.Size));var snap=SceneGeometry.Move(initial,delta,Bounds.Size,others,Snapping&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt),VisibleDesktop);item.SetBounds(snap.Rect,Bounds.Size);vertical=snap.Vertical;horizontal=snap.Horizontal;}Changed?.Invoke();InvalidateVisual();e.Handled=true;return;}
+  }else if(handle>=0){item.SetBounds(SceneGeometry.ResizeRotated(initial,delta,handle,item.KeepAspect&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt),item.Rotation),Bounds.Size);vertical=horizontal=null;}else{var others=document().Items.Where(x=>x.Id!=item.Id&&x.Visible).Select(x=>x.Bounds(Bounds.Size));var snap=SceneGeometry.Move(initial,delta,Bounds.Size,others,Snapping&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt),VisibleDesktop,WorkArea());item.SetBounds(snap.Rect,Bounds.Size);vertical=snap.Vertical;horizontal=snap.Horizontal;}Changed?.Invoke();InvalidateVisual();e.Handled=true;return;}
   if(Selected is{Visible:true,Locked:false,IsBackground:false} rotate&&Distance(RotationGrip(rotate.Bounds(Bounds.Size),rotate.Rotation).Handle,point)<10){Cursor=new Cursor(StandardCursorType.Cross);return;}
   bool resize=Selected is{Visible:true,Locked:false,IsBackground:false} chosen&&SceneGeometry.Handles(chosen.Bounds(Bounds.Size)).Any(p=>Distance(SceneGeometry.Rotate(p,chosen.Bounds(Bounds.Size).Center,chosen.Rotation),point)<11);Cursor=new Cursor(resize?StandardCursorType.SizeAll:document().Items.Any(x=>x.Visible&&!x.Locked&&SceneGeometry.Contains(x.Bounds(Bounds.Size),x.Rotation,point))?StandardCursorType.Hand:StandardCursorType.Arrow);}
  protected override void OnPointerReleased(PointerReleasedEventArgs e){if(!dragging)return;dragging=false;e.Pointer.Capture(null);vertical=horizontal=null;DragEnded?.Invoke();InvalidateVisual();}
