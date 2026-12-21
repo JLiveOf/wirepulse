@@ -298,8 +298,8 @@ struct Scene{
   // Change the viewing angle rigidly, preserving all joint distances.
   auto ease=[](float x){x=clamp(x,0.f,1.f);return x*x*(3-2*x);};
   float seated=ease((rest-15)/23.f),lying=ease((rest-49)/49.f);
-  float pitch=-.22f*seated-.33f*lying, yaw=-.22f*seated+.38f*lying;
-  float cs=cosf(.027f*lying),sn=sinf(.027f*lying);
+  float pitch=-.22f*seated-.46f*lying, yaw=-.22f*seated+.38f*lying;
+  float cs=cosf(.012f*lying),sn=sinf(.012f*lying);
   for(int i=0;i<vertices;i++){
    V p=band?sample(next-stride+left,next-stride+right,i,phase-left):sample(s,s2,i,blend);
    if(seatedWeight>0 && seatedWeight<1){
@@ -390,6 +390,19 @@ struct Scene{
   }
   int face=o[10]?(rest>91||(rest>46&&rest<49)?1:o[11]&&fmodf(t,4.6f)>4.47f?2:0):0;
   for(auto& m:meshes)draw(m,face,false);
+  // Hair and face cards can extend beyond their opaque texels. Anchor the
+  // last covered sample, keeping the same margin before multisample resolve.
+  if(rest>0 && width>4 && height>4){
+   int last=height*width-1;
+   while(last>=0 && !(output[last]>>24))--last;
+   if(last>=0){
+    int gap=height-1-int(floorMargin)-last/width;
+    if(gap>0){
+     memmove(output+gap*width,output,sizeof(U)*width*(height-gap));
+     fill_n(output,gap*width,0u);
+    }
+   }
+  }
  }
  void gaia(float dt,const float* o){
   // Latitude, longitude and orbital distance. The Earth atlas has its
