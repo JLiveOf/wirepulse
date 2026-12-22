@@ -6,6 +6,13 @@ import UniformTypeIdentifiers
 final class SceneEditorModel: ObservableObject {
   let original: Configuration, draft: Configuration, mediaConfiguration: Configuration, size: CGSize
   weak var window: NSWindow?
+  @Published var timeState:SceneDocument?
+  @Published var versions=[TimePulse]()
+  @Published var timeIndex = -1
+  @Published var timeBusy=false
+  @Published var timeMotion=true
+  weak var timeMesh:EditorMeshView?
+  weak var timeViewport:EditorViewport?
   var originalThumbnail:Data?
   let originalScene:SceneDocument
   weak var selectionCanvas: EditorCanvasView?
@@ -1029,7 +1036,9 @@ struct EditorChrome: View {
         instructionsCard.editorInteractiveArea()
           .padding(18).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
       }
-      if model.inspector {
+      if model.timeState != nil{
+        TimePulsePanel(model:model).padding(18).frame(width:290).background(.regularMaterial,in:RoundedRectangle(cornerRadius:14)).editorInteractiveArea().padding().transition(.move(edge:.trailing).combined(with:.opacity))
+      }else if model.inspector {
         VStack(alignment: .leading, spacing: 10) {
           Text(L10n.text("Objetos")).font(.title2.bold())
           Text(L10n.text("Arrastra ⠿ para ordenar · arriba queda delante")).font(.caption)
@@ -1082,7 +1091,7 @@ struct EditorChrome: View {
           Button(L10n.text("Cancelar")) { finish(false) }.keyboardShortcut(.cancelAction)
           Button(L10n.text("Guardar diseño")) { finish(true) }.keyboardShortcut("s",modifiers:.command).buttonStyle(.borderedProminent)
         }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14)).editorInteractiveArea().padding()
-      }.frame(maxWidth: .infinity, maxHeight: .infinity)
+      }.frame(maxWidth: .infinity, maxHeight: .infinity).disabled(model.timeState != nil)
     }.coordinateSpace(name:"editor-chrome")
       .onPreferenceChange(EditorHitAreas.self){hitRegions.areas=$0.filter{$0.minX.isFinite && $0.minY.isFinite && $0.width.isFinite && $0.height.isFinite}}
       .onChange(of:model.tutorialHasOrb){_,hasOrb in if !hasOrb{tutorialReadyToSave=false}}
@@ -1393,7 +1402,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
     let backdrop=EditorMeshView(frame:root.bounds)
     root.addSubview(backdrop)
     let viewport=EditorViewport(frame:root.bounds)
-    editorViewport=viewport
+    editorViewport=viewport;model.timeMesh=backdrop;model.timeViewport=viewport
     viewport.autoresizingMask=[.width,.height]
     root.addSubview(viewport)
     let document=viewport.document
@@ -1502,7 +1511,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       document.addSubview(input)
       viewport.layoutEditorInput()
       let toolbar=NSHostingView(rootView:HStack{
-        TimePulseButton(model:canvasModel)
+        if canvasModel === self.model && self.model.timeViewport === viewport{TimePulseButton(model:canvasModel)}
         Button(L10n.text("↶ Deshacer")){[weak self] in self?.model.history(true)}
         Button(L10n.text("↷ Rehacer")){[weak self] in self?.model.history(false)}
         Button(L10n.text("Cancelar")){[weak self] in self?.finish(false)}

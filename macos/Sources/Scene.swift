@@ -346,6 +346,9 @@ final class SceneRoot: NSView {
     lender?.restore(self)
     lender=nil
   }
+  func filterCapture(_ ids:Set<String>?) {
+    for item in config.scene?.items ?? []{nodes[item.id]?.isHidden = !item.visible || !(ids?.contains(item.id) ?? true)}
+  }
   private var nodes = [String: SceneNode](), subscription: AnyCancellable?
   private var orderedIDs=[String](),suspended=false
   init(frame: NSRect, config: Configuration, audio: SystemAudio, media: NowPlaying) {

@@ -6,6 +6,7 @@ struct LayoutPackage:Codable {
  var format="wirepulse-layout"
  var version=2
  var title:String?,description:String?,tags:String?
+ var importedCharacter:URL?
  var scene=SceneDocument()
  var snap=true
  var background=Background()
@@ -13,7 +14,7 @@ struct LayoutPackage:Codable {
  static let limit=2*1024*1024*1024
  static func relative(_ name:String)throws->String{guard !name.isEmpty,!name.hasPrefix("/"),!name.contains("\\"),!name.contains(":"),!name.split(separator:"/").contains(where:{$0==".." || $0=="."}) else{throw SceneAssets.failure("Ruta no válida en el layout.")};return name}
  static func run(_ executable:String,_ arguments:[String],directory:URL?=nil)throws{let process=Process();process.executableURL=URL(fileURLWithPath:executable);process.arguments=arguments;process.currentDirectoryURL=directory;process.standardOutput=FileHandle.nullDevice;process.standardError=FileHandle.nullDevice;try process.run();process.waitUntilExit();guard process.terminationStatus==0 else{throw SceneAssets.failure("No se pudo procesar el archivo de layout.")}}
- static func export(to target:URL,config:Configuration,size:CGSize,community:Bool=false,metadata:[String]?=nil)throws{
+ static func export(to target:URL,config:Configuration,size:CGSize,community:Bool=false,metadata:[String]?=nil,character:URL?=nil)throws{
   let fm=FileManager.default,stage=fm.temporaryDirectory.appendingPathComponent("wirepulse-layout-"+UUID().uuidString,isDirectory:true),temporary=target.deletingLastPathComponent().appendingPathComponent(UUID().uuidString+".zip")
   try fm.createDirectory(at:stage,withIntermediateDirectories:true);defer{try? fm.removeItem(at:stage);try? fm.removeItem(at:temporary)}
   var package=LayoutPackage(scene:config.scene ?? SceneDocument.migrate(config,size));if let fields=metadata,fields.count==3{package.title=fields[0];package.description=fields[1];package.tags=fields[2]};package.snap=config.editorSnap;package.background.color=config.colors["backgroundcolor"] ?? "#000000";package.background.dim=config.n("dim");package.background.gradient=config.gradient("backgroundcolor")
@@ -24,6 +25,11 @@ struct LayoutPackage:Codable {
     let files=fm.enumerator(at:root,includingPropertiesForKeys:[.isSymbolicLinkKey,.isDirectoryKey]);while let entry=files?.nextObject() as? URL{let values=try entry.resourceValues(forKeys:[.isSymbolicLinkKey,.isDirectoryKey]);guard values.isSymbolicLink != true else{throw SceneAssets.failure("El widget contiene enlaces.")};if values.isDirectory != true{try copy(entry,prefix+String(entry.resolvingSymlinksInPath().path.dropFirst(root.path.count+1)))}};result=prefix+String(file.path.dropFirst(root.path.count+1))
    }else{try copy(file,result)};included[key]=result;return result}
   for i in package.scene.items.indices{let item=package.scene.items[i];let group=item.renderingKind=="gaia" ? "Gaia":item.kind=="avatar" ? "Avatar 3D":item.kind=="orb" ? "Orbe":item.kind=="spectrum" ? "Espectro":item.kind=="card" ? "Tarjeta":item.kind=="clock" ? "Reloj":["mesh","stars","background"].contains(item.kind) ? "Fondo animado":"";let keys=Set(controls.filter{$0.group==group && !SceneDocument.layoutKeys.contains($0.id)}.map(\.id));package.scene.items[i].style=item.style.filter{keys.contains($0.key) || (item.isBackground && (SceneItem.paletteKeys.contains($0.key) || SceneItem.storedKeys.contains($0.key)))};package.scene.items[i].asset=item.carriesAsset ? try include(item.asset,widget:item.kind=="widget"):""}
+  if let character,package.scene.items.contains(where:{$0.kind=="avatar"}){
+   try LocalAvatar.validate(character,"ffsd")
+   try copy(character,"assets/character.ffsd")
+   try LocalAvatar.validate(stage.appendingPathComponent("assets/character.ffsd"),"ffsd")
+  }
   package.background.asset=try include(config.backgroundPath);try JSONEncoder().encode(package).write(to:stage.appendingPathComponent("layout.json"));try seal(stage);try run("/usr/bin/zip",["-q","-r",temporary.path,"."],directory:stage);try SceneAssets.validateZip(temporary,limit:limit);if fm.fileExists(atPath:target.path){_=try fm.replaceItemAt(target,withItemAt:temporary)}else{try fm.moveItem(at:temporary,to:target)}
  }
  static func validateMedia(_ source:String,_ widget:Bool)throws {
@@ -99,7 +105,13 @@ struct LayoutPackage:Codable {
       let id=SceneItem.storedKeys.contains(key) ? String(key.split(separator:".")[1]) : key
       guard let spec=controls.first(where:{$0.id==id}),let value=item.style[key] else{continue}
       switch spec.kind{case .slider(let lo,let hi,_):guard case .number(let n)=value,n.isFinite else{throw SceneAssets.failure("Propiedad numérica inválida.")};item.style[key] = .number(min(hi,max(lo,n)));default:break}};package.scene.items[i]=item
-   };package.background.asset=try resolve(package.background.asset);if !package.background.asset.isEmpty{try validateMedia(package.background.asset,false)};guard package.background.dim.isFinite else{throw SceneAssets.failure("Oscurecimiento no válido.")};package.background.dim=min(100,max(0,package.background.dim));return package
+   }
+   package.importedCharacter=nil
+   let character=folder.appendingPathComponent("assets/character.ffsd")
+   if package.version==2 && package.scene.items.contains(where:{$0.kind=="avatar"}) && fm.fileExists(atPath:character.path){
+    try LocalAvatar.validate(character,"ffsd");package.importedCharacter=character
+   }
+   package.background.asset=try resolve(package.background.asset);if !package.background.asset.isEmpty{try validateMedia(package.background.asset,false)};guard package.background.dim.isFinite else{throw SceneAssets.failure("Oscurecimiento no válido.")};package.background.dim=min(100,max(0,package.background.dim));return package
   }catch{try? fm.removeItem(at:folder);throw error}
  }
  func apply(_ config:Configuration){config.designTitle=title ?? "";var migrated=scene;migrated.migrateMedia(path:background.asset,dim:background.dim);config.scene=migrated;config.gradients=background.gradient.map{["backgroundcolor":$0]} ?? [:];config.editorSnap=snap;config.colors["backgroundcolor"]=background.color;config.backgroundPath=migrated.items.contains(where:{$0.mediaBackground}) ? "":background.asset;config.values["dim"]=background.dim}
@@ -128,6 +140,12 @@ extension Configuration {
      alert.informativeText="Se adaptará al formato actual sin modificar el original. Algunas propiedades pueden variar."
      alert.addButton(withTitle:"Cancelar");alert.addButton(withTitle:"Importar")
      guard alert.runModal() == .alertSecondButtonReturn else{return}
+    }
+    if let file=package.importedCharacter{
+     let ask=NSAlert();ask.messageText="¿Usar el personaje Mii incluido?"
+     ask.informativeText="El archivo .ffsd sustituirá la selección actual. Necesitas tus propios datos FFLResHigh.dat."
+     ask.addButton(withTitle:"Conservar el mío");ask.addButton(withTitle:"Usar el incluido")
+     if ask.runModal() == .alertSecondButtonReturn{do{try LocalAvatar.select(file,"ffsd")}catch{NSAlert(error:error).runModal();return}}
     }
     package.apply(self)}}else{try LayoutPackage.export(to:target,config:copy,size:size)}}catch{DispatchQueue.main.async{NSAlert(error:L10n.error(error)).runModal()}}}
  }

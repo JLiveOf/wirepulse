@@ -8,7 +8,7 @@ final class WallpaperSurface {
  let config:Configuration;let window:NSWindow;let view:MTKView;let renderer:WallpaperRenderer;let background:BackgroundMedia;let screen:NSScreen
  var suspensionReason="";private var suspended=false
  private var imagePath=""
- private var sceneRoot:SceneRoot?
+ private(set) var sceneRoot:SceneRoot?
  private var scenePreview:Configuration?
  private var desktopSplash:DesktopSplashView?
  private var splashLegacyScene:SceneRoot?
@@ -121,6 +121,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
  let config=Configuration(installDefaultScene:true),audio=SystemAudio(),media=NowPlaying(),startup=StartupManager()
  private var welcome:WelcomeController?
  private var editorWindow:SceneEditorWindow?
+ func captureRoot(_ target:Configuration)->SceneRoot?{surfaces.first(where:{$0.config === target})?.sceneRoot}
  func desktopWindow(_ target:Configuration)->NSWindow?{
   surfaces.first(where:{$0.config === target})?.window
  }

@@ -324,6 +324,11 @@ struct HapticSlider: View {
 
 /// A repeating triangular mesh behind the editor preview, driven only by time.
 final class EditorMeshView: NSView {
+    func timeMode(_ enabled:Bool){
+        mesh.strokeColor=enabled ? NSColor.systemYellow.withAlphaComponent(0.52).cgColor:NSColor(calibratedRed:0.16,green:0.29,blue:0.43,alpha:1).cgColor
+        label.string=enabled ? "TIME_PULSE":"EDITOR_MODE"
+        label.foregroundColor=(enabled ? NSColor.systemYellow:NSColor.lightGray).withAlphaComponent(0.48).cgColor
+    }
     private let mesh = CAShapeLayer()
     private let driftLayer = CALayer()
     private let columns = CAReplicatorLayer()
@@ -345,7 +350,7 @@ final class EditorMeshView: NSView {
         driftLayer.addSublayer(rows)
         rows.addSublayer(columns)
         columns.addSublayer(label)
-        label.string = "EDITOR MODE"
+        label.string = "EDITOR_MODE"
         label.font = NSFont.monospacedSystemFont(ofSize:16, weight:.regular)
         label.fontSize = 16
         label.bounds = CGRect(x:0,y:0,width:140,height:22)

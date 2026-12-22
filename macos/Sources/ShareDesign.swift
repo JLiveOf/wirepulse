@@ -5,6 +5,10 @@ import ScreenCaptureKit
 import AVFoundation
 import AVKit
 
+@MainActor private final class ItemSelector:NSObject{
+ var boxes=[NSButton]()
+ @objc func toggleAll(_ sender:NSButton){for button in boxes{button.state=sender.tag==1 ? .on:.off}}
+}
 @MainActor enum ShareDesign {
     static func offer(_ config:Configuration,_ size:CGSize,cleanup:URL?=nil){
         let choice=NSAlert()
@@ -22,6 +26,31 @@ import AVKit
         var doc=copy.scene ?? SceneDocument.migrate(config,size)
         if shared{
             doc.items.removeAll{$0.kind=="text" || $0.kind=="widget" || ($0.isBackground && $0.backgroundMode=="desktop")}
+        }
+        let selector=ItemSelector()
+        let ask=NSAlert();ask.messageText="Elige qué compartir"
+        ask.informativeText="La grabación y el archivo incluirán los elementos marcados. El personaje .ffsd puede contener datos personales. FFLResHigh.dat queda excluido."
+        let choices=NSStackView();choices.orientation = .vertical;choices.alignment = .leading
+        let all=NSButton(title:"Seleccionar todo",target:selector,action:#selector(ItemSelector.toggleAll(_:)));all.tag=1
+        let none=NSButton(title:"Desmarcar todo",target:selector,action:#selector(ItemSelector.toggleAll(_:)))
+        choices.addArrangedSubview(NSStackView(views:[all,none]))
+        for item in doc.items{
+         let box=NSButton(checkboxWithTitle:item.name.isEmpty ? item.kind:item.name,target:nil,action:nil)
+         box.state = .on;selector.boxes.append(box);choices.addArrangedSubview(box)
+        }
+        let mii=NSButton(checkboxWithTitle:"Incluir mi personaje .ffsd",target:nil,action:nil)
+        mii.isEnabled=LocalAvatar.selected("ffsd") && doc.items.contains(where:{$0.kind=="avatar"})
+        choices.addArrangedSubview(mii)
+        let scroll=NSScrollView(frame:NSRect(x:0,y:0,width:345,height:min(320,choices.fittingSize.height+10)))
+        choices.frame.size=choices.fittingSize;scroll.hasVerticalScroller=true;scroll.documentView=choices
+        ask.accessoryView=scroll;ask.addButton(withTitle:"Cancelar");ask.addButton(withTitle:"Continuar")
+        guard ask.runModal() == .alertSecondButtonReturn else{return}
+        doc.items=zip(doc.items,selector.boxes).compactMap{item,button in button.state == .on ? item:nil}
+        guard !doc.items.isEmpty else{return}
+        let ids=Set(doc.items.map{$0.id})
+        let character=mii.state == .on && doc.items.contains(where:{$0.kind=="avatar"}) ? LocalAvatar.source("ffsd"):nil
+        if !doc.items.contains(where:{$0.isBackground}){copy.backgroundPath=""}
+        if shared{
             for i in doc.items.indices{
                 let kind=doc.items[i].kind
                 doc.items[i].id=UUID().uuidString;doc.items[i].name=kind;doc.items[i].text=""
@@ -32,8 +61,8 @@ import AVKit
         let info=NSAlert()
         info.messageText="Revisa el contenido del diseño"
         info.informativeText=String(doc.items.count)+" objetos · "+String(files.count)+" recursos. "+files.sorted().joined(separator:", ") +
-        "\nSin credenciales, ubicación de Gaia ni archivos de avatares. " +
-        (shared ? "Se omiten nombres, textos, widgets y fondo del sistema. Los medios conservan su contenido y metadatos. Comprueba su privacidad y licencias. La vista previa muestra toda la escena de WirePulse, incluido el Mii, letras, carátulas y posibles datos privados. Para Discord, comparte los archivos manualmente." : "Incluye los medios y las carpetas de los widgets. Guarda el archivo en un lugar privado.")
+        "\nSin credenciales, ubicación de Gaia ni archivos .dat. " +
+        (shared ? "Se omiten nombres, textos, widgets y fondo del sistema. Los medios conservan su contenido y metadatos. Comprueba su privacidad y licencias. La vista previa muestra los elementos marcados y puede revelar datos privados. Para Discord, comparte los archivos manualmente." : "Incluye los medios y las carpetas de los widgets. Guarda el archivo en un lugar privado.")
         let type=NSPopUpButton(frame:NSRect(x:0,y:0,width:280,height:30))
         type.addItems(withTitles:["Solo diseño","Captura PNG","GIF animado · 3 s","Vídeo MP4 · 3 s"])
         let fields=["Nombre","Descripción","Etiquetas separadas por comas"].map{label in
@@ -77,7 +106,14 @@ import AVKit
                     }
                     let temp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString+"."+output.pathExtension)
                     staged=temp;destination=output
-                    try await preview(config,size,temp,mode)
+                    let loading=NSPanel(contentRect:NSRect(x:0,y:0,width:340,height:112),styleMask:[.titled],backing:.buffered,defer:false)
+                    loading.title=mode==2 ? "Generando GIF…":mode==3 ? "Preparando vídeo…":"Preparando captura…"
+                    let bar=NSProgressIndicator(frame:NSRect(x:20,y:45,width:300,height:18));bar.isIndeterminate=true
+                    loading.contentView?.addSubview(bar);loading.center();loading.orderFrontRegardless();bar.startAnimation(nil)
+                    do{
+                     defer{loading.orderOut(nil)}
+                     try await preview(config,size,temp,mode,ids)
+                    }
                     let review=NSAlert();review.messageText="Revisa lo que vas a compartir"
                     let rect=CGRect(x:0,y:0,width:480,height:270)
                     let player=AVPlayer()
@@ -91,7 +127,7 @@ import AVKit
                     let decision=review.runModal();player.pause()
                     guard decision == .alertSecondButtonReturn else{return}
                 }
-                try await Task.detached(priority:.userInitiated){try LayoutPackage.export(to:url,config:copy,size:size,community:shared,metadata:metadata)}.value
+                try await Task.detached(priority:.userInitiated){try LayoutPackage.export(to:url,config:copy,size:size,community:shared,metadata:metadata,character:character)}.value
                 saved=true
                 config.designTitle=fields[0].stringValue
                 if let staged,let destination{try FileManager.default.copyItem(at:staged,to:destination)}
@@ -104,7 +140,10 @@ import AVKit
         }
     }
 
-    static func preview(_ copy:Configuration,_ size:CGSize,_ output:URL,_ mode:Int) async throws {
+    static func preview(_ copy:Configuration,_ size:CGSize,_ output:URL,_ mode:Int,_ ids:Set<String>) async throws {
+        let scene=(NSApp.delegate as? AppDelegate)?.captureRoot(copy)
+        scene?.filterCapture(ids);defer{scene?.filterCapture(nil)}
+        try await Task.sleep(nanoseconds:100_000_000)
         guard let window=(NSApp.delegate as? AppDelegate)?.desktopWindow(copy) else{throw SceneAssets.failure("Cierra el editor y vuelve a intentarlo.")}
         let pixels=window.convertToBacking(window.contentView!.bounds)
         let w=Int(pixels.width),h=Int(pixels.height)
