@@ -10,6 +10,11 @@ public sealed class WallpaperView : Panel, IDisposable
 {
     readonly bool transparent,cardFillsBounds;SceneLayer? sceneLayer;readonly Settings settings; readonly Spectrum spectrum; readonly MediaService media; readonly VisualizerPainter painter = new(); readonly BackdropMedia mediaBackdrop;readonly Layer dimmer;readonly Layer backdrop, animation, card,clock,presentation;
     Action<SkiaSharp.SKSurface>? obsCapture;
+    Action<SkiaSharp.SKSurface>? previewCapture;
+    internal void SetPreviewCapture(Action<SkiaSharp.SKSurface>? callback){
+        previewCapture=callback;
+        presentation.InvalidateVisual();
+    }
     internal void SetObsCapture(Action<SkiaSharp.SKSurface>? capture)
     {
         obsCapture = capture;
@@ -69,7 +74,7 @@ public sealed class WallpaperView : Panel, IDisposable
     {
         this.transparent=transparent;this.cardFillsBounds=cardFillsBounds;this.settings = settings; this.spectrum = spectrum; this.media = media; options = VisualizerOptions.Read(settings); ClipToBounds = !editorOverflow;
         mediaBackdrop=new BackdropMedia(settings,!transparent&&settings.Scene==null);dimmer=new(c=>{if(settings.Scene==null&&settings.Text("backgroundimage").Length>0)c.FillRectangle(new SolidColorBrush(Color.FromArgb((byte)(255*settings.N("dim")/100),0,0,0)),new Rect(Bounds.Size));});backdrop = new(c => DrawBackground(c, Bounds.Width, Bounds.Height)); animation = new(c => c.Custom(new VisualizationOperation(painter, VisibleOptions(), AnimationAudio(), settings.Paused, new Rect(Bounds.Size)))); card = new(c => { if (settings.On("card") && (!settings.On("hideidle") || media.Current.Title.Length > 0)) Card(c, Bounds.Width, Bounds.Height); });
-        presentation=new Layer(c=>{var bounds = new Rect(Bounds.Size); if(Presenter is{} output)c.Custom(new LayeredFrameOperation(output.Capture,bounds)); if(obsCapture is {} capture && splash == null && scenePreview == null)c.Custom(new LayeredFrameOperation(capture,bounds));});clock=new Layer(DrawClock);Children.Add(backdrop);if(!transparent){Children.Add(mediaBackdrop);Children.Add(dimmer);} Children.Add(animation);
+        presentation=new Layer(c=>{var bounds = new Rect(Bounds.Size); if(Presenter is{} output)c.Custom(new LayeredFrameOperation(output.Capture,bounds)); if(previewCapture is {} frame && splash==null && scenePreview==null)c.Custom(new LayeredFrameOperation(frame,bounds)); if(obsCapture is {} capture && splash == null && scenePreview == null)c.Custom(new LayeredFrameOperation(capture,bounds));});clock=new Layer(DrawClock);Children.Add(backdrop);if(!transparent){Children.Add(mediaBackdrop);Children.Add(dimmer);} Children.Add(animation);
 #if WINDOWS
         if(!settings.Sharing && RenderEngines.Native && (options.Sphere||options.Spectrum||options.Space?.Visible==true)){native=new NativeVisualizationControl(()=>options,AnimationAudio);native.AvailabilityChanged+=UpdateNative;Children.Insert(Children.IndexOf(animation),native);}
 #endif

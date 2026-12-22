@@ -39,6 +39,11 @@ public sealed partial class EditorWindow {
   string? id=request["id"]?.GetValue<string>();var item=id==null?Selected:Document.Items.FirstOrDefault(x=>x.Id==id);
   switch(op){
    case "editor-get":break;
+   case "editor-timeline" when !tutorialActive:return TimePulse.List(original);
+   case "editor-revert" when !tutorialActive:{
+    var restored=TimePulse.Load(original,request["value"]!.GetValue<int>());
+    Checkpoint();draft.Scene=restored;canvas.SelectedId=null;Changed(true);Inspector();break;
+   }
    case "editor-gaia-location":
     if(item is not {IsBackground:true,BackgroundMode:"gaia"})throw new ArgumentException("Selecciona Gaia");
     GaiaLocation.Toggle();

@@ -111,7 +111,7 @@ sealed partial class NativeEditorShell {
  public async void Start(){try{
   state=await Request(Command("editor-get"));if(state["open"]?.GetValue<bool>()!=true){CloseAll();return;}hostProcess=state["hostProcess"]!.GetValue<int>();
   var screen=state["screen"]!;double scaling=screen["scaling"]!.GetValue<double>();int x=screen["x"]!.GetValue<int>(),y=screen["y"]!.GetValue<int>(),w=screen["width"]!.GetValue<int>(),h=screen["height"]!.GetValue<int>();int margin=(int)Math.Round(16*scaling),width=Math.Min(w-margin*2,(int)Math.Round(340*scaling)),height=Math.Max(240,h-(int)Math.Round(120*scaling));
-  panel.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x+w-width-margin,y+margin,width,height));int barWidth=Math.Min(w-margin*2,(int)Math.Round(1080*scaling)),barHeight=(int)Math.Round(76*scaling);toolbar.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x+(w-barWidth)/2,y+h-barHeight-margin,barWidth,barHeight));
+  panel.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x+w-width-margin,y+margin,width,height));int barWidth=Math.Min(w-margin*2,(int)Math.Round(1190*scaling)),barHeight=(int)Math.Round(76*scaling);toolbar.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x+(w-barWidth)/2,y+h-barHeight-margin,barWidth,barHeight));
   var owner=new IntPtr(state["owner"]!.GetValue<long>());foreach(var window in new[]{panel,toolbar})SetWindowLongPtr(WindowNative.GetWindowHandle(window),-8,owner);
   BuildToolbar();Apply(state);ShowProperties();toolbar.AppWindow.Show();toolbar.Activate();HideWindowBorder(toolbar);poll.Start();flush.Start();
   int test=Array.IndexOf(args,"--editor-smoke-output");if(test>=0&&test+1<args.Length)await Smoke(args[test+1]);
@@ -191,7 +191,7 @@ sealed partial class NativeEditorShell {
   undoButton=Action("Deshacer","\uE7A7",()=>Send(Command("editor-undo")));redoButton=Action("Rehacer","\uE7A6",()=>Send(Command("editor-redo")));
   snapButton=new AppBarToggleButton{Label=L10n.Text("Magnetismo"),Icon=new FontIcon{Glyph="\uE8A9"},IsChecked=state["snap"]!.GetValue<bool>()};snapButton.Click+=async(_,_)=>{if(!updating)await Send(Command("editor-snap",value:JsonValue.Create(snapButton.IsChecked==true)));};commands.PrimaryCommands.Add(snapButton);Action("Duplicar","\uE8C8",()=>Send(Command("editor-duplicate")));
   Action("Eliminar objeto","\uE74D",()=>Send(Command("editor-delete")));Action("Propiedades","\uE713",()=>{ToggleProperties();return Task.CompletedTask;});Action("Cancelar","\uE711",Cancel);
-  var save=Action("Guardar diseño","\uE74E",async()=>{await Send(Command("editor-save"));});save.Background=Brush("#007AFF");save.Foreground=Brush("#FFFFFF");tutorialSave=save;
+  if(!guided)Action("TimePulse","\uE81C",BrowseHistory);var save=Action("Guardar diseño","\uE74E",async()=>{await Send(Command("editor-save"));});save.Background=Brush("#007AFF");save.Foreground=Brush("#FFFFFF");tutorialSave=save;
  }
  async Task Add(string kind,bool folder=false){try{
   var request=Command("editor-add");request["kind"]=kind;if(kind is "image" or "widget"){
@@ -340,5 +340,5 @@ sealed partial class NativeEditorShell {
  void ToggleProperties(){if(IsWindowVisible(WindowNative.GetWindowHandle(panel))){panel.AppWindow.Hide();WritePanelStatus();}else ShowProperties();}
  void ShowProperties(){panel.AppWindow.Show();SetWindowPos(WindowNative.GetWindowHandle(panel),new IntPtr(-1),0,0,0,0,0x0013);panel.Activate();HideWindowBorder(panel);WritePanelStatus();}
  void WritePanelStatus(){try{File.WriteAllText(IOPath.Combine(IOPath.GetTempPath(),"WirePulse-editor-state.json"),new JsonObject{["visible"]=IsWindowVisible(WindowNative.GetWindowHandle(panel)),["x"]=panel.AppWindow.Position.X,["y"]=panel.AppWindow.Position.Y,["width"]=panel.AppWindow.Size.Width,["height"]=panel.AppWindow.Size.Height,["selected"]=selected,["controls"]=properties.Children.Count,["error"]=error.IsOpen?error.Message:null}.ToJsonString());}catch{}}
- void CloseAll(){if(closing)return;closing=true;poll.Stop();flush.Stop();panel.Close();toolbar.Close();}
+ void CloseAll(){timeline?.Close();if(closing)return;closing=true;poll.Stop();flush.Stop();panel.Close();toolbar.Close();}
 }

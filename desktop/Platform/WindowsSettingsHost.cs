@@ -11,6 +11,7 @@ namespace WirePulse;
 
 // The WinUI window has its own dispatcher. Only this renderer owns and saves settings.
 internal sealed partial class WindowsSettingsHost(Func<JsonObject,JsonNode> handle,Func<Task<JsonNode>>? reset=null):INativeUiHost {
+ internal static Task<JsonNode>? Preview;
  readonly string pipe="WirePulse-Settings-"+Guid.NewGuid().ToString("N");readonly CancellationTokenSource stop=new();Process? process;Task? serverTask;
  [DllImport("user32.dll")]static extern bool ShowWindow(IntPtr hwnd,int command);
  [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr hwnd);
@@ -43,7 +44,7 @@ internal sealed partial class WindowsSettingsHost(Func<JsonObject,JsonNode> hand
   await server.WaitForConnectionAsync(stop.Token);using var reader=new StreamReader(server,Encoding.UTF8,leaveOpen:true);using var writer=new StreamWriter(server,new UTF8Encoding(false),leaveOpen:true){AutoFlush=true};
   string? line=await reader.ReadLineAsync(stop.Token);if(line==null||line.Length>65536)continue;
   var request=JsonNode.Parse(line)?.AsObject()??throw new InvalidDataException("Solicitud inválida");JsonNode reply;
-  try{if(request["op"]?.GetValue<string>()=="layout-export"){var get=new JsonObject{["op"]="layout-snapshot",["profile"]=request["profile"]?.DeepClone()};var snapshot=await Dispatcher.UIThread.InvokeAsync(()=>handle(get));var package=snapshot.Deserialize<LayoutPackage>(LayoutPackage.Json)!;await Task.Run(()=>LayoutPackage.Export(request["value"]!.GetValue<string>(),package));request["op"]="get";}if(request["op"]?.GetValue<string>()=="layout-import"){var package=await Task.Run(()=>LayoutPackage.Import(request["value"]!.GetValue<string>()));request["layout"]=JsonSerializer.SerializeToNode(package,LayoutPackage.Json);request["op"]="layout-apply";}if(request["op"]?.GetValue<string>()=="import"){string asset=await AssetStore.ImportMediaAsync(request["value"]!.GetValue<string>());request["op"]="set";request["key"]="backgroundimage";request["value"]=asset;}if(request["op"]?.GetValue<string>()=="editor-background-media"){
+  try{if(request["op"]?.GetValue<string>()=="layout-export"){var get=new JsonObject{["op"]="layout-snapshot",["profile"]=request["profile"]?.DeepClone()};var snapshot=await Dispatcher.UIThread.InvokeAsync(()=>handle(get));var package=snapshot.Deserialize<LayoutPackage>(LayoutPackage.Json)!;bool shared=request["community"]?.GetValue<bool>()==true;ShareDesign.Prepare(package,request,shared);await Task.Run(()=>LayoutPackage.Export(request["value"]!.GetValue<string>(),package,shared));request["op"]="layout-title";}if(request["op"]?.GetValue<string>()=="layout-import"){var package=await Task.Run(()=>LayoutPackage.Import(request["value"]!.GetValue<string>()));request["layout"]=JsonSerializer.SerializeToNode(package,LayoutPackage.Json);request["op"]="layout-apply";}if(request["op"]?.GetValue<string>()=="import"){string asset=await AssetStore.ImportMediaAsync(request["value"]!.GetValue<string>());request["op"]="set";request["key"]="backgroundimage";request["value"]=asset;}if(request["op"]?.GetValue<string>()=="editor-background-media"){
       if(request["desktop"]?.GetValue<bool>()==true)request["asset"]=await DesktopWallpaper.ImportAsync();
       else if(request["path"] is JsonValue mediaPath)request["asset"]=await AssetStore.ImportMediaAsync(mediaPath.GetValue<string>());
     }if(request["op"]?.GetValue<string>() is "editor-add" or "editor-texture" && request["path"] is JsonValue pathValue){request["asset"]=await Task.Run(()=>AssetStore.Import(pathValue.GetValue<string>(),request["kind"]?.GetValue<string>()=="widget"));}reply=request["op"]?.GetValue<string>()=="refresh-supporters"
@@ -51,6 +52,7 @@ internal sealed partial class WindowsSettingsHost(Func<JsonObject,JsonNode> hand
      : request["op"]?.GetValue<string>()=="reset-complete"&&reset!=null
      ? await Dispatcher.UIThread.InvokeAsync(reset)
      : await Dispatcher.UIThread.InvokeAsync(()=>handle(request));
+    if(request["op"]?.GetValue<string>()=="layout-capture" && Preview is {} capture){Preview=null;reply=await capture;}
     if(reply is JsonObject response)await AddStartupState(response,request["op"]?.GetValue<string>());
   }catch(Exception ex){reply=new JsonObject{["error"]=ex.Message};}
   await writer.WriteLineAsync(reply.ToJsonString());

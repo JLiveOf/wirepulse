@@ -145,10 +145,15 @@ public sealed partial class App {
     if(key=="WindowsEngine")value=RenderEngines.Normalize((string?)value);if(key=="WindowsRenderer")value=GraphicsBackend.Normalize((string?)value);
     var owner=key is "UseCiderBpm" or "TempoPulses" or "EstimateBpm" or "BassPulses"?settings:target;property.SetValue(owner,value);owner.Save();break;
    }
-   case "share-design":
-    if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de exportar.");
-    new ShareDesign(LayoutPackage.Create(target,wallSize()),wallSize()).Show();break;
-   case "design-shelf":DesignShelf.Open(target,wallSize(),()=>editor!=null);break;
+#if WINDOWS
+   case "layout-capture":{
+    if(editor!=null)throw new InvalidOperationException("Cierra el editor antes de capturar.");
+    var wall=walls.FirstOrDefault(w=>w.Name==profile&&ReferenceEquals(w.View.Configuration,target))??walls.First(w=>ReferenceEquals(w.View.Configuration,target));
+    WindowsSettingsHost.Preview=ShareDesign.Capture(wall.View,wall.Bounds.Size,request["motion"]?.GetValue<bool>()==true);
+    return new JsonObject();
+   }
+#endif
+   case "layout-title":target.DesignTitle=request["title"]?.GetValue<string>()??"";target.Save();break;
    case "layout-snapshot":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de exportar.");return JsonSerializer.SerializeToNode(LayoutPackage.Create(target,wallSize()),LayoutPackage.Json)!;
    case "layout-apply":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de importar.");request["layout"]!.Deserialize<LayoutPackage>(LayoutPackage.Json)!.Apply(target);break;
    case "edit":if(Program.SafeMode)throw new InvalidOperationException(L10n.Text("Modo seguro"));ShowEditor(target,null,false,display:profile);break;

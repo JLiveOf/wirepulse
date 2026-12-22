@@ -13,6 +13,8 @@ namespace WirePulse;
 
 public sealed partial class EditorWindow:Window {
  readonly Settings original,draft;readonly WallpaperView preview;readonly EditorCanvas canvas;readonly ListBox objects=new(){MinHeight=120,MaxHeight=230};readonly StackPanel properties=new(){Spacing=10};readonly Border inspector;readonly Stack<string> undo=[],redo=[];string initial;string? dragBefore;bool updating,finished;string? layerDrag;Border? dropIndicator;bool previewActive=true;readonly FramePacer previewPacer=new();double previewHz,lastHzRead;PixelRect previewScreen;
+ readonly SceneDocument initialScene;
+ readonly string? initialImage;
  internal Settings PreviewSettings=>draft;
  SceneDocument Document=>draft.Scene!;SceneItem? Selected=>Document.Items.FirstOrDefault(x=>x.Id==canvas.SelectedId);
  public EditorWindow(Settings settings,Spectrum spectrum,MediaService media,PixelRect screen,double scaling,string display,string? selected=null,bool tutorial=false,bool clean=false,WallpaperView? live=null){tutorialActive=tutorial;original=settings;previewScreen=screen;draft=settings.Preview();var viewport=new Size(screen.Width/scaling,screen.Height/scaling);if(tutorial){
@@ -25,6 +27,8 @@ public sealed partial class EditorWindow:Window {
   }
   initial=Snapshot();Title=L10n.Text("WirePulse · Editar escritorio · ")+display;WindowDecorations=WindowDecorations.None;ShowInTaskbar=false;Topmost=true;CanResize=false;Position=screen.Position;Width=viewport.Width;Height=viewport.Height;Background=Brushes.Black;
   windowsScreen=screen;windowsScaling=scaling;windowsOriginalSnapshot=JsonSerializer.Serialize(original.Scene);useWindowsEditor=OperatingSystem.IsWindows()?File.Exists(Path.Combine(AppContext.BaseDirectory,"WindowsSettings","WirePulse.Settings.exe")):OperatingSystem.IsLinux()&&LinuxSettingsHost.Available;Topmost=OperatingSystem.IsWindows();
+  initialScene=LayoutPackage.Create(original,viewport).Scene;
+  initialImage=tutorial?null:TimePulse.Thumbnail(live);
   preview=new WallpaperView(draft,spectrum,media,editorOverflow:true,live:tutorial||clean?null:live);
   Closing+=(_,e)=>{if(!e.Cancel)preview.ReturnScene();};canvas=new EditorCanvas(()=>Document){Snapping=settings.EditorSnap,SelectedId=selected??draft.Scene.Items.FirstOrDefault(i=>i.Kind=="card"&&i.Visible)?.Id};var root=new Grid();var editorViewport=new EditorViewport(preview,canvas,()=>UsesMesh(Document));root.Children.Add(editorViewport);
   if(OperatingSystem.IsWindows())root.Children.Add(CreateEditorInstructions(viewport.Width));
@@ -162,15 +166,16 @@ RefreshList();Inspector();
  {
   foreach(var target in transferTargets.Values){
    if(JsonSerializer.Serialize(target.Draft.Scene)==JsonSerializer.Serialize(target.Baseline))continue;
+   TimePulse.Record(target.Profile,target.Baseline,target.Draft.Scene!,null);
    target.Profile.Scene=target.Draft.Scene!.Clone();
    target.Profile.Save();
-   _=DesignShelf.Record(target.Profile,preview.Bounds.Size);
+   
   }
   original.Scene=Document.Clone();
   original.Values["backgroundimage"]=JsonValue.Create("");
   original.EditorSnap=canvas.Snapping;
   original.Save();
-  if(!tutorialActive)_=DesignShelf.Record(original,preview.Bounds.Size);
+  if(!tutorialActive)TimePulse.Record(original,initialScene,Document,initialImage);
   TutorialCompleted=TutorialHasOrb;
  }
  void Changed(bool list=false){tutorialChanged?.Invoke();if(Document.Items.Any(i=>i.IsBackground))Document.Items=Document.Items.OrderBy(i=>!i.IsBackground).ToList();draft.Save();canvas.InvalidateVisual();if(list)RefreshList();}

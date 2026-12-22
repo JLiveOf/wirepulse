@@ -67,7 +67,7 @@ struct Scene{
  U* output=nullptr;
  bool regional=false;
  float latitude=0,longitude=0;
- double solarPhase=0;
+ double solarPhase=0,lunarPhase=0;
  float rest=0,quiet=0,dance=0,t=0,cycle=0,travel=0,spin=0;
  float danceTempo=0,missingTempo=0,accent=0;
  void advanceDance(float dt,float bpm,float pulse){
@@ -419,6 +419,7 @@ struct Scene{
   spin+=o[4]*dt;travel+=dt*o[5];
   float step=travel/max(2.f,o[6]);
   int current=clamp(int(o[7]),0,9),next=current;
+  int pass=0,nextPass=0;
   float blend=0;
   if(o[8]){
    int enabled[20],n=0;
@@ -427,7 +428,7 @@ struct Scene{
     if(n%4==3 && meshes.size()>1)enabled[n++]=10;
    }
    if(n && enabled[n-1]!=10 && meshes.size()>1)enabled[n++]=10;
-   if(n){current=enabled[int(step)%n];next=enabled[(int(step)+1)%n];}
+   if(n){pass=int(step)/n;nextPass=(int(step)+1)/n;current=enabled[int(step)%n];next=enabled[(int(step)+1)%n];}
    blend=clamp(1-(1-(step-floorf(step)))*o[6]/max(.1f,o[9]),0.f,1.f);
    blend=blend*blend*(3-2*blend);
   }
@@ -436,7 +437,14 @@ struct Scene{
   float bridge=4*lunar*(1-lunar);
   auto distance=[&](int i){return i==10?.89f:clamp(shots[i][2],max(1.15f,o[28]),max({1.15f,o[28],o[29]}));};
   float dist=distance(current)*(1-blend)+distance(next)*blend+3.75f*bridge;
-  auto direction=[&](int i){
+  auto direction=[&](int i,int cycle){
+   static constexpr float route[][2]={
+    {40.42f,-3.70f},{36.39f,139.06f},{42,-103},{64,101},{-11,-56},
+    {29,79},{-19,23},{53,-110},{47,98},{-30,-64},
+    {23,13},{-24,134},{48.86f,2.35f},{52.52f,13.4f},{19.43f,-99.13f},
+    {4.71f,-74.07f},{-1.29f,36.82f},{39.9f,116.4f},{39.93f,32.86f},{46.95f,7.45f},
+    {41.65f,-.89f},{35.01f,135.77f},{-15.79f,-47.88f},{50.08f,14.44f},{52.23f,21.01f},
+    {13.76f,100.5f},{-25.75f,28.19f},{33.57f,-7.55f},{28.61f,77.21f},{48.21f,16.37f}};
    // The regional view uses the closest inland landmark, never a GPS pin.
    if(i==0 && regional){
     static constexpr float inland[][2]={
@@ -451,9 +459,13 @@ struct Scene{
     }
     return target;
    }
+   if(o[8]){
+    const auto& site=route[10*(cycle%3)+i];
+    return V{0,0,1}.tilt(-site[0]*rad).turn(pi+site[1]*rad);
+   }
    return V{0,0,1}.tilt(-shots[i][0]*rad).turn(pi+shots[i][1]*rad);
   };
-  V from=direction(current==10?0:current),to=direction(next==10?0:next);
+  V from=direction(current==10?0:current,pass),to=direction(next==10?0:next,nextPass);
   V anchor=(from*(1-blend)+to*blend).norm().turn(spin).tilt(o[17]);
   float yaw=atan2f(anchor.x,anchor.z),tilt=asinf(clamp(anchor.y,-1.f,1.f));
   // Orbit gently between arrivals. At each endpoint the target is centred.
@@ -472,6 +484,7 @@ struct Scene{
    output[int((y-floorf(y))*height)*width+int((x-floorf(x))*width)]=0xff000000u|(channel((rgb>>16)*value)<<16)|(channel(((rgb>>8)&255)*value)<<8)|channel((rgb&255)*value);
   }
   float moon=t*.021f;
+  lunarPhase=fmod(lunarPhase+dt*(.021+.14*lunar+.85*bridge),2*pi);
   V satellite={4.2f*cosf(.28f*sinf(moon)),1.16f*sinf(moon),0};
   // Project a distant solar disc and its corona before depth-tested bodies.
   // Independent of camera speed and planet rotation, even on a static shot.
@@ -493,10 +506,10 @@ struct Scene{
    auto& m=meshes[j];
    V center=satellite*((j?1.f:0.f)-lunar);
    for(size_t i=m.base;i<m.base+m.uv.size();i++){
-    V n=xyz[i].turn(j?moon:spin).tilt(j?0:o[17]);
-    V p=center+n.turn(-yaw).tilt(tilt);
+    V n=xyz[i].turn(j?float(lunarPhase)+yaw:spin).tilt(j?0:o[17]);
+    V p=center+n.turn(-yaw).tilt(j?0:tilt);
     V normal=n.norm();
-    float mu=normal.turn(-yaw).tilt(tilt).dot(V{-p.x,-p.y,dist-p.z}.norm());
+    float mu=normal.turn(-yaw).tilt(j?0:tilt).dot(V{-p.x,-p.y,dist-p.z}.norm());
     float day=clamp(normal.dot(sun),0.f,1.f);
     float edge=1-clamp(mu,0.f,1.f);
     float z=dist-p.z,ratio=focal/max(.1f,z);
