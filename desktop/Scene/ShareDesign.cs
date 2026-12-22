@@ -13,6 +13,9 @@ internal sealed class ShareDesign : Window
 {
     readonly ComboBox purpose=new(){ItemsSource=new[]{"Uso personal","Compartir con la comunidad"},SelectedIndex=0,MinWidth=290};
     readonly ComboBox preview=new(){ItemsSource=new[]{"Solo diseño","Captura PNG","GIF animado · 3 s","Vídeo AVI · 3 s"},SelectedIndex=0,MinWidth=290};
+    readonly TextBox title=new(){PlaceholderText="Nombre",MaxLength=100};
+    readonly TextBox description=new(){PlaceholderText="Descripción",MaxLength=600};
+    readonly TextBox tags=new(){PlaceholderText="Etiquetas separadas por comas",MaxLength=180};
     readonly TextBlock details=new(){TextWrapping=TextWrapping.Wrap};
     readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap};
     readonly CheckBox consent=new(){Content="He revisado los recursos y tengo permiso para compartirlos."};
@@ -22,10 +25,12 @@ internal sealed class ShareDesign : Window
     bool running;
     public ShareDesign(LayoutPackage package,Size size){
         source=package;viewport=size;
-        Title="WirePulse · Exportar diseño";Width=540;Height=520;WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        Title="WirePulse · Exportar diseño";Width=540;Height=660;WindowStartupLocation=WindowStartupLocation.CenterScreen;
         var panel=new StackPanel{Spacing=13,Margin=new Thickness(24)};
         panel.Children.Add(new TextBlock{Text="¿Para qué quieres el diseño?",FontSize=21,FontWeight=FontWeight.SemiBold});
-        panel.Children.Add(purpose);panel.Children.Add(preview);panel.Children.Add(details);panel.Children.Add(consent);
+        panel.Children.Add(purpose);
+        title.Text=package.Title;description.Text=package.Description;tags.Text=package.Tags;
+        panel.Children.Add(title);panel.Children.Add(description);panel.Children.Add(tags);panel.Children.Add(preview);panel.Children.Add(details);panel.Children.Add(consent);
         panel.Children.Add(save);panel.Children.Add(status);Content=new ScrollViewer{Content=panel};
         purpose.SelectionChanged+=(_,_)=>Describe();
         save.Click+=async(_,_)=>await Export();
@@ -34,6 +39,7 @@ internal sealed class ShareDesign : Window
     }
     LayoutPackage Snapshot(bool community){
         var p=JsonSerializer.Deserialize<LayoutPackage>(JsonSerializer.Serialize(source,LayoutPackage.Json),LayoutPackage.Json)!;
+        p.Title=title.Text;p.Description=description.Text;p.Tags=tags.Text;
         if(!community)return p;
         p.Scene.Items.RemoveAll(i=>i.Kind is "text" or "widget" || i.BackgroundMode=="desktop"&&i.IsBackground);
         foreach(var i in p.Scene.Items){i.Name=i.Kind;i.Text="";i.Id=Guid.NewGuid().ToString("N");}

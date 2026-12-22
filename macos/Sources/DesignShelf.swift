@@ -165,6 +165,7 @@ struct DesignShelf:View {
                     guard ask("¿Eliminar «"+e.name+"» y su historial? El escritorio activo se conservará.","Eliminar") else{return}
                     perform{
                         try FileManager.default.removeItem(at:Self.index(e.id))
+                        DispatchQueue.main.async{if config.activeDesign==e.id{config.activeDesign=nil}}
                         for v in [e.current]+e.history{try? FileManager.default.removeItem(at:Self.file(v))}
                     }
                 }
@@ -185,9 +186,11 @@ struct DesignShelf:View {
             ScrollView{LazyVStack{if entries.isEmpty{Text("Guarda tu primer diseño para verlo aquí.")};ForEach(entries){e in card(e)}}}
         }.padding(20).frame(minWidth:660,minHeight:460).disabled(busy).onAppear{refresh()}.onReceive(NotificationCenter.default.publisher(for:.init("WirePulseShelfChanged"))){_ in refresh()}
     }
+    static weak var current:Configuration?
     static var panel:NSWindow?
     static func open(_ source:Configuration){
-        if let panel,panel.isVisible {panel.makeKeyAndOrderFront(nil);return}
+        if let panel,panel.isVisible {if current === source{panel.makeKeyAndOrderFront(nil);return};panel.close()}
+        current=source
         let window=NSWindow(contentViewController:NSHostingController(rootView:DesignShelf(config:source)))
         window.title="WirePulse · Biblioteca de diseños"
         window.isReleasedWhenClosed=false;window.setContentSize(NSSize(width:750,height:560))

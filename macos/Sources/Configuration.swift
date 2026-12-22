@@ -125,7 +125,10 @@ final class Configuration: ObservableObject {
  var minimalSpectrumColor: String?
  let persistent:Bool
  var sharing=false
- var activeDesign:UUID?
+ var activeDesign:UUID? {
+  get{guard persistent,let id=UserDefaults.standard.string(forKey:storagePrefix+"activeDesign") else{return nil};return UUID(uuidString:id)}
+  set{if persistent{UserDefaults.standard.set(newValue?.uuidString,forKey:storagePrefix+"activeDesign")}}
+ }
  let storagePrefix:String
  @Published var independentDisplays:Bool { didSet{if persistent{UserDefaults.standard.set(independentDisplays,forKey:"independentDisplays")} }}
  static let defaults: [String:Double] = ["dim":0,"sensitivity":0.7,"bass":1.2,"gate":0.015,"smoothing":0.5,"sphere":1,"orboptimized":1,"fullmesh":1,"radius":55,"sphereX":97,"sphereY":123,"deformation":1,"pulse":0.2,"rotation":0.5,"density":42,"linewidth":0.65,"glow":6,"opacity":1,"spectrum":1,"spectrumX":0,"spectrumY":0,"spectrumHeight":100,"spectrumWidth":15,"segmented":1,"card":1,"hideidle":0,"cardX":0.8,"cardY":1.3,"cardscale":0.75,"unlimitedfps":0,"fps":60,"pausefullscreen":1,"pausemaximized":1,"quality":1,"bgshow":1,"bgcollision":0,"bgreact":1,"bgbpm":0,"bgstyle":0,"bgopacity":0.3,"bgsize":1,"bgspin":0,"bgwave":1,"bgcurtain":1,"bgdensity":120,"bgspacing":100,"bgline":0.65,"bgspeed":20,"bgdirection":135,"bgboost":3,"clockshow":1,"clock24":1,"clockseconds":0,"clockblink":0,"clocksize":48,"clockX":50,"clockY":82]
@@ -181,7 +184,7 @@ final class Configuration: ObservableObject {
  func gradient(_ key:String)->GradientSpec{gradients[key] ?? GradientSpec()}
  func paint(_ key:String)->AnyShapeStyle{gradient(key).shape(color(key))}
  func color(_ key:String)->NSColor { NSColor(hex:colors[key] ?? "#ffffff") }
- func reset() { scene=SceneDocument.createDefault();gradients=[:]; values=Self.defaults; colors=["backgroundcolor":"#000000","wirecolor":"#ff143c","accent":"#b226bf","bgcolor":"#ff143c","clockcolor":"#ffffff"];backgroundPath="";clockFont="System";topCentered=true;topMargin=4.8 }
+ func reset() { activeDesign=nil;scene=SceneDocument.createDefault();gradients=[:]; values=Self.defaults; colors=["backgroundcolor":"#000000","wirecolor":"#ff143c","accent":"#b226bf","bgcolor":"#ff143c","clockcolor":"#ffffff"];backgroundPath="";clockFont="System";topCentered=true;topMargin=4.8 }
  func chooseImage() {
   let panel=NSOpenPanel();panel.allowedContentTypes=[.image,.movie];panel.canChooseDirectories=false
   guard panel.runModal() == .OK,let url=panel.url else{return}

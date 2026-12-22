@@ -74,7 +74,7 @@ internal sealed partial class DesignShelf : Window
     readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap};
     static DesignShelf? current;
     public static void Open(Settings source,Size size,Func<bool> editing){
-        if(current!=null){current.Activate();return;}
+        if(current!=null){if(ReferenceEquals(current.target,source)||current.busy){current.Activate();return;}current.Close();}
         current=new(source,size,editing);
         current.Closed+=(_,_)=>current=null;
         current.Show();
@@ -90,12 +90,13 @@ internal sealed partial class DesignShelf : Window
         tools.Children.Add(ActionButton("Guardar y vincular",async()=>{
             if(editing())throw new InvalidOperationException("Cierra el editor antes de guardar.");
             var label=Label();var p=LayoutPackage.Create(target,viewport);
-            target.ActiveDesign=(await Task.Run(()=>Store(label,p))).Id;name.Text="";
+            target.ActiveDesign=(await Task.Run(()=>Store(label,p))).Id;target.Save();name.Text="";
         }));
         tools.Children.Add(ActionButton("Actualizar lista",()=>Task.CompletedTask));
         header.Children.Add(tools);header.Children.Add(status);
         DockPanel.SetDock(header,Dock.Top);panel.Children.Add(header);
         panel.Children.Add(new ScrollViewer{Content=rows});Content=panel;
+        Closing+=(_,e)=>{if(busy)e.Cancel=true;};
         RefreshRows();
     }
     string Label()=>!string.IsNullOrWhiteSpace(name.Text)?name.Text.Trim():throw new InvalidOperationException("Escribe un nombre arriba.");
@@ -146,7 +147,7 @@ internal sealed partial class DesignShelf : Window
                     if(!await Confirm($"¿Sustituir el escritorio activo por «{e.Name}»?","Cargar"))return;
                     var p=await Task.Run(()=>LayoutPackage.Import(FileOf(e.Current)));
                     if(editing())throw new InvalidOperationException("Cierra el editor antes de cargar.");
-                    p.Apply(target);target.ActiveDesign=e.Id;status.Text="Diseño cargado.";
+                    p.Apply(target);target.ActiveDesign=e.Id;target.Save();status.Text="Diseño cargado.";
                 }));
                 actions.Children.Add(ActionButton("Renombrar",async()=>{
                     var label=Label();if(await Confirm($"¿Cambiar «{e.Name}» por «{label}»?","Renombrar")){Commit(e with{Name=label});name.Text="";}
@@ -161,7 +162,7 @@ internal sealed partial class DesignShelf : Window
                 }));
                 actions.Children.Add(ActionButton("Eliminar",async()=>{
                     if(!await Confirm($"¿Eliminar «{e.Name}» y su historial de la biblioteca? El escritorio activo se conservará.","Eliminar"))return;
-                    if(target.ActiveDesign==e.Id)target.ActiveDesign=null;File.Delete(Index(e.Id));foreach(var v in e.History.Append(e.Current))File.Delete(FileOf(v));
+                    if(target.ActiveDesign==e.Id){target.ActiveDesign=null;target.Save();}File.Delete(Index(e.Id));foreach(var v in e.History.Append(e.Current))File.Delete(FileOf(v));
                 }));
                 card.Children.Add(actions);
                 if(target.ActiveDesign==e.Id)card.Children.Add(new TextBlock{Text="Vinculado · Guardar en el editor actualiza esta copia."});
@@ -178,7 +179,7 @@ internal sealed partial class DesignShelf : Window
                             finally{if(Directory.Exists(temp))Directory.Delete(temp,true);}
                             Replace(e,rev,e.History.Where(r=>r.Key!=rev.Key).Prepend(e.Current).ToList());
                         });
-                        if(target.ActiveDesign==e.Id)target.ActiveDesign=null;
+                        if(target.ActiveDesign==e.Id){target.ActiveDesign=null;target.Save();}
                     }));
                     history.Children.Add(line);
                 }

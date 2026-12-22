@@ -35,12 +35,23 @@ import AVFoundation
         (shared ? "Se omiten nombres, textos, widgets y fondo del sistema. Los medios conservan su contenido y metadatos. Comprueba su privacidad y licencias. La vista previa omite avatar, letras, carátula y reproducción privada. Solo se captura la ventana de vista previa. Para Discord, comparte los archivos manualmente." : "Incluye los medios y las carpetas de los widgets. Guarda el archivo en un lugar privado.")
         let type=NSPopUpButton(frame:NSRect(x:0,y:0,width:280,height:30))
         type.addItems(withTitles:["Solo diseño","Captura PNG","GIF animado · 3 s","Vídeo MP4 · 3 s"])
-        if shared{info.accessoryView=type}
+        let fields=["Nombre","Descripción","Etiquetas separadas por comas"].map{label in
+            let field=NSTextField(string:"");field.placeholderString=label;field.widthAnchor.constraint(equalToConstant:290).isActive=true;return field
+        }
+        let stack=NSStackView(views:fields);stack.orientation = .vertical
+        if shared{stack.addArrangedSubview(type)}
+        stack.frame=NSRect(x:0,y:0,width:300,height:shared ? 130 : 95)
+        info.accessoryView=stack
         info.addButton(withTitle:"Cancelar");info.addButton(withTitle:shared ? "Tengo permiso para compartir" : "Continuar")
         let panel=NSSavePanel();panel.nameFieldStringValue="WirePulse.wirepulse"
         guard info.runModal() == .alertSecondButtonReturn,panel.runModal() == .OK,let url=panel.url,url.pathExtension.lowercased()=="wirepulse" else{
             if let cleanup{try? FileManager.default.removeItem(at:cleanup)}
             return
+        }
+        let metadata=zip(fields,[100,600,180]).map{field,limit in
+            var value=field.stringValue
+            while value.utf16.count>limit{value.removeLast()}
+            return value
         }
         let mode=type.indexOfSelectedItem
         config.layoutTransferRunning=true
@@ -51,7 +62,7 @@ import AVFoundation
             }
             var saved=false
             do{
-                try await Task.detached(priority:.userInitiated){try LayoutPackage.export(to:url,config:copy,size:size,community:shared)}.value
+                try await Task.detached(priority:.userInitiated){try LayoutPackage.export(to:url,config:copy,size:size,community:shared,metadata:metadata)}.value
                 saved=true
                 if shared && mode>0{
                     var output=url.deletingPathExtension().appendingPathExtension(["","png","gif","mp4"][mode])
