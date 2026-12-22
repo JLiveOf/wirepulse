@@ -121,6 +121,9 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
  let config=Configuration(installDefaultScene:true),audio=SystemAudio(),media=NowPlaying(),startup=StartupManager()
  private var welcome:WelcomeController?
  private var editorWindow:SceneEditorWindow?
+ func desktopWindow(_ target:Configuration)->NSWindow?{
+  surfaces.first(where:{$0.config === target})?.window
+ }
  private var surfaces=[WallpaperSurface](),item:NSStatusItem!,settingsWindow:NSWindow?,timer:Timer?,subscriptions=Set<AnyCancellable>(),observers=[NSObjectProtocol](),resumeAudio=false,displayProfiles=[String:Configuration](),lastIndependent=false,sessionSuspended=false
  private var coverageTimer:Timer?
  private struct DisplayGeometry: Equatable {
@@ -285,6 +288,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate{
  }
  @objc func editDesktop(){openEditor(config.independentDisplays ? profileFor(NSScreen.main ?? NSScreen.screens[0]):config)}
  func openEditor(_ target:Configuration,tutorial:Bool=false,clean:Bool=false,display:String?=nil){guard !safeMode else{return};if welcome != nil{showSettings();return};if let editor=editorWindow,editor.isVisible{editor.makeKeyAndOrderFront(nil);return};let screen=NSScreen.screens.first{displayKey($0)==display} ?? NSScreen.screens.first{config.independentDisplays && displayProfiles[displayKey($0)] === target} ?? NSScreen.main ?? NSScreen.screens[0];surfaces.first(where:{displayKey($0.screen)==displayKey(screen)})?.suspend(true);let editor=SceneEditorWindow(screen:screen,config:target,mediaConfiguration:config,audio:audio,media:media,tutorial:tutorial,clean:clean);editorWindow=editor
+  if !tutorial,let window=desktopWindow(target){editor.model.originalThumbnail=TimePulse.thumbnail(window)}
   if !tutorial && !clean {
    editor.liveScene = { [weak self] screen,draft in
     self?.surfaces.first(where:{displayKey($0.screen)==displayKey(screen)})?.lend(draft)

@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 final class SceneEditorModel: ObservableObject {
   let original: Configuration, draft: Configuration, mediaConfiguration: Configuration, size: CGSize
   weak var window: NSWindow?
+  var originalThumbnail:Data?
+  let originalScene:SceneDocument
   weak var selectionCanvas: EditorCanvasView?
   @Published var selected: String? {
     didSet {
@@ -99,6 +101,7 @@ final class SceneEditorModel: ObservableObject {
       background.visible = false
       scene.items.insert(background, at: 0)
     }
+    originalScene=scene
     draft.scene = scene
     if scene.items.contains(where: { $0.mediaBackground }) {draft.backgroundPath = ""}
     selected = draft.scene?.items.first { $0.kind == "card" && $0.visible }?.id
@@ -146,12 +149,12 @@ final class SceneEditorModel: ObservableObject {
     for target in transferTargets.values where target.draft.scene != target.baseline {
       target.profile.scene=target.draft.scene
       target.profile.backgroundPath=target.draft.backgroundPath
-      DesignShelf.record(target.profile,size)
+      TimePulse.record(target.profile,target.baseline,target.draft.scene,nil)
     }
     original.editorSnap = snap
     original.scene = document
     if document.items.contains(where: { $0.mediaBackground }) {original.backgroundPath = ""}
-    if !tutorialSession {DesignShelf.record(original,size)}
+    if !tutorialSession {TimePulse.record(original,originalScene,document,originalThumbnail)}
   }
   func duplicate() {
     guard var item = item, !item.isBackground else { return }
@@ -1075,6 +1078,7 @@ struct EditorChrome: View {
           Button(L10n.text("Eliminar objeto")) { model.delete() }.disabled(
             model.item == nil || model.item?.locked == true || model.item?.isBackground == true)
           Button(L10n.text("Propiedades")) { withAnimation(reduceMotion ? nil : .easeInOut(duration:0.18)){model.inspector.toggle()} }
+          if !model.tutorialSession{TimePulseButton(model:model)}
           Button(L10n.text("Cancelar")) { finish(false) }.keyboardShortcut(.cancelAction)
           Button(L10n.text("Guardar diseño")) { finish(true) }.keyboardShortcut("s",modifiers:.command).buttonStyle(.borderedProminent)
         }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14)).editorInteractiveArea().padding()
@@ -1497,6 +1501,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       document.addSubview(input)
       viewport.layoutEditorInput()
       let toolbar=NSHostingView(rootView:HStack{
+        TimePulseButton(model:canvasModel)
         Button(L10n.text("↶ Deshacer")){[weak self] in self?.model.history(true)}
         Button(L10n.text("↷ Rehacer")){[weak self] in self?.model.history(false)}
         Button(L10n.text("Cancelar")){[weak self] in self?.finish(false)}

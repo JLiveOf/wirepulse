@@ -46,7 +46,7 @@ sealed partial class SettingsWindow {
     details.Text=shared?"El paquete excluye textos, widgets, fondo del sistema, ubicación de Gaia y archivos Mii. Los medios conservan sus metadatos. La captura muestra todo lo visible en WirePulse, incluidos el avatar, la música y posibles datos privados.":"El diseño incluye los medios y las carpetas de widgets. Los archivos originales del Mii permanecen en tu equipo.";
    }
    purpose.SelectionChanged+=(_,_)=>{consent.IsChecked=false;Update();};
-   consent.IsCheckedChanged+=(_,_)=>Update();mode.SelectionChanged+=(_,_)=>consent.IsChecked=false;
+   consent.Checked+=(_,_)=>Update();consent.Unchecked+=(_,_)=>Update();mode.SelectionChanged+=(_,_)=>consent.IsChecked=false;
    Update();
    if(await dialog.ShowAsync()!=ContentDialogResult.Primary)return;
    bool community=purpose.SelectedIndex==1;
