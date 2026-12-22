@@ -9,13 +9,42 @@ struct DesignShelf:View {
     static func index(_ id:UUID)->URL {root.appendingPathComponent(id.uuidString+".json")}
     static func file(_ v:Revision)->URL {root.appendingPathComponent(v.id.uuidString+".wirepulse")}
     static func commit(_ e:Entry)throws {try JSONEncoder().encode(e).write(to:index(e.id),options:.atomic)}
-    static func store(_ name:String,_ config:Configuration,_ size:CGSize,_ old:Entry?=nil)throws {
+    static let queue=DispatchQueue(label:"dev.wirepulse.designs",qos:.userInitiated)
+    static func moved(_ a:Revision,_ b:Revision)->Bool {
+        let left=a.boxes.sorted{$0.id<$1.id},right=b.boxes.sorted{$0.id<$1.id}
+        return !left.elementsEqual(right){$0.id==$1.id && $0.x==$1.x && $0.y==$1.y}
+    }
+    static func replace(_ old:Entry,_ next:Revision,_ history:[Revision])throws {
+        var entry=old;entry.current=next;entry.history=Array(history.prefix(5))
+        try commit(entry)
+        let keep=Set(([next]+entry.history).map{$0.id})
+        for v in [old.current]+old.history where !keep.contains(v.id){try? FileManager.default.removeItem(at:file(v))}
+    }
+    static func record(_ config:Configuration,_ size:CGSize){
+        guard let id=config.activeDesign else{return}
+        let snapshot=config.preview()
+        queue.async{
+            do{
+                guard FileManager.default.fileExists(atPath:index(id).path) else{return}
+                let entry=try JSONDecoder().decode(Entry.self,from:Data(contentsOf:index(id)))
+                try store(entry.name,snapshot,size,entry)
+                DispatchQueue.main.async{NotificationCenter.default.post(name:.init("WirePulseShelfChanged"),object:nil)}
+            }catch{DispatchQueue.main.async{let alert=NSAlert(error:error);alert.messageText="Escritorio guardado. TimePulse no pudo guardar esta versión.";alert.runModal()}}
+        }
+    }
+    @discardableResult static func store(_ name:String,_ config:Configuration,_ size:CGSize,_ old:Entry?=nil)throws->UUID {
         let doc=config.scene ?? SceneDocument.migrate(config,size)
         let rev=Revision(boxes:doc.items.map{Box(id:$0.id,kind:$0.kind,x:$0.x,y:$0.y,w:$0.width,h:$0.height,visible:$0.visible)})
         try LayoutPackage.export(to:file(rev),config:config,size:size)
-        do{try commit(Entry(id:old?.id ?? UUID(),name:name,current:rev))}
-        catch{try? FileManager.default.removeItem(at:file(rev));throw error}
-        if let old{try? FileManager.default.removeItem(at:file(old.current))}
+        do{
+            if let old {
+                let history=moved(old.current,rev) ? [old.current]+old.history : old.history
+                try replace(old,rev,history)
+                return old.id
+            }
+            let e=Entry(name:name,current:rev)
+            try commit(e);return e.id
+        }catch{try? FileManager.default.removeItem(at:file(rev));throw error}
     }
     static func copy(_ e:Entry)throws {
         var v=e.current;v.id=UUID();v.date=Date()
@@ -45,7 +74,7 @@ struct DesignShelf:View {
     }
     func perform(_ job:@escaping ()throws->Void){
         busy=true;message=""
-        DispatchQueue.global(qos:.userInitiated).async{
+        Self.queue.async{
             do{try job()}catch{DispatchQueue.main.async{message=error.localizedDescription}}
             DispatchQueue.main.async{busy=false;refresh()}
         }
@@ -55,7 +84,7 @@ struct DesignShelf:View {
         let label=e?.name ?? name.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !label.isEmpty else{message="Escribe un nombre arriba.";return}
         let snapshot=config.preview(),viewport=size
-        perform{try Self.store(label,snapshot,viewport,e)}
+        perform{let id=try Self.store(label,snapshot,viewport,e);DispatchQueue.main.async{config.activeDesign=id}}
     }
     func preview(_ v:Revision)->some View {
         Canvas{ctx,size in
@@ -65,6 +94,34 @@ struct DesignShelf:View {
                 ctx.stroke(box,with:.color(.cyan),lineWidth:1)
             }
         }.frame(width:142,height:80).background(Color.black.opacity(0.65)).clipped()
+    }
+    func timeline(_ e:Entry)->some View {
+        DisclosureGroup("TimePulse · "+String(e.history.count)+"/5"){
+            Text("Solo se crea una versión al mover, añadir o quitar objetos.").foregroundStyle(.secondary)
+            ForEach(e.history){v in
+                HStack{
+                    preview(v)
+                    Text(v.date.formatted())
+                    Button("Restaurar"){
+                        guard ask("¿Restaurar «"+e.name+"» del "+v.date.formatted()+"? La versión actual pasará al historial. El escritorio no cambiará hasta cargar el diseño.","Restaurar") else{return}
+                        perform{
+                            let tmp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                            defer{try? FileManager.default.removeItem(at:tmp)}
+                            _=try LayoutPackage.load(Self.file(v),destination:tmp)
+                            try Self.replace(e,v,[e.current]+e.history.filter{$0.id != v.id})
+                            DispatchQueue.main.async{if config.activeDesign==e.id{config.activeDesign=nil}}
+                        }
+                    }
+                }
+            }
+            if !e.history.isEmpty {
+                Button("Borrar historial"){
+                    if ask("¿Borrar el historial de «"+e.name+"»? Se conservará la versión actual.","Borrar historial"){
+                        perform{try Self.replace(e,e.current,[])}
+                    }
+                }
+            }
+        }
     }
     func card(_ e:Entry)->some View {
         VStack(alignment:.leading,spacing:9){
@@ -81,7 +138,7 @@ struct DesignShelf:View {
                     guard ask("¿Sustituir el escritorio activo por «"+e.name+"»?","Cargar") else{return}
                     perform{
                         let p=try LayoutPackage.load(Self.file(e.current))
-                        DispatchQueue.main.async{if editing{message="Cierra el editor antes de cargar."}else{p.apply(config);message="Diseño cargado."}}
+                        DispatchQueue.main.async{if editing{message="Cierra el editor antes de cargar."}else{p.apply(config);config.activeDesign=e.id;message="Diseño cargado."}}
                     }
                 }
                 Button("Renombrar"){
@@ -103,6 +160,8 @@ struct DesignShelf:View {
                     }
                 }
             }
+            if config.activeDesign==e.id {Text("Vinculado · Guardar en el editor actualiza esta copia.")}
+            timeline(e)
         }.padding().frame(maxWidth:.infinity,alignment:.leading).background(.quaternary,in:RoundedRectangle(cornerRadius:10))
     }
     var body:some View {
@@ -110,12 +169,12 @@ struct DesignShelf:View {
             Text("Biblioteca de diseños").font(.title2.bold())
             HStack{
                 TextField("Nombre del diseño",text:$name)
-                Button("Guardar una copia"){save()}
+                Button("Guardar y vincular"){save()}
                 Button("Actualizar lista"){refresh()}
             }
             Text(message).foregroundStyle(.secondary)
             ScrollView{LazyVStack{if entries.isEmpty{Text("Guarda tu primer diseño para verlo aquí.")};ForEach(entries){e in card(e)}}}
-        }.padding(20).frame(minWidth:660,minHeight:460).disabled(busy).onAppear{refresh()}
+        }.padding(20).frame(minWidth:660,minHeight:460).disabled(busy).onAppear{refresh()}.onReceive(NotificationCenter.default.publisher(for:.init("WirePulseShelfChanged"))){_ in refresh()}
     }
     static var panel:NSWindow?
     static func open(_ source:Configuration){

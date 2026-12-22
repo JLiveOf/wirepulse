@@ -1,10 +1,10 @@
 {
-  "version": "6.0.0-exp.19",
+  "version": "6.0.0-exp.20",
   "features": [
     {
       "icon": "display",
-      "title": "WirePulse 6.0.0 — Hibiki Prototype 019",
-      "description": "Biblioteca local de diseños con vista de distribución, copias independientes y operaciones de gestión."
+      "title": "WirePulse 6.0.0 — Hibiki Prototype 020",
+      "description": "TimePulse conserva hasta cinco versiones al cambiar la posición o la composición de un diseño vinculado."
     }
   ]
 }

@@ -146,10 +146,12 @@ final class SceneEditorModel: ObservableObject {
     for target in transferTargets.values where target.draft.scene != target.baseline {
       target.profile.scene=target.draft.scene
       target.profile.backgroundPath=target.draft.backgroundPath
+      DesignShelf.record(target.profile,size)
     }
     original.editorSnap = snap
     original.scene = document
     if document.items.contains(where: { $0.mediaBackground }) {original.backgroundPath = ""}
+    if !tutorialSession {DesignShelf.record(original,size)}
   }
   func duplicate() {
     guard var item = item, !item.isBackground else { return }

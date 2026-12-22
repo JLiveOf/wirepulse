@@ -42,6 +42,7 @@ public sealed class Settings
     public bool StartupAsked { get; set; }
     public bool Paused { get; set; }
     public bool IndependentDisplays { get; set; }
+    internal Guid? ActiveDesign;
     readonly string file;
     public bool HasSaved => File.Exists(Path.Combine(Folder, file));
     public event Action? Changed;

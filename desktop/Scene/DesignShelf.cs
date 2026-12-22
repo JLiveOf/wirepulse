@@ -24,12 +24,42 @@ internal sealed partial class DesignShelf : Window
             File.Move(tmp,path,true);
         }finally{File.Delete(tmp);}
     }
-    static void Store(string name,LayoutPackage package,Entry? previous=null){
+    static bool Moved(Revision a,Revision b)=>!a.Boxes.OrderBy(x=>x.Id).Select(x=>(x.Id,x.X,x.Y))
+        .SequenceEqual(b.Boxes.OrderBy(x=>x.Id).Select(x=>(x.Id,x.X,x.Y)));
+    static void Replace(Entry e,Revision next,List<Revision> history){
+        var updated=e with{Current=next,History=history.Take(5).ToList()};
+        Commit(updated);
+        var keep=updated.History.Append(next).Select(x=>x.Key).ToHashSet();
+        foreach(var old in e.History.Append(e.Current).Where(x=>!keep.Contains(x.Key)))
+            try{File.Delete(FileOf(old));}catch(IOException){}catch(UnauthorizedAccessException){}
+    }
+    static Entry Store(string name,LayoutPackage package,Entry? previous=null){
         var rev=new Revision(Guid.NewGuid(),DateTimeOffset.Now,Geometry(package));
         LayoutPackage.Export(FileOf(rev),package);
-        try{Commit(new(previous?.Id??Guid.NewGuid(),name,rev,[]));}
-        catch{File.Delete(FileOf(rev));throw;}
-        if(previous!=null)File.Delete(FileOf(previous.Current));
+        try{
+            if(previous==null){var created=new Entry(Guid.NewGuid(),name,rev,[]);Commit(created);return created;}
+            var history=new List<Revision>(previous.History);
+            if(Moved(previous.Current,rev))history.Insert(0,previous.Current);
+            Replace(previous,rev,history);
+            return previous with{Current=rev,History=history.Take(5).ToList()};
+        }catch{File.Delete(FileOf(rev));throw;}
+    }
+    static readonly SemaphoreSlim Writes=new(1,1);
+    internal static async Task Record(Settings settings,Size size){
+        if(settings.ActiveDesign is not Guid id)return;
+        var snapshot=LayoutPackage.Create(settings,size);
+        await Writes.WaitAsync();
+        try{
+            await Task.Run(()=>{
+                if(!File.Exists(Index(id)))return;
+                var e=JsonSerializer.Deserialize<Entry>(File.ReadAllBytes(Index(id)))!;
+                Store(e.Name,snapshot,e);
+            });
+            current?.RefreshRows();
+        }catch(Exception ex){
+            Open(settings,size,()=>false);
+            current!.status.Text="Escritorio guardado. TimePulse no pudo guardar esta versión. "+ex.Message;
+        }finally{Writes.Release();}
     }
     static void Copy(Entry e){
         var rev=e.Current with {Key=Guid.NewGuid(),Date=DateTimeOffset.Now};
@@ -57,10 +87,10 @@ internal sealed partial class DesignShelf : Window
         var header=new StackPanel{Spacing=10,Margin=new Thickness(0,0,0,14)};
         header.Children.Add(new TextBlock{Text="Biblioteca de diseños",FontSize=24,FontWeight=FontWeight.SemiBold});
         var tools=Line();tools.Children.Add(name);
-        tools.Children.Add(ActionButton("Guardar una copia",async()=>{
+        tools.Children.Add(ActionButton("Guardar y vincular",async()=>{
             if(editing())throw new InvalidOperationException("Cierra el editor antes de guardar.");
             var label=Label();var p=LayoutPackage.Create(target,viewport);
-            await Task.Run(()=>Store(label,p));name.Text="";
+            target.ActiveDesign=(await Task.Run(()=>Store(label,p))).Id;name.Text="";
         }));
         tools.Children.Add(ActionButton("Actualizar lista",()=>Task.CompletedTask));
         header.Children.Add(tools);header.Children.Add(status);
@@ -74,8 +104,8 @@ internal sealed partial class DesignShelf : Window
         var b=new Button{Content=title};
         b.Click+=async(_,_)=>{
             if(busy)return;
-            busy=true;status.Text="";try{await run();RefreshRows();}
-            catch(Exception e){status.Text=e.Message;}finally{busy=false;}
+            busy=true;status.Text="";await Writes.WaitAsync();try{await run();RefreshRows();}
+            catch(Exception e){status.Text=e.Message;}finally{Writes.Release();busy=false;}
         };
         return b;
     }
@@ -116,7 +146,7 @@ internal sealed partial class DesignShelf : Window
                     if(!await Confirm($"¿Sustituir el escritorio activo por «{e.Name}»?","Cargar"))return;
                     var p=await Task.Run(()=>LayoutPackage.Import(FileOf(e.Current)));
                     if(editing())throw new InvalidOperationException("Cierra el editor antes de cargar.");
-                    p.Apply(target);status.Text="Diseño cargado.";
+                    p.Apply(target);target.ActiveDesign=e.Id;status.Text="Diseño cargado.";
                 }));
                 actions.Children.Add(ActionButton("Renombrar",async()=>{
                     var label=Label();if(await Confirm($"¿Cambiar «{e.Name}» por «{label}»?","Renombrar")){Commit(e with{Name=label});name.Text="";}
@@ -128,9 +158,31 @@ internal sealed partial class DesignShelf : Window
                 }));
                 actions.Children.Add(ActionButton("Eliminar",async()=>{
                     if(!await Confirm($"¿Eliminar «{e.Name}» y su historial de la biblioteca? El escritorio activo se conservará.","Eliminar"))return;
-                    File.Delete(Index(e.Id));foreach(var v in e.History.Append(e.Current))File.Delete(FileOf(v));
+                    if(target.ActiveDesign==e.Id)target.ActiveDesign=null;File.Delete(Index(e.Id));foreach(var v in e.History.Append(e.Current))File.Delete(FileOf(v));
                 }));
                 card.Children.Add(actions);
+                if(target.ActiveDesign==e.Id)card.Children.Add(new TextBlock{Text="Vinculado · Guardar en el editor actualiza esta copia."});
+                var history=new StackPanel{Spacing=8};
+                history.Children.Add(new TextBlock{Text="Hasta cinco versiones. Solo se crea una al mover, añadir o quitar objetos."});
+                foreach(var rev in e.History){
+                    var line=Line();line.Children.Add(Preview(rev));
+                    line.Children.Add(new TextBlock{Text=rev.Date.LocalDateTime.ToString("G"),VerticalAlignment=VerticalAlignment.Center});
+                    line.Children.Add(ActionButton("Restaurar",async()=>{
+                        if(!await Confirm($"¿Restaurar «{e.Name}» del {rev.Date.LocalDateTime:G}? La versión actual pasará al historial. El escritorio no cambiará hasta cargar el diseño.","Restaurar"))return;
+                        await Task.Run(()=>{
+                            var temp=Path.Combine(Path.GetTempPath(),"wp-"+Guid.NewGuid());
+                            try{LayoutPackage.Import(FileOf(rev),temp);}
+                            finally{if(Directory.Exists(temp))Directory.Delete(temp,true);}
+                            Replace(e,rev,e.History.Where(r=>r.Key!=rev.Key).Prepend(e.Current).ToList());
+                        });
+                        if(target.ActiveDesign==e.Id)target.ActiveDesign=null;
+                    }));
+                    history.Children.Add(line);
+                }
+                if(e.History.Count>0)history.Children.Add(ActionButton("Borrar historial",async()=>{
+                    if(await Confirm($"¿Eliminar el historial de «{e.Name}»? Se conservará la versión actual.","Borrar historial"))Replace(e,e.Current,[]);
+                }));
+                card.Children.Add(new Expander{Header=$"TimePulse · {e.History.Count}/5",Content=history});
                 rows.Children.Add(new Border{Child=card,CornerRadius=new CornerRadius(8),Background=Brush.Parse("#12808080")});
             }catch(Exception ex){status.Text="No se pudo leer un diseño. "+ex.Message;}
         }

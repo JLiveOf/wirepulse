@@ -124,6 +124,7 @@ final class Configuration: ObservableObject {
  var visualAudioChannel = "both"
  var minimalSpectrumColor: String?
  let persistent:Bool
+ var activeDesign:UUID?
  let storagePrefix:String
  @Published var independentDisplays:Bool { didSet{if persistent{UserDefaults.standard.set(independentDisplays,forKey:"independentDisplays")} }}
  static let defaults: [String:Double] = ["dim":0,"sensitivity":0.7,"bass":1.2,"gate":0.015,"smoothing":0.5,"sphere":1,"orboptimized":1,"fullmesh":1,"radius":55,"sphereX":97,"sphereY":123,"deformation":1,"pulse":0.2,"rotation":0.5,"density":42,"linewidth":0.65,"glow":6,"opacity":1,"spectrum":1,"spectrumX":0,"spectrumY":0,"spectrumHeight":100,"spectrumWidth":15,"segmented":1,"card":1,"hideidle":0,"cardX":0.8,"cardY":1.3,"cardscale":0.75,"unlimitedfps":0,"fps":60,"pausefullscreen":1,"pausemaximized":1,"quality":1,"bgshow":1,"bgcollision":0,"bgreact":1,"bgbpm":0,"bgstyle":0,"bgopacity":0.3,"bgsize":1,"bgspin":0,"bgwave":1,"bgcurtain":1,"bgdensity":120,"bgspacing":100,"bgline":0.65,"bgspeed":20,"bgdirection":135,"bgboost":3,"clockshow":1,"clock24":1,"clockseconds":0,"clockblink":0,"clocksize":48,"clockX":50,"clockY":82]

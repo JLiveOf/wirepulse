@@ -164,11 +164,13 @@ RefreshList();Inspector();
    if(JsonSerializer.Serialize(target.Draft.Scene)==JsonSerializer.Serialize(target.Baseline))continue;
    target.Profile.Scene=target.Draft.Scene!.Clone();
    target.Profile.Save();
+   _=DesignShelf.Record(target.Profile,preview.Bounds.Size);
   }
   original.Scene=Document.Clone();
   original.Values["backgroundimage"]=JsonValue.Create("");
   original.EditorSnap=canvas.Snapping;
   original.Save();
+  if(!tutorialActive)_=DesignShelf.Record(original,preview.Bounds.Size);
   TutorialCompleted=TutorialHasOrb;
  }
  void Changed(bool list=false){tutorialChanged?.Invoke();if(Document.Items.Any(i=>i.IsBackground))Document.Items=Document.Items.OrderBy(i=>!i.IsBackground).ToList();draft.Save();canvas.InvalidateVisual();if(list)RefreshList();}

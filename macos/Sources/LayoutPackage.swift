@@ -72,7 +72,7 @@ struct LayoutPackage:Codable {
    };package.background.asset=try resolve(package.background.asset);guard package.background.dim.isFinite else{throw SceneAssets.failure("Oscurecimiento no válido.")};package.background.dim=min(100,max(0,package.background.dim));return package
   }catch{try? fm.removeItem(at:folder);throw error}
  }
- func apply(_ config:Configuration){var migrated=scene;migrated.migrateMedia(path:background.asset,dim:background.dim);config.scene=migrated;config.gradients=background.gradient.map{["backgroundcolor":$0]} ?? [:];config.editorSnap=snap;config.colors["backgroundcolor"]=background.color;config.backgroundPath=migrated.items.contains(where:{$0.mediaBackground}) ? "":background.asset;config.values["dim"]=background.dim}
+ func apply(_ config:Configuration){config.activeDesign=nil;var migrated=scene;migrated.migrateMedia(path:background.asset,dim:background.dim);config.scene=migrated;config.gradients=background.gradient.map{["backgroundcolor":$0]} ?? [:];config.editorSnap=snap;config.colors["backgroundcolor"]=background.color;config.backgroundPath=migrated.items.contains(where:{$0.mediaBackground}) ? "":background.asset;config.values["dim"]=background.dim}
 }
 
 extension Configuration {
