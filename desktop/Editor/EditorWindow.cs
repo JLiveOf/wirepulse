@@ -366,12 +366,13 @@ properties.Children.Clear();if(Selected is not{} item){properties.Children.Add(n
  }
  void Duplicate(){if(Selected is not { IsBackground:false } item)return;Checkpoint();var copy=item.Clone();copy.Id=Guid.NewGuid().ToString("N");copy.Name+=" · copia";copy.X+=.02;copy.Y+=.02;copy.Locked=false;Document.Items.Add(copy);canvas.SelectedId=copy.Id;Changed(true);Inspector();}
  void Delete(){if(Selected is not{Locked:false,IsBackground:false} item)return;Checkpoint();Document.Items.Remove(item);canvas.SelectedId=null;Changed(true);Inspector();}
- void Keys(object? sender,KeyEventArgs e){if(e.Source is Avalonia.Visual source&&(source is TextBox or NumericUpDown||Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(source).Any(x=>x is TextBox or NumericUpDown)))return;bool control=e.KeyModifiers.HasFlag(KeyModifiers.Control);
+ void Keys(object? sender,KeyEventArgs e){if(timelineDraft!=null){e.Handled=true;return;}if(e.Source is Avalonia.Visual source&&(source is TextBox or NumericUpDown||Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(source).Any(x=>x is TextBox or NumericUpDown)))return;bool control=e.KeyModifiers.HasFlag(KeyModifiers.Control);
 if(useWindowsEditor&&e.Key==Key.Escape){windowsCloseRequested=true;e.Handled=true;return;}
 if(e.Key==Key.Escape){Finish(false);e.Handled=true;return;}if(control&&e.Key==Key.S){Finish(true);e.Handled=true;}else if(control&&e.Key==Key.D){Duplicate();e.Handled=true;}else if(control&&e.Key==Key.Z){History(undo,redo);e.Handled=true;}else if(control&&e.Key==Key.Y){History(redo,undo);e.Handled=true;}else if(e.Key is Key.Delete or Key.Back){Delete();e.Handled=true;}else if(Selected is{Locked:false} item&&e.Key is Key.Left or Key.Right or Key.Up or Key.Down){Checkpoint();double step=e.KeyModifiers.HasFlag(KeyModifiers.Shift)?10:1;var delta=e.Key switch{Key.Left=>new Vector(-step,0),Key.Right=>new Vector(step,0),Key.Up=>new Vector(0,-step),_=>new Vector(0,step)};item.SetBounds(item.Bounds(canvas.Bounds.Size).Translate(delta),canvas.Bounds.Size);Changed();e.Handled=true;}}
  Task CompleteEditing(bool save)
  {
   if(finished)return Task.CompletedTask;
+  if(timelineDraft!=null&&save)return Task.CompletedTask;
   if(save)PersistDesign();
   else{
    draft.Scene=original.Scene?.Clone()??SceneDocument.Migrate(original,canvas.Bounds.Size);

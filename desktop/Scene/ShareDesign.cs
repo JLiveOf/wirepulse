@@ -54,6 +54,7 @@ internal static class ShareDesign {
       if(motion)await Task.Delay((int)Math.Max(1,42+time-clock.ElapsedMilliseconds));
      }while(motion&&clock.ElapsedMilliseconds<3000);
      if(motion&&frames<2)throw new IOException("No hay suficientes fotogramas.");
+     view.CaptureSelection(null);
      if(gif)await Task.Run(()=>GifPreview.Create(folder.FullName,size.Width,size.Height));
      return new JsonObject{["folder"]=folder.FullName,["width"]=size.Width,["height"]=size.Height};
     }catch{folder.Delete(true);throw;}

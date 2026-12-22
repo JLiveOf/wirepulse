@@ -18,6 +18,7 @@ internal sealed class SpatialView(SceneItem item,bool avatar,MediaService media,
  [DllImport("Spatial")] static extern void wp_draw(IntPtr scene,[Out] byte[] pixels,int w,int h,float dt,float[] options);
  public SceneItem Item=item;
  IntPtr scene;
+ internal bool WaitingForFrame=>image==null&&!failed&&!disposed&&IsEffectivelyVisible;
  WriteableBitmap? image;
  byte[] pixels=[];
  bool busy,disposed,failed;

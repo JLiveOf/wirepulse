@@ -393,8 +393,8 @@ struct Scene{
   if(tablet>0){
    // A rigid slab rises from the lap and tilts toward the eyes.
    auto corner=[&](float x,float y,float z){
-    V q=V{x,y,z}.tilt(.97f-.52f*lift);
-    q=q+V{.51f*(1-lift),-.68f+.41f*lift,.40f+.08f*lift};
+    V q=V{x,y,z}.tilt(.97f-.52f*lift).turn(1.48f*(1-lift));
+    q=q+V{.22f*(1-lift),-.61f+.34f*lift,-.31f+.79f*lift};
     q=q.tilt(pitch).turn(yaw).turn(o[7]*.017453293f)*scale;
     q.y+=scale-1;
     float depth=max(.1f,1.197f*zoom-q.z),f=height*.5f*zoom/depth;

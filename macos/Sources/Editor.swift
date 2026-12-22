@@ -1511,7 +1511,6 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       document.addSubview(input)
       viewport.layoutEditorInput()
       let toolbar=NSHostingView(rootView:HStack{
-        if canvasModel === self.model && self.model.timeViewport === viewport{TimePulseButton(model:canvasModel)}
         Button(L10n.text("↶ Deshacer")){[weak self] in self?.model.history(true)}
         Button(L10n.text("↷ Rehacer")){[weak self] in self?.model.history(false)}
         Button(L10n.text("Cancelar")){[weak self] in self?.finish(false)}
@@ -1537,6 +1536,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
   override var canBecomeKey: Bool { true }
   override var canBecomeMain: Bool { true }
   func finish(_ save: Bool) {
+    if model.timeState != nil{model.timeExit(false);return}
     guard !closingEditor else{return}
     if !save && (model.document != initial || model.hasTransfers) {
       let alert = NSAlert()

@@ -142,6 +142,7 @@ import AVKit
 
     static func preview(_ copy:Configuration,_ size:CGSize,_ output:URL,_ mode:Int,_ ids:Set<String>) async throws {
         let scene=(NSApp.delegate as? AppDelegate)?.captureRoot(copy)
+        if scene==nil && ids.count != (copy.scene?.items.count ?? 0){throw SceneAssets.failure("Guarda el diseño en el editor antes de capturarlo.")}
         scene?.filterCapture(ids);defer{scene?.filterCapture(nil)}
         try await Task.sleep(nanoseconds:100_000_000)
         guard let window=(NSApp.delegate as? AppDelegate)?.desktopWindow(copy) else{throw SceneAssets.failure("Cierra el editor y vuelve a intentarlo.")}

@@ -79,7 +79,7 @@ sealed partial class SettingsWindow {
    JsonArray Selection()=>new(items.Where(t=>t.box.IsChecked==true).Select(t=>(JsonNode?)JsonValue.Create(t.id)).ToArray());
    string? preview=null;
    if(community&&mode.SelectedIndex>0){
-    var progress=new TextBlock{Text="Capturando escritorio…",HorizontalAlignment=HorizontalAlignment.Center};
+    var progress=new TextBlock{Text=mode.SelectedIndex==2?"Capturando y generando GIF…":"Capturando escritorio…",HorizontalAlignment=HorizontalAlignment.Center};
     var busy=new ContentDialog{XamlRoot=Content.XamlRoot,Content=new StackPanel{Spacing=18,Children={new ProgressRing{IsActive=true},progress}}};
     busy.Closing+=(_,e)=>{if(progress.Tag==null)e.Cancel=true;};
     var showing=busy.ShowAsync();

@@ -33,6 +33,10 @@ sealed partial class NativeEditorShell {
     try{
      var request=Command("editor-time-preview",value:JsonValue.Create(next));request["animate"]=motion.IsOn;
      await Request(request);index=next;await Task.Delay(420);
+     for(int i=0;i<35;i++){
+      if((await Request(Command("editor-get")))["timeReady"]?.GetValue<bool>()!=false)break;
+      await Task.Delay(140);
+     }
     }catch(Exception e){info.Text=e.Message;}
     finally{working=false;ring.IsActive=false;ring.Visibility=Visibility.Collapsed;Update();}
    }

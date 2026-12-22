@@ -346,7 +346,9 @@ final class SceneRoot: NSView {
     lender?.restore(self)
     lender=nil
   }
+  private var captureIDs:Set<String>?
   func filterCapture(_ ids:Set<String>?) {
+    captureIDs=ids
     for item in config.scene?.items ?? []{nodes[item.id]?.isHidden = !item.visible || !(ids?.contains(item.id) ?? true)}
   }
   private var nodes = [String: SceneNode](), subscription: AnyCancellable?
@@ -402,6 +404,7 @@ final class SceneRoot: NSView {
         addSubview(node, positioned: .above, relativeTo: previous)
       }
       var displayed = item
+      if let captureIDs,!captureIDs.contains(item.id){displayed.visible=false}
       if let splashArea, !["background","stars","mesh"].contains(item.kind) {
         let angle = item.rotation * Double.pi / 180
         let cosine = CGFloat(abs(cos(angle)))
