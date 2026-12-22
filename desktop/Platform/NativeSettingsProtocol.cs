@@ -145,6 +145,7 @@ public sealed partial class App {
     if(key=="WindowsEngine")value=RenderEngines.Normalize((string?)value);if(key=="WindowsRenderer")value=GraphicsBackend.Normalize((string?)value);
     var owner=key is "UseCiderBpm" or "TempoPulses" or "EstimateBpm" or "BassPulses"?settings:target;property.SetValue(owner,value);owner.Save();break;
    }
+   case "design-shelf":DesignShelf.Open(target,wallSize(),()=>editor!=null);break;
    case "layout-snapshot":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de exportar.");return JsonSerializer.SerializeToNode(LayoutPackage.Create(target,wallSize()),LayoutPackage.Json)!;
    case "layout-apply":if(editor!=null)throw new InvalidOperationException("Guarda o cancela el editor antes de importar.");request["layout"]!.Deserialize<LayoutPackage>(LayoutPackage.Json)!.Apply(target);break;
    case "edit":if(Program.SafeMode)throw new InvalidOperationException(L10n.Text("Modo seguro"));ShowEditor(target,null,false,display:profile);break;
