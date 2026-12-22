@@ -126,7 +126,13 @@ final class Configuration: ObservableObject {
  let persistent:Bool
  var sharing=false
  var designTitle:String{
-  get{UserDefaults.standard.string(forKey:storagePrefix+"designTitle") ?? ""}
+  get{
+   if let title=UserDefaults.standard.string(forKey:storagePrefix+"designTitle"){return title}
+   guard let old=UserDefaults.standard.string(forKey:storagePrefix+"activeDesign"),let id=UUID(uuidString:old) else{return ""}
+   let url=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("WirePulse/Designs/"+id.uuidString+".json")
+   guard let data=try? Data(contentsOf:url),let info=try? JSONSerialization.jsonObject(with:data) as? [String:Any] else{return ""}
+   return info["name"] as? String ?? ""
+  }
   set{if persistent{UserDefaults.standard.set(newValue,forKey:storagePrefix+"designTitle")}}
  }
 

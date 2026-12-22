@@ -7,6 +7,11 @@ namespace WirePulse;
 
 // Local editor history references the same managed assets as the desktop.
 internal static class TimePulse {
+    internal static string LegacyTitle(string? value){
+        if(!Guid.TryParse(value,out var id))return "";
+        try{return JsonNode.Parse(File.ReadAllBytes(Path.Combine(Settings.Folder,"Designs",id+".json")))?["Name"]?.ToString()??"";}
+        catch(Exception e) when(e is IOException or JsonException or UnauthorizedAccessException){return "";}
+    }
     record Version(DateTimeOffset Date,SceneDocument Scene,string? Image);
     static string FileOf(Settings profile)=>Path.Combine(profile.TimePulseFolder,"history.json");
     static List<Version> Read(Settings profile){

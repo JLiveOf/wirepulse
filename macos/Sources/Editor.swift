@@ -1494,6 +1494,7 @@ final class SceneEditorWindow: NSWindow,NSWindowDelegate {
       scene.autoresizingMask=[.width,.height]
       scene.layer?.masksToBounds=false
       document.addSubview(scene)
+      if canvasModel.originalThumbnail == nil,let window=(NSApp.delegate as? AppDelegate)?.desktopWindow(canvasModel.original){canvasModel.originalThumbnail=TimePulse.thumbnail(window)}
       let input=EditorCanvasView(canvasModel,size:screen.frame.size)
       input.viewport=viewport
       viewport.input=input

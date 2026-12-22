@@ -27,7 +27,7 @@ public sealed partial class EditorWindow:Window {
   }
   initial=Snapshot();Title=L10n.Text("WirePulse · Editar escritorio · ")+display;WindowDecorations=WindowDecorations.None;ShowInTaskbar=false;Topmost=true;CanResize=false;Position=screen.Position;Width=viewport.Width;Height=viewport.Height;Background=Brushes.Black;
   windowsScreen=screen;windowsScaling=scaling;windowsOriginalSnapshot=JsonSerializer.Serialize(original.Scene);useWindowsEditor=OperatingSystem.IsWindows()?File.Exists(Path.Combine(AppContext.BaseDirectory,"WindowsSettings","WirePulse.Settings.exe")):OperatingSystem.IsLinux()&&LinuxSettingsHost.Available;Topmost=OperatingSystem.IsWindows();
-  initialScene=LayoutPackage.Create(original,viewport).Scene;
+  initialScene=clean||tutorial?LayoutPackage.Create(original,viewport).Scene:Document.Clone();
   initialImage=tutorial?null:TimePulse.Thumbnail(live);
   preview=new WallpaperView(draft,spectrum,media,editorOverflow:true,live:tutorial||clean?null:live);
   Closing+=(_,e)=>{if(!e.Cancel)preview.ReturnScene();};canvas=new EditorCanvas(()=>Document){Snapping=settings.EditorSnap,SelectedId=selected??draft.Scene.Items.FirstOrDefault(i=>i.Kind=="card"&&i.Visible)?.Id};var root=new Grid();var editorViewport=new EditorViewport(preview,canvas,()=>UsesMesh(Document));root.Children.Add(editorViewport);

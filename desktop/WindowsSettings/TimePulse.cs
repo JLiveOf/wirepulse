@@ -26,6 +26,7 @@ sealed partial class NativeEditorShell {
    var up=Add("↑ Más reciente");var down=Add("↓ Anterior");var cancel=Add("Cancelar");var restore=Add("Restaurar en el editor");
    var win=timeline=new Window{Title="WirePulse · TimePulse",Content=root};
    win.Closed+=(_,_)=>timeline=null;
+   if(win.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)presenter.IsAlwaysOnTop=true;
    var bar=toolbar.AppWindow;
    int w=Math.Min(880,bar.Size.Width),h=Math.Min(600,(int)(w*.68));
    win.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(bar.Position.X+(bar.Size.Width-w)/2,bar.Position.Y-h-12,w,h));

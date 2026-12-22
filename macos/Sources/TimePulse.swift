@@ -26,12 +26,12 @@ struct TimePulse:Codable {
  }
  static func thumbnail(_ window:NSWindow)->Data?{
   guard let cg=CGWindowListCreateImage(.null,.optionIncludingWindow,CGWindowID(window.windowNumber),[.boundsIgnoreFraming,.nominalResolution]) else{return nil}
-  let size=NSSize(width:800,height:800*CGFloat(cg.height)/CGFloat(cg.width))
-  let image=NSImage(size:size)
-  image.lockFocus()
-  defer{image.unlockFocus()}
-  NSImage(cgImage:cg,size:size).draw(in:NSRect(origin:.zero,size:size))
-  return NSBitmapImageRep(focusedViewRect:NSRect(origin:.zero,size:size))?.representation(using:.jpeg,properties:[.compressionFactor:0.91])
+  let h=max(1,800*cg.height/cg.width)
+  guard let ctx=CGContext(data:nil,width:800,height:h,bitsPerComponent:8,bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue) else{return nil}
+  ctx.interpolationQuality = .high
+  ctx.draw(cg,in:CGRect(x:0,y:0,width:800,height:h))
+  guard let image=ctx.makeImage() else{return nil}
+  return NSBitmapImageRep(cgImage:image).representation(using:.jpeg,properties:[.compressionFactor:0.91])
  }
 }
 
