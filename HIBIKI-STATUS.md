@@ -2,6 +2,10 @@
 
 Cada nueva versión de Hibiki debe sustituir a la anterior. Cerrar la instancia anterior y conservar los ajustes, diseños y recursos privados. En Windows mantener el AppId de la 014 y reutilizar la carpeta instalada (por defecto %LOCALAPPDATA%\Programs\WirePulse-Hibiki), sin sufijos de versión. En macOS sustituir /Applications/WirePulse.app mediante SSH. Comprobar la versión en ejecución, los accesos directos y el inicio de sesión para evitar que se abra una copia antigua.
 
+## Hibiki · Beta 6
+
+Entrega acumulada de formato V2, biblioteca, TimePulse y exportación. La revisión humana sigue pendiente. Consultar [informe, límites y recuperación](HIBIKI-TESTING.es.md). El descanso de Momotaro aplica una nueva orientación rígida con respiración localizada. Comprobar otras proporciones y ángulos. La optimización general y la deduplicación de recursos entre versiones siguen pendientes.
+
 ## Hibiki · Continuidad del editor y apoyos
 
 El editor toma prestada la escena de cada pantalla y la devuelve al salir. Tutorial y lienzo limpio mantienen vistas independientes. Verificar manualmente guardar y cancelar con Gaia, Neko Rain, Avatar 3D y vídeo. Probar también el traslado entre pantallas, el Dock lateral y el ajuste con Alt/Opción. La guía usa el área de trabajo previa si el editor oculta el Dock. El Sol recorre una órbita independiente de la cámara. Los ángulos de descanso se aplican al modelo completo en el renderizador nativo, sin cambiar los datos privados ni el conversor.
