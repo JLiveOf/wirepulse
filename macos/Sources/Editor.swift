@@ -310,6 +310,7 @@ enum SceneAssets {
         !name.hasPrefix("/"), !name.contains("\\"), !name.contains("\0"), !name.contains(":"),names.insert(name.lowercased()).inserted,
         !name.isEmpty,!name.split(separator: "/").contains(where:{$0==".." || $0=="."}), (attributes >> 16) & 0xf000 != 0xa000
       else { throw failure("El ZIP contiene enlaces o rutas no válidas.") }
+      if u32(cursor+24)>16777216 && u32(cursor+20)<u32(cursor+24)/500 {throw failure("Compresión excesiva.")}
       total += u32(cursor + 24)
       guard total <= limit else {
         throw failure("El contenido del ZIP es demasiado grande.")

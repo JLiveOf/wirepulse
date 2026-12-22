@@ -1,10 +1,10 @@
 {
-  "version": "6.0.0-exp.17",
+  "version": "6.0.0-exp.18",
   "features": [
     {
       "icon": "display",
-      "title": "WirePulse 6.0.0 — Hibiki Prototype 017",
-      "description": "El editor conserva la escena en marcha y añade guías para la barra de tareas y el Dock. Avatar 3D mejora el apoyo al sentarse y dormir. El Sol de Gaia recorre el cielo incluso con la cámara fija."
+      "title": "WirePulse 6.0.0 — Hibiki Prototype 018",
+      "description": "Nuevo formato .wirepulse V2 con comprobación de integridad, importación de diseños anteriores y ajustes de la postura de descanso."
     }
   ]
 }

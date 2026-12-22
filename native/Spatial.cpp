@@ -298,8 +298,8 @@ struct Scene{
   // Change the viewing angle rigidly, preserving all joint distances.
   auto ease=[](float x){x=clamp(x,0.f,1.f);return x*x*(3-2*x);};
   float seated=ease((rest-15)/23.f),lying=ease((rest-49)/49.f);
-  float pitch=-.22f*seated-.46f*lying, yaw=-.22f*seated+.38f*lying;
-  float cs=cosf(.012f*lying),sn=sinf(.012f*lying);
+  float pitch=-.22f*seated-.68f*lying, yaw=-.22f*seated+.27f*lying;
+  float cs=cosf(-.08f*lying),sn=sinf(-.08f*lying);
   for(int i=0;i<vertices;i++){
    V p=band?sample(next-stride+left,next-stride+right,i,phase-left):sample(s,s2,i,blend);
    if(seatedWeight>0 && seatedWeight<1){
@@ -311,11 +311,15 @@ struct Scene{
     p=p+(q-p)*(amount-band);
    }
    if(seated>0){
+    // Roll onto the side. Heel, pelvis and supporting arm share the baseline.
+    // Breathing expands the upper rib cage only, away from contact points.
     p=p.tilt(pitch).turn(yaw);
     p={cs*p.x+sn*p.y,cs*p.y-sn*p.x,p.z};
+    float chest=clamp(1-fabsf(p.x)*4,0.f,1.f);
+    p.z+=.006f*lying*wave*chest*chest;
    }
    p=p.turn(o[7]*.017453293f);
-   p.y+=(performing?0.f:.007f)*wave*(p.y+1)*(1-min(1.f,amount))+.016f*dance*accent;
+   p.y+=(performing?0.f:.007f)*(1-lying)*wave*(p.y+1)*(1-min(1.f,amount))+.016f*dance*accent;
    p=p*scale;p.y+=scale-1;
    posed[i]=p;normals[i]={};
   }

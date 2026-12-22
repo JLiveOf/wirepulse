@@ -29,12 +29,12 @@ sealed partial class SettingsWindow:Window {
  Task sliderWrites=Task.CompletedTask;JsonObject state=new();string group="Audio",profile="";bool loading=true,closed,polling,closing;TextBlock? updateStatus;TextBlock? audioStatus,fftStatus,analysisText,tempo,performance,mediaStatus;Button? audioButton;
  public SettingsWindow(string[] args){
   int index=Array.IndexOf(args,"--pipe");pipe=index>=0&&index+1<args.Length?args[index+1]:"";
-  Title=L10n.Text("WirePulse Hibiki Prototype 017 · Ajustes");AppWindow.Resize(new Windows.Graphics.SizeInt32(1080,850));
+  Title=L10n.Text("WirePulse Hibiki Prototype 018 · Ajustes");AppWindow.Resize(new Windows.Graphics.SizeInt32(1080,850));
   var iconFile=System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory,"..","Assets","HibikiRounded.ico"));
   if(System.IO.File.Exists(iconFile))AppWindow.SetIcon(iconFile);
   if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())SystemBackdrop=new MicaBackdrop();
   var root=new Grid{Background=Brush("#1C1C1C"),RequestedTheme=ElementTheme.Dark};root.RowDefinitions.Add(new(){Height=new GridLength(48)});root.RowDefinitions.Add(new(){Height=GridLength.Auto});root.RowDefinitions.Add(new(){Height=GridLength.Auto});root.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
-  var title=new Grid{Padding=new Thickness(20,0,140,0),Background=Brush("#242424")};title.Children.Add(new TextBlock{Text=L10n.Text("WirePulse · Hibiki Prototype 017"),VerticalAlignment=VerticalAlignment.Center,FontSize=14,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold});root.Children.Add(title);ExtendsContentIntoTitleBar=true;SetTitleBar(title);
+  var title=new Grid{Padding=new Thickness(20,0,140,0),Background=Brush("#242424")};title.Children.Add(new TextBlock{Text=L10n.Text("WirePulse · Hibiki Prototype 018"),VerticalAlignment=VerticalAlignment.Center,FontSize=14,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold});root.Children.Add(title);ExtendsContentIntoTitleBar=true;SetTitleBar(title);
   var screenBar=new Grid{Padding=new Thickness(24,12,24,12),ColumnSpacing=16,Background=Brush("#202020")};screenBar.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});screenBar.ColumnDefinitions.Add(new(){Width=GridLength.Auto});var screenTools=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10};screenTools.Children.Add(independent);screenTools.Children.Add(Button("Editar escritorio…",()=>_=Apply(Command("edit"))));screenTools.Children.Add(Button("Importar layout…",()=>_=TransferLayout(true)));screenTools.Children.Add(Button("Exportar layout…",()=>_=TransferLayout(false)));screenBar.Children.Add(screenTools);Grid.SetColumn(displays,1);screenBar.Children.Add(displays);Grid.SetRow(screenBar,1);root.Children.Add(screenBar);Grid.SetRow(message,2);root.Children.Add(message);
   navigation.Resources["NavigationViewItemBackgroundSelected"]=Brush("#007AFF");navigation.Resources["NavigationViewItemBackgroundSelectedPointerOver"]=Brush("#1686FF");navigation.Resources["NavigationViewItemBackgroundSelectedPressed"]=Brush("#006BDD");
   navigation.IsSettingsVisible=false;navigation.IsBackButtonVisible=NavigationViewBackButtonVisible.Collapsed;navigation.PaneDisplayMode=NavigationViewPaneDisplayMode.Left;navigation.OpenPaneLength=210;navigation.IsPaneToggleButtonVisible=true;
@@ -126,7 +126,18 @@ sealed partial class SettingsWindow:Window {
   }
   Row(panel,new TextBlock{Text=L10n.Text("Elige DAT y FFSD para usar tu Mii de cuerpo completo, o selecciona un GLB. Los archivos son locales."),TextWrapping=TextWrapping.Wrap});
  }
- async Task TransferLayout(bool import){try{await sliderWrites;await FlushSliders();if(import){var picker=new FileOpenPicker();InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));picker.FileTypeFilter.Add(".wirepulse");picker.FileTypeFilter.Add(".zip");var file=await picker.PickSingleFileAsync();if(file!=null){await Apply(Command("layout-import",value:JsonValue.Create(file.Path)));BuildPage();}}else{var picker=new FileSavePicker{SuggestedFileName="WirePulse-layout"};picker.FileTypeChoices.Add(L10n.Text("Layout de WirePulse"),new List<string>{".wirepulse"});InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));var file=await picker.PickSaveFileAsync();if(file!=null)await Apply(Command("layout-export",value:JsonValue.Create(file.Path)));}}catch(Exception ex){Error(ex.Message);}}
+ async Task TransferLayout(bool import){try{await sliderWrites;await FlushSliders();if(import){var picker=new FileOpenPicker();InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));picker.FileTypeFilter.Add(".wirepulse");picker.FileTypeFilter.Add(".zip");var file=await picker.PickSingleFileAsync();if(file!=null){
+ var warning=new ContentDialog{XamlRoot=((FrameworkElement)Content).XamlRoot,Title="¿Confías en el origen del diseño?",Content="Puede incluir widgets con código. La integridad no identifica al autor. El diseño sustituirá el escritorio actual.",PrimaryButtonText="Importar",CloseButtonText="Cancelar",DefaultButton=ContentDialogButton.Close};
+ using(var zip=System.IO.Compression.ZipFile.OpenRead(file.Path)){
+  var entry=zip.GetEntry("layout.json")??throw new InvalidDataException("Falta layout.json.");
+  if(entry.Length>2097152)throw new InvalidDataException("Manifiesto excesivo.");
+  using var input=entry.Open();
+  var data=new byte[(int)entry.Length];input.ReadExactly(data);
+  using var header=System.Text.Json.JsonDocument.Parse(data);
+  if(header.RootElement.GetProperty("version").GetInt32()==1)warning.Content+=" Diseño de una versión anterior. Se adaptará sin modificar el original. Algunas propiedades pueden variar.";
+ }
+ if(await warning.ShowAsync()!=ContentDialogResult.Primary)return;
+ await Apply(Command("layout-import",value:JsonValue.Create(file.Path)));BuildPage();}}else{var picker=new FileSavePicker{SuggestedFileName="WirePulse-layout"};picker.FileTypeChoices.Add(L10n.Text("Layout de WirePulse"),new List<string>{".wirepulse"});InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));var file=await picker.PickSaveFileAsync();if(file!=null)await Apply(Command("layout-export",value:JsonValue.Create(file.Path)));}}catch(Exception ex){Error(ex.Message);}}
  void Error(string text){message.Title=L10n.Text("No se pudo aplicar el cambio");message.Message=L10n.Text(text);message.Severity=InfoBarSeverity.Error;message.IsOpen=true;}
  async Task SetIndependent(bool value)
  {
