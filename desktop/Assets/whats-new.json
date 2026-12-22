@@ -1,10 +1,10 @@
 {
-  "version": "6.0.0-exp.22",
+  "version": "6.0.0-exp.23",
   "features": [
     {
       "icon": "display",
-      "title": "WirePulse 6.0.0 — Hibiki Prototype 022",
-      "description": "TimePulse en el editor, exportación con vista previa en vivo y nuevas rutas de Gaia."
+      "title": "WirePulse 6.0.0 — Hibiki Prototype 023",
+      "description": "TimePulse integrado en el lienzo, exportación selectiva, reacciones según la aplicación y luz solar real en Gaia."
     }
   ]
 }

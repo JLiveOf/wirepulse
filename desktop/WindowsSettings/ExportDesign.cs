@@ -37,25 +37,59 @@ sealed partial class SettingsWindow {
    var details=new TextBlock{TextWrapping=TextWrapping.Wrap};
    var consent=new CheckBox{Content="He revisado los recursos y tengo permiso para compartirlos."};
    var stack=new StackPanel{Spacing=12};
-   foreach(var child in new UIElement[]{purpose,name,description,tags,mode,details,consent})stack.Children.Add(child);
+   var items=new List<(string id,string kind,CheckBox box)>();
+   var choices=new StackPanel();
+   var character=new CheckBox{Content="Incluir mi personaje .ffsd (puede contener datos personales)",IsChecked=false};
+   var controls=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};
+   foreach(bool all in new[]{true,false}){
+    var button=new Button{Content=all?"Seleccionar todo":"Desmarcar todo"};
+    button.Click+=(_,_)=>{foreach(var item in items)if(item.box.IsEnabled)item.box.IsChecked=all;};
+    controls.Children.Add(button);
+   }
+   foreach(var row in source["scene"]!["items"]!.AsArray()){
+    string kind=row!["kind"]!.ToString(),id=row["id"]!.ToString();
+    var box=new CheckBox{Content=row["name"]?.ToString() is {Length:>0} label?label:kind,IsChecked=true,Tag=row["backgroundMode"]?.ToString()};
+    items.Add((id,kind,box));choices.Children.Add(box);
+   }
+   foreach(var child in new UIElement[]{purpose,name,description,tags,controls,choices,character,mode,details,consent})stack.Children.Add(child);
    var dialog=new ContentDialog{Title="Exportar diseño",XamlRoot=Content.XamlRoot,Content=new ScrollViewer{Content=stack},PrimaryButtonText="Continuar",CloseButtonText="Cancelar"};
    void Update(){
     bool shared=purpose.SelectedIndex==1;
     consent.Visibility=mode.Visibility=shared?Visibility.Visible:Visibility.Collapsed;
-    dialog.IsPrimaryButtonEnabled=!shared||consent.IsChecked==true;
-    details.Text=shared?"El paquete excluye textos, widgets, fondo del sistema, ubicación de Gaia y archivos Mii. Los medios conservan sus metadatos. La captura muestra todo lo visible en WirePulse, incluidos el avatar, la música y posibles datos privados.":"El diseño incluye los medios y las carpetas de widgets. Los archivos originales del Mii permanecen en tu equipo.";
+    character.IsEnabled=state["avatarMii"]?.ToString()=="Personaje añadido y verificado"&&items.Any(t=>t.kind=="avatar"&&t.box.IsChecked==true);
+    if(!character.IsEnabled)character.IsChecked=false;
+    dialog.IsPrimaryButtonEnabled=items.Any(t=>t.box.IsChecked==true)&&(!shared||consent.IsChecked==true);
+    details.Text=shared?"El paquete excluye textos, widgets, fondo del sistema, ubicación de Gaia y datos .dat. Los medios conservan sus metadatos. La captura muestra los elementos marcados y puede revelar datos privados.":"El diseño incluye los medios y las carpetas de widgets. El personaje .ffsd solo se incluye si lo marcas.";
    }
-   purpose.SelectionChanged+=(_,_)=>{consent.IsChecked=false;Update();};
+   foreach(var item in items){
+    item.box.Checked+=(_,_)=>{consent.IsChecked=false;Update();};
+    item.box.Unchecked+=(_,_)=>{consent.IsChecked=false;Update();};
+   }
+   purpose.SelectionChanged+=(_,_)=>{
+    foreach(var item in items){
+     bool allowed=purpose.SelectedIndex==0||!(item.kind is "widget" or "text" || item.kind=="background"&&item.box.Tag?.ToString()=="desktop");
+     item.box.IsEnabled=allowed;if(!allowed)item.box.IsChecked=false;
+    }
+    consent.IsChecked=false;Update();
+   };
    consent.Checked+=(_,_)=>Update();consent.Unchecked+=(_,_)=>Update();mode.SelectionChanged+=(_,_)=>consent.IsChecked=false;
    Update();
    if(await dialog.ShowAsync()!=ContentDialogResult.Primary)return;
    bool community=purpose.SelectedIndex==1;
+   JsonArray Selection()=>new(items.Where(t=>t.box.IsChecked==true).Select(t=>(JsonNode?)JsonValue.Create(t.id)).ToArray());
    string? preview=null;
    if(community&&mode.SelectedIndex>0){
-    var capture=Command("layout-capture");capture["motion"]=mode.SelectedIndex>1;
-    var result=await Request(capture);
-    folder=result["folder"]!.GetValue<string>();
-    preview=await EncodePreview(folder,mode.SelectedIndex,result["width"]!.GetValue<int>(),result["height"]!.GetValue<int>());
+    var progress=new TextBlock{Text="Capturando escritorio…",HorizontalAlignment=HorizontalAlignment.Center};
+    var busy=new ContentDialog{XamlRoot=Content.XamlRoot,Content=new StackPanel{Spacing=18,Children={new ProgressRing{IsActive=true},progress}}};
+    busy.Closing+=(_,e)=>{if(progress.Tag==null)e.Cancel=true;};
+    var showing=busy.ShowAsync();
+    try{
+     var capture=Command("layout-capture");capture["gif"]=mode.SelectedIndex==2;capture["motion"]=mode.SelectedIndex>1;capture["items"]=Selection();
+     var result=await Request(capture);
+     folder=result["folder"]!.GetValue<string>();
+     progress.Text=mode.SelectedIndex switch{3=>"Preparando vídeo…",2=>"Generando GIF…",_=>"Preparando imagen…"};
+     preview=await EncodePreview(folder,mode.SelectedIndex,result["width"]!.GetValue<int>(),result["height"]!.GetValue<int>());
+    }finally{progress.Tag=true;busy.Hide();await showing;}
     using var player=new MediaPlayer{IsLoopingEnabled=true};
     var review=new ContentDialog{XamlRoot=Content.XamlRoot,Title="Revisa lo que vas a compartir",PrimaryButtonText="Guardar…",CloseButtonText="Cancelar"};
     if(mode.SelectedIndex==3){
@@ -70,6 +104,7 @@ sealed partial class SettingsWindow {
    InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));
    var file=await picker.PickSaveFileAsync();if(file==null)return;
    var request=Command("layout-export",value:JsonValue.Create(file.Path));
+   request["items"]=Selection();request["character"]=character.IsChecked==true;
    request["title"]=name.Text.Trim();request["description"]=description.Text;request["tags"]=tags.Text;request["community"]=community;
    await Request(request);
    if(preview!=null){
@@ -78,7 +113,7 @@ sealed partial class SettingsWindow {
     File.Copy(preview,target,false);
    }
    System.Diagnostics.Process.Start("explorer.exe","/select,\""+file.Path+"\"");
-  }catch(Exception e){Error(e.Message);}
+  }catch(Exception e){Error(e.Message);message.Title="No se pudo exportar el diseño";}
   finally{
    exporting=false;
    if(folder!=null)try{Directory.Delete(folder,true);}catch(IOException){}catch(UnauthorizedAccessException){}
@@ -88,25 +123,15 @@ sealed partial class SettingsWindow {
   if(mode==1)return Directory.GetFiles(folder,"*.png").Single();
   var paths=Directory.GetFiles(folder,"*.jpg").Order().ToArray();
   var dir=await StorageFolder.GetFolderFromPathAsync(folder);
-  var output=await dir.CreateFileAsync(mode==2?"preview.gif":"preview.mp4");
+  if(mode==2)return Path.Combine(folder,"preview.gif");
+  var output=await dir.CreateFileAsync("preview.mp4");
   var composition=new MediaComposition();
-  using var stream=await output.OpenAsync(FileAccessMode.ReadWrite);
-  BitmapEncoder? encoder=mode==2?await BitmapEncoder.CreateAsync(BitmapEncoder.GifEncoderId,stream):null;
   int Time(int index)=>index==paths.Length?3000:int.Parse(Path.GetFileNameWithoutExtension(paths[index]));
   for(int i=0;i<paths.Length;i++){
    var frame=await StorageFile.GetFileFromPathAsync(paths[i]);
-   int ms=Time(i+1)-Time(i);
-   if(encoder==null){composition.Clips.Add(await MediaClip.CreateFromImageFileAsync(frame,TimeSpan.FromMilliseconds(ms)));continue;}
-   using var input=await frame.OpenReadAsync();
-   var decoder=await BitmapDecoder.CreateAsync(input);
-   using var bitmap=await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,BitmapAlphaMode.Ignore);
-   encoder.SetSoftwareBitmap(bitmap);
-   await encoder.BitmapProperties.SetPropertiesAsync(new BitmapPropertySet{["/grctlext/Delay"]=new BitmapTypedValue((ushort)Math.Max(1,ms/10),Windows.Foundation.PropertyType.UInt16)});
-   if(i+1<paths.Length)await encoder.GoToNextFrameAsync();
+   composition.Clips.Add(await MediaClip.CreateFromImageFileAsync(frame,TimeSpan.FromMilliseconds(Time(i+1)-Time(i))));
   }
-  if(encoder!=null)await encoder.FlushAsync();
-  else{
-   stream.Dispose();
+  {
    var profile=MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD1080p);
    profile.Video.Width=(uint)(width&~1);profile.Video.Height=(uint)(height&~1);
    profile.Video.Bitrate=(uint)Math.Clamp((long)width*height*7,6000000,55000000);

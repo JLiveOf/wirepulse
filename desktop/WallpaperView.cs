@@ -11,6 +11,7 @@ public sealed class WallpaperView : Panel, IDisposable
     readonly bool transparent,cardFillsBounds;SceneLayer? sceneLayer;readonly Settings settings; readonly Spectrum spectrum; readonly MediaService media; readonly VisualizerPainter painter = new(); readonly BackdropMedia mediaBackdrop;readonly Layer dimmer;readonly Layer backdrop, animation, card,clock,presentation;
     Action<SkiaSharp.SKSurface>? obsCapture;
     Action<SkiaSharp.SKSurface>? previewCapture;
+    internal void CaptureSelection(HashSet<string>? ids)=>sceneLayer?.CaptureSelection(ids);
     internal void SetPreviewCapture(Action<SkiaSharp.SKSurface>? callback){
         previewCapture=callback;
         presentation.InvalidateVisual();
@@ -93,7 +94,7 @@ public sealed class WallpaperView : Panel, IDisposable
             return result with { Segmented = false, MinimalSpectrum = new(ink.R, ink.G, ink.B, ink.A) };
         return result with { SmoothSpectrumEdges = result.Segmented && sceneVisual is { Kind: "spectrum" } && Math.Abs(Math.IEEERemainder(sceneVisual.Rotation, 90)) > .01 };
     }
-    SpectrumFrame AnimationAudio(){return media.VisualAudio(spectrum.Snapshot(),channel:sceneVisual?.AudioChannel??"both");}
+    SpectrumFrame AnimationAudio(){var audio=media.VisualAudio(spectrum.Snapshot(),channel:sceneVisual?.AudioChannel??"both");return media.ReactToMusic?audio:audio with{HitPulse=0,GridPulse=0,GridBpm=0};}
     public void Advance(double seconds) { if (disposed) return;if(!transparent&&settings.Scene==null)mediaBackdrop.Advance(seconds,settings.Paused); sceneLayer?.Advance(seconds);
 #if WINDOWS
         if(!RequiresSkia)native?.Advance(seconds,settings.Paused);

@@ -3,6 +3,10 @@ import SwiftUI
 
 final class NowPlaying:ObservableObject {
  // One playback clock shared by the desktop and editor.
+ @Published var smartReactions = (UserDefaults.standard.object(forKey:"smartReactions") as? Bool) ?? true {didSet{UserDefaults.standard.set(smartReactions,forKey:"smartReactions")}}
+ var browserPlayback=false
+ var watching:Bool{smartReactions && playing && browserPlayback}
+ var reactToMusic:Bool{!smartReactions || (playing && !browserPlayback && ["Spotify","Apple Music","Cider","Music","TIDAL","Deezer","Qobuz","Amazon Music"].contains(provider))}
  private var danceSong: (String,String,String)?
  private var routine=0
  private var lastDanceTick:Double?
@@ -154,7 +158,7 @@ final class NowPlaying:ObservableObject {
     let factor=info["rate"] as? Double ?? 1
     self.speed=(0.1...4).contains(factor) ? factor:1
     self.songKey=resolved=="Cider" ? (info["key"] as? String ?? "") : ""
-    self.provider=resolved;self.bpm=resolved=="Cider" ? Self.retainedTempo(info["bpm"] as? Double ?? 0,previous:prior?.bpm ?? 0,sameSong:prior != nil):0
+    self.browserPlayback=isBrowser;self.provider=resolved;self.bpm=resolved=="Cider" ? Self.retainedTempo(info["bpm"] as? Double ?? 0,previous:prior?.bpm ?? 0,sameSong:prior != nil):0
     let stableID=resolved=="Cider" && !sampleTempo.recording.isEmpty ? sampleTempo.recording : pid
     let key=resolved+"|"+stableID+"|"+next+"|"+artist+"|"+album,changed=key != self.identity
     let sample=info["position"] as? Double

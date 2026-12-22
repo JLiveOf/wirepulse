@@ -4,6 +4,7 @@
 #include <array>
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 #include <cstring>
 #include <cstdint>
 #include <memory>
@@ -68,6 +69,7 @@ struct Scene{
  bool regional=false;
  float latitude=0,longitude=0;
  double solarPhase=0,lunarPhase=0;
+ float tablet=0;
  float rest=0,quiet=0,dance=0,t=0,cycle=0,travel=0,spin=0;
  float danceTempo=0,missingTempo=0,accent=0;
  void advanceDance(float dt,float bpm,float pulse){
@@ -234,10 +236,12 @@ struct Scene{
   if(dance==0 && style!=desired){style=desired;cycle=0;}
   bool performing=flareTime>=0;
   bool bed=mode==8||(!mode&&quiet>=22);
-  bool sit=bed||mode==2||mode==7||(!mode&&quiet>=7);
+  bool watching=mode==13;
+  tablet=clamp(tablet+dt*(watching&&rest==38?1.7f:-2.2f),0.f,1.f);
+  bool sit=watching||tablet>0||bed||mode==2||mode==7||(!mode&&quiet>=7);
   float target=bed?102.f:sit?38.f:0.f;
   // Finish lowering the arms before starting the separate sitting clip.
-  if(seatedBase && rest==38 && target==38){
+  if(!watching && !tablet && seatedBase && rest==38 && target==38){
    seatedFrame=fmodf(seatedFrame+60*dt,364.f);
    seatedWeight=min(1.f,seatedWeight+dt*6);
   }else{
@@ -300,6 +304,7 @@ struct Scene{
   float seated=ease((rest-15)/23.f),lying=ease((rest-49)/49.f);
   float pitch=-.22f*seated-.68f*lying, yaw=-.22f*seated+.27f*lying;
   float cs=cosf(-.08f*lying),sn=sinf(-.08f*lying);
+  float lift=ease(tablet);
   for(int i=0;i<vertices;i++){
    V p=band?sample(next-stride+left,next-stride+right,i,phase-left):sample(s,s2,i,blend);
    if(seatedWeight>0 && seatedWeight<1){
@@ -309,6 +314,15 @@ struct Scene{
    if(amount>0){
     V q=sample(next+left,next+right,i,phase-left);
     p=p+(q-p)*(amount-band);
+   }
+   if(lift>0){
+    // Use the standing bind pose for segmentation, independent of the sitting clip.
+    V bind=xyz[i];
+    float arm=ease((fabsf(bind.x)-.16f)/.075f)*ease((.08f-bind.y)/.09f)*ease((bind.y+.59f)/.07f);
+    V shoulder={copysignf(.20f,bind.x),-.14f,0};
+    p=shoulder+(p-shoulder).tilt(-1.12f*lift*arm);
+    float nod=lift*ease((bind.y+.095f)/.15f)*(.23f+.028f*sinf(t*2.1f));
+    p=p.tilt(nod);
    }
    if(seated>0){
     // Roll onto the side. Heel, pelvis and supporting arm share the baseline.
@@ -375,6 +389,20 @@ struct Scene{
     screen[i]={width*.5f+p.x*factor,height*.5f-p.y*factor,1/max(.1f,z),lum*o[9],shine*o[9]};
    }
   }
+  auto originalCount=screen.size();
+  if(tablet>0){
+   // A rigid slab rises from the lap and tilts toward the eyes.
+   auto corner=[&](float x,float y,float z){
+    V q=V{x,y,z}.tilt(.97f-.52f*lift);
+    q=q+V{.51f*(1-lift),-.68f+.41f*lift,.40f+.08f*lift};
+    q=q.tilt(pitch).turn(yaw).turn(o[7]*.017453293f)*scale;
+    q.y+=scale-1;
+    float depth=max(.1f,1.197f*zoom-q.z),f=height*.5f*zoom/depth;
+    screen.push_back({width*.5f+q.x*f,height*.5f-q.y*f,1/depth,o[9],0});
+   };
+   for(float z:{-.017f,.017f})for(float y:{-.145f,.145f})for(float x:{-.235f,.235f})
+    corner(x,y,z);
+  }
   // Anchor the projected silhouette, including toes and hands in a flare.
   // A single uniform scale preserves proportions at narrow aspect ratios.
   if(!screen.empty() && width>4 && height>4){
@@ -394,6 +422,13 @@ struct Scene{
   }
   int face=o[10]?(rest>91||(rest>46&&rest<49)?1:o[11]&&fmodf(t,4.6f)>4.47f?2:0):0;
   for(auto& m:meshes)draw(m,face,false);
+  if(tablet>0){
+   Mesh pad;pad.base=U(originalCount);pad.uv.resize(8);
+   pad.color=0x9bdcff;pad.indices={0,1,2,2,1,3};draw(pad,0,false);
+   pad.color=0x313947;pad.indices={4,5,6,6,5,7};draw(pad,0,false);
+   pad.color=0x717e93;pad.indices={0,1,4,4,1,5,2,3,6,6,3,7,0,2,4,4,2,6,1,3,5,5,3,7};draw(pad,0,false);
+   screen.resize(originalCount);
+  }
   // Hair and face cards can extend beyond their opaque texels. Anchor the
   // last covered sample, keeping the same margin before multisample resolve.
   if(rest>0 && width>4 && height>4){
@@ -437,7 +472,24 @@ struct Scene{
   float bridge=4*lunar*(1-lunar);
   auto distance=[&](int i){return i==10?.89f:clamp(shots[i][2],max(1.15f,o[28]),max({1.15f,o[28],o[29]}));};
   float dist=distance(current)*(1-blend)+distance(next)*blend+3.75f*bridge;
+  // Apparent solar longitude, obliquity and Greenwich sidereal angle (UTC).
+  // Convert the subsolar point to the same Earth-fixed frame as the atlas.
+  double days=chrono::duration<double>(chrono::system_clock::now().time_since_epoch()).count()/86400.-10957.5;
+  constexpr double deg=3.141592653589793/180.;
+  double mean=(357.5291+.98560028*days)*deg;
+  double lambda=(280.459+.98564736*days+1.915*sin(mean)+.020*sin(2*mean))*deg;
+  double eps=(23.4393-.0000003563*days)*deg;
+  double ra=atan2(cos(eps)*sin(lambda),cos(lambda));
+  float subLon=float(remainder(ra-(280.46061837+360.98564736629*days)*deg,360*deg));
+  float subLat=float(asin(sin(eps)*sin(lambda)));
+  V solar=V{0,0,1}.tilt(-subLat).turn(pi+subLon);
+  V sun=solar.turn(spin).tilt(o[17]);
   auto direction=[&](int i,int cycle){
+   if(i==5 || i==6){
+    V north=(V{0,1,0}-solar*solar.y).norm();
+    float limb=asinf(1/distance(i))+.09f*sinf(.19f*t)*(i==5?1:-1);
+    return north*sinf(limb)-solar*cosf(limb);
+   }
    static constexpr float route[][2]={
     {40.42f,-3.70f},{36.39f,139.06f},{42,-103},{64,101},{-11,-56},
     {29,79},{-19,23},{53,-110},{47,98},{-30,-64},
@@ -472,7 +524,23 @@ struct Scene{
   if(!o[8] && !(regional && current==0))yaw-=spin;
   float arc=sinf(pi*blend)*o[30];
   yaw+=.16f*arc;tilt+=.06f*arc;
-  float cx=width*(.5f+(o[8]?0:.5f*o[10])),cy=height*(.5f-(o[8]?0:.5f*o[11]));
+  auto frame=[&](int i,int cycle)->V{
+   if(i==5||i==6)return {0,.37f,1};
+   if(i==9 || (o[8]&&i==7)){
+    static constexpr V sides[]={{.34f,0,0},{-.34f,0,0},{-.32f,-.29f,0},{.32f,-.29f,0},{.32f,.29f,0},{-.32f,.29f,0}};
+    return sides[(cycle+(i==7?3:0))%6];
+   }
+   return {};
+  };
+  V offset=frame(current,pass)*(1-blend)+frame(next,nextPass)*blend;
+  float cx=width*(.5f+offset.x+(o[8]?0:.5f*o[10])),cy=height*(.5f+offset.y-(o[8]?0:.5f*o[11]));
+  // The target stays inside the regional frame while the texture drifts.
+  if(o[8]||regional)yaw+=(1-offset.z)*(.026f*sinf(spin*3)+.19f*arc);
+  if(offset.z>0){
+   float az=atan2f(-sun.x,-sun.z);
+   yaw+=offset.z*atan2f(sinf(az-yaw),cosf(az-yaw));
+   tilt+=offset.z*(asinf(sun.y)+asinf(1/max(1.01f,dist))+.095f*sinf(.22f*t)-tilt);
+  }
   float focal=height*1.065f*o[12]*(1+o[13]*.025f*o[0]);
   U random=91873;
   auto rnd=[&](){random=1664525u*random+1013904223u;return (random>>8)/16777216.f;};
@@ -491,6 +559,11 @@ struct Scene{
   solarPhase=fmod(solarPhase+dt*.038,6.283185307179586);
   float azimuth=o[16]+float(solarPhase);
   float sx=cx+min(.54f*height,.43f*width)*cosf(azimuth),sy=cy-.39f*height*sinf(azimuth)-.055f*height;
+  if(offset.z>0){
+   float horizon=focal/sqrtf(max(.01f,dist*dist-1));
+   sx+=(cx+.06f*width*sinf(t*.054f)-sx)*offset.z;
+   sy+=(cy-horizon+.065f*height*sinf(.22f*t)-sy)*offset.z;
+  }
   float radius=max(1.f,.026f*height),extent=radius*7;
   for(int y=max(0,int(sy-extent));y<min(height,int(sy+extent)+1);y++)
    for(int x=max(0,int(sx-extent));x<min(width,int(sx+extent)+1);x++){
@@ -501,7 +574,7 @@ struct Scene{
     px=0xff000000u|(channel(((px>>16)&255)+255*disk+170*glow)<<16)|
      (channel(((px>>8)&255)+239*disk+88*glow)<<8)|channel((px&255)+196*disk+31*glow);
    }
-  V sun=V{(sx-cx)/height,(cy-sy)/height,.42f*cosf(azimuth)}.norm().tilt(-tilt).turn(yaw);
+
   for(size_t j=0;j<meshes.size();j++){
    auto& m=meshes[j];
    V center=satellite*((j?1.f:0.f)-lunar);
@@ -510,7 +583,7 @@ struct Scene{
     V p=center+n.turn(-yaw).tilt(j?0:tilt);
     V normal=n.norm();
     float mu=normal.turn(-yaw).tilt(j?0:tilt).dot(V{-p.x,-p.y,dist-p.z}.norm());
-    float day=clamp(normal.dot(sun),0.f,1.f);
+    float day=clamp(normal.dot(j?sun.turn(-yaw).tilt(tilt).turn(yaw):sun),0.f,1.f);
     float edge=1-clamp(mu,0.f,1.f);
     float z=dist-p.z,ratio=focal/max(.1f,z);
     screen[i]={cx+p.x*ratio,cy-p.y*ratio,z>.1f?1/z:0,.085f+o[34]*(.15f+.86f*sqrtf(day)),j?0.f:o[35]*edge*edge*edge*(39+150*day)};

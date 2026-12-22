@@ -6,6 +6,7 @@ namespace WirePulse;
 /// Portable ZIP with a versioned, camelCase manifest. Never exports credentials or platform preferences.
 public sealed class LayoutPackage {
  public string Format{get;set;}="wirepulse-layout";public int Version{get;set;}=2;
+ [System.Text.Json.Serialization.JsonIgnore] internal string? CharacterPath;
  public string? Title{get;set;}
  public string? Description{get;set;}
  public string? Tags{get;set;}
@@ -19,13 +20,19 @@ public sealed class LayoutPackage {
  static string AssetRoot(string path){var file=Path.GetFullPath(path);var root=Path.GetFullPath(AssetStore.Root)+Path.DirectorySeparatorChar;if(file.StartsWith(root,StringComparison.Ordinal)){var parts=Path.GetRelativePath(root,file).Split(Path.DirectorySeparatorChar);int nested=Array.FindLastIndex(parts,p=>p=="assets");return Path.Combine(root,Path.Combine(parts.Take(nested>=0?nested+2:1).ToArray()));}return Path.GetDirectoryName(file)!;}
  public static LayoutPackage Create(Settings settings,Size viewport)=>new(){Title=settings.DesignTitle,Scene=settings.Scene?.Clone()??SceneDocument.Migrate(settings,viewport),Snap=settings.EditorSnap,Background=new(){Color=settings.Text("backgroundcolor"),Dim=settings.N("dim"),Gradient=settings.Gradient("backgroundcolor")}};
  public static void Export(string target,Settings settings,Size viewport)=>Export(target,Create(settings,viewport));
- public static void Export(string target,LayoutPackage package,bool community=false){package=JsonSerializer.Deserialize<LayoutPackage>(JsonSerializer.Serialize(package,Json),Json)!;var stage=Path.Combine(Path.GetTempPath(),"wirepulse-layout-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(stage);string temporary=Path.GetFullPath(target)+".tmp-"+Guid.NewGuid().ToString("N");try{if(package.Scene.Items.Count>256)throw new InvalidDataException("Demasiados objetos.");
+ public static void Export(string target,LayoutPackage package,bool community=false,bool character=false){package=JsonSerializer.Deserialize<LayoutPackage>(JsonSerializer.Serialize(package,Json),Json)!;var stage=Path.Combine(Path.GetTempPath(),"wirepulse-layout-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(stage);string temporary=Path.GetFullPath(target)+".tmp-"+Guid.NewGuid().ToString("N");try{if(package.Scene.Items.Count>256)throw new InvalidDataException("Demasiados objetos.");
   var specs=new Settings("layout-export").Specs;foreach(var item in package.Scene.Items){string group=item.Kind switch{"avatar"=>"Avatar 3D","background" when item.BackgroundMode=="gaia"=>"Gaia","orb"=>"Orbe","spectrum"=>"Espectro","card"=>"Tarjeta","clock"=>"Reloj","background" or "stars" or "mesh"=>"Fondo animado",_=>""};var keys=specs.Where(s=>s.Group==group&&!EditorWindow.LayoutKeys.Contains(s.Key)&&s.Kind is not("image" or "file")).Select(s=>s.Key).ToHashSet();item.Style=item.Style.Where(p=>keys.Contains(p.Key)||(item.IsBackground&&SceneItem.StoredKeys.Contains(p.Key))||(item.IsBackground&&SceneItem.PaletteKeys.Contains(p.Key)&&p.Value is System.Text.Json.Nodes.JsonValue colorValue&&colorValue.TryGetValue<string>(out var hex)&&Avalonia.Media.Color.TryParse(hex,out _))).ToDictionary(p=>p.Key,p=>p.Value);}
   var imported=new Dictionary<string,string>();long total=0;int count=0;
   string Include(string source,bool widget=false){if(string.IsNullOrWhiteSpace(source))return "";source=Path.GetFullPath(source);if(imported.TryGetValue(source,out var existing))return existing;LayoutIntegrity.ValidateMedia(source,widget);string asset="assets/"+Guid.NewGuid().ToString("N")+"/";
    void Copy(string file,string name){Relative(name);var info=new FileInfo(file);if((info.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("El layout contiene enlaces.");total+=info.Length;if(total>Limit||++count>FileLimit)throw new InvalidDataException("Layout demasiado grande (máximo 2 GB / 2048 archivos).");string dest=Path.Combine(stage,name.Replace('/',Path.DirectorySeparatorChar));Directory.CreateDirectory(Path.GetDirectoryName(dest)!);File.Copy(file,dest);}
    string result;if(widget){string root=AssetRoot(source);void Walk(string directory){foreach(var entry in Directory.EnumerateFileSystemEntries(directory)){var attributes=File.GetAttributes(entry);if((attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("El widget contiene enlaces.");if((attributes&FileAttributes.Directory)!=0)Walk(entry);else Copy(entry,asset+Path.GetRelativePath(root,entry).Replace('\\','/'));}}Walk(root);result=asset+Path.GetRelativePath(root,source).Replace('\\','/');}else{result=asset+(community?"media"+Path.GetExtension(source).ToLowerInvariant():Path.GetFileName(source));Copy(source,result);}imported[source]=result;return result;}
   foreach(var item in package.Scene.Items){if(item.Kind is "image" or "widget" or "orb" || item is {IsBackground:true,BackgroundMode:"media"})item.Asset=Include(item.Asset,item.Kind=="widget");else item.Asset="";}
+  if(character && package.Scene.Items.Any(i=>i.Kind=="avatar")){
+   var destination=Path.Combine(stage,"assets","character.ffsd");
+   Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+   File.Copy(LocalAvatar.CharacterFile(),destination);
+   LocalAvatar.CheckCharacter(destination);
+  }
   package.Version=2;package.Background.Asset=Include(package.Background.Asset);File.WriteAllText(Path.Combine(stage,"layout.json"),JsonSerializer.Serialize(package,Json));LayoutIntegrity.Seal(stage);ZipFile.CreateFromDirectory(stage,temporary,CompressionLevel.Fastest,false);using(var check=ZipFile.OpenRead(temporary)){if(check.Entries.Count>FileLimit)throw new InvalidDataException("Demasiadas entradas en el layout.");}File.Move(temporary,target,true);
  }finally{Directory.Delete(stage,true);if(File.Exists(temporary))File.Delete(temporary);}}
  public static LayoutPackage Import(string source,string? destinationRoot=null){string folder=Path.Combine(destinationRoot??AssetStore.Root,"layout-"+Guid.NewGuid().ToString("N"));try{using var zip=ZipFile.OpenRead(source);if(new FileInfo(source).Length>Limit||zip.Entries.Count>FileLimit)throw new InvalidDataException("Demasiados archivos en el layout.");long total=0;var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);foreach(var entry in zip.Entries){string name=Relative(entry.FullName);if(!names.Add(name)||((entry.ExternalAttributes>>16)&0xF000)==0xA000)throw new InvalidDataException("Layout con rutas duplicadas o enlaces.");if(entry.Length>Limit-total||entry.Length>1024*1024*16&&entry.CompressedLength<entry.Length/500)throw new InvalidDataException("Recurso excesivo.");total+=entry.Length;if(total>Limit)throw new InvalidDataException("El layout supera 2 GB.");}
@@ -59,6 +66,9 @@ public sealed class LayoutPackage {
   foreach(var item in package.Scene.Items)item.Asset=item.Kind is "image" or "widget" or "orb" || item is {IsBackground:true,BackgroundMode:"media"}?Resolve(item.Asset):"";package.Background.Asset=Resolve(package.Background.Asset);
   foreach(var item in package.Scene.Items)if(item.Asset.Length>0)LayoutIntegrity.ValidateMedia(item.Asset,item.Kind=="widget");
   if(package.Background.Asset.Length>0)LayoutIntegrity.ValidateMedia(package.Background.Asset,false);
+  if(package.Version==2&&package.Scene.Items.Any(i=>i.Kind=="avatar")&&File.Exists(Path.Combine(folder,"assets","character.ffsd"))){
+   package.CharacterPath=Resolve("assets/character.ffsd");LocalAvatar.CheckCharacter(package.CharacterPath);
+  }
   return package;
  }catch{if(Directory.Exists(folder))Directory.Delete(folder,true);throw;}}
 }

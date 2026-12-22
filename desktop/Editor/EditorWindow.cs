@@ -13,6 +13,8 @@ namespace WirePulse;
 
 public sealed partial class EditorWindow:Window {
  readonly Settings original,draft;readonly WallpaperView preview;readonly EditorCanvas canvas;readonly ListBox objects=new(){MinHeight=120,MaxHeight=230};readonly StackPanel properties=new(){Spacing=10};readonly Border inspector;readonly Stack<string> undo=[],redo=[];string initial;string? dragBefore;bool updating,finished;string? layerDrag;Border? dropIndicator;bool previewActive=true;readonly FramePacer previewPacer=new();double previewHz,lastHzRead;PixelRect previewScreen;
+ readonly EditorViewport historyViewport;
+ SceneDocument? timelineDraft;
  readonly SceneDocument initialScene;
  readonly string? initialImage;
  internal Settings PreviewSettings=>draft;
@@ -30,7 +32,7 @@ public sealed partial class EditorWindow:Window {
   initialScene=clean||tutorial?LayoutPackage.Create(original,viewport).Scene:Document.Clone();
   initialImage=tutorial?null:TimePulse.Thumbnail(live);
   preview=new WallpaperView(draft,spectrum,media,editorOverflow:true,live:tutorial||clean?null:live);
-  Closing+=(_,e)=>{if(!e.Cancel)preview.ReturnScene();};canvas=new EditorCanvas(()=>Document){Snapping=settings.EditorSnap,SelectedId=selected??draft.Scene.Items.FirstOrDefault(i=>i.Kind=="card"&&i.Visible)?.Id};var root=new Grid();var editorViewport=new EditorViewport(preview,canvas,()=>UsesMesh(Document));root.Children.Add(editorViewport);
+  Closing+=(_,e)=>{if(!e.Cancel)preview.ReturnScene();};canvas=new EditorCanvas(()=>Document){Snapping=settings.EditorSnap,SelectedId=selected??draft.Scene.Items.FirstOrDefault(i=>i.Kind=="card"&&i.Visible)?.Id};var root=new Grid();var editorViewport=new EditorViewport(preview,canvas,()=>UsesMesh(Document));historyViewport=editorViewport;root.Children.Add(editorViewport);
   if(OperatingSystem.IsWindows())root.Children.Add(CreateEditorInstructions(viewport.Width));
   var panel=new DockPanel{Margin=new Thickness(16)};var heading=new StackPanel{Spacing=8};heading.Children.Add(new TextBlock{Text=L10n.Text("Objetos"),FontSize=20,FontWeight=FontWeight.Bold});heading.Children.Add(new TextBlock{Text=L10n.Text("Arrastra ⠿ para ordenar capas · arriba queda delante"),TextWrapping=TextWrapping.Wrap,Foreground=Brushes.LightGray});heading.Children.Add(objects);DockPanel.SetDock(heading,Dock.Top);panel.Children.Add(heading);if(OperatingSystem.IsWindows()){var footer=EditorFooter();DockPanel.SetDock(footer,Dock.Bottom);panel.Children.Add(footer);}panel.Children.Add(new ScrollViewer{Content=properties});inspector=new Border{Width=300,MaxHeight=Math.Max(200,viewport.Height-120),HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(16),Background=new SolidColorBrush(Color.Parse("#f21a202b")),BorderBrush=new SolidColorBrush(Color.Parse("#55667788")),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14),Child=panel};root.Children.Add(inspector);
 inspector.IsVisible=!useWindowsEditor;

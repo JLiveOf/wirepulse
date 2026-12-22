@@ -88,7 +88,7 @@ sealed partial class NativeEditorShell {
   versionLabel.FontSize=11;versionLabel.Opacity=.65;versionLabel.VerticalAlignment=VerticalAlignment.Center;
   Grid.SetColumn(versionLabel,1);footer.Children.Add(versionLabel);
   Grid.SetRow(footer,4);panelRoot.Children.Add(footer);
-  panel.Content=panelRoot;
+  panel.Content=new Grid{Children={panelRoot,timePanel}};
   toolbar.Content=new Border{Background=Brush("#242424"),CornerRadius=new CornerRadius(12),Padding=new Thickness(6),Child=commands,RequestedTheme=ElementTheme.Dark};
   layers.SelectionChanged+=async(_,_)=>{if(!updating&&layers.SelectedItem is ListViewItem row&&row.Tag is string id)await Send(Command("editor-select",id:id));};
   layers.DragItemsStarting+=(_,e)=>{
@@ -340,5 +340,5 @@ sealed partial class NativeEditorShell {
  void ToggleProperties(){if(IsWindowVisible(WindowNative.GetWindowHandle(panel))){panel.AppWindow.Hide();WritePanelStatus();}else ShowProperties();}
  void ShowProperties(){panel.AppWindow.Show();SetWindowPos(WindowNative.GetWindowHandle(panel),new IntPtr(-1),0,0,0,0,0x0013);panel.Activate();HideWindowBorder(panel);WritePanelStatus();}
  void WritePanelStatus(){try{File.WriteAllText(IOPath.Combine(IOPath.GetTempPath(),"WirePulse-editor-state.json"),new JsonObject{["visible"]=IsWindowVisible(WindowNative.GetWindowHandle(panel)),["x"]=panel.AppWindow.Position.X,["y"]=panel.AppWindow.Position.Y,["width"]=panel.AppWindow.Size.Width,["height"]=panel.AppWindow.Size.Height,["selected"]=selected,["controls"]=properties.Children.Count,["error"]=error.IsOpen?error.Message:null}.ToJsonString());}catch{}}
- void CloseAll(){timeline?.Close();if(closing)return;closing=true;poll.Stop();flush.Stop();panel.Close();toolbar.Close();}
+ void CloseAll(){if(closing)return;closing=true;poll.Stop();flush.Stop();panel.Close();toolbar.Close();}
 }

@@ -180,8 +180,8 @@ final class WallpaperRenderer:NSObject,MTKViewDelegate {
   }
   if !transparent && config.backgroundPath.isEmpty && config.gradient("backgroundcolor").enabled{useGradient("backgroundcolor");var color=config.color("backgroundcolor").rgba;color.w=1;rect(0,0,width,height,color)};useGradient("")
   if !config.backgroundPath.isEmpty{rect(0,0,width,height,SIMD4(0,0,0,Float(config.n("dim")/100)))}
-  let followTempo=config.on("bgbpm")
-  let beat=config.paused ? 0 : snapshot.motionPulse(useTempo:followTempo)
+  let followTempo=config.on("bgbpm") && media?.reactToMusic != false
+  let beat=config.paused || media?.reactToMusic == false ? 0 : snapshot.motionPulse(useTempo:followTempo)
   if config.on("bgshow") {
    useGradient("bgcolor")
    drawSpace(time:time,dt:dt,beat:beat,bpm:followTempo ? snapshot.gridBpm:0)

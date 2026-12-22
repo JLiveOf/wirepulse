@@ -90,10 +90,11 @@ final class SpatialView:NSView {
     o[1]=Float(media.tempoBpm>0 ? media.tempoBpm:s.bpm)
     o[2]=Float(s.onsetPulse(maximumAge:0.5))
     if item.kind=="avatar"{
-      o[13]=media.danceCue(audioActive:o[0]>0.014)
+      o[13]=media.reactToMusic ? media.danceCue(audioActive:o[0]>0.014):0
       for (i,key) in ["aState","aAmount","aMusic","aYaw","aFov","aLight","aFace","aBlink","aShader"].enumerated(){o[4+i]=v(key)}
+      if o[4]==0 && !media.reactToMusic{o[0]=0;if media.watching{o[4]=13}}
     }else{
-      o[0]=Float(s.motionPulse(useTempo:v("gBpm")>0))
+      o[0]=media.reactToMusic ? Float(s.motionPulse(useTempo:v("gBpm")>0)):0
       for (i,key) in ["gSpace","gSpin","gSpeed","gDuration","gShot","gAuto","gBlend","gX","gY","gSize","gMusic","gCount","gGlow","gHour","gTilt"].enumerated(){o[3+i]=v(key)}
       if v("gReverse")>0{o[4] = -o[4]}
       o[14] *= v("gStars");o[16]=(o[16]-12)*Float.pi/12+0.48;o[17] *= Float.pi/180

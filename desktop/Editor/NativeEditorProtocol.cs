@@ -37,12 +37,25 @@ public sealed partial class EditorWindow {
   if(finished)return WindowsSnapshot();
   string op=request["op"]?.GetValue<string>()??"editor-get";
   string? id=request["id"]?.GetValue<string>();var item=id==null?Selected:Document.Items.FirstOrDefault(x=>x.Id==id);
+  if(timelineDraft!=null && op is not ("editor-get" or "editor-time-preview" or "editor-time-exit" or "editor-cancel"))return WindowsSnapshot();
   switch(op){
    case "editor-get":break;
-   case "editor-timeline" when !tutorialActive:return TimePulse.List(original);
-   case "editor-revert" when !tutorialActive:{
-    var restored=TimePulse.Load(original,request["value"]!.GetValue<int>());
-    Checkpoint();draft.Scene=restored;canvas.SelectedId=null;Changed(true);Inspector();break;
+   case "editor-timeline" when !tutorialActive:{
+    var list=TimePulse.List(original);
+    timelineDraft=Document.Clone();canvas.SelectedId=null;
+    historyViewport.ShowHistory(list["history"]!.AsArray(),-1,true);
+    return list;
+   }
+   case "editor-time-preview" when timelineDraft!=null:{
+    int index=request["value"]!.GetValue<int>();
+    draft.Scene=index<0?timelineDraft.Clone():TimePulse.Load(original,index);
+    draft.Save();historyViewport.ShowHistory(TimePulse.List(original)["history"]!.AsArray(),index,request["animate"]?.GetValue<bool>()!=false);
+    break;
+   }
+   case "editor-time-exit" when timelineDraft!=null:{
+    var selectedVersion=Document;draft.Scene=timelineDraft;timelineDraft=null;
+    if(request["value"]?.GetValue<bool>()==true){Checkpoint();draft.Scene=selectedVersion;}
+    historyViewport.ShowHistory(null,-1,true);Changed(true);Inspector();break;
    }
    case "editor-gaia-location":
     if(item is not {IsBackground:true,BackgroundMode:"gaia"})throw new ArgumentException("Selecciona Gaia");

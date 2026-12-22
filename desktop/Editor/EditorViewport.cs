@@ -259,15 +259,52 @@ sealed class EditorViewport : Grid
 #endif
     }
 
+    readonly List<Image> layers=[];
+    readonly DispatcherTimer historyClock=new(){Interval=TimeSpan.FromMilliseconds(16)};
+    Action? detachHistory;
+    public void ShowHistory(System.Text.Json.Nodes.JsonArray? versions,int index,bool animate){
+        historyClock.Stop();detachHistory?.Invoke();
+        bool active=versions!=null;
+        canvas.IsVisible=!active;
+        mesh.History=active;mesh.InvalidateVisual();
+        foreach(var layer in layers){document.Children.Remove(layer);(layer.Source as IDisposable)?.Dispose();}
+        layers.Clear();
+        if(versions!=null)foreach(var row in versions.Skip(index+1)){
+            if(row?["image"]?.GetValue<string>() is not string data)continue;
+            using var stream=new MemoryStream(Convert.FromBase64String(data));
+            var image=new Image{Source=new Avalonia.Media.Imaging.Bitmap(stream),Stretch=Stretch.Fill,IsHitTestVisible=false};
+            layers.Add(image);document.Children.Insert(0,image);
+        }
+        var front=document.Children[^1];
+        var timer=Stopwatch.StartNew();
+        void Tick(object? sender,EventArgs e){
+            double t=animate?Math.Min(1,timer.Elapsed.TotalSeconds/.42):1;
+            double f=1-Math.Pow(1-t,3);
+            double progress=active?f:1-f;
+            void Place(Control child,int depth){
+                double k=1-progress*(.13+.034*depth);
+                child.RenderTransform=new MatrixTransform(Matrix.CreateScale(k,k)*Matrix.CreateTranslation(
+                    Bounds.Width*progress*(-.045+.038*depth),Bounds.Height*progress*(-.045+.045*depth)));
+            }
+            Place(front,0);
+            for(int i=0;i<layers.Count;i++){Place(layers[i],i+1);layers[i].Opacity=f*(.93-i*.12);}
+            if(t>=1){historyClock.Stop();if(!active)front.RenderTransform=null;}
+        }
+        historyClock.Tick+=Tick;detachHistory=()=>historyClock.Tick-=Tick;Tick(null,EventArgs.Empty);
+        if(animate)historyClock.Start();
+    }
     sealed class Mesh : Control
     {
         const double Pitch = 44, Repeat = 8 * Pitch;
 #if WINDOWS
-        readonly FormattedText label = new("EDITOR MODE",System.Globalization.CultureInfo.InvariantCulture,
+        readonly FormattedText historyLabel = new("TIME_PULSE",System.Globalization.CultureInfo.InvariantCulture,FlowDirection.LeftToRight,new Typeface("monospace"),16,new SolidColorBrush(Color.Parse("#b4ffc83b")));
+        readonly FormattedText label = new("EDITOR_MODE",System.Globalization.CultureInfo.InvariantCulture,
             FlowDirection.LeftToRight,new Typeface("monospace"),16,new SolidColorBrush(Color.Parse("#638faac3")));
         static double FloorTo(double value,double interval) => Math.Floor(value/interval)*interval;
 #endif
 
+        public bool History;
+        static readonly Pen Gold=new(new SolidColorBrush(Color.Parse("#9b7c24")),0.85);
         static readonly Pen Line = new(new SolidColorBrush(Color.Parse("#29486d")), 0.85);
         static readonly IBrush Background = new SolidColorBrush(Color.Parse("#090d14"));
         static readonly IBrush LeftShade = Shade(1,0.5,0,0.5);
@@ -307,13 +344,13 @@ sealed class EditorViewport : Grid
             {
                 double x1 = x0 + width, y1 = y0 + height;
                 for (double y = FloorTo(y0,Pitch); y <= y1; y += Pitch)
-                    context.DrawLine(Line, new Point(x0,y), new Point(x1,y));
+                    context.DrawLine(History?Gold:Line, new Point(x0,y), new Point(x1,y));
                 for (double x = FloorTo(x0,Pitch); x <= x1; x += Pitch)
-                    context.DrawLine(Line, new Point(x,y0), new Point(x,y1));
+                    context.DrawLine(History?Gold:Line, new Point(x,y0), new Point(x,y1));
                 for (double sum = FloorTo(x0+y0,Pitch); sum <= x1+y1; sum += Pitch)
                 {
                     double left = Math.Max(x0,sum-y1), right = Math.Min(x1,sum-y0);
-                    if (right > left) context.DrawLine(Line,new Point(left,sum-left),new Point(right,sum-right));
+                    if (right > left) context.DrawLine(History?Gold:Line,new Point(left,sum-left),new Point(right,sum-right));
                 }
                 for (double y = FloorTo(y0-64,Repeat); y <= y1+64; y += Repeat)
                 {
@@ -321,7 +358,7 @@ sealed class EditorViewport : Grid
                     for (double x = FloorTo(x0-stagger-150,Repeat)+stagger; x <= x1; x += Repeat)
                     {
                         using var angle = context.PushTransform(Matrix.CreateRotation(-Math.PI/4) * Matrix.CreateTranslation(x,y));
-                        context.DrawText(label,new Point(0,-18));
+                        context.DrawText(History?historyLabel:label,new Point(0,-18));
                     }
                 }
             }
@@ -329,12 +366,12 @@ sealed class EditorViewport : Grid
             var phase = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency * (Pitch / 4) % Pitch;
             for (double y = phase - 2 * Pitch; y <= Bounds.Height + Pitch; y += Pitch)
             {
-                context.DrawLine(Line, new Point(0, y), new Point(Bounds.Width, y));
+                context.DrawLine(History?Gold:Line, new Point(0, y), new Point(Bounds.Width, y));
                 for (double x = phase - 2 * Pitch; x <= Bounds.Width + Pitch; x += Pitch)
                 {
                     var from = new Point(x, y);
-                    context.DrawLine(Line, from, new Point(x, y + Pitch));
-                    context.DrawLine(Line, from, new Point(x + Pitch, y - Pitch));
+                    context.DrawLine(History?Gold:Line, from, new Point(x, y + Pitch));
+                    context.DrawLine(History?Gold:Line, from, new Point(x + Pitch, y - Pitch));
                 }
             }
 #endif

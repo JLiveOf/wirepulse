@@ -243,6 +243,12 @@ internal static class LocalAvatar {
   if(key=="body")System.IO.File.Delete(System.IO.Path.Combine(Root,"source12"));
   Revision++;
  }
+ internal static string CharacterFile(){
+  var path=InputPath("character");CheckCharacter(path);return path;
+ }
+ internal static void CheckCharacter(string path){
+  if(Validate(path)!="character")throw new InvalidDataException("Personaje Mii no válido.");
+ }
  static string Validate(string path){
   var ext=System.IO.Path.GetExtension(path).ToLowerInvariant();
   using var f=System.IO.File.OpenRead(path);

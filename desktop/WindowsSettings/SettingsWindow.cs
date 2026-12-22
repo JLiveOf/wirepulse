@@ -29,12 +29,12 @@ sealed partial class SettingsWindow:Window {
  Task sliderWrites=Task.CompletedTask;JsonObject state=new();string group="Audio",profile="";bool loading=true,closed,polling,closing;TextBlock? updateStatus;TextBlock? audioStatus,fftStatus,analysisText,tempo,performance,mediaStatus;Button? audioButton;
  public SettingsWindow(string[] args){
   int index=Array.IndexOf(args,"--pipe");pipe=index>=0&&index+1<args.Length?args[index+1]:"";
-  Title=L10n.Text("WirePulse Hibiki Prototype 022 · Ajustes");AppWindow.Resize(new Windows.Graphics.SizeInt32(1080,850));
+  Title=L10n.Text("WirePulse Hibiki Prototype 023 · Ajustes");AppWindow.Resize(new Windows.Graphics.SizeInt32(1080,850));
   var iconFile=System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory,"..","Assets","HibikiRounded.ico"));
   if(System.IO.File.Exists(iconFile))AppWindow.SetIcon(iconFile);
   if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())SystemBackdrop=new MicaBackdrop();
   var root=new Grid{Background=Brush("#1C1C1C"),RequestedTheme=ElementTheme.Dark};root.RowDefinitions.Add(new(){Height=new GridLength(48)});root.RowDefinitions.Add(new(){Height=GridLength.Auto});root.RowDefinitions.Add(new(){Height=GridLength.Auto});root.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
-  var title=new Grid{Padding=new Thickness(20,0,140,0),Background=Brush("#242424")};title.Children.Add(new TextBlock{Text=L10n.Text("WirePulse · Hibiki Prototype 022"),VerticalAlignment=VerticalAlignment.Center,FontSize=14,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold});root.Children.Add(title);ExtendsContentIntoTitleBar=true;SetTitleBar(title);
+  var title=new Grid{Padding=new Thickness(20,0,140,0),Background=Brush("#242424")};title.Children.Add(new TextBlock{Text=L10n.Text("WirePulse · Hibiki Prototype 023"),VerticalAlignment=VerticalAlignment.Center,FontSize=14,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold});root.Children.Add(title);ExtendsContentIntoTitleBar=true;SetTitleBar(title);
   var screenBar=new Grid{Padding=new Thickness(24,12,24,12),ColumnSpacing=16,Background=Brush("#202020")};screenBar.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});screenBar.ColumnDefinitions.Add(new(){Width=GridLength.Auto});var screenTools=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10};screenTools.Children.Add(independent);screenTools.Children.Add(Button("Editar escritorio…",()=>_=Apply(Command("edit"))));screenTools.Children.Add(Button("Importar layout…",()=>_=TransferLayout(true)));screenTools.Children.Add(Button("Exportar…",()=>_=ExportDesign()));screenBar.Children.Add(screenTools);Grid.SetColumn(displays,1);screenBar.Children.Add(displays);Grid.SetRow(screenBar,1);root.Children.Add(screenBar);Grid.SetRow(message,2);root.Children.Add(message);
   navigation.Resources["NavigationViewItemBackgroundSelected"]=Brush("#007AFF");navigation.Resources["NavigationViewItemBackgroundSelectedPointerOver"]=Brush("#1686FF");navigation.Resources["NavigationViewItemBackgroundSelectedPressed"]=Brush("#006BDD");
   navigation.IsSettingsVisible=false;navigation.IsBackButtonVisible=NavigationViewBackButtonVisible.Collapsed;navigation.PaneDisplayMode=NavigationViewPaneDisplayMode.Left;navigation.OpenPaneLength=210;navigation.IsPaneToggleButtonVisible=true;
@@ -104,6 +104,9 @@ sealed partial class SettingsWindow:Window {
    picker.FileTypeFilter.Add(extension);
    var file=await picker.PickSingleFileAsync();
    if(file==null)return;
+   if(extension==".ffsd"&&state["avatarData"]?.ToString()!="Datos añadidos y verificados"){
+    await new ContentDialog{XamlRoot=Content.XamlRoot,Title="Faltan los datos Mii",Content="Primero importa FFLResHigh.dat. WirePulse no distribuye estos datos. Debes obtenerlos por tu cuenta en Internet de una fuente autorizada. Mii es una marca de Nintendo. WirePulse no está afiliado a Nintendo.",CloseButtonText="Entendido"}.ShowAsync();return;
+   }
    await Apply(Command("avatar-select",value:JsonValue.Create(file.Path)));
    BuildPage();
   }catch(Exception e){Error(e.Message);}
@@ -124,11 +127,13 @@ sealed partial class SettingsWindow:Window {
    if(clear.IsEnabled)line.Children.Add(new TextBlock{Text=L10n.Text(state[key]!.GetValue<string>()),Opacity=.8,TextWrapping=TextWrapping.Wrap});
    Row(panel,line);
   }
-  Row(panel,new TextBlock{Text=L10n.Text("Elige DAT y FFSD para usar tu Mii de cuerpo completo, o selecciona un GLB. Los archivos son locales."),TextWrapping=TextWrapping.Wrap});
+  Row(panel,new TextBlock{Text=L10n.Text("Elige DAT y FFSD para usar tu Mii de cuerpo completo, o selecciona un GLB. Mii es una marca de Nintendo. WirePulse no está afiliado a Nintendo."),TextWrapping=TextWrapping.Wrap});
  }
  async Task TransferLayout(bool import){try{await sliderWrites;await FlushSliders();if(import){var picker=new FileOpenPicker();InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));picker.FileTypeFilter.Add(".wirepulse");picker.FileTypeFilter.Add(".zip");var file=await picker.PickSingleFileAsync();if(file!=null){
  var warning=new ContentDialog{XamlRoot=((FrameworkElement)Content).XamlRoot,Title="¿Confías en el origen del diseño?",Content="Puede incluir widgets con código. La integridad no identifica al autor. El diseño sustituirá el escritorio actual.",PrimaryButtonText="Importar",CloseButtonText="Cancelar",DefaultButton=ContentDialogButton.Close};
+ var character=new CheckBox{Content="Usar el personaje Mii incluido (.ffsd)"};
  using(var zip=System.IO.Compression.ZipFile.OpenRead(file.Path)){
+  if(zip.GetEntry("assets/character.ffsd")!=null)warning.Content=new StackPanel{Children={new TextBlock{Text=warning.Content.ToString(),TextWrapping=TextWrapping.Wrap},character}};
   var entry=zip.GetEntry("layout.json")??throw new InvalidDataException("Falta layout.json.");
   if(entry.Length>2097152)throw new InvalidDataException("Manifiesto excesivo.");
   using var input=entry.Open();
@@ -137,7 +142,7 @@ sealed partial class SettingsWindow:Window {
   if(header.RootElement.GetProperty("version").GetInt32()==1)warning.Content+=" Diseño de una versión anterior. Se adaptará sin modificar el original. Algunas propiedades pueden variar.";
  }
  if(await warning.ShowAsync()!=ContentDialogResult.Primary)return;
- await Apply(Command("layout-import",value:JsonValue.Create(file.Path)));BuildPage();}}else await ExportDesign();}catch(Exception ex){Error(ex.Message);}}
+ var importRequest=Command("layout-import",value:JsonValue.Create(file.Path));importRequest["character"]=character.IsChecked==true;await Apply(importRequest);BuildPage();}}else await ExportDesign();}catch(Exception ex){Error(ex.Message);}}
  void Error(string text){message.Title=L10n.Text("No se pudo aplicar el cambio");message.Message=L10n.Text(text);message.Severity=InfoBarSeverity.Error;message.IsOpen=true;}
  async Task SetIndependent(bool value)
  {
@@ -258,6 +263,7 @@ sealed partial class SettingsWindow:Window {
   UpdateLive();
  }
  void Audio(){var rows=Section("Audio del sistema");Toggle(rows,"Priorizar los BPM de Cider cuando estén disponibles",state["useCiderBpm"]?.GetValue<bool>()==true,v=>_=Apply(Command("property","UseCiderBpm",JsonValue.Create(v),true)));Toggle(rows,"Estimar BPM con Centurion",state["estimateBpm"]?.GetValue<bool>()!=false,v=>_=Apply(Command("property","EstimateBpm",JsonValue.Create(v),true)));
+ Toggle(rows,"El avatar y los fondos reaccionan a lo que ves",state["smartReactions"]?.GetValue<bool>()!=false,v=>_=Apply(Command("property","SmartReactions",JsonValue.Create(v),true)));
  Toggle(rows,"Detectar golpes solo en los graves",state["bassPulses"]?.GetValue<bool>()==true,v=>_=Apply(Command("property","BassPulses",JsonValue.Create(v),true)));
  Toggle(rows,"Usar BPM en destellos y otros efectos",state["tempoPulses"]?.GetValue<bool>()==true,v=>_=Apply(Command("property","TempoPulses",JsonValue.Create(v),true)));Row(rows,Text("Elige el ritmo de cada fondo en el editor. Sin BPM fiables se usan los golpes del audio.",true));
  Toggle(rows,"Centrar la escucha en la app de música",state["focusMusicAudio"]?.GetValue<bool>()==true,v=>_=Apply(Command("property","FocusMusicAudio",JsonValue.Create(v),true)));audioStatus=Text("");fftStatus=Text("",true);tempo=Text("",true);Row(rows,audioStatus);Row(rows,fftStatus);Row(rows,tempo);analysisText=Text("",true);Row(rows,analysisText);Row(rows,Text("Analiza el sonido que reproducen las aplicaciones, en memoria. No usa el micrófono ni guarda grabaciones.",true));var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=10};audioButton=Button("Detener captura",()=>_=Apply(Command("audio")));actions.Children.Add(audioButton);actions.Children.Add(Button("Ajustes de audio",()=>OpenUri("ms-settings:sound")));Row(rows,actions);var meter=new Grid{Height=54,ColumnSpacing=2};AutomationProperties.SetName(meter,"Nivel del audio capturado");for(int i=0;i<64;i++){meter.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});meters[i]=new Rectangle{Fill=Brush("#1598FF"),Height=54,VerticalAlignment=VerticalAlignment.Bottom,RenderTransformOrigin=new Windows.Foundation.Point(.5,1),RenderTransform=new ScaleTransform{ScaleY=2.0/54}};Grid.SetColumn(meters[i],i);meter.Children.Add(meters[i]);}meter.Loaded+=(_,_)=>{CompositionTarget.Rendering-=RenderMeters;CompositionTarget.Rendering+=RenderMeters;};meter.Unloaded+=(_,_)=>{if(ReferenceEquals(activeMeter,meter)){CompositionTarget.Rendering-=RenderMeters;activeMeter=null;}};activeMeter=meter;Row(rows,meter);}

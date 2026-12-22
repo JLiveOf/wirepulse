@@ -90,6 +90,7 @@ struct SettingsView:View {
      Section(L10n.text("Audio del sistema")){
       Toggle(L10n.text("Priorizar los BPM de Cider cuando estén disponibles"),isOn:$media.useCiderBpm)
       Toggle(L10n.text("Estimar BPM con Centurion"),isOn:$audio.estimateBpm)
+      Toggle("El avatar y los fondos reaccionan a lo que ves",isOn:$media.smartReactions)
       Toggle(L10n.text("Detectar golpes solo en los graves"),isOn:$audio.bassPulses)
       Toggle(L10n.text("Usar BPM en destellos y otros efectos"),isOn:$audio.tempoPulses)
       Text(L10n.text("Elige el ritmo de cada fondo en el editor. Sin BPM fiables se usan los golpes del audio.")).font(.caption).foregroundStyle(.secondary)
@@ -280,6 +281,7 @@ private struct AvatarSettings:View {
    picker("Añadir modelo 3D (.glb)","glb")
    picker("Añadir datos Mii (.dat)","dat")
    picker("Añadir personaje Mii (.ffsd)","ffsd")
+   Text("Mii es una marca de Nintendo. WirePulse no está afiliado a Nintendo.").font(.caption)
    Text(L10n.text("Elige DAT y FFSD para usar tu Mii de cuerpo completo, o selecciona un GLB. Los archivos son locales.")).font(.caption).foregroundStyle(.secondary)
   }.id(revision)
  }
@@ -289,6 +291,11 @@ private struct AvatarSettings:View {
     let panel=NSOpenPanel()
     panel.allowedContentTypes=[UTType(filenameExtension:ext) ?? .data]
     guard panel.runModal() == .OK,let url=panel.url else{return}
+    if ext=="ffsd" && (try? LocalAvatar.validate(LocalAvatar.source("dat"),"dat")) == nil || ext=="ffsd" && !LocalAvatar.selected("dat"){
+     let notice=NSAlert();notice.messageText="Faltan los datos Mii"
+     notice.informativeText="Primero importa FFLResHigh.dat. WirePulse no distribuye estos datos. Debes obtenerlos por tu cuenta en Internet de una fuente autorizada. Mii es una marca de Nintendo. WirePulse no está afiliado a Nintendo."
+     notice.runModal();return
+    }
     do{try LocalAvatar.select(url,ext);revision+=1;config.objectWillChange.send()}
     catch{let alert=NSAlert();alert.messageText=L10n.text("Datos de avatar no válidos");alert.runModal()}
    }

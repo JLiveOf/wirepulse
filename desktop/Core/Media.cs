@@ -36,6 +36,8 @@ public sealed partial class MediaService(Settings settings, Func<Track?>? blueto
     private int routine;
     private long lastDanceTick;
     private double remaining;
+    internal bool Watching=>settings.SmartReactions && Current.Playing && Current.Provider is "Chrome" or "Firefox" or "Edge" or "Brave" or "Opera" or "Vivaldi" or "Safari" or "Arc" or "Zen";
+    internal bool ReactToMusic=>!settings.SmartReactions || Current.Playing && Current.Provider is "Spotify" or "Apple Music" or "Cider" or "Music" or "TIDAL" or "Deezer" or "MusicBee" or "foobar2000" or "AIMP" or "Qobuz" or "Amazon Music";
     internal int DanceCue(bool audioActive)
     {
         var song=Current;
@@ -123,6 +125,8 @@ public sealed partial class MediaService(Settings settings, Func<Track?>? blueto
             if (site.Host == "music.apple.com") return "Apple Music";
         }
         if (id.Contains("applemusic", StringComparison.OrdinalIgnoreCase) || id.Contains("apple.music", StringComparison.OrdinalIgnoreCase)) return "Apple Music";
+        foreach(var name in new[]{"Brave","Opera","Vivaldi","Safari","msedge","MicrosoftEdge","zen.exe","arc.exe"})
+            if(id.Contains(name,StringComparison.OrdinalIgnoreCase))return name switch{"msedge" or "MicrosoftEdge"=>"Edge","zen.exe"=>"Zen","arc.exe"=>"Arc",_=>name};
         if (id.Contains("chrome", StringComparison.OrdinalIgnoreCase) || id.Contains("chromium", StringComparison.OrdinalIgnoreCase)) return "Chrome";
         if (id.Contains("firefox", StringComparison.OrdinalIgnoreCase) || id.Equals("308046B0AF4A39CB", StringComparison.OrdinalIgnoreCase)) return "Firefox";
         return string.IsNullOrWhiteSpace(id) || IsOpaqueProvider(id) ? "Audio del sistema" : id.Split('.')[0];
