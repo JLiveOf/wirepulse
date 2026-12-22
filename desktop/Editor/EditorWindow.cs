@@ -169,7 +169,6 @@ RefreshList();Inspector();
    TimePulse.Record(target.Profile,target.Baseline,target.Draft.Scene!,null);
    target.Profile.Scene=target.Draft.Scene!.Clone();
    target.Profile.Save();
-   
   }
   original.Scene=Document.Clone();
   original.Values["backgroundimage"]=JsonValue.Create("");

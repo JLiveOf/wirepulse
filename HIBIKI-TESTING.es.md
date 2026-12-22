@@ -1,3 +1,21 @@
+# Hibiki · Beta 7 · Revisión humana pendiente
+
+Compilación experimental 2c262bd para Windows x64 y macOS Apple Silicon. El paquete de Windows sigue incluyendo 24 DLL de Avalonia en el host, aunque el proceso WinUI 3 de ajustes, exportación y herramientas del editor no incluye ninguna. Queda migrar el host de escritorio, el lienzo, los diálogos auxiliares y sus dependencias. El instalador de Windows carece de firma Authenticode. En macOS la firma es ad hoc, sin notarización.
+
+## Qué probar en cada equipo
+
+1. En el editor cambia una posición, guarda y abre TimePulse. Prueba seis cambios y comprueba que quedan solo cinco estados anteriores. Recorre las tarjetas, restaura una y prueba Deshacer, Cancelar y Guardar. Comprueba también un segundo monitor. Las copias dependen de los recursos locales. Si no se captura la miniatura, la tarjeta indica cuántos objetos contiene.
+2. En Ajustes pulsa Exportar. Usa «NekoRain With Mii» y comprueba que el selector propone `NekoRain-With-Mii.wirepulse`. Prueba uso personal y comunidad. En comunidad revisa PNG, GIF y MP4. Compara con el fondo real, incluido el Mii, el espectro y las letras. El vídeo es silencioso. En macOS puede hacer falta permiso de grabación de pantalla. No se incluyen los archivos privados del avatar en el paquete. La vista previa muestra toda la escena, incluida información personal si está visible. Revisa antes de compartir.
+3. Activa los viajes de Gaia y observa varias vueltas. Comprueba España, Japón, el centrado al llegar a tierra y la rotación durante el trayecto lunar.
+
+## Recuperación
+
+La biblioteca ya no se muestra. Los paquetes anteriores siguen disponibles con Importar en la carpeta Designs de los datos de WirePulse. Guarda las carpetas Designs y TimePulse antes de revertir. Cierra la aplicación. En Windows usa la copia de %LOCALAPPDATA%/WirePulseInstallBackups/Before022. En macOS restaura previous.bundle-backup como /Applications/WirePulse.app desde la copia pre022 de ~/Library/Application Support/WirePulseInstallBackups.
+
+---
+
+## Informe histórico de la entrega anterior
+
 # Hibiki · Beta 6 · Revisión humana pendiente
 
 La entrega experimental ea35541 se ha instalado en Windows x64 y macOS Apple Silicon. Se verificaron los procesos, la versión, el paquete de Finder y las sumas SHA-256 de los dos archivos publicados. Windows sin firma Authenticode. Aplicación y DMG de macOS con firma ad hoc, sin notarización. Sin pruebas de aceptación, auditoría de seguridad ni validación Intel. No usar como versión estable.
