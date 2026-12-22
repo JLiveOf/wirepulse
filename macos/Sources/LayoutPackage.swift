@@ -12,13 +12,13 @@ struct LayoutPackage:Codable {
  static let limit=2*1024*1024*1024
  static func relative(_ name:String)throws->String{guard !name.isEmpty,!name.hasPrefix("/"),!name.contains("\\"),!name.contains(":"),!name.split(separator:"/").contains(where:{$0==".." || $0=="."}) else{throw SceneAssets.failure("Ruta no válida en el layout.")};return name}
  static func run(_ executable:String,_ arguments:[String],directory:URL?=nil)throws{let process=Process();process.executableURL=URL(fileURLWithPath:executable);process.arguments=arguments;process.currentDirectoryURL=directory;process.standardOutput=FileHandle.nullDevice;process.standardError=FileHandle.nullDevice;try process.run();process.waitUntilExit();guard process.terminationStatus==0 else{throw SceneAssets.failure("No se pudo procesar el archivo de layout.")}}
- static func export(to target:URL,config:Configuration,size:CGSize)throws{
+ static func export(to target:URL,config:Configuration,size:CGSize,community:Bool=false)throws{
   let fm=FileManager.default,stage=fm.temporaryDirectory.appendingPathComponent("wirepulse-layout-"+UUID().uuidString,isDirectory:true),temporary=target.deletingLastPathComponent().appendingPathComponent(UUID().uuidString+".zip")
   try fm.createDirectory(at:stage,withIntermediateDirectories:true);defer{try? fm.removeItem(at:stage);try? fm.removeItem(at:temporary)}
   var package=LayoutPackage(scene:config.scene ?? SceneDocument.migrate(config,size));package.snap=config.editorSnap;package.background.color=config.colors["backgroundcolor"] ?? "#000000";package.background.dim=config.n("dim");package.background.gradient=config.gradient("backgroundcolor")
   var included=[String:String](),count=0,total=0
   func copy(_ file:URL,_ name:String)throws{_=try relative(name);let data=try file.resourceValues(forKeys:[.isSymbolicLinkKey,.fileSizeKey]);guard data.isSymbolicLink != true else{throw SceneAssets.failure("No se admiten enlaces en el layout.")};count+=1;total+=data.fileSize ?? 0;guard count<=2048,total<=limit else{throw SceneAssets.failure("Layout demasiado grande (2 GB / 2048 archivos).")};let destination=stage.appendingPathComponent(name);try fm.createDirectory(at:destination.deletingLastPathComponent(),withIntermediateDirectories:true);try fm.copyItem(at:file,to:destination)}
-  func include(_ source:String,widget:Bool=false)throws->String{if source.isEmpty{return ""};let key=(widget ? "widget:" : "file:")+source;if let cached=included[key]{return cached};let file=URL(fileURLWithPath:source).resolvingSymlinksInPath(),prefix="assets/"+UUID().uuidString+"/";var result=prefix+file.lastPathComponent
+  func include(_ source:String,widget:Bool=false)throws->String{if source.isEmpty{return ""};let key=(widget ? "widget:" : "file:")+source;if let cached=included[key]{return cached};let file=URL(fileURLWithPath:source).resolvingSymlinksInPath(),prefix="assets/"+UUID().uuidString+"/";var result=prefix+(community ? "media."+file.pathExtension.lowercased():file.lastPathComponent)
    if widget{let root=SceneAssets.widgetRoot(for:file)
     let files=fm.enumerator(at:root,includingPropertiesForKeys:[.isSymbolicLinkKey,.isDirectoryKey]);while let entry=files?.nextObject() as? URL{let values=try entry.resourceValues(forKeys:[.isSymbolicLinkKey,.isDirectoryKey]);guard values.isSymbolicLink != true else{throw SceneAssets.failure("El widget contiene enlaces.")};if values.isDirectory != true{try copy(entry,prefix+String(entry.resolvingSymlinksInPath().path.dropFirst(root.path.count+1)))}};result=prefix+String(file.path.dropFirst(root.path.count+1))
    }else{try copy(file,result)};included[key]=result;return result}
@@ -76,9 +76,13 @@ struct LayoutPackage:Codable {
 }
 
 extension Configuration {
- func transferLayout(importing:Bool){
+ @MainActor func transferLayout(importing:Bool){
   guard !layoutTransferRunning else{return}
   if NSApp.windows.contains(where:{$0 is SceneEditorWindow && $0.isVisible}){let alert=NSAlert();alert.messageText=L10n.text("Guarda o cancela el editor antes de transferir un layout.");alert.runModal();return}
+  if !importing {
+   let size=NSScreen.screens.first(where:{storagePrefix=="display-"+displayKey($0)+"-"})?.frame.size ?? NSScreen.main?.frame.size ?? CGSize(width:1920,height:1080)
+   ShareDesign.offer(self,size);return
+  }
   let target:URL
   if importing{let panel=NSOpenPanel();panel.title=L10n.text("Importar layout de WirePulse");panel.allowedContentTypes=[.data];guard panel.runModal() == .OK,let url=panel.url else{return};target=url
    let alert=NSAlert();alert.messageText="¿Confías en el origen del diseño?"

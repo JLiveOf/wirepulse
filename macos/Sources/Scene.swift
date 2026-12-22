@@ -547,7 +547,7 @@ final class SceneNode: NSView {
         proxy.values["card"] = 1
         child = NSHostingView(rootView: SceneMusicCard(audio: audio, config: proxy, media: media))
       } else if renderKind=="gaia" || next.kind=="avatar" {
-        child=SpatialView(item:next,audio:audio,media:media)
+        let spatial=SpatialView(item:next,audio:audio,media:media);spatial.sharing=root.sharing;child=spatial
       } else if next.kind == "widget" {
         let view = NativeWidget(path: next.asset, audio: audio, media: media)
         widget = view

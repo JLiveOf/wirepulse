@@ -124,6 +124,7 @@ final class Configuration: ObservableObject {
  var visualAudioChannel = "both"
  var minimalSpectrumColor: String?
  let persistent:Bool
+ var sharing=false
  var activeDesign:UUID?
  let storagePrefix:String
  @Published var independentDisplays:Bool { didSet{if persistent{UserDefaults.standard.set(independentDisplays,forKey:"independentDisplays")} }}

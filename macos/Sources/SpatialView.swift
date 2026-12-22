@@ -40,6 +40,7 @@ private final class SpatialEngine {
 }
 
 final class SpatialView:NSView {
+  var sharing=false
   var item:SceneItem
   var paused=false {didSet{if paused{last=0}}}
   private let audio:SystemAudio,media:NowPlaying
@@ -115,7 +116,7 @@ final class SpatialView:NSView {
     let delta=Float(last==0 ? 1/60:now-last)*speed
     last=now;busy=true
     let opts=options()
-    let region=GaiaLocation.shared.position
+    let region=sharing ? (Float(999),Float(999)) : GaiaLocation.shared.position
     DispatchQueue.global(qos:.userInitiated).async{[weak self] in
       if !avatar {observer(engine.scene,region.0,region.1)}
       let image=engine.render(w,h,delta,opts)

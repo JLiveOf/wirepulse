@@ -70,7 +70,7 @@ internal sealed partial class DesignShelf : Window
     readonly Size viewport;
     readonly Func<bool> editing;
     readonly StackPanel rows=new(){Spacing=12};
-    readonly TextBox name=new(){Watermark="Nombre del diseño",Width=270,MaxLength=90};
+    readonly TextBox name=new(){PlaceholderText="Nombre del diseño",Width=270,MaxLength=90};
     readonly TextBlock status=new(){TextWrapping=TextWrapping.Wrap};
     static DesignShelf? current;
     public static void Open(Settings source,Size size,Func<bool> editing){
@@ -153,8 +153,11 @@ internal sealed partial class DesignShelf : Window
                 }));
                 actions.Children.Add(ActionButton("Duplicar",()=>Task.Run(()=>Copy(e))));
                 actions.Children.Add(ActionButton("Exportar",async()=>{
-                    var path=(await StorageProvider.SaveFilePickerAsync(new(){DefaultExtension="wirepulse",SuggestedFileName="WirePulse.wirepulse"}))?.TryGetLocalPath();
-                    if(path!=null)await Task.Run(()=>File.Copy(FileOf(e.Current),path,true));
+                    var temp=Path.Combine(Path.GetTempPath(),"wp-"+Guid.NewGuid());
+                    try{
+                        var p=await Task.Run(()=>LayoutPackage.Import(FileOf(e.Current),temp));
+                        await new ShareDesign(p,viewport).ShowDialog(this);
+                    }finally{if(Directory.Exists(temp))Directory.Delete(temp,true);}
                 }));
                 actions.Children.Add(ActionButton("Eliminar",async()=>{
                     if(!await Confirm($"¿Eliminar «{e.Name}» y su historial de la biblioteca? El escritorio activo se conservará.","Eliminar"))return;

@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.Core;
 #endif
 namespace WirePulse;
 
-internal sealed class SpatialView(SceneItem item,bool avatar,MediaService media):Control,IDisposable {
+internal sealed class SpatialView(SceneItem item,bool avatar,MediaService media,bool sharing=false):Control,IDisposable {
  [DllImport("Spatial")] static extern IntPtr wp_new(byte[]? data,int size);
  [DllImport("Spatial")] static extern void wp_observer(IntPtr scene,float latitude,float longitude);
  [DllImport("Spatial")] static extern void wp_free(IntPtr scene);
@@ -72,7 +72,7 @@ internal sealed class SpatialView(SceneItem item,bool avatar,MediaService media)
    var k=Math.Min(avatar?(TopLevel.GetTopLevel(this)?.RenderScaling??1):1,(avatar?1440:1280)/Math.Max(Bounds.Width,Bounds.Height));
    int w=Math.Max(1,(int)(Bounds.Width*k)),h=Math.Max(1,(int)(Bounds.Height*k));
    var o=Options(audio);
-   var location=GaiaLocation.Position;
+   var location=sharing?(lat:999f,lon:999f):GaiaLocation.Position;
    var model=scene==IntPtr.Zero&&avatar?await AvatarImport.Read():null;
    if(disposed)return;
    await Task.Run(()=>{

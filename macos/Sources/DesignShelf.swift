@@ -53,7 +53,8 @@ struct DesignShelf:View {
     }
     let config:Configuration
     @State private var entries=[Entry]()
-    @State private var name="",message=""
+    @State private var name=""
+    @State private var message=""
     @State private var busy=false
     private var size:CGSize {NSScreen.screens.first(where:{config.storagePrefix=="display-"+displayKey($0)+"-"})?.frame.size ?? NSScreen.main?.frame.size ?? CGSize(width:1920,height:1080)}
     private var editing:Bool {NSApp.windows.contains{$0 is SceneEditorWindow && $0.isVisible}}
@@ -149,8 +150,16 @@ struct DesignShelf:View {
                 }
                 Button("Duplicar"){perform{try Self.copy(e)}}
                 Button("Exportar"){
-                    let panel=NSSavePanel();panel.nameFieldStringValue="WirePulse.wirepulse"
-                    if panel.runModal() == .OK,let url=panel.url{perform{try Data(contentsOf:Self.file(e.current),options:.mappedIfSafe).write(to:url,options:.atomic)}}
+                    let viewport=size
+                    perform{
+                        let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                        let package=try LayoutPackage.load(Self.file(e.current),destination:folder)
+                        DispatchQueue.main.async{
+                            let snapshot=config.preview()
+                            package.apply(snapshot)
+                            ShareDesign.offer(snapshot,viewport,cleanup:folder)
+                        }
+                    }
                 }
                 Button("Eliminar"){
                     guard ask("¿Eliminar «"+e.name+"» y su historial? El escritorio activo se conservará.","Eliminar") else{return}

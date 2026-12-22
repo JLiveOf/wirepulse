@@ -43,6 +43,7 @@ public sealed class Settings
     public bool Paused { get; set; }
     public bool IndependentDisplays { get; set; }
     internal Guid? ActiveDesign;
+    internal bool Sharing;
     readonly string file;
     public bool HasSaved => File.Exists(Path.Combine(Folder, file));
     public event Action? Changed;
@@ -78,7 +79,7 @@ public sealed class Settings
     }
 
     public void Reset(bool save = true) { Values = Specs.ToDictionary(x => x.Key, x => x.Value?.DeepClone()); Scene=null;Gradients=[];TopCentered = true; TopMargin = 4.8;BackgroundStyle="Estrellas";ClockFont="System"; if (save) { Scene=SceneDocument.CreateDefault(); Save(); } }
-    public Settings Preview(){var copy=new Settings("preview-"+Guid.NewGuid(),this){Ephemeral=true,ClockFont=ClockFont,BackgroundStyle=BackgroundStyle,Scene=Scene?.Clone()};return copy;}
+    public Settings Preview(){var copy=new Settings("preview-"+Guid.NewGuid(),this){Ephemeral=true,Sharing=Sharing,ClockFont=ClockFont,BackgroundStyle=BackgroundStyle,Scene=Scene?.Clone()};return copy;}
     string ReadCiderToken(JsonNode node)
     {
         if(OperatingSystem.IsWindows()&&node["ciderTokenProtected"]?.GetValue<string>() is { } protectedToken)
