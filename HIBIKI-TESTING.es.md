@@ -1,3 +1,21 @@
+# Hibiki · Beta 8 · Revisión humana pendiente
+
+Compilación experimental 58fe917 para Windows x64 y macOS Apple Silicon. El host de Windows sigue incluyendo Avalonia. Instalador sin Authenticode y DMG con firma ad hoc sin notarizar.
+
+## Qué probar
+
+1. Guarda varios cambios de diseño y entra en TimePulse. Comprueba el panel derecho, la malla amarilla y las capas traseras. Selecciona una revisión con música, vídeo y Mii. El frente debe animarse en vivo. Prueba volver sin guardar, restaurar, deshacer y guardar. Las tarjetas del fondo son capturas locales. El tiempo de espera del indicador es limitado.
+2. En Exportar, desmarca Letras y compara la grabación, el archivo .wirepulse y el escritorio al terminar. Comprueba PNG, GIF y MP4, incluidos el indicador de carga y la cancelación. Las capas excluidas pueden desaparecer temporalmente del escritorio durante la grabación. Evita hacerlo durante una emisión. No compartas archivos sin revisar la previsualización y los posibles metadatos personales.
+3. Prueba la opción del personaje .ffsd. Se incluye solo por selección expresa, separado del archivo de recursos .dat. Al importar puedes conservar el personaje actual. Comprueba el aviso al seleccionar un personaje sin haber elegido los datos.
+4. Con el avatar automático alterna entre un navegador reproduciendo vídeo, una aplicación musical y silencio. Comprueba la postura de la tablet y los pulsos de Neko Rain. Desactiva «El avatar y los fondos reaccionan a lo que ves» en Audio para recuperar el comportamiento anterior. El reconocimiento depende de la fuente de reproducción identificada por el sistema.
+5. En Gaia observa las rotaciones, horizontes y encuadres laterales durante varias vueltas. La luz usa la posición solar aproximada calculada a partir de UTC. El disco, el encuadre y la órbita lunar son recursos visuales y no representan efemérides precisas.
+
+## Recuperación
+
+Cierra WirePulse y conserva una copia de los diseños recientes. En Windows usa el instalador y preferencias de %LOCALAPPDATA%/WirePulseInstallBackups/Before023. En macOS usa previous.bundle-backup y las preferencias de la carpeta pre023 en ~/Library/Application Support/WirePulseInstallBackups.
+
+---
+
 # Hibiki · Beta 7 · Revisión humana pendiente
 
 Compilación experimental 2c262bd para Windows x64 y macOS Apple Silicon. El paquete de Windows sigue incluyendo 24 DLL de Avalonia en el host, aunque el proceso WinUI 3 de ajustes, exportación y herramientas del editor no incluye ninguna. Queda migrar el host de escritorio, el lienzo, los diálogos auxiliares y sus dependencias. El instalador de Windows carece de firma Authenticode. En macOS la firma es ad hoc, sin notarización.
